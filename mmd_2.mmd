@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant C as Client
+    participant CO as Coordinator (node A)
+    participant S1 as Shard 0 (node B)
+    participant S2 as Shard 1 (node C)
+    participant S3 as Shard 2 (node A)
+    C->>CO: GET /products/_search from=0 size=10
+    par Query phase (scatter)
+        CO->>S1: local search, top-10
+        CO->>S2: local search, top-10
+        CO->>S3: local search, top-10
+    end
+    S1-->>CO: (docID, score) × 10
+    S2-->>CO: (docID, score) × 10
+    S3-->>CO: (docID, score) × 10
+    Note over CO: merge 30 kết quả → sort → lấy 10 docID
+    par Fetch phase (gather)
+        CO->>S1: fetch source doc #5
+        CO->>S3: fetch source doc #12
+    end
+    S1-->>CO: _source
+    S3-->>CO: _source
+    CO-->>C: 10 docs + highlight (tổng 2 network RTT)

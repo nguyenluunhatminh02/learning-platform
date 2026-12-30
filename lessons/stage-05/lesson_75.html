@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 75: Multi-tenancy &amp; SaaS Architecture — Isolation Models, Noisy Neighbor, Tenant Data Partition</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Distributed Systems &amp; SaaS <span>|</span> Lesson 75</div>
+    <h1>Multi-tenancy &amp; SaaS Architecture — Isolation Models, Noisy Neighbor, Tenant Data Partition</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 75 — Multi-tenancy &amp; SaaS Architecture: Isolation Models, Noisy Neighbor, Tenant Data Partition</h1>
+
+<p><strong>Stage 5 · Module: Distributed Systems &amp; SaaS · Bài 75 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_74.html">Progressive Delivery</a> · <strong>Bài sau:</strong> <a href="lesson_76.html">FinOps &amp; Capacity Planning</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Java 17 + Spring Boot 3 + TypeScript/Node.js + PostgreSQL + Python (code chạy được)</p>
+
+<blockquote>
+<p><em>Bài 74 (Progressive Delivery) kết luận "deploy an toàn bằng feature flags, canary, blue-green" — bài này nối tiếp: "khi system đã serve nhiều tenant, làm sao cô lập chúng để 1 tenant không ảnh hưởng tenant khác, và làm sao scale cost-efficient".</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Phân biệt 3 mô hình isolation: Shared DB (row-level), Schema-per-tenant, DB-per-tenant — khi nào dùng mô hình nào, trade-off cost/isolation/complexity.</li>
+<li>Cài đặt TenantContext propagation qua thread, async, và reactive stack (Java 17 + Spring Boot 3), tránh data leak giữa các request.</li>
+<li>Triển khai Row-Level Security (RLS) trong PostgreSQL để ngăn cross-tenant data access ở tầng database — defense-in-depth.</li>
+<li>Phát hiện và giảm thiểu Noisy Neighbor bằng tenant-aware rate limiting (token bucket per tenant), fair-share scheduling, QoS tiers.</li>
+<li>Thiết kế TenantRouter — component điều hướng request tới đúng data partition (DB/schema/shard) dựa trên tenant_id, có cache, circuit breaker, fallback.</li>
+<li>Đánh giá trade-off giữa cost, isolation, operational complexity khi chọn mô hình multi-tenancy cho SaaS ở các stage khác nhau.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 70–74: Distributed Storage, Query Engine, Transaction Processing, Progressive Delivery.</li>
+<li>Kiến thức Spring Boot 3 (Filter, @Async, AbstractRoutingDataSource).</li>
+<li>PostgreSQL cơ bản (schema, connection pool, session variables).</li>
+<li>TypeScript/Express.js middleware.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 74 (Progressive Delivery) kết luận "deploy an toàn bằng feature flags, canary, blue-green" — bài này nối tiếp: "khi system đã serve nhiều tenant, làm sao cô lập chúng để 1 tenant không ảnh hưởng tenant khác, và làm sao scale cost-efficient".</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 76 (FinOps &amp; Capacity Planning) dùng đúng kiến trúc multi-tenant này để tối ưu chi phí infra — right-sizing, reserved instance, cost allocation per tenant.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Công ty SaaS 'CloudCRM' có <strong>10,000 khách hàng (tenant)</strong>. Mỗi tenant có 100–50,000 users. Một ngày, tenant 'MegaCorp' (enterprise, trả $50k/tháng) chạy bulk import 2M records → DB connection pool cạn kiệt → <strong>9,999 tenant khác bị timeout</strong> → support tickets nổ, SLA violation, churn risk.</p>
+
+<p>CTO yêu cầu:</p>
+<ol>
+<li><strong>Cô lập dữ liệu tuyệt đối</strong> giữa tenant (không để tenant A đọc data tenant B).</li>
+<li><strong>Không để 1 tenant ảnh hưởng tenant khác</strong> (no noisy neighbor).</li>
+<li><strong>Chi phí infra không tăng 10x</strong> (vẫn phải có lãi).</li>
+</ol>
+
+<blockquote>
+<p><strong>"Nếu dùng 1 DB chung cho 10,000 tenant, làm sao đảm bảo tenant A không đọc được data của tenant B? Nếu tách riêng 10,000 DB, chi phí vận hành và backup sẽ ra sao?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể:</p>
+<ul>
+<li>Nếu dùng 1 DB chung cho 10,000 tenant, làm sao đảm bảo tenant A không đọc được data của tenant B? (WHERE clause? RLS? App-level bug → data leak?)</li>
+<li>Nếu tách riêng 10,000 DB, chi phí vận hành và backup sẽ ra sao? (10,000 connection pools, 10,000 backup jobs, migration tooling phức tạp)</li>
+<li>Làm sao phát hiện tenant nào đang 'gây ồn' (noisy neighbor) và cô lập ảnh hưởng?</li>
+<li>Khi tenant yêu cầu 'xuất toàn bộ data' (GDPR data portability), kiến trúc nào hỗ trợ nhanh nhất?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Multi-tenancy là nền tảng của mọi SaaS. Chọn sai mô hình isolation → data leak (catastrophic, GDPR fine 4% revenue), hoặc chi phí nổ (business failure). Bài này trang bị framework ra quyết định, không chỉ lý thuyết.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>3 đoạn code chạy thật:</p>
+<ol>
+<li><strong>Java 17 + Spring Boot 3</strong>: TenantContext propagation với ThreadLocal + TaskDecorator cho @Async.</li>
+<li><strong>Java 17 + Spring Boot 3</strong>: AbstractRoutingDataSource — dynamic DB routing per tenant.</li>
+<li><strong>TypeScript + Express.js + PostgreSQL</strong>: Tenant middleware + RLS injection.</li>
+</ol>
+</div>
+
+<h3 id="code-1">Code 1 — TenantContext propagation (Java 17 + Spring Boot 3)</h3>
+
+<p>File: <code>TenantContext.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * TenantContext lưu tenant_id per request thread.
+ * Dùng ThreadLocal để isolate giữa các request đồng thời.
+ * MUST be cleared sau mỗi request (try-with-resources) để tránh leak sang request khác.
+ */
+public final class TenantContext implements AutoCloseable {
+
+    private static final ThreadLocal&lt;TenantContext&gt; HOLDER = new InheritableThreadLocal&lt;&gt;();
+
+    private final UUID tenantId;
+    private final String tenantTier;  // "free" | "pro" | "enterprise"
+    private final long createdAt;
+
+    private TenantContext(UUID tenantId, String tenantTier) {
+        this.tenantId = tenantId;
+        this.tenantTier = tenantTier;
+        this.createdAt = System.nanoTime();
+    }
+
+    public static TenantContext create(UUID tenantId, String tier) {
+        TenantContext ctx = new TenantContext(tenantId, tier);
+        HOLDER.set(ctx);
+        return ctx;
+    }
+
+    public static Optional&lt;TenantContext&gt; current() {
+        return Optional.ofNullable(HOLDER.get());
+    }
+
+    public static UUID requireCurrentTenant() {
+        return current().orElseThrow(() -&gt;
+            new IllegalStateException("TenantContext not set — data leak risk!")
+        ).tenantId;
+    }
+
+    public UUID getTenantId() { return tenantId; }
+    public String getTenantTier() { return tenantTier; }
+
+    /** Auto-clear khi dùng try-with-resources — prevents leak to next request on same thread. */
+    @Override
+    public void close() {
+        HOLDER.remove();
+    }
+}</code></pre>
+
+<p>File: <code>AsyncTaskDecorator.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import org.springframework.core.task.TaskDecorator;
+
+/**
+ * Propagate TenantContext từ caller thread sang @Async worker thread.
+ * Không có decorator này, @Async method chạy trên worker thread sẽ KHÔNG có tenant_id
+ * → query không filter theo tenant → data leak hoặc wrong data.
+ */
+public class AsyncTaskDecorator implements TaskDecorator {
+
+    @Override
+    public Runnable decorate(Runnable runnable) {
+        // Capture context từ caller thread (tại thời điểm submit task)
+        TenantContext callerCtx = TenantContext.current().orElse(null);
+
+        return () -&gt; {
+            try {
+                if (callerCtx != null) {
+                    TenantContext.create(callerCtx.getTenantId(), callerCtx.getTenantTier());
+                }
+                runnable.run();
+            } finally {
+                // Clear trên worker thread — không để leak sang task khác
+                TenantContext.current().ifPresent(TenantContext::close);
+            }
+        };
+    }
+}</code></pre>
+
+<p>File: <code>TenantFilter.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.UUID;
+
+/**
+ * Extract tenant_id từ header X-Tenant-ID hoặc subdomain (app.tenant.cloudcrm.com).
+ * Set TenantContext cho toàn bộ request lifecycle.
+ */
+public class TenantFilter implements Filter {
+
+    @Override
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest httpReq = (HttpServletRequest) req;
+
+        // Priority 1: explicit header (API clients)
+        String tenantHeader = httpReq.getHeader("X-Tenant-ID");
+        // Priority 2: subdomain (browser clients)
+        if (tenantHeader == null) {
+            String host = httpReq.getHeader("Host");
+            if (host != null &amp;&amp; host.contains(".")) {
+                tenantHeader = host.split("\\.")[0];  // "mega" from "mega.cloudcrm.com"
+            }
+        }
+
+        if (tenantHeader == null) {
+            ((HttpServletResponse) res).sendError(400, "Missing tenant identifier");
+            return;
+        }
+
+        UUID tenantId;
+        try {
+            tenantId = UUID.fromString(tenantHeader);
+        } catch (IllegalArgumentException e) {
+            // Assume it's a slug — lookup in registry (omitted for brevity)
+            tenantId = lookupTenantBySlug(tenantHeader);
+        }
+
+        String tier = lookupTenantTier(tenantId);  // "free" | "pro" | "enterprise"
+
+        try (TenantContext ctx = TenantContext.create(tenantId, tier)) {
+            chain.doFilter(req, res);
+        }
+        // try-with-resources auto-clears TenantContext — no leak
+    }
+
+    private UUID lookupTenantBySlug(String slug) {
+        // Production: Redis cache (TTL 5min) → DB lookup → fallback to deterministic UUID
+        // For demo: deterministic UUID from slug bytes
+        return UUID.nameUUIDFromBytes(slug.getBytes());
+    }
+
+    private String lookupTenantTier(UUID tenantId) {
+        // Production: Redis cache (TTL 5min) → DB lookup
+        // For demo: return "pro" as default tier
+        return "pro";
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> Compile với Maven/Gradle, Spring Boot 3.2+. Tạo 2 request đồng thời với <code>X-Tenant-ID</code> khác nhau → verify mỗi thread thấy đúng tenant của mình.</p>
+
+<p><strong>Expected output (log):</strong></p>
+
+<pre><code class="language-plaintext">[http-nio-8080-exec-1] TenantContext set: tenant=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, tier=enterprise
+[http-nio-8080-exec-2] TenantContext set: tenant=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, tier=free
+[async-executor-1] Async task inherited tenant=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa  ← TaskDecorator worked
+[http-nio-8080-exec-1] TenantContext cleared  ← try-with-resources worked</code></pre>
+
+<div class="callout success">
+<div class="callout-title">Giải thích</div>
+<p>3 lớp bảo vệ: (1) Filter extract tenant từ request, (2) ThreadLocal isolate per thread, (3) try-with-resources auto-clear. TaskDecorator bridge sang @Async thread. Thiếu 1 trong 3 → bug.</p>
+</div>
+
+<h3 id="code-2">Code 2 — AbstractRoutingDataSource (dynamic DB routing per tenant)</h3>
+
+<p>File: <code>TenantRoutingDataSource.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
+
+/**
+ * Route mỗi request tới đúng DataSource (DB) dựa trên tenant_id.
+ * Spring gọi determineCurrentLookupKey() trước mỗi query → return tenant_id → chọn DataSource.
+ */
+public class TenantRoutingDataSource extends AbstractRoutingDataSource {
+
+    @Override
+    protected Object determineCurrentLookupKey() {
+        // Return tenant_id → Spring lookup trong targetDataSources map
+        return TenantContext.current()
+            .map(ctx -&gt; ctx.getTenantId().toString())
+            .orElse("default");  // fallback cho system-level queries
+    }
+}</code></pre>
+
+<p>File: <code>TenantDataSourceRegistry.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.springframework.stereotype.Component;
+import javax.sql.DataSource;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Cache DataSource per tenant — lazy init, cấu hình pool size theo tier.
+ * Enterprise: max 100 connections. Pro: max 20. Free: max 5.
+ */
+@Component
+public class TenantDataSourceRegistry {
+
+    private final Map&lt;String, DataSource&gt; cache = new ConcurrentHashMap&lt;&gt;();
+    private final TenantDbConfigRepository configRepo;
+
+    public TenantDataSourceRegistry(TenantDbConfigRepository configRepo) {
+        this.configRepo = configRepo;
+    }
+
+    public DataSource getDataSource(UUID tenantId) {
+        String key = tenantId.toString();
+        return cache.computeIfAbsent(key, k -&gt; createDataSource(tenantId));
+    }
+
+    private DataSource createDataSource(UUID tenantId) {
+        TenantDbConfig cfg = configRepo.findByTenantId(tenantId)
+            .orElseThrow(() -&gt; new IllegalArgumentException("Tenant not found: " + tenantId));
+
+        HikariConfig hikari = new HikariConfig();
+        hikari.setJdbcUrl(cfg.getJdbcUrl());          // jdbc:postgresql://host/tenant_db_xxx
+        hikari.setUsername(cfg.getUsername());
+        hikari.setPassword(cfg.getPassword());
+        hikari.setMaximumPoolSize(maxPoolForTier(cfg.getTier()));
+        hikari.setMinimumIdle(2);
+        hikari.setConnectionTimeout(5000);
+        hikari.setIdleTimeout(300_000);
+        hikari.setPoolName("hikari-" + cfg.getSlug());
+
+        return new HikariDataSource(hikari);
+    }
+
+    private int maxPoolForTier(String tier) {
+        return switch (tier) {
+            case "enterprise" -&gt; 100;
+            case "pro"        -&gt; 20;
+            case "free"       -&gt; 5;
+            default           -&gt; 10;
+        };
+    }
+
+    public void evict(UUID tenantId) {
+        DataSource ds = cache.remove(tenantId.toString());
+        if (ds instanceof HikariDataSource hds) {
+            hds.close();
+        }
+    }
+}</code></pre>
+
+<p>File: <code>DataSourceConfig.java</code></p>
+
+<pre><code class="language-java">package com.cloudcrm.tenant;
+
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
+import javax.sql.DataSource;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+@Configuration
+public class DataSourceConfig {
+
+    @Bean
+    public DataSource dataSource(TenantDataSourceRegistry registry, DataSource defaultDs) {
+        // Default DataSource (shared DB cho SMB tenants)
+        Map&lt;Object, DataSource&gt; targetMap = new HashMap&lt;&gt;();
+        targetMap.put("default", defaultDs);
+
+        // Override resolve: dùng registry để lazy-load dedicated DB
+        AbstractRoutingDataSource routing = new AbstractRoutingDataSource() {
+            @Override
+            protected Object determineCurrentLookupKey() {
+                return TenantContext.current()
+                    .map(ctx -&gt; ctx.getTenantId().toString())
+                    .orElse("default");
+            }
+
+            @Override
+            protected DataSource determineTargetDataSource() {
+                var ctx = TenantContext.current();
+                if (ctx.isEmpty()) return defaultDs;
+
+                UUID tenantId = ctx.get().getTenantId();
+                String tier = ctx.get().getTenantTier();
+
+                // Enterprise/Pro → dedicated DB. Free → shared DB.
+                if ("enterprise".equals(tier) || "pro".equals(tier)) {
+                    return registry.getDataSource(tenantId);
+                }
+                return defaultDs;
+            }
+        };
+
+        routing.setTargetDataSources(targetMap);
+        routing.setDefaultTargetDataSource(defaultDs);
+        routing.setLenientFallback(true);  // nếu tenant chưa có dedicated DB → fallback shared
+        return routing;
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> Spring Boot app với 2 PostgreSQL DB: <code>tenant_a_db</code>, <code>tenant_b_db</code>. Gửi request với <code>X-Tenant-ID: tenant_a</code> → query <code>users</code> table → trả data từ <code>tenant_a_db</code>. Gửi với <code>tenant_b</code> → data từ <code>tenant_b_db</code>.</p>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-plaintext">GET /api/users X-Tenant-ID: tenant_a
+→ HikariPool-tenant_a - Connection acquired (jdbc:postgresql://localhost/tenant_a_db)
+→ SELECT * FROM users → 150 rows (from tenant_a_db)
+
+GET /api/users X-Tenant-ID: tenant_b
+→ HikariPool-tenant_b - Connection acquired (jdbc:postgresql://localhost/tenant_b_db)
+→ SELECT * FROM users → 80 rows (from tenant_b_db)</code></pre>
+
+<div class="callout success">
+<div class="callout-title">Giải thích</div>
+<p>AbstractRoutingDataSource là <em>trái tim</em> của DB-per-tenant. Mỗi request resolve tenant_id → chọn đúng DataSource. HikariCP pool per tenant → isolation ở tầng connection. Tier-based pool size → enterprise không bị free tier starve.</p>
+</div>
+
+<h3 id="code-3">Code 3 — Express.js Tenant Middleware + RLS injection (TypeScript)</h3>
+
+<p>File: <code>tenantMiddleware.ts</code></p>
+
+<pre><code class="language-typescript">import { Request, Response, NextFunction } from 'express';
+import { Pool } from 'pg';
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 50,
+  idleTimeoutMillis: 30_000,
+});
+
+/**
+ * Extract tenant từ header X-Tenant-ID hoặc subdomain.
+ * Set PostgreSQL session variable 'app.current_tenant' cho RLS.
+ * RLS policy tự động filter mọi query: WHERE tenant_id = current_setting('app.current_tenant')
+ */
+export async function tenantMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const tenantId =
+    (req.headers['x-tenant-id'] as string) ||
+    extractFromSubdomain(req.headers.host as string);
+
+  if (!tenantId) {
+    res.status(400).json({ error: 'Missing tenant identifier' });
+    return;
+  }
+
+  // Validate UUID format
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
+    res.status(400).json({ error: 'Invalid tenant UUID' });
+    return;
+  }
+
+  // Attach to request object cho downstream handlers
+  (req as any).tenantId = tenantId;
+
+  // Acquire dedicated connection from pool — set RLS variable on it
+  const client = await pool.connect();
+  try {
+    // PostgreSQL không cho parameter placeholder ($1) trong SET/SET LOCAL,
+    // nên dùng set_config(..., is_local=false) → session scope trên connection này.
+    // Release middleware RESET trước khi trả connection về pool → không leak tenant khác.
+    await client.query("SELECT set_config('app.current_tenant', $1, false)", [tenantId]);
+    (req as any).dbClient = client;
+    next();
+  } catch (err) {
+    client.release();
+    next(err);
+  }
+}
+
+/**
+ * Release connection sau response — MUST call in finally block.
+ * RESET session variable trước khi trả connection về pool.
+ */
+export function releaseMiddleware(req: Request, res: Response, next: NextFunction) {
+  res.on('finish', () =&gt; {
+    const client = (req as any).dbClient;
+    if (client) {
+      client.query('RESET app.current_tenant')
+        .then(() =&gt; client.release())
+        .catch(() =&gt; client.release());
+    }
+  });
+  next();
+}
+
+function extractFromSubdomain(host: string): string | null {
+  if (!host) return null;
+  const parts = host.split('.');
+  if (parts.length &lt; 3) return null;  // no subdomain
+  return parts[0];  // "mega" from "mega.cloudcrm.com"
+}</code></pre>
+
+<p>File: <code>rls-setup.sql</code> (chạy 1 lần trên PostgreSQL)</p>
+
+<pre><code class="language-sql">-- Tạo bảng nếu chưa có (runnable standalone)
+CREATE TABLE IF NOT EXISTS orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  amount DECIMAL(12,2),
+  created_at TIMESTAMP NOT NULL DEFAULT now()
+);
+
+-- Enable RLS trên bảng orders
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+
+-- Force RLS cho cả table owner (trừ superuser)
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+
+-- Policy: chỉ thấy orders của tenant hiện tại
+CREATE POLICY tenant_isolation ON orders
+  USING (tenant_id = current_setting('app.current_tenant')::uuid);
+
+-- Policy cho INSERT: chỉ insert đúng tenant của mình
+CREATE POLICY tenant_insert ON orders
+  WITH CHECK (tenant_id = current_setting('app.current_tenant')::uuid);
+
+-- Tương tự cho các bảng khác: users, invoices, etc.
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  email TEXT
+);
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON users
+  USING (tenant_id = current_setting('app.current_tenant')::uuid);</code></pre>
+
+<p>File: <code>ordersRepository.ts</code></p>
+
+<pre><code class="language-typescript">import { Request } from 'express';
+
+/**
+ * Query KHÔNG cần WHERE tenant_id = ? — RLS tự động filter.
+ * Đây là defense-in-depth: dù dev quên WHERE, DB vẫn an toàn.
+ */
+export async function getOrders(req: Request): Promise&lt;any[]&gt; {
+  const client = (req as any).dbClient;
+  const tenantId = (req as any).tenantId;
+
+  // RLS tự động thêm: WHERE tenant_id = current_setting('app.current_tenant')
+  const result = await client.query(
+    'SELECT id, amount, created_at FROM orders WHERE created_at &gt; NOW() - INTERVAL \'7 days\''
+  );
+
+  console.log(`[tenant=${tenantId}] fetched ${result.rowCount} orders`);
+  return result.rows;
+}
+
+/**
+ * Test cross-tenant access — RLS phải block.
+ */
+export async function attemptCrossTenantAccess(req: Request, otherTenantId: string) {
+  const client = (req as any).dbClient;
+
+  // Attempt: set session variable sang tenant khác (không thể — SET LOCAL scoped to transaction)
+  // Even if attacker injects WHERE tenant_id = 'other-uuid', RLS vẫn filter
+  const result = await client.query(
+    'SELECT * FROM orders WHERE tenant_id = $1',
+    [otherTenantId]
+  );
+
+  // Expected: result.rowCount === 0 (RLS block)
+  return result.rows;
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># 1. Setup PostgreSQL RLS
+psql -d cloudcrm -f rls-setup.sql
+
+# 2. Insert test data (UUID hợp lệ — middleware validate format)
+psql -d cloudcrm -c "INSERT INTO orders (tenant_id, amount) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 100),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 200),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 300),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 400);"
+
+# 3. Start Express app
+npm start
+
+# 4. Test
+curl -H "X-Tenant-ID: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" http://localhost:3000/orders
+# → 2 orders (amount 100, 200)
+
+curl -H "X-Tenant-ID: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" http://localhost:3000/orders
+# → 2 orders (amount 300, 400)
+
+# 5. Test cross-tenant (phải trả về 0 rows)
+curl -H "X-Tenant-ID: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" "http://localhost:3000/orders/attempt?other=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+# → [] (empty — RLS blocked)</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-plaintext">[tenant=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa] fetched 2 orders
+[tenant=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb] fetched 2 orders
+Cross-tenant attempt: 0 rows (RLS blocked)</code></pre>
+
+<div class="callout success">
+<div class="callout-title">Giải thích</div>
+<p>RLS là <em>defense-in-depth</em> — app code không cần WHERE tenant_id, DB tự filter. Dù dev quên, DB vẫn an toàn. Session variable set bằng <code>set_config</code> trên connection riêng và <code>RESET</code> trước khi trả connection về pool → không leak sang request khác.</p>
+</div>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="principle-1">4.1 Principle 1: Isolation vs Cost Trade-off</h3>
+
+<p>3 mô hình isolation nằm trên spectrum:</p>
+
+<pre><code class="language-plaintext">Shared DB (row-level)  →  Schema-per-tenant  →  DB-per-tenant
+   cheapest                 balanced              most expensive
+   least isolation                              strongest isolation</code></pre>
+
+<p><strong>Không có mô hình 'tốt nhất'</strong>, chỉ có mô hình 'phù hợp nhất' cho stage và risk profile:</p>
+
+<ul>
+<li><strong>Early-stage SaaS (&lt;1000 tenants, cost-sensitive)</strong> → Shared DB. Chi phí thấp nhất, operational complexity thấp nhất. Risk: data leak nếu dev quên WHERE clause.</li>
+<li><strong>Growth-stage (1000–10,000 tenants, compliance needs)</strong> → Schema-per-tenant hoặc hybrid. Isolation tốt hơn, backup per tenant dễ.</li>
+<li><strong>Enterprise SaaS (regulated industry, &gt;$10k/month customers)</strong> → DB-per-tenant. Physical isolation, GDPR/HIPAA compliance, dedicated backup.</li>
+</ul>
+
+<h3 id="principle-2">4.2 Principle 2: Principle of Least Privilege cho Data</h3>
+
+<p>Mỗi tenant chỉ nên thấy data của mình ở <strong>layer thấp nhất có thể</strong>:</p>
+
+<pre><code class="language-plaintext">DB/OS level (RLS, separate DB)  &gt;  App level (WHERE clause)  &gt;  No isolation
+         safest                        risky                     catastrophic</code></pre>
+
+<p>RLS ở DB an toàn hơn filter ở WHERE clause trong app code vì:</p>
+<ul>
+<li>App bug (quên WHERE) → data leak.</li>
+<li>RLS bug (PostgreSQL bug) → cực hiếm, có CVE track.</li>
+<li>Defense-in-depth: nhiều lớp bảo vệ, 1 lớp fail vẫn còn lớp khác.</li>
+</ul>
+
+<h3 id="principle-3">4.3 Principle 3: Noisy Neighbor là hệ quả của Shared Resource</h3>
+
+<p>Khi resource (CPU, DB connection, network bandwidth) được chia sẻ, 1 tenant consume quá mức → tenant khác bị starve.</p>
+
+<p><strong>Giải pháp:</strong></p>
+<ol>
+<li><strong>Per-tenant quota</strong>: max connections, max requests/sec, max storage.</li>
+<li><strong>Fair-share scheduling</strong>: weighted fair queuing, priority queue theo tier.</li>
+<li><strong>Dedicated resource cho enterprise tier</strong>: isolated DB pool, dedicated compute.</li>
+<li><strong>Circuit breaker per tenant</strong>: cô lập tenant gây lỗi, không để ảnh hưởng toàn system.</li>
+</ol>
+
+<h3 id="principle-4">4.4 Principle 4: Tenant as a First-class Citizen</h3>
+
+<p><code>tenant_id</code> phải xuất hiện ở <strong>mọi layer</strong>:</p>
+
+<pre><code class="language-plaintext">API Gateway → Service Mesh → DB Query → Cache Key → Message Queue → Log/Trace</code></pre>
+
+<p>Missing ở bất kỳ đâu → bug hoặc data leak:</p>
+<ul>
+<li>Missing ở cache key → cache poisoning (tenant A đọc cache tenant B).</li>
+<li>Missing ở message queue → wrong tenant processing message.</li>
+<li>Missing ở log → không debug được production issues.</li>
+</ul>
+
+<h3 id="principle-5">4.5 Principle 5: Data Gravity và Migration Cost</h3>
+
+<p>Chọn mô hình isolation <strong>dễ hơn</strong> (Shared DB) rồi <strong>UPGRADE</strong> lên mô hình khó hơn (DB-per-tenant) cho enterprise tenant dễ hơn chịu ngược lại.</p>
+
+<p><strong>Start shared, migrate up.</strong> Lý do:</p>
+<ul>
+<li>Migration tooling đầu tư sớm → reuse cho nhiều tenant.</li>
+<li>Enterprise customer trả đủ tiền để justify migration cost.</li>
+<li>SMB customer không cần dedicated DB → giữ trên shared DB tiết kiệm chi phí.</li>
+</ul>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="isolation-models">5.1 3 Mô hình Isolation — Chi tiết kỹ thuật</h3>
+
+<h4 id="shared-schema">Shared DB, Shared Schema (Row-level isolation)</h4>
+
+<p><strong>Architecture:</strong> Tất cả tenant chung 1 DB, 1 schema, phân biệt bằng <code>tenant_id</code> column.</p>
+
+<pre><code class="language-sql">CREATE TABLE orders (
+  id UUID PRIMARY KEY,
+  tenant_id UUID NOT NULL,
+  amount DECIMAL,
+  created_at TIMESTAMP
+);
+
+CREATE INDEX idx_orders_tenant ON orders(tenant_id);
+
+-- App code MUST always filter:
+SELECT * FROM orders WHERE tenant_id = ? AND id = ?;</code></pre>
+
+<p><strong>Ưu:</strong></p>
+<ul>
+<li>Đơn giản nhất, rẻ nhất (1 DB, 1 connection pool, 1 backup job).</li>
+<li>Dễ scale horizontal (shard by tenant_id hash).</li>
+<li>Cross-tenant analytics dễ (JOIN across tenants cho admin dashboard).</li>
+</ul>
+
+<p><strong>Nhược:</strong></p>
+<ul>
+<li>Risk data leak cao nhất (app bug → tenant A đọc data tenant B).</li>
+<li>Complex query (luôn phải WHERE tenant_id = ?).</li>
+<li>Backup/restore toàn bộ DB (không restore riêng 1 tenant).</li>
+<li>Noisy neighbor risk cao (1 tenant heavy query → ảnh hưởng tất cả).</li>
+</ul>
+
+<p><strong>Use-case:</strong> Early-stage SaaS, SMB customers, cost-sensitive.</p>
+
+<h4 id="schema-per-tenant">Shared DB, Schema-per-tenant</h4>
+
+<p><strong>Architecture:</strong> 1 DB instance, mỗi tenant có riêng schema (<code>schema_a</code>, <code>schema_b</code>).</p>
+
+<pre><code class="language-sql">-- Schema A
+CREATE SCHEMA tenant_a;
+CREATE TABLE tenant_a.orders (...);
+
+-- Schema B
+CREATE SCHEMA tenant_b;
+CREATE TABLE tenant_b.orders (...);
+
+-- App code set search_path per request:
+SET search_path TO tenant_a;
+SELECT * FROM orders;  -- chỉ thấy data của tenant_a</code></pre>
+
+<p><strong>Ưu:</strong></p>
+<ul>
+<li>Isolation tốt hơn (RLS theo schema, hoặc search_path).</li>
+<li>Dễ backup riêng tenant (pg_dump schema).</li>
+<li>Schema customization per tenant (enterprise customer request custom columns).</li>
+</ul>
+
+<p><strong>Nhược:</strong></p>
+<ul>
+<li>Schema migration phức tạp (phải migrate N schemas — dùng tool như Squash, Flyway multi-schema).</li>
+<li>PostgreSQL connection pool tăng theo số schema (mỗi schema có thể cần separate pool).</li>
+<li>Schema count limit (PostgreSQL OK với 10,000 schemas, nhưng management phức tạp).</li>
+</ul>
+
+<p><strong>Use-case:</strong> Growth-stage SaaS, need per-tenant backup, moderate customization.</p>
+
+<h4 id="db-per-tenant">DB-per-tenant</h4>
+
+<p><strong>Architecture:</strong> Mỗi tenant có riêng DB instance.</p>
+
+<pre><code class="language-java">// Tenant A
+jdbc:postgresql://host/tenant_a_db
+
+// Tenant B
+jdbc:postgresql://host/tenant_b_db</code></pre>
+
+<p><strong>Ưu:</strong></p>
+<ul>
+<li>Isolation tuyệt đối (physical separation).</li>
+<li>Dễ compliance (GDPR, HIPAA) — dedicated DB cho regulated tenant.</li>
+<li>Backup/restore độc lập (không ảnh hưởng tenant khác).</li>
+<li>Dễ customize schema per tenant.</li>
+</ul>
+
+<p><strong>Nhược:</strong></p>
+<ul>
+<li>Chi phí cao (10-100x infra cost: connection pool per DB, backup per DB).</li>
+<li>Migration tooling phức tạp (migrate N DBs).</li>
+<li>Monitoring N DBs (Prometheus metrics per DB).</li>
+<li>Cross-tenant analytics khó (phải query nhiều DB, aggregate result).</li>
+</ul>
+
+<p><strong>Use-case:</strong> Enterprise SaaS, regulated industry, high-value customers (&gt;$10k/month).</p>
+
+<h3 id="noisy-neighbor">5.2 Noisy Neighbor — Nguyên nhân, Phát hiện, Giảm thiểu</h3>
+
+<h4 id="nguyen-nhan">Nguyên nhân</h4>
+<ol>
+<li><strong>Bulk operation</strong>: import/export 10M records → DB connection pool cạn.</li>
+<li><strong>Unoptimized query</strong>: full table scan (quên index) → CPU spike.</li>
+<li><strong>Traffic spike</strong>: marketing campaign → 100x normal request rate.</li>
+<li><strong>Background job</strong>: report generation → long-running query lock resources.</li>
+</ol>
+
+<h4 id="phat-hien">Phát hiện</h4>
+
+<p>Monitor per-tenant metrics:</p>
+<ul>
+<li><strong>CPU time</strong>: <code>pg_stat_activity</code> — query duration per tenant.</li>
+<li><strong>DB connection count</strong>: HikariCP metrics — active connections per tenant.</li>
+<li><strong>API call rate</strong>: API gateway metrics — requests/sec per tenant.</li>
+<li><strong>Queue depth</strong>: RabbitMQ/Kafka — pending messages per tenant.</li>
+</ul>
+
+<p><strong>Alert khi 1 tenant consume &gt; 20% shared resource.</strong></p>
+
+<p>Tools: Prometheus + custom exporter, Datadog per-tenant tag, Grafana dashboard.</p>
+
+<pre><code class="language-promql"># Prometheus query: top 5 tenants by DB query time
+topk(5, sum by (tenant_id) (rate(pg_stat_activity_query_duration_seconds[5m])))</code></pre>
+
+<h4 id="giam-thieu">Giảm thiểu</h4>
+
+<ol>
+<li><strong>Per-tenant rate limit</strong> (token bucket per tenant_id):</li>
+</ol>
+
+<pre><code class="language-java">public class TenantRateLimiter {
+    private final Map&lt;UUID, TokenBucket&gt; buckets = new ConcurrentHashMap&lt;&gt;();
+
+    public boolean tryAcquire(UUID tenantId, String tier) {
+        TokenBucket bucket = buckets.computeIfAbsent(tenantId,
+            k -&gt; new TokenBucket(capacityForTier(tier), refillRateForTier(tier)));
+        return bucket.tryConsume(1);
+    }
+
+    private int capacityForTier(String tier) {
+        return switch (tier) {
+            case "enterprise" -&gt; 10_000;
+            case "pro"        -&gt; 1_000;
+            case "free"       -&gt; 100;
+            default           -&gt; 50;
+        };
+    }
+}</code></pre>
+
+<ol start="2">
+<li><strong>Resource quota</strong>: max DB connection per tenant (HikariCP pool per tenant).</li>
+<li><strong>Priority queue</strong>: enterprise tenant → high priority, free tenant → low priority.</li>
+<li><strong>Circuit breaker per tenant</strong>: cô lập tenant gây lỗi (Resilience4j CircuitBreaker per tenant).</li>
+<li><strong>Dedicated resource cho enterprise tier</strong>: isolated DB pool, dedicated compute.</li>
+</ol>
+
+<h3 id="tenant-partition">5.3 Tenant Data Partition — Shard, Route, Cache</h3>
+
+<h4 id="sharding">Sharding Strategy</h4>
+
+<ol>
+<li><strong>Shard by tenant_id hash</strong> (even distribution):</li>
+</ol>
+
+<pre><code class="language-java">int shardIndex = Math.abs(tenantId.hashCode() % NUM_SHARDS);</code></pre>
+
+<ol start="2">
+<li><strong>Shard by tenant tier</strong> (enterprise → dedicated shard):</li>
+</ol>
+
+<pre><code class="language-java">String shardKey = "enterprise".equals(tier) ? "enterprise_" + tenantId : "shared";</code></pre>
+
+<ol start="3">
+<li><strong>Geographic shard</strong> (EU tenant → EU shard for GDPR):</li>
+</ol>
+
+<pre><code class="language-java">String shardKey = "eu".equals(region) ? "eu_shard" : "us_shard";</code></pre>
+
+<h4 id="tenant-router">TenantRouter Component</h4>
+
+<pre><code class="language-java">@Component
+public class TenantRouter {
+
+    private final RedisTemplate&lt;String, String&gt; redis;
+    private final TenantDataSourceRegistry registry;
+    private final CircuitBreaker circuitBreaker;
+    private final DataSource defaultDs;  // shared DB fallback
+
+    public TenantRouter(RedisTemplate&lt;String, String&gt; redis,
+                        TenantDataSourceRegistry registry,
+                        CircuitBreaker circuitBreaker,
+                        @Qualifier("defaultDs") DataSource defaultDs) {
+        this.redis = redis;
+        this.registry = registry;
+        this.circuitBreaker = circuitBreaker;
+        this.defaultDs = defaultDs;
+    }
+
+    /**
+     * Resolve tenant_id → DataSource (DB endpoint, schema, shard).
+     * Cache mapping trong Redis (TTL 5 phút).
+     * Circuit breaker: nếu Redis down → fallback to default DataSource.
+     */
+    public DataSource route(UUID tenantId) {
+        try {
+            return circuitBreaker.executeSupplier(() -&gt; {
+                String cacheKey = "tenant:route:" + tenantId;
+                String cached = redis.opsForValue().get(cacheKey);
+
+                if (cached != null) {
+                    return registry.getDataSource(UUID.fromString(cached));
+                }
+
+                // Cache miss → lookup DB
+                TenantRoute route = lookupRoute(tenantId);
+                redis.opsForValue().set(cacheKey, route.getDataSourceId(), Duration.ofMinutes(5));
+
+                return registry.getDataSource(route.getDataSourceId());
+            });
+        } catch (Exception e) {
+            // Circuit open / Redis down → fallback: shared DB
+            return defaultDs;
+        }
+    }
+
+    private TenantRoute lookupRoute(UUID tenantId) {
+        // Production: SELECT db_endpoint, schema_name FROM tenant_routes WHERE tenant_id = ?
+        // For demo: 1:1 mapping (each tenant gets own DB)
+        return new TenantRoute(tenantId, tenantId);
+    }
+}</code></pre>
+
+<h4 id="cache-isolation">Cache Isolation</h4>
+
+<p><strong>Cache key PHẢI include tenant_id:</strong></p>
+
+<pre><code class="language-plaintext">user:{tenant_id}:{user_id}  ← CORRECT
+user:{user_id}              ← WRONG (cache poisoning)</code></pre>
+
+<p><strong>Redis namespace per tenant:</strong></p>
+
+<pre><code class="language-plaintext">tenant:{tenant_id}:user:{user_id}
+tenant:{tenant_id}:session:{session_id}</code></pre>
+
+<p><strong>Prevent cache poisoning</strong> — tenant A không đọc được cache entry của tenant B.</p>
+
+<h3 id="rls">5.4 Row-Level Security (RLS) trong PostgreSQL — Chi tiết</h3>
+
+<h4 id="rls-setup">Setup</h4>
+
+<pre><code class="language-sql">-- 1. Enable RLS
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+
+-- 2. Force RLS cho cả table owner (trừ superuser)
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+
+-- 3. Create policy
+CREATE POLICY tenant_isolation ON orders
+  USING (tenant_id = current_setting('app.current_tenant')::uuid);</code></pre>
+
+<h4 id="rls-how">How it works</h4>
+
+<p>Mỗi query tự động thêm: <code>WHERE tenant_id = current_setting('app.current_tenant')::uuid</code>.</p>
+
+<p>App set session variable trước mỗi query:</p>
+
+<pre><code class="language-sql">SET LOCAL app.current_tenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT * FROM orders;  -- RLS tự động filter</code></pre>
+
+<h4 id="rls-pros">Ưu điểm</h4>
+<ul>
+<li><strong>Defense-in-depth</strong>: app bug không gây data leak.</li>
+<li><strong>Đơn giản</strong>: không cần WHERE clause trong app code.</li>
+<li><strong>Transparent</strong>: dev không cần biết RLS exist.</li>
+</ul>
+
+<h4 id="rls-cons">Nhược điểm</h4>
+<ul>
+<li><strong>Performance overhead</strong>: ~5–10% query time (RLS filter).</li>
+<li><strong>Không áp dụng cho superuser</strong>: phân quyền DB admin cẩn thận.</li>
+<li><strong>Debug khó</strong>: query trả 0 rows → không biết do RLS filter hay data không exist.</li>
+</ul>
+
+<h4 id="rls-testing">Testing</h4>
+
+<pre><code class="language-sql">-- Integration test: verify RLS
+BEGIN;
+SET LOCAL app.current_tenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT COUNT(*) FROM orders WHERE tenant_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+-- Expected: 0 (RLS block)
+COMMIT;</code></pre>
+
+<h3 id="context-propagation">5.5 Tenant Context Propagation — Async &amp; Reactive</h3>
+
+<h4 id="async-problem">Problem: ThreadLocal không propagate sang @Async thread</h4>
+
+<pre><code class="language-java">@Async
+public void processInBackground() {
+    UUID tenantId = TenantContext.requireCurrentTenant();
+    // ERROR: TenantContext not set — worker thread không inherit ThreadLocal
+}</code></pre>
+
+<h4 id="solution-1">Solution 1: TaskDecorator (Spring)</h4>
+
+<pre><code class="language-java">@Configuration
+@EnableAsync
+public class AsyncConfig implements AsyncConfigurer {
+
+    @Override
+    public Executor getAsyncExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setTaskDecorator(new AsyncTaskDecorator());  // ← propagate context
+        executor.initialize();
+        return executor;
+    }
+}</code></pre>
+
+<h4 id="solution-2">Solution 2: TransmittableThreadLocal (Alibaba TTL)</h4>
+
+<pre><code class="language-java">// Auto-propagate qua thread pool, executor, completable future
+TransmittableThreadLocal&lt;TenantContext&gt; tenantContext = new TransmittableThreadLocal&lt;&gt;();</code></pre>
+
+<h4 id="solution-3">Solution 3: Java 21 ScopedValue (Structured Concurrency)</h4>
+
+<pre><code class="language-java">static final ScopedValue&lt;TenantContext&gt; TENANT = ScopedValue.newInstance();
+
+ScopedValue.where(TENANT, ctx).run(() -&gt; {
+    // TENANT available trong scope dynamic (không propagate qua thread pool thường,
+    // chỉ qua structured concurrency scope)
+    TenantContext current = TENANT.get();  // OK trong scope này
+    process(current);
+});</code></pre>
+
+<h4 id="reactive">Reactive Stack (Spring WebFlux)</h4>
+
+<pre><code class="language-java">// Reactor Context propagate qua reactive chain
+Mono.deferContextual(ctx -&gt; {
+    UUID tenantId = ctx.get("tenantId");
+    return orderRepository.findByTenantId(tenantId);
+});</code></pre>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1">Diagram 1 — 3 Mô hình Isolation</h3>
+
+<pre class="mermaid"><code>graph TD
+    subgraph "Shared DB, Shared Schema"
+        A1[DB Instance] --&gt; A2[Schema: public]
+        A2 --&gt; A3[Table: orders]
+        A3 --&gt; A4[Row: tenant_id=A]
+        A3 --&gt; A5[Row: tenant_id=B]
+        A3 --&gt; A6[Row: tenant_id=C]
+    end
+
+    subgraph "Shared DB, Schema-per-tenant"
+        B1[DB Instance] --&gt; B2[Schema: tenant_a]
+        B1 --&gt; B3[Schema: tenant_b]
+        B1 --&gt; B4[Schema: tenant_c]
+        B2 --&gt; B5[Table: orders]
+        B3 --&gt; B6[Table: orders]
+        B4 --&gt; B7[Table: orders]
+    end
+
+    subgraph "DB-per-tenant"
+        C1[DB: tenant_a] --&gt; C2[Table: orders]
+        C3[DB: tenant_b] --&gt; C4[Table: orders]
+        C5[DB: tenant_c] --&gt; C6[Table: orders]
+    end</code></pre>
+
+<h3 id="diagram-2">Diagram 2 — Tenant Request Flow</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant Client
+    participant APIGateway
+    participant TenantRouter
+    participant Service
+    participant DB
+
+    Client-&gt;&gt;APIGateway: GET /orders (X-Tenant-ID: aaa)
+    APIGateway-&gt;&gt;APIGateway: Extract tenant_id from header
+    APIGateway-&gt;&gt;TenantRouter: Resolve tenant → DataSource
+    TenantRouter-&gt;&gt;TenantRouter: Cache lookup (Redis)
+    TenantRouter--&gt;&gt;Service: DataSource for tenant_a
+    Service-&gt;&gt;Service: Set TenantContext (ThreadLocal)
+    Service-&gt;&gt;DB: SET LOCAL app.current_tenant = 'aaa'
+    Service-&gt;&gt;DB: SELECT * FROM orders
+    DB-&gt;&gt;DB: RLS filter (tenant_id = 'aaa')
+    DB--&gt;&gt;Service: 10 rows (only tenant_a)
+    Service--&gt;&gt;APIGateway: Response
+    APIGateway--&gt;&gt;Client: 200 OK
+    Service-&gt;&gt;Service: Clear TenantContext (try-with-resources)</code></pre>
+
+<h3 id="diagram-3">Diagram 3 — Noisy Neighbor Mitigation</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Tenant Request] --&gt; B[Token Bucket&lt;br/&gt;per-tenant rate limit]
+    B --&gt; C{Quota exceeded?}
+    C --&gt;|No| D[Priority Queue&lt;br/&gt;tier-based]
+    C --&gt;|Yes| E[HTTP 429&lt;br/&gt;Retry-After]
+    D --&gt; F[Worker Pool&lt;br/&gt;fair-share scheduling]
+    F --&gt; G[DB Connection Pool&lt;br/&gt;per-tenant HikariCP]
+    G --&gt; H[Database]</code></pre>
+
+<div class="callout">
+<div class="callout-title">Cách đọc các diagram</div>
+<ul>
+<li>Diagram 1: 3 mô hình isolation — từ trái sang phải, isolation tăng, cost tăng.</li>
+<li>Diagram 2: Request flow — tenant_id extract ở gateway, propagate qua service, enforce ở DB (RLS).</li>
+<li>Diagram 3: Noisy neighbor mitigation — rate limit → priority queue → fair-share → dedicated pool.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="slack">7.1 Slack</h3>
+<p><strong>Architecture:</strong> Shared DB (MySQL) với shard by team_id. Mỗi shard chứa ~10,000 teams. Shard routing dùng Vitess. Khi team grow &gt; threshold, migrate sang dedicated shard.</p>
+<p><strong>Lesson:</strong> Start shared, scale by sharding. Migration tooling quan trọng hơn kiến trúc ban đầu.</p>
+
+<h3 id="salesforce">7.2 Salesforce</h3>
+<p><strong>Architecture:</strong> Multi-tenant shared DB (Oracle) với row-level isolation. 'Pod' architecture — mỗi pod chứa nhiều org (tenant), pod isolation bằng separate DB instance.</p>
+<p><strong>Lesson:</strong> Hybrid approach — shared cho SMB, dedicated cho enterprise. Cost-efficiency + compliance.</p>
+
+<h3 id="atlassian">7.3 Atlassian (Jira Cloud)</h3>
+<p><strong>Architecture:</strong> DB-per-tenant cho Jira Cloud. Mỗi customer có riêng DB (PostgreSQL). Migration từ shared DB → dedicated DB mất 2 năm.</p>
+<p><strong>Lesson:</strong> DB-per-tenant đơn giản hóa operations nhưng migration cost cao. Phù hợp cho high-value enterprise customer.</p>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="failure-1">Failure 1 — Data Leak (Developer quên WHERE tenant_id)</h3>
+<p><strong>Scenario:</strong> Developer quên thêm <code>WHERE tenant_id = ?</code> trong query. Tenant A đọc được data của Tenant B.</p>
+<p><strong>Root cause:</strong> App-level isolation (WHERE clause) thay vì DB-level (RLS).</p>
+<p><strong>Prevention:</strong></p>
+<ul>
+<li>RLS ở DB layer (defense-in-depth).</li>
+<li>Integration test verify cross-tenant query return 0 rows.</li>
+<li>Code review checklist: mọi query phải có tenant_id filter.</li>
+</ul>
+<p><strong>Detection:</strong></p>
+<ul>
+<li>Audit log: query trả về data từ nhiều tenant_id.</li>
+<li>Alert khi user access data không thuộc tenant.</li>
+</ul>
+<p><strong>Recovery:</strong> Revoke access, notify affected tenants, GDPR breach notification (72h).</p>
+
+<h3 id="failure-2">Failure 2 — Noisy Neighbor Cascade</h3>
+<p><strong>Scenario:</strong> Tenant A chạy bulk import 10M records → DB connection pool cạn → tất cả tenant bị timeout → SLA violation → churn.</p>
+<p><strong>Root cause:</strong> Không có per-tenant resource quota. Shared connection pool.</p>
+<p><strong>Prevention:</strong></p>
+<ul>
+<li>Per-tenant connection pool (HikariCP pool per tenant).</li>
+<li>Rate limit bulk operation.</li>
+<li>Background job queue với priority.</li>
+</ul>
+<p><strong>Detection:</strong></p>
+<ul>
+<li>Monitor per-tenant DB connection count, query duration.</li>
+<li>Alert khi 1 tenant &gt; 50% pool.</li>
+</ul>
+<p><strong>Recovery:</strong> Kill long-running query của noisy tenant; scale connection pool (temporary); refund SLA credit.</p>
+
+<h3 id="failure-3">Failure 3 — Tenant Context Leak (Async task)</h3>
+<p><strong>Scenario:</strong> Async task (background job) không inherit TenantContext → query chạy không có tenant_id filter → data leak hoặc wrong data.</p>
+<p><strong>Root cause:</strong> ThreadLocal không propagate sang worker thread.</p>
+<p><strong>Prevention:</strong></p>
+<ul>
+<li>TaskDecorator trong Spring @Async — copy TenantContext từ caller thread.</li>
+<li>MDC (Mapped Diagnostic Context) cho logging.</li>
+<li>Java 21 ScopedValue (structured concurrency).</li>
+</ul>
+<p><strong>Detection:</strong></p>
+<ul>
+<li>Log audit: query không có tenant_id context.</li>
+<li>Test: async task verify TenantContext present.</li>
+</ul>
+<p><strong>Recovery:</strong> Fix TaskDecorator. Audit async task history, notify affected tenants.</p>
+
+<h3 id="failure-4">Failure 4 — Cache Poisoning</h3>
+<p><strong>Scenario:</strong> Cache key không include tenant_id → Tenant A đọc cached data của Tenant B.</p>
+<p><strong>Root cause:</strong> Cache key design thiếu tenant dimension.</p>
+<p><strong>Prevention:</strong></p>
+<ul>
+<li>Cache key format: <code>{tenant_id}:{entity}:{id}</code>.</li>
+<li>Redis namespace per tenant.</li>
+<li>Cache invalidation include tenant_id.</li>
+</ul>
+<p><strong>Detection:</strong></p>
+<ul>
+<li>Cache hit analysis: user access data không thuộc tenant.</li>
+<li>Test: verify cache isolation.</li>
+</ul>
+<p><strong>Recovery:</strong> Flush cache. Fix cache key generation. Audit cache access log.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng)</h2>
+
+<h3 id="bang-1">Bảng 1 — Isolation Model Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Model</th><th>Cost</th><th>Isolation</th><th>Operational Complexity</th><th>Best khi</th><th>Worst khi</th></tr>
+</thead>
+<tbody>
+<tr><td>Shared DB (row-level)</td><td>$ (rẻ nhất)</td><td>Thấp (app-level)</td><td>Đơn giản (1 DB)</td><td>Early-stage, SMB, &lt;1000 tenants</td><td>Regulated industry, enterprise</td></tr>
+<tr><td>Schema-per-tenant</td><td>$$ (trung bình)</td><td>Trung bình (schema-level)</td><td>Trung bình (N schemas)</td><td>Growth-stage, need per-tenant backup</td><td>&gt;10,000 tenants (management phức tạp)</td></tr>
+<tr><td>DB-per-tenant</td><td>$$\$ (đắt nhất, 10-100x)</td><td>Cao (physical)</td><td>Phức tạp (N DBs)</td><td>Enterprise, regulated, &gt;$10k/month</td><td>Cost-sensitive, &lt;1000 tenants</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-2">Bảng 2 — Noisy Neighbor Mitigation Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Strategy</th><th>Cost</th><th>Complexity</th><th>Effectiveness</th><th>Best khi</th></tr>
+</thead>
+<tbody>
+<tr><td>Per-tenant rate limit</td><td>Thấp</td><td>Đơn giản</td><td>Trung bình (chỉ limit request rate)</td><td>API-heavy workload</td></tr>
+<tr><td>Per-tenant connection pool</td><td>Trung bình</td><td>Trung bình</td><td>Cao (isolate DB resource)</td><td>DB-heavy workload</td></tr>
+<tr><td>Priority queue</td><td>Thấp</td><td>Trung bình</td><td>Trung bình (priority-based)</td><td>Mixed tier (free/pro/enterprise)</td></tr>
+<tr><td>Dedicated resource (enterprise)</td><td>Cao (10-100x)</td><td>Phức tạp</td><td>Tuyệt đối (physical isolation)</td><td>Enterprise tier, regulated</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-3">Bảng 3 — Tenant Context Propagation Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Complexity</th><th>Performance</th><th>Best khi</th></tr>
+</thead>
+<tbody>
+<tr><td>ThreadLocal + try-with-resources</td><td>Đơn giản</td><td>Nhanh nhất</td><td>Sync request (Spring MVC)</td></tr>
+<tr><td>TaskDecorator (@Async)</td><td>Trung bình</td><td>Nhanh</td><td>Spring @Async worker</td></tr>
+<tr><td>TransmittableThreadLocal (TTL)</td><td>Trung bình</td><td>Nhanh</td><td>Complex thread pool, CompletableFuture</td></tr>
+<tr><td>Java 21 ScopedValue</td><td>Đơn giản</td><td>Nhanh nhất</td><td>Virtual thread, structured concurrency</td></tr>
+<tr><td>Reactor Context</td><td>Phức tạp</td><td>Trung bình</td><td>Reactive stack (WebFlux)</td></tr>
+</tbody>
+</table>
+
+<h3 id="decision-framework">Decision Framework (4 câu hỏi)</h3>
+<ol>
+<li><strong>Số lượng tenant?</strong> &lt;1000 → Shared DB. 1000–10,000 → Schema-per-tenant hoặc hybrid. &gt;10,000 → DB-per-tenant cho enterprise.</li>
+<li><strong>Compliance requirement?</strong> GDPR/HIPAA → DB-per-tenant cho regulated tenant. Không → Shared DB OK.</li>
+<li><strong>Customer tier?</strong> Enterprise (&gt;$10k/month) → dedicated DB. Pro → schema riêng hoặc shared với RLS. Free → shared DB.</li>
+<li><strong>Migration capability?</strong> Có migration tooling → start shared, migrate up. Không → start simple nhất có thể.</li>
+</ol>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab-1">Lab 1 — Cài đặt Row-Level Security (RLS) trong PostgreSQL (30–45 phút)</h3>
+
+<p><strong>Objective:</strong> Triển khai RLS để ngăn cross-tenant data access. Verify tenant A không đọc được data của tenant B.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Tạo PostgreSQL DB với 2 table: <code>tenants (id, name)</code>, <code>orders (id, tenant_id, amount)</code>.</li>
+<li>Insert 2 tenant và 10 orders cho mỗi tenant.</li>
+<li>Enable RLS: <code>ALTER TABLE orders ENABLE ROW LEVEL SECURITY;</code></li>
+<li>Create policy: <code>CREATE POLICY tenant_isolation ON orders USING (tenant_id = current_setting('app.current_tenant')::uuid);</code></li>
+<li>Test: <code>SET app.current_tenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; SELECT * FROM orders;</code> → expect 10 rows.</li>
+<li>Test cross-tenant: <code>SET app.current_tenant = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; SELECT * FROM orders WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';</code> → expect 0 rows (RLS block).</li>
+<li>Verify: Attempt INSERT với wrong tenant_id → expect error hoặc silent filter.</li>
+</ol>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-sql">-- Setup
+CREATE TABLE tenants (id UUID PRIMARY KEY, name TEXT);
+CREATE TABLE orders (id UUID PRIMARY KEY, tenant_id UUID REFERENCES tenants(id), amount DECIMAL);
+
+INSERT INTO tenants VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tenant A'), ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tenant B');
+
+INSERT INTO orders (id, tenant_id, amount)
+SELECT gen_random_uuid(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 100 + i
+FROM generate_series(1, 10) AS i;
+
+INSERT INTO orders (id, tenant_id, amount)
+SELECT gen_random_uuid(), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 200 + i
+FROM generate_series(1, 10) AS i;
+
+-- Enable RLS
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON orders
+  USING (tenant_id = current_setting('app.current_tenant')::uuid);
+
+-- Test
+BEGIN;
+SET LOCAL app.current_tenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT COUNT(*) FROM orders;  -- Expected: 10
+SELECT COUNT(*) FROM orders WHERE tenant_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';  -- Expected: 0 (RLS block)
+COMMIT;</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>AC1: Query với <code>SET app.current_tenant</code> chỉ trả về orders của tenant đó.</li>
+<li>AC2: Cross-tenant query (WHERE tenant_id = other_tenant) trả về 0 rows.</li>
+<li>AC3: Attempt INSERT với tenant_id ≠ current_setting → error hoặc row không visible.</li>
+</ol>
+
+<p><strong>Bonus:</strong> Benchmark query performance với RLS enabled vs disabled. Report overhead %.</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab-2">Lab 2 — Tenant-aware Rate Limiting với Token Bucket (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Cài đặt per-tenant rate limit ngăn noisy neighbor. Verify tenant vượt quota bị throttle.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Cài đặt <code>TokenBucket</code> class (Java/TypeScript) với capacity, refill_rate per tenant.</li>
+<li><code>TenantRateLimitFilter</code> (Spring/Express) → extract tenant_id, check token bucket.</li>
+<li>Redis-backed token bucket → store per-tenant token count (key: <code>rate_limit:{tenant_id}</code>).</li>
+<li>Test: Send 100 requests/second cho tenant A (quota: 50 req/s). Expect 50 success, 50 throttled (HTTP 429).</li>
+<li>Test: Tenant B (quota: 100 req/s) không bị ảnh hưởng bởi tenant A's throttling.</li>
+<li>Monitor: Log throttled requests per tenant. Alert khi 1 tenant &gt; 80% quota.</li>
+</ol>
+
+<p><strong>Starter code (Java):</strong></p>
+
+<pre><code class="language-java">public class TokenBucket {
+    private final int capacity;
+    private final double refillRate;  // tokens per second
+    private double tokens;
+    private long lastRefillTime;
+
+    public TokenBucket(int capacity, double refillRate) {
+        this.capacity = capacity;
+        this.refillRate = refillRate;
+        this.tokens = capacity;
+        this.lastRefillTime = System.nanoTime();
+    }
+
+    public synchronized boolean tryConsume(int count) {
+        refill();
+        if (tokens &gt;= count) {
+            tokens -= count;
+            return true;
+        }
+        return false;
+    }
+
+    private void refill() {
+        long now = System.nanoTime();
+        double elapsed = (now - lastRefillTime) / 1_000_000_000.0;
+        tokens = Math.min(capacity, tokens + elapsed * refillRate);
+        lastRefillTime = now;
+    }
+}
+
+public class TenantRateLimitFilter implements Filter {
+    private final Map&lt;UUID, TokenBucket&gt; buckets = new ConcurrentHashMap&lt;&gt;();
+
+    @Override
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+            throws IOException, ServletException {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        String tier = TenantContext.current().get().getTenantTier();
+
+        TokenBucket bucket = buckets.computeIfAbsent(tenantId,
+            k -&gt; new TokenBucket(capacityForTier(tier), refillRateForTier(tier)));
+
+        if (!bucket.tryConsume(1)) {
+            ((HttpServletResponse) res).sendError(429, "Rate limit exceeded");
+            return;
+        }
+
+        chain.doFilter(req, res);
+    }
+
+    private int capacityForTier(String tier) {
+        return switch (tier) {
+            case "enterprise" -&gt; 10_000;
+            case "pro"        -&gt; 1_000;
+            case "free"       -&gt; 100;
+            default           -&gt; 50;
+        };
+    }
+
+    private double refillRateForTier(String tier) {
+        return capacityForTier(tier);  // refill to capacity per second
+    }
+}</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>AC1: Tenant vượt quota nhận HTTP 429 với Retry-After header.</li>
+<li>AC2: Tenant khác không bị ảnh hưởng (independent token bucket).</li>
+<li>AC3: Token bucket refill đúng rate (verify bằng time-based test).</li>
+</ol>
+
+<p><strong>Bonus:</strong> Implement tier-based quota (free: 10 req/s, pro: 100 req/s, enterprise: 1000 req/s).</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab-3">Lab 3 — AbstractRoutingDataSource — Dynamic DB Routing (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Cài đặt Spring AbstractRoutingDataSource để route request tới đúng DB per tenant. Verify tenant A dùng DB_A, tenant B dùng DB_B.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Tạo 2 PostgreSQL DB: <code>tenant_a_db</code>, <code>tenant_b_db</code>. Mỗi DB có table <code>users (id, name, tenant_id)</code>.</li>
+<li>Cài đặt <code>TenantDataSourceRegistry</code> → map tenant_id → DataSource (HikariCP pool).</li>
+<li>Extend <code>AbstractRoutingDataSource</code>, override <code>determineCurrentLookupKey()</code> → return <code>TenantContext.getCurrentTenant()</code>.</li>
+<li>Spring Filter: extract tenant_id từ header <code>X-Tenant-ID</code>, set TenantContext.</li>
+<li>Test: Request với <code>X-Tenant-ID: tenant_a</code> → query users table → expect data from <code>tenant_a_db</code>.</li>
+<li>Test: Request với <code>X-Tenant-ID: tenant_b</code> → expect data from <code>tenant_b_db</code>.</li>
+<li>Verify: Connection pool isolation — tenant_a connection không reuse cho tenant_b.</li>
+</ol>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">@Configuration
+public class DataSourceConfig {
+
+    @Bean
+    public DataSource dataSource(TenantDataSourceRegistry registry) {
+        TenantRoutingDataSource routing = new TenantRoutingDataSource();
+
+        // Default DataSource (shared DB)
+        HikariDataSource defaultDs = new HikariDataSource();
+        defaultDs.setJdbcUrl("jdbc:postgresql://localhost/shared_db");
+
+        Map&lt;Object, DataSource&gt; targetMap = new HashMap&lt;&gt;();
+        targetMap.put("default", defaultDs);
+
+        routing.setTargetDataSources(targetMap);
+        routing.setDefaultTargetDataSource(defaultDs);
+
+        return routing;
+    }
+}
+
+@RestController
+public class UserController {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @GetMapping("/api/users")
+    public List&lt;Map&lt;String, Object&gt;&gt; getUsers() {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        return jdbcTemplate.queryForList("SELECT * FROM users");
+        // AbstractRoutingDataSource tự động route tới đúng DB
+    }
+}</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>AC1: Request với tenant_a header chỉ query tenant_a_db.</li>
+<li>AC2: Request với tenant_b header chỉ query tenant_b_db.</li>
+<li>AC3: Connection pool per tenant (verify bằng HikariCP metrics).</li>
+</ol>
+
+<p><strong>Bonus:</strong> Implement lazy DataSource initialization — chỉ create pool khi tenant first access.</p>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<div class="callout">
+<div class="callout-title">Case Study: Migration từ Shared DB sang DB-per-tenant tại Enterprise SaaS</div>
+<p>Công ty SaaS B2B (project management tool) có 5,000 customer. 90% SMB (10–100 users), 10% enterprise (1,000+ users). Enterprise customer yêu cầu dedicated DB cho compliance (SOC 2, HIPAA). Kiến trúc hiện tại: Shared PostgreSQL DB, row-level isolation (tenant_id column).</p>
+</div>
+
+<p><strong>Problem:</strong></p>
+<ol>
+<li>Enterprise customer churn vì không có dedicated DB.</li>
+<li>Noisy neighbor: 1 enterprise customer chạy bulk report → ảnh hưởng 4,999 customer khác.</li>
+<li>Backup/restore toàn bộ DB mất 6h, không thể restore riêng 1 customer.</li>
+<li>GDPR data export chậm (phải filter 5,000 tenant trong 1 DB).</li>
+</ol>
+
+<p><strong>Solution:</strong></p>
+<ul>
+<li><strong>Phase 1:</strong> Identify enterprise customer (&gt;500 users hoặc trả &gt;$5k/month) → 500 customer. Migrate họ sang DB-per-tenant. Giữ 4,500 SMB trên shared DB.</li>
+<li><strong>Phase 2:</strong> Cài đặt TenantRouter → resolve customer_id → DB endpoint (shared_db hoặc dedicated_db_{customer_id}). Cache mapping trong Redis.</li>
+<li><strong>Phase 3:</strong> Data migration tool: Export customer data từ shared DB (<code>pg_dump</code> với <code>WHERE tenant_id = ?</code>), import sang dedicated DB. Dual-write period 1 tuần (write cả 2 DB, read từ dedicated DB).</li>
+<li><strong>Phase 4:</strong> Monitoring: Per-customer metrics (query latency, error rate, DB size). Alert khi dedicated DB &gt; 80% CPU. Auto-scale dedicated DB (vertical scale: increase instance size).</li>
+</ul>
+
+<p><strong>Outcome:</strong></p>
+<ol>
+<li>Enterprise churn giảm 50% (có dedicated DB).</li>
+<li>Noisy neighbor eliminated cho enterprise (isolated DB).</li>
+<li>Backup time giảm từ 6h → 15 phút (per-customer DB).</li>
+<li>GDPR export tăng tốc 10x (không cần filter).</li>
+<li>Infra cost tăng 3x (500 dedicated DB), nhưng revenue tăng 20% (enterprise customer retention + new enterprise sale).</li>
+</ol>
+
+<p><strong>Lessons learned:</strong></p>
+<ol>
+<li><strong>Migration tooling quan trọng hơn kiến trúc ban đầu.</strong> Đầu tư sớm vào data export/import tool.</li>
+<li><strong>Hybrid approach (shared + dedicated) phù hợp cho most SaaS.</strong> Không cần all-or-nothing.</li>
+<li><strong>TenantRouter là critical component</strong> — phải có circuit breaker, fallback, cache. Router failure → toàn bộ system down.</li>
+<li><strong>Monitoring per-tenant metrics là must-have.</strong> Không thể optimize gì không đo được.</li>
+<li><strong>Communication với customer quan trọng.</strong> Inform enterprise customer trước 3 tháng về migration. Provide rollback plan.</li>
+</ol>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="trac-nghiem">5 câu trắc nghiệm (chọn 1)</h3>
+<ol>
+<li>Mô hình isolation nào phù hợp nhất cho SaaS early-stage (&lt;1000 tenant, cost-sensitive)?
+<br>A) DB-per-tenant · B) Schema-per-tenant · C) Shared DB (row-level isolation) · D) Hybrid (shared + dedicated)</li>
+<li>Nguyên nhân chính của Noisy Neighbor trong multi-tenant system là gì?
+<br>A) Thiếu encryption · B) Shared resource không có per-tenant quota · C) Database quá cũ · D) Network latency cao</li>
+<li>Row-Level Security (RLS) trong PostgreSQL hoạt động ở layer nào?
+<br>A) Application layer · B) Network layer · C) Database engine layer · D) OS layer</li>
+<li>Khi migrate từ Shared DB sang DB-per-tenant, chiến lược nào giảm risk nhất?
+<br>A) Big Bang migration · B) Dual-write period (write cả 2 DB, read từ new DB) · C) Không migrate, giữ shared DB · D) Migrate chỉ data, không migrate schema</li>
+<li>Cache key nào ĐÚNG cho multi-tenant system?
+<br>A) <code>user:{user_id}</code> · B) <code>{tenant_id}:user:{user_id}</code> · C) <code>user:{user_id}:{timestamp}</code> · D) <code>{session_id}:user</code></li>
+</ol>
+
+<h3 id="ngan">3 câu ngắn (trả lời 3–5 câu)</h3>
+<ol start="6">
+<li>So sánh 3 mô hình isolation (Shared DB, Schema-per-tenant, DB-per-tenant) theo 3 tiêu chí: cost, isolation level, operational complexity. Cho ví dụ use-case phù hợp cho mỗi mô hình.</li>
+<li>Giải thích tại sao <code>ThreadLocal&lt;TenantContext&gt;</code> không tự động propagate sang @Async worker thread trong Spring. Đề xuất 2 cách fix.</li>
+<li>Bạn phát hiện 1 tenant đang consume 80% DB connection pool. Đề xuất 3 giải pháp ngắn hạn (ngay lập tức) và 3 giải pháp dài hạn (kiến trúc).</li>
+</ol>
+
+<h3 id="mo">2 câu mở (phân tích)</h3>
+<ol start="9">
+<li>Thiết kế kiến trúc multi-tenant cho SaaS có 50,000 customer: 45,000 SMB (free tier), 4,500 pro ($50/month), 500 enterprise ($10k/month). Yêu cầu: (1) Enterprise có dedicated DB, (2) Pro có schema riêng, (3) SMB dùng shared DB. Vẽ architecture diagram, mô tả TenantRouter, và giải thích migration strategy.</li>
+<li>Thiết kế hệ thống tenant-aware rate limiting cho API gateway. Yêu cầu: (1) Per-tenant quota (free: 100 req/min, pro: 1000 req/min, enterprise: 10,000 req/min), (2) Distributed rate limit (multi-node API gateway), (3) Graceful degradation (khi Redis down, fallback to local rate limit). Mô tả data structure, algorithm, và failure handling.</li>
+</ol>
+
+<h3 id="essay">1 câu essay (phân tích sâu)</h3>
+<ol start="11">
+<li>Phân tích trade-off giữa 'start simple (Shared DB) và migrate later' vs 'start complex (DB-per-tenant) from day 1'. Với kinh nghiệm Staff Engineer, bạn sẽ khuyên startup 10-person team chọn chiến lược nào? Argument với 3 lý do cụ thể, kèm ví dụ thực tế từ công ty SaaS nổi tiếng (Slack, Salesforce, Atlassian).</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: 3 mô hình isolation trong multi-tenancy?</div>
+<div class="a">A: (1) Shared DB, Shared Schema (row-level isolation) — cheapest, least isolation. (2) Shared DB, Schema-per-tenant — balanced. (3) DB-per-tenant — most expensive, strongest isolation.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Noisy Neighbor là gì?</div>
+<div class="a">A: Hiện tượng 1 tenant consume quá mức shared resource (CPU, DB connection, bandwidth) → ảnh hưởng performance của tenant khác. Giải pháp: per-tenant quota, rate limit, priority queue, dedicated resource.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Row-Level Security (RLS) trong PostgreSQL hoạt động thế nào?</div>
+<div class="a">A: RLS tự động filter row dựa trên policy (ví dụ: <code>WHERE tenant_id = current_setting('app.current_tenant')</code>). App set session variable trước mỗi query, DB engine enforce isolation. Defense-in-depth: app bug không gây data leak.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: TenantRouter là gì?</div>
+<div class="a">A: Component resolve tenant_id → data source (DB endpoint, schema, shard). Cache mapping trong Redis. Critical path: router failure → toàn bộ system down. Must have: circuit breaker, fallback, health check.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Tại sao ThreadLocal không propagate sang @Async thread?</div>
+<div class="a">A: ThreadLocal bind to specific thread. @Async chạy trên worker thread (khác caller thread). Fix: (1) TaskDecorator copy TenantContext từ caller → worker. (2) TransmittableThreadLocal (Alibaba TTL library). (3) Java 21 ScopedValue (structured concurrency).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: Cache key design cho multi-tenant?</div>
+<div class="a">A: Phải include tenant_id: <code>{tenant_id}:{entity}:{id}</code>. Ví dụ: <code>tenant_abc:user:123</code>. Prevent cache poisoning — tenant A không đọc được cached data của tenant B. Redis namespace per tenant: <code>tenant:{tenant_id}:*</code>.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Khi nào nên dùng DB-per-tenant?</div>
+<div class="a">A: (1) Enterprise customer trả &gt;$10k/month. (2) Regulated industry (healthcare, finance) yêu cầu physical isolation. (3) Customer yêu cầu dedicated backup/restore. (4) Custom schema per tenant. Trade-off: 10–100x infra cost.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Migration strategy từ Shared DB sang DB-per-tenant?</div>
+<div class="a">A: (1) Identify target tenant (enterprise). (2) Export data (<code>pg_dump WHERE tenant_id = ?</code>). (3) Import sang dedicated DB. (4) Dual-write period 1 tuần (write cả 2 DB, read từ new DB). (5) Cutover (read + write từ new DB). (6) Monitor 1 tuần. (7) Rollback plan: revert to shared DB nếu có lỗi.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>Multi-tenancy có <strong>3 mô hình isolation</strong>: Shared DB (row-level, rẻ nhất, least isolation), Schema-per-tenant (balanced), DB-per-tenant (đắt nhất, strongest isolation). <strong>Không có mô hình 'tốt nhất'</strong>, chỉ có mô hình 'phù hợp nhất' cho stage và risk profile. <strong>Noisy Neighbor</strong> là hệ quả tất yếu của shared resource — giải pháp: per-tenant quota, rate limit, priority queue, dedicated resource cho enterprise. <strong>Row-Level Security (RLS)</strong> ở DB layer an toàn hơn app-level filter (WHERE clause) — defense-in-depth. <strong>TenantContext</strong> phải propagate qua mọi layer: API gateway → service → DB → cache → queue → log. Missing ở đâu → bug hoặc data leak. <strong>Start simple (Shared DB), migrate up (DB-per-tenant)</strong> khi cần. Migration tooling đầu tư sớm. <strong>Hybrid approach (shared + dedicated)</strong> phù hợp cho most SaaS. <strong>Monitoring per-tenant metrics</strong> là must-have — không thể optimize gì không đo được.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist">
+<li>Phân biệt được 3 mô hình isolation và khi nào dùng mô hình nào (trả lời không nhìn tài liệu).</li>
+<li>Cài đặt được TenantContext propagation qua ThreadLocal + TaskDecorator (PART 3 Code 1).</li>
+<li>Triển khai được RLS trong PostgreSQL, verify cross-tenant query return 0 rows (Lab 1).</li>
+<li>Cài đặt được tenant-aware rate limiting với token bucket, verify throttling (Lab 2).</li>
+<li>Thiết kế được TenantRouter với cache, circuit breaker, fallback (PART 5.3).</li>
+<li>Implement được AbstractRoutingDataSource cho DB-per-tenant (Lab 3).</li>
+<li>Trả lời được 5+3+2+1 câu assessment (tự chấm, không đáp án).</li>
+<li>Kể lại được case study migration Shared DB → DB-per-tenant kèm 4 phases và outcome (PART 11).</li>
+</ul>
+
+<p><strong>Bài tiếp theo:</strong> Lesson 76 — FinOps &amp; Capacity Planning: Right-sizing, Reserved Instance, Spot Instance, Cost Allocation per Tenant.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_74.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Progressive Delivery</div>
+  </a>
+  <a href="lesson_76.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>FinOps &amp; Capacity Planning</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Distributed Systems &amp; SaaS · Lesson 75 · Multi-tenancy &amp; SaaS Architecture</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-75-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-75-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-75-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

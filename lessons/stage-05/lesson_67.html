@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 67: InnoDB Concurrency — MVCC, Undo/Redo Log, Gap Lock, Intention Lock, Deadlock Detection</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Infrastructure &amp; DevOps <span>|</span> Lesson 67</div>
+    <h1>InnoDB Concurrency — MVCC, Undo/Redo Log, Gap Lock, Intention Lock, Deadlock Detection</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 67 — InnoDB Concurrency: MVCC Implementation, Undo/Redo Log, Gap Lock, Intention Lock, Deadlock Detection</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_66.html">InnoDB Storage Internals</a> | Bài sau: <a href="lesson_68.html">InnoDB Crash Recovery &amp; Replication</a></p>
+
+<blockquote>
+<p><em>"Khi 50.000 người bấm cùng nút 'Mua', ai trả lời trước — và ai bị khoá?"</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li>Hiểu cơ chế <strong>MVCC (Multi-Version Concurrency Control)</strong> trong InnoDB: read view, undo log chain, hidden columns (<code>DB_TRX_ID</code>, <code>DB_ROLL_PTR</code>, <code>DB_ROW_ID</code>) — giải thích được tại sao read không block write.</li>
+<li>Phân biệt chính xác <strong>undo log</strong> (rollback + MVCC) và <strong>redo log</strong> (crash recovery, WAL protocol) — purpose, location, lifecycle của từng loại.</li>
+<li>Nắm vững lock hierarchy: <strong>Record Lock, Gap Lock, Next-Key Lock, Intention Lock (IS, IX)</strong> — biết lock nào InnoDB dùng ở isolation level nào.</li>
+<li>Hiểu <strong>deadlock detection algorithm</strong> (wait-for graph + cycle detection) và cơ chế lock wait timeout; biết trade-off <code>innodb_deadlock_detect=ON/OFF</code>.</li>
+<li>Áp dụng vào thiết kế <strong>transaction isolation level</strong> phù hợp cho từng use case (flash sale, social feed, financial ledger, inventory).</li>
+<li>Code: MySQL 8.0 <code>SHOW ENGINE INNODB STATUS</code>, <code>performance_schema.data_locks</code>, Java JDBC isolation demo, Python concurrent stress test đo throughput/deadlock theo 4 isolation level.</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> học viên giải thích được visibility algorithm của read view, chạy được 3 lab (MVCC visibility, deadlock detection, gap lock), chọn được isolation level cho banking system với justification bằng số liệu, và trả lời được assessment 5+3+2+1 không cần tài liệu.</p>
+
+<p><strong>Prerequisites:</strong> Bài 51–56 (Docker, K8s, CI/CD, Terraform, Secrets, Stream Processing); đã chạy MySQL ở mức <code>mysql -u root -p</code>; biết Python <code>threading</code> và Java JDBC cơ bản.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="part2-s1">Tình huống 1 — Flash sale oversell</h3>
+
+<p>Black Friday, e-commerce flash sale: <strong>100 sản phẩm, 1.000 user bấm "Mua" trong 3 giây</strong>. Mọi user đều đọc <code>stock = 100</code> trước khi update. Kết quả: 150 đơn được tạo, 100 sản phẩm thực tế — <strong>oversell 50 đơn</strong>, team ops phải gọi từng khách hàng để huỷ.</p>
+
+<p>Đây là <strong>lost update</strong>: hai transaction đọc cùng giá trị, cả hai ghi lại, lần ghi cuối "nuốt" lần ghi trước.</p>
+
+<h3 id="part2-s2">Tình huống 2 — Banking transfer không nhất quán</h3>
+
+<p>Transfer 1.000đ từ account A sang B. Transaction T1 đọc <code>A=5000, B=5000</code>, tính <code>A=4000</code>. Cùng lúc T2 transfer 2.000đ từ B sang C, đọc <code>B=5000</code>, tính <code>B=3000</code>. Cả hai ghi — tổng hệ thống sau hai ghi: <code>A=4000, B=3000, C=7000</code> = 14.000 thay vì 15.000. <strong>1.000đ biến mất</strong> — consistency bị phá dù từng query riêng đều "đúng".</p>
+
+<h3 id="part2-s3">Tình huống 3 — Report query giết production</h3>
+
+<p>Report 5 phút chạy <code>SELECT ... JOIN ... GROUP BY</code> trên bảng 50 triệu dòng, giữ hàng loạt record lock. Mọi <code>UPDATE</code> đến các row đó bị block → connection pool cạn → API timeout → <strong>toàn bộ hệ thống stall</strong> dù CPU chỉ 30%.</p>
+
+<h3 id="part2-questions">Ba câu hỏi mở bài</h3>
+
+<ul>
+<li>Làm sao vừa đảm bảo <strong>consistency</strong> vừa giữ <strong>throughput cao</strong> khi có hàng nghìn concurrent transaction cùng sửa dữ liệu?</li>
+<li>Đọc (report) có nhất thiết phải chặn ghi (transfer) không? Nếu không, cái gì thay thế lock?</li>
+<li>Khi hai transaction khoá nhau (deadlock), ai chết — và hệ thống phát hiện nó bằng cách gì?</li>
+</ul>
+
+<p><strong>Roadmap giải quyết:</strong> MVCC + undo log (phần 5.1–5.2) → redo log/WAL (5.3) → lock hierarchy (5.4) → deadlock detection (5.5) → Hands-on Labs (phần 10).</p>
+
+<p><strong>Demo vấn đề (2 session MySQL):</strong> mở 2 terminal <code>mysql</code>, cùng thực hiện trên bảng <code>accounts</code>:</p>
+
+<pre><code class="language-sql">-- Cả 2 terminal chạy ĐAN XEN đúng theo thứ tự sau (app đọc balance,
+-- tính trong code, rồi ghi GIÁ TRỊ TUYỆT ĐỐI — autocommit, không lock):
+-- T1: SELECT balance FROM accounts WHERE id=1;        -- 5000
+-- T2: SELECT balance FROM accounts WHERE id=1;        -- 5000 (T1 chưa ghi)
+-- T1: UPDATE accounts SET balance = 4900 WHERE id=1;  -- ghi 5000-100
+-- T2: UPDATE accounts SET balance = 4900 WHERE id=1;  -- cũng ghi 4900 từ giá trị ĐÃ ĐỌC CŨ
+-- → balance = 4900 thay vì 4800: mất 100đ (lost update).
+-- Lưu ý: UPDATE ... SET balance = balance - 100 sẽ KHÔNG mất — InnoDB luôn
+-- tính trên giá trị MỚI NHẤT của row; lost update chỉ xảy ra khi app
+-- đọc-trước rồi ghi-giá-trị-tuyệt-đối (như trên).</code></pre>
+
+<p>Chi tiết demo có code trong PART 3.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="part3-code1">Code 1 — Setup + Lost update (không lock)</h3>
+
+<pre><code class="language-sql">-- mysql_l67_setup.sql — chạy bằng: mysql -u root -p &lt; mysql_l67_setup.sql
+DROP DATABASE IF EXISTS l67_demo;
+CREATE DATABASE l67_demo;
+USE l67_demo;
+
+CREATE TABLE accounts (
+  id INT PRIMARY KEY,
+  owner VARCHAR(50) NOT NULL,
+  balance BIGINT NOT NULL
+) ENGINE=InnoDB;
+
+INSERT INTO accounts VALUES (1, 'Alice', 5000), (2, 'Bob', 5000), (3, 'Carol', 5000);
+
+-- Mô phỏng lost update: 2 session đọc rồi GHI GIÁ TRỊ TUYỆT ĐỐI tính
+-- từ giá trị đã đọc (đúng như app thật: đọc → trừ trong code → ghi lại).
+-- Session A (terminal 1):
+START TRANSACTION;
+SELECT balance FROM accounts WHERE id = 1;                 -- thấy 5000
+SET @new_balance = 5000 - 100;                            -- "app" đã đọc 5000, tính 4900 trong code
+-- (chờ 2 giây — trong lúc đó Session B chạy)
+UPDATE accounts SET balance = @new_balance WHERE id = 1;   -- ghi GIÁ TRỊ TUYỆT ĐỐI 4900, giữ X lock
+-- Session B (terminal 2) — chạy trong lúc Session A CHƯA commit:
+START TRANSACTION;
+SELECT balance FROM accounts WHERE id = 1;                 -- vẫn thấy 5000 (consistent read, snapshot MVCC)
+SET @new_balance = 5000 - 100;                            -- cũng tính 4900 từ giá trị CŨ đã đọc
+UPDATE accounts SET balance = @new_balance WHERE id = 1;   -- chờ X của A; sau khi A COMMIT → ghi đè 4900
+-- Session A: COMMIT;  Session B: COMMIT;
+SELECT * FROM accounts WHERE id = 1;
+-- KẾT QUẢ SAI: balance = 4900 — đáng ra 5000-100-100 = 4800. Mất 100đ (lost update).
+-- (Lưu ý: UPDATE balance = balance - 100 sẽ KHÔNG mất — InnoDB trừ trên
+-- giá trị mới nhất; lost update cần app đọc-trước-và-ghi-tuyệt-đối.)</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">+----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Alice |    4900 |
++----+-------+---------+</code></pre>
+
+<h3 id="part3-code2">Code 2 — Serialize bằng <code>SELECT ... FOR UPDATE</code></h3>
+
+<pre><code class="language-sql">-- Session A:
+START TRANSACTION;
+SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;  -- khoá X trên row id=1
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+-- Session B (cùng lúc):
+START TRANSACTION;
+SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;
+-- → Session B BLOCKED cho tới khi Session A COMMIT (xem: SHOW PROCESSLIST)
+-- Session A: COMMIT;
+-- Session B (bây giờ mới đọc được): thấy 4900, update → 4800, COMMIT;
+SELECT * FROM accounts WHERE id = 1;
+-- KẾT QUẢ ĐÚNG: balance = 4800</code></pre>
+
+<p><strong>Expected output (Session B đang chờ):</strong></p>
+
+<pre><code class="language-text">| Id | User | Host           | db     | Command | Time | State              | Info
+| 12 | root | localhost:51234| l67_demo | Query |   3  | updating or deleting | UPDATE accounts ...</code></pre>
+
+<h3 id="part3-code3">Code 3 — Java JDBC: so sánh READ_COMMITTED vs REPEATABLE_READ</h3>
+
+<pre><code class="language-java">// LostUpdateDemo.java — Java 17, mysql-connector-j 8.3.0
+import java.sql.*;
+
+public class LostUpdateDemo {
+    static final String URL = "jdbc:mysql://localhost:3306/l67_demo?useSSL=false&amp;allowPublicKeyRetrieval=true";
+    static final String USER = "root", PASS = "";
+
+    // 2 thread cùng read-modify-write row id=1, mỗi thread 1 connection riêng
+    static long runRace(IsolationLevel level, int iterations) throws Exception {
+        try (Connection setup = DriverManager.getConnection(URL, USER, PASS);
+             Statement st = setup.createStatement()) {
+            st.executeUpdate("UPDATE accounts SET balance = 5000 WHERE id = 1");
+        }
+        Thread t1 = new Thread(() -> worker(level, iterations));
+        Thread t2 = new Thread(() -> worker(level, iterations));
+        t1.start(); t2.start(); t1.join(); t2.join();
+        try (Connection c = DriverManager.getConnection(URL, USER, PASS);
+             Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT balance FROM accounts WHERE id = 1")) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    static void worker(IsolationLevel level, int iterations) {
+        try (Connection c = DriverManager.getConnection(URL, USER, PASS)) {
+            c.setAutoCommit(false);
+            c.setTransactionIsolation(level.code);
+            for (int i = 0; i &lt; iterations; i++) {
+                int bal;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT balance FROM accounts WHERE id = 1 FOR UPDATE")) { // pessimistic lock
+                    try (ResultSet rs = ps.executeQuery()) { rs.next(); bal = rs.getInt(1); }
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE accounts SET balance = ? WHERE id = 1")) {
+                    ps.setInt(1, bal - 1); ps.executeUpdate();
+                }
+                c.commit();
+            }
+        } catch (SQLException e) { /* deadlock → bỏ qua vòng này */ }
+    }
+
+    public static void main(String[] args) throws Exception {
+        for (IsolationLevel lv : IsolationLevel.values()) {
+            long bal = runRace(lv, 200);
+            System.out.printf("%-20s balance=%d (expected 4600)%s%n",
+                lv, bal, bal == 4600 ? "  OK" : "  LOST UPDATE");
+        }
+    }
+
+    enum IsolationLevel {
+        READ_COMMITTED(Connection.TRANSACTION_READ_COMMITTED),
+        REPEATABLE_READ(Connection.TRANSACTION_REPEATABLE_READ);
+        final int code;
+        IsolationLevel(int c) { code = c; }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac LostUpdateDemo.java
+java -cp .:mysql-connector-j-8.3.0.jar LostUpdateDemo</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">READ_COMMITTED      balance=4600  OK
+REPEATABLE_READ     balance=4600  OK</code></pre>
+
+<p><strong>Giải thích:</strong> cả 2 isolation level đều OK vì dùng <code>FOR UPDATE</code> (pessimistic) — điểm khác biệt giữa RC và RR thể hiện ở <strong>gap lock / phantom</strong> (PART 5.1, Lab 3), không phải ở lost update khi đã có row lock. Muốn so RC vs RR ở chế độ đọc thường (không lock), xem Lab 67.1 (PART 10).</p>
+
+<h3 id="part3-code4">Code 4 — Python stress test: throughput + deadlock theo 4 isolation level</h3>
+
+<pre><code class="language-python"># stress_isolation.py — Python 3.11, PyMySQL 1.1.x
+# 20 thread × 50 transfer ngẫu nhiên giữa 3 accounts, đo throughput và deadlock theo isolation level.
+import threading, time, random, statistics
+import pymysql
+
+ISOLATIONS = {
+    "READ UNCOMMITTED": "READ UNCOMMITTED",
+    "READ COMMITTED":   "READ COMMITTED",
+    "REPEATABLE READ":  "REPEATABLE READ",
+    "SERIALIZABLE":     "SERIALIZABLE",
+}
+
+def get_conn(iso):
+    c = pymysql.connect(host="localhost", user="root", password="",
+                        database="l67_demo", autocommit=False,
+                        cursorclass=pymysql.cursors.DictCursor)
+    with c.cursor() as cur:
+        cur.execute(f"SET SESSION TRANSACTION ISOLATION LEVEL {iso}")
+    return c
+
+def worker(iso, n_ops, results):
+    deadlocks = 0; ok = 0
+    conn = get_conn(iso)
+    try:
+        for _ in range(n_ops):
+            a, b = random.sample([1, 2, 3], 2)
+            try:
+                with conn.cursor() as cur:
+                    # Đọc SUM: ở SERIALIZABLE InnoDB tự chuyển thành LOCK IN SHARE MODE
+                    # → S lock giữ tới commit, conflict S/X với FOR UPDATE của tx khác
+                    cur.execute("SELECT COALESCE(SUM(balance),0) FROM accounts")
+                    cur.fetchone()
+                with conn.cursor() as cur:
+                    # Sắp xếp id tăng dần (best practice): point lock theo PK → không cycle
+                    first, second = min(a, b), max(a, b)
+                    cur.execute("SELECT balance FROM accounts WHERE id=%s FOR UPDATE", (first,))
+                    cur.execute("SELECT balance FROM accounts WHERE id=%s FOR UPDATE", (second,))
+                    cur.execute("UPDATE accounts SET balance=balance-100 WHERE id=%s", (first,))
+                    cur.execute("UPDATE accounts SET balance=balance+100 WHERE id=%s", (second,))
+                conn.commit(); ok += 1
+            except pymysql.err.OperationalError as e:
+                if e.args[0] == 1213:  # ER_LOCK_DEADLOCK
+                    deadlocks += 1; conn.rollback()
+                elif e.args[0] == 1205:  # lock wait timeout
+                    conn.rollback()
+                else:
+                    raise
+    finally:
+        conn.close()
+    results.append((ok, deadlocks))
+
+def bench(iso, n_threads=20, ops_per=50):
+    results = []
+    threads = [threading.Thread(target=worker, args=(iso, ops_per, results))
+               for _ in range(n_threads)]
+    t0 = time.perf_counter()
+    for t in threads: t.start()
+    for t in threads: t.join()
+    dt = time.perf_counter() - t0
+    ok = sum(r[0] for r in results); dl = sum(r[1] for r in results)
+    rps = ok / dt
+    return {"iso": iso, "ok": ok, "deadlock": dl, "rps": round(rps, 1),
+            "deadlock_rate": round(dl / max(ok + dl, 1) * 100, 2)}
+
+if __name__ == "__main__":
+    print(f"{'Isolation':&lt;20} {'OK':&gt;6} {'Deadlock':&gt;9} {'RPS':&gt;8} {'DL%':&gt;6}")
+    rows = []
+    for name, iso in ISOLATIONS.items():
+        row = bench(iso); rows.append(row)
+        print(f"{row['iso']:&lt;20} {row['ok']:&gt;6} {row['deadlock']:&gt;9} "
+              f"{row['rps']:&gt;8} {row['deadlock_rate']:&gt;5}%")</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">pip install pymysql
+python stress_isolation.py</code></pre>
+
+<p><strong>Expected output (máy 8 core, minh họa — số cụ thể phụ thuộc máy):</strong></p>
+
+<pre><code class="language-text">Isolation              OK  Deadlock      RPS    DL%
+READ UNCOMMITTED    1000          0    401.7   0.0%
+READ COMMITTED      1000          0    393.2   0.0%
+REPEATABLE READ     1000          0    387.5   0.0%
+SERIALIZABLE        994           6    158.3   0.6%</code></pre>
+
+<p><strong>Bảng so sánh tổng hợp (số minh họa — hãy chạy lại trên máy bạn để có số thực):</strong></p>
+
+<table>
+<thead><tr><th>Isolation Level</th><th>lost_update_count</th><th>deadlock_count</th><th>throughput_rps</th></tr></thead>
+<tbody>
+<tr><td>READ UNCOMMITTED</td><td>0*</td><td>0</td><td>~400</td></tr>
+<tr><td>READ COMMITTED</td><td>0</td><td>0</td><td>~390</td></tr>
+<tr><td>REPEATABLE READ</td><td>0</td><td>0</td><td>~385</td></tr>
+<tr><td>SERIALIZABLE</td><td>0</td><td>cao (~6)</td><td>~160</td></tr>
+</tbody>
+</table>
+
+<p><code>lost_update = 0</code> vì mọi transaction đều dùng <code>FOR UPDATE</code> (đã serialize write); isolation level ảnh hưởng đến <strong>đọc</strong> và <strong>gap lock</strong>, không phải đến write đã được row lock bảo vệ. Muốn thấy lost update, bỏ <code>FOR UPDATE</code> (Code 1). Trong workload này RU/RC/RR cho deadlock ≈ 0 vì code <strong>sắp xếp thứ tự lock tăng dần</strong> và chỉ lock theo PK (record lock, không gap) — đó là best practice; khác biệt RC vs RR về gap lock chỉ lộ ra ở range/insert (Lab 67.3). SERIALIZABLE deadlock &gt; 0 và RPS thấp hơn rõ rệt: InnoDB biến <code>SUM</code> thành <code>LOCK IN SHARE MODE</code> — S lock giữ tới commit, gây conflict S/X (upgrade) với <code>FOR UPDATE</code> của transaction khác.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="part4-acid">ACID và concurrency: isolation đổi lấy performance</h3>
+
+<p>ACID yêu cầu <strong>Isolation</strong> — mỗi transaction như thể chạy độc lập. Nhưng "như thể độc lập" có nhiều mức độ (4 isolation level SQL-92). Mức càng chặt, dữ liệu càng nhất quán, nhưng transaction càng phải <strong>chờ lock</strong> lâu hơn → throughput giảm. Đây là trade-off cốt lõi: <strong>không có isolation level nào miễn phí</strong>.</p>
+
+<h3 id="part4-locking-vs-mvcc">Locking vs MVCC — hai trường phái</h3>
+
+<ul>
+<li><strong>Pessimistic (2PL — Two-Phase Locking):</strong> "sợ conflict ngay từ đầu" — đọc thì khoá S, ghi thì khoá X, giữ lock tới commit. An toàn tuyệt đối nhưng blocked chờ nhau (như Code 2).</li>
+<li><strong>Optimistic (version-based — MVCC):</strong> "không lock khi đọc, ghi version mới, kiểm tra conflict lúc commit/đọc". Đọc không bao giờ chờ ghi → nhưng phải giữ <strong>nhiều version</strong> (undo log) và có thể phải retry khi conflict.</li>
+</ul>
+
+<p>InnoDB dùng <strong>cả hai</strong>: MVCC cho plain <code>SELECT</code> (non-locking read), pessimistic lock cho <code>SELECT ... FOR UPDATE</code> / <code>LOCK IN SHARE MODE</code>.</p>
+
+<h3 id="part4-arch">InnoDB architecture — bộ nhớ liên quan concurrency</h3>
+
+<ul>
+<li><strong>Buffer pool:</strong> cache data page + index page; mọi đọc/ghi qua đây trước khi flush xuống disk.</li>
+<li><strong>Redo log buffer → redo log file:</strong> ghi trước data page (WAL).</li>
+<li><strong>Undo tablespace:</strong> lưu version cũ của row → phục vụ rollback + MVCC.</li>
+<li><strong>Change buffer:</strong> hoãn merge secondary index page khi buffer pool bận.</li>
+</ul>
+
+<h3 id="part4-lifecycle">Transaction lifecycle</h3>
+
+<pre><code class="language-text">BEGIN → ACTIVE (đọc/ghi, tạo undo/redo) → PREPARED (nếu XA) →
+COMMITTED (redo log ghi commit record) → PURGE (undo cũ được dọn)
+     ↘ ABORTED (rollback: undo log ghi ngược thay đổi)</code></pre>
+
+<h3 id="part4-wal">Write-Ahead Logging (WAL) — tại sao ghi redo trước data page</h3>
+
+<p>Nếu ghi data page trước mà crash giữa chừng, page trên disk bị <strong>partial write</strong> (một nửa cũ, một nửa mới) — hỏng không thể tự phục hồi. WAL nói: <strong>ghi redo log (record thay đổi, nhỏ, sequential) trước</strong>, rồi data page flush sau; khi crash, replay redo log từ checkpoint → khôi phục. Redo log là "bộ nhớ ngoài của buffer pool".</p>
+
+<h3 id="part4-mvcc">MVCC core idea</h3>
+
+<p>Mỗi row mang <strong>trx_id của transaction cuối cùng sửa nó</strong> và <strong>roll_ptr trỏ về undo log chứa version trước</strong>. Khi transaction đọc, InnoDB tạo <strong>read view</strong> (snapshot: list transaction đang sống + ngưỡng visibility) và <strong>traverse undo chain</strong> tìm version đầu tiên mà read view coi là visible. Kết quả: reader thấy snapshot, không thấy thay đổi của transaction chưa commit, và <strong>không cần lock</strong>.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 — MVCC Implementation</h3>
+
+<p><strong>Hidden columns</strong> — mọi InnoDB table (kể cả khi bạn không định nghĩa) có thêm:</p>
+
+<table>
+<thead><tr><th>Column</th><th>Size</th><th>Vai trò</th></tr></thead>
+<tbody>
+<tr><td><code>DB_TRX_ID</code></td><td>6 bytes</td><td>Transaction ID cuối cùng INSERT/UPDATE row này</td></tr>
+<tr><td><code>DB_ROLL_PTR</code></td><td>7 bytes</td><td>Pointer tới undo log record chứa version trước (rollback pointer)</td></tr>
+<tr><td><code>DB_ROW_ID</code></td><td>6 bytes</td><td>Row ID nội bộ — dùng làm PK khi bạn không có primary key (lý do nên luôn có PK!)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Undo log structure:</strong> undo log segment → nhiều undo log record → mỗi record = 1 phiên bản cũ của row. <code>DB_ROLL_PTR</code> của version hiện tại trỏ tới undo record của version trước; version đó lại trỏ tiếp tới version trước nữa → <strong>version chain</strong> (xem Mermaid Diagram 2).</p>
+
+<p><strong>Read View</strong> — object snapshot gồm 4 thành phần chính:</p>
+
+<ul>
+<li><code>creator_trx_id</code>: trx_id của transaction đang tạo read view (tự đọc luôn thấy thay đổi của chính mình).</li>
+<li><code>m_trx_ids</code>: danh sách các trx_id <strong>đang active</strong> (chưa commit) tại thời điểm tạo read view.</li>
+<li><code>low_limit_id</code> (= <code>m_low_limit_id</code> — "high water mark" trong source MySQL): trx_id lớn nhất + 1 — mọi trx_id ≥ đây <strong>chưa tồn tại</strong> khi read view sinh ra → invisible.</li>
+<li><code>up_limit_id</code> (= <code>m_up_limit_id</code> — "low water mark"): trx_id nhỏ nhất trong <code>m_trx_ids</code> — mọi trx_id &lt; đây đã <strong>commit trước</strong> read view → visible.</li>
+</ul>
+
+<p><strong>Visibility algorithm (pseudo-code):</strong></p>
+
+<pre><code class="language-text">function is_visible(row_trx_id, read_view):
+    if row_trx_id == read_view.creator_trx_id:      return TRUE   # thấy thay đổi của mình
+    if row_trx_id &gt;= read_view.low_limit_id:        return FALSE  # sinh sau read view
+    if row_trx_id &lt;  read_view.up_limit_id:         return TRUE   # commit trước read view
+    if row_trx_id in read_view.m_trx_ids:           return FALSE  # đang active lúc snapshot
+    return TRUE                                      # không active → đã commit trước snapshot</code></pre>
+
+<p><strong>Walkthrough với timeline:</strong></p>
+
+<pre><code class="language-text">Time──►
+T1(trx=100): UPDATE row X  → DB_TRX_ID=100, undo chứa version cũ (trx=90)
+T2(trx=110): SELECT       → tạo read view: m_trx_ids=[100], up=100, low=120
+             row hiện tại DB_TRX_ID=100 ∈ m_trx_ids → invisible
+             traverse roll_ptr → undo version cũ (trx=90)
+             90 &lt; up_limit_id(100) → VISIBLE → T2 thấy giá trị trước T1
+T1: COMMIT
+T3(trx=120): SELECT       → read view mới: m_trx_ids=[], up=120, low=121
+             row DB_TRX_ID=100 &lt; 121, không active → VISIBLE → T3 thấy giá trị mới</code></pre>
+
+<p><strong>READ COMMITTED vs REPEATABLE_READ — khác biệt duy nhất nằm ở thời điểm tạo read view:</strong></p>
+
+<table>
+<thead><tr><th></th><th>READ COMMITTED (RC)</th><th>REPEATABLE READ (RR)</th></tr></thead>
+<tbody>
+<tr><td>Read view tạo khi nào</td><td><strong>Mỗi statement</strong> SELECT</td><td><strong>Statement SELECT đầu tiên</strong> trong transaction</td></tr>
+<tr><td>Non-repeatable read</td><td>Có (đọc 2 lần thấy khác nhau)</td><td>Không</td></tr>
+<tr><td>Phantom (cùng statement range)</td><td>Có</td><td>Không (gap lock + consistent read)</td></tr>
+<tr><td>Undo log đọc</td><td>Ít hơn, mau dọn</td><td>Giữ lâu hơn trong transaction dài</td></tr>
+</tbody>
+</table>
+
+<h3 id="part5-2">5.2 — Undo Log Deep Dive</h3>
+
+<ul>
+<li><strong>INSERT undo log:</strong> chỉ cần khi rollback INSERT — khi commit, undo record này <strong>có thể xoá ngay</strong> (không ai cần đọc version "không tồn tại"). Ít tốn kém.</li>
+<li><strong>UPDATE/DELETE undo log:</strong> cần cho cả rollback lẫn MVCC — phải giữ tới khi <strong>không transaction nào còn read view cũ</strong> trỏ tới nó.</li>
+<li><strong>Undo tablespace sizing:</strong> <code>innodb_undo_tablespaces</code> (mặc định 2 trong MySQL 8), <code>innodb_undo_log_truncate=ON</code> để auto xoá segment không dùng → tránh undo tablespace phình vô hạn.</li>
+<li><strong>Undo purge thread:</strong> InnoDB purge bỏ undo record khi <strong>không còn read view nào</strong> (low_limit_id của mọi read view sống &gt; trx_id của undo). Purge chạy nền theo batch.</li>
+<li><strong>Long-running transaction problem:</strong> một <code>SELECT</code> chạy 1 giờ giữ read view cũ → mọi undo version sau đó <strong>không purge được</strong> → undo tablespace phình (undo bloat), purge lag, disk full. Đây là failure scenario 8.4.</li>
+</ul>
+
+<h3 id="part5-3">5.3 — Redo Log &amp; WAL</h3>
+
+<pre><code class="language-text">UPDATE → buffer pool (data page dirty) + redo log buffer
+       → [flush redo log buffer → file redo (ib_logfile0/1 đến 8.0.29;
+         từ 8.0.30: thư mục #innodb_redo) khi: commit / redo buffer đầy / mỗi 1s]
+       → COMMIT thành công (fsync redo log)   ← điểm durability
+       → [checkpoint: data page dirty được flush → disk; đánh dấu LSN đã bền]
+       → buffer pool trống page cho request mới</code></pre>
+
+<ul>
+<li><strong>LSN (Log Sequence Number):</strong> số thứ tự đơn điệu tăng dần — mọi component (redo, dirty page, checkpoint) dùng LSN để biết "cái nào cũ hơn". Recovery = replay mọi redo có LSN &gt; checkpoint.</li>
+<li><strong>Group commit:</strong> nhiều transaction commit cùng lúc → một lần <code>fsync</code> chung cho cả nhóm → tăng throughput ghi. <code>innodb_flush_log_at_trx_commit=1</code> (mặc định, an toàn nhất), <code>=2</code> (buffer OS, nhanh hơn nhưng mất data khi crash OS), <code>=0</code> (mỗi giây, mất tối đa 1s).</li>
+<li><strong>Doublewrite buffer:</strong> InnoDB ghi data page vào doublewrite buffer (trước khi về tablespace) rồi mới ghi chỗ thật — bảo vệ <strong>partial page write</strong> (crash giữa khi ghi page 16KB dở dang). Redo log không cứu được page đã hỏng cấu trúc; doublewrite thì có.</li>
+</ul>
+
+<h3 id="part5-4">5.4 — Lock Types &amp; Hierarchy</h3>
+
+<table>
+<thead><tr><th>Lock</th><th>Phạm vi</th><th>Chức năng</th></tr></thead>
+<tbody>
+<tr><td><strong>Record Lock (S/X)</strong></td><td>1 index record chính xác</td><td>Lock row theo PK/index</td></tr>
+<tr><td><strong>Gap Lock (S/X)</strong></td><td>Khoảng <em>mở</em> giữa 2 records (vd: (5,10))</td><td>Chặn INSERT vào gap → chống phantom</td></tr>
+<tr><td><strong>Next-Key Lock</strong></td><td>Record + Gap trước nó (default RR)</td><td>Lock row + chống phantom cùng lúc</td></tr>
+<tr><td><strong>Intention Shared (IS)</strong></td><td>Table level</td><td>"Có transaction đang lock record ở cấp dưới với S"</td></tr>
+<tr><td><strong>Intention Exclusive (IX)</strong></td><td>Table level</td><td>"Có transaction đang lock record ở cấp dưới với X"</td></tr>
+<tr><td><strong>Auto-Increment Lock</strong></td><td>Cột AI</td><td>Cấp phát giá trị unique cho INSERT</td></tr>
+</tbody>
+</table>
+
+<p><strong>Multi-granularity (Intention Lock):</strong> để <code>LOCK TABLES t READ</code> (table-S) không phải quét mọi record, InnoDB kiểm tra IS/IX ở table level trước. Table lock chỉ compatible với các transaction không giữ record lock tương ứng.</p>
+
+<p><strong>Lock compatibility matrix:</strong></p>
+
+<table>
+<thead><tr><th></th><th>S</th><th>X</th><th>IS</th><th>IX</th></tr></thead>
+<tbody>
+<tr><td><strong>S</strong></td><td>✅</td><td>❌</td><td>✅</td><td>❌</td></tr>
+<tr><td><strong>X</strong></td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+<tr><td><strong>IS</strong></td><td>✅</td><td>❌</td><td>✅</td><td>✅</td></tr>
+<tr><td><strong>IX</strong></td><td>❌</td><td>❌</td><td>✅</td><td>✅</td></tr>
+</tbody>
+</table>
+
+<p><strong>Auto-Increment Lock modes (<code>innodb_autoinc_lock_mode</code>):</strong></p>
+
+<ul>
+<li><code>0</code> traditional: khoá bảng toàn bộ cho mọi INSERT có AI — an toàn nhưng chậm.</li>
+<li><code>1</code> consecutive: khoá chỉ trong lúc <em>tính</em> giá trị batch; INSERT có <code>INSERT ... SELECT</code> vẫn giữ khoá dài — an toàn với statement-based replication (mặc định <strong>trước</strong> MySQL 8.0).</li>
+<li><code>2</code> interleaved (<strong>mặc định trong MySQL 8.0</strong>): hoàn toàn không khoá bảng, ghi tăng nguyên tử — nhanh nhất, nhưng giá trị AI có thể không theo thứ tự (lệch giữa master/replica với statement-based replication → cần row-based replication — replication type mặc định từ 5.7).</li>
+</ul>
+
+<p><strong>Khi nào dùng loại lock nào:</strong> plain <code>SELECT</code> (RR) → Next-Key; range <code>SELECT ... FOR UPDATE</code> → Next-Key + Gap; <code>INSERT</code> → insert intention lock (kiểm tra gap có bị khoá không); <code>SELECT ... FOR UPDATE</code> trên PK → chỉ Record Lock.</p>
+
+<h3 id="part5-5">5.5 — Deadlock Detection</h3>
+
+<p><strong>Wait-for graph:</strong> nodes = transaction đang chờ; edge <code>T1 → T2</code> khi T1 chờ lock mà T2 đang giữ. <strong>Cycle</strong> = deadlock (T1→T2→T3→T1).</p>
+
+<p><strong>Cycle detection:</strong> InnoDB maintain đồ thị chờ lock; khi thêm edge mới, chạy <strong>DFS tìm back-edge</strong> (đường dẫn quay lại node đang thăm). O(V+E) với V = số transaction chờ lock — thường vài chục nên chi phí thấp; nhưng với 1.000+ transaction chờ, detection CPU tăng (đó là lý do có trade-off bật/tắt).</p>
+
+<p><strong>Victor selection:</strong> InnoDB chọn transaction <strong>undo nhỏ nhất</strong> (đã làm ít việc nhất, ít nhất khi rollback) làm nạn nhân; victim nhận lỗi:</p>
+
+<pre><code class="language-text">ERROR 1213 (40001): Deadlock found when trying to get lock; try restarting transaction</code></pre>
+
+<p><strong><code>innodb_deadlock_detect = ON</code> vs <code>OFF</code>:</strong></p>
+
+<table>
+<thead><tr><th></th><th>ON (mặc định)</th><th>OFF</th></tr></thead>
+<tbody>
+<tr><td>Phát hiện deadlock</td><td>Ngay khi có cycle</td><td>Không — chờ <code>innodb_lock_wait_timeout</code> (mặc định 50s)</td></tr>
+<tr><td>CPU overhead</td><td>Tăng theo số transaction chờ</td><td>Thấp</td></tr>
+<tr><td>Phù hợp</td><td>Hầu hết workload</td><td>Nhiều transaction chờ lock (vd &gt;500) + application tự retry</td></tr>
+</tbody>
+</table>
+
+<p><strong>Lock monitoring:</strong></p>
+
+<pre><code class="language-sql">-- Xem mọi lock đang giữ/chờ:
+SELECT * FROM performance_schema.data_locks;
+SELECT * FROM performance_schema.data_lock_waits;
+-- Hoặc tổng quan:
+SHOW ENGINE INNODB STATUS\G   -- phần TRANSACTIONS + LATEST DETECTED DEADLOCK
+SET GLOBAL innodb_print_all_deadlocks = ON;  -- ghi mọi deadlock vào error log</code></pre>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-d1">Diagram 1 — MVCC visibility flowchart</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    S[SELECT đọc row X] --&gt; RV{Tạo/Reuse read view?}
+    RV --&gt;|RC: mỗi statement| N[New read view]
+    RV --&gt;|RR: statement đầu| U[Reuse read view cũ]
+    N --&gt; C[Đọc row hiện tại: DB_TRX_ID]
+    U --&gt; C
+    C --&gt; V{is_visible trx_id?}
+    V --&gt;|VISIBLE| R[Trả giá trị hiện tại]
+    V --&gt;|INVISIBLE| T[Traverse DB_ROLL_PTR<br/>undo chain]
+    T --&gt; O[Version cũ: DB_TRX_ID']
+    O --&gt; V
+    V --&gt;|chain hết| NULL[Ra NULL / row không tồn tại]</code></pre>
+
+<p><strong>Giải thích:</strong> reader không chờ writer — nó đi ngược undo chain cho tới khi tìm version compatible với read view. Writer có thể commit bất cứ lúc nào, reader vẫn thấy snapshot.</p>
+
+<h3 id="part6-d2">Diagram 2 — Undo log chain (version chain)</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    subgraph Current [Buffer pool — version hiện tại]
+      C["Row id=1, balance=5000<br/>DB_TRX_ID=105<br/>DB_ROLL_PTR →"]
+    end
+    subgraph Undo [Undo tablespace]
+      U1["undo: balance=5100<br/>DB_TRX_ID=103<br/>DB_ROLL_PTR →"]
+      U2["undo: balance=5200<br/>DB_TRX_ID=101<br/>DB_ROLL_PTR → NULL"]
+    end
+    C --&gt; U1
+    U1 --&gt; U2</code></pre>
+
+<p><strong>Giải thích:</strong> mỗi lần UPDATE, InnoDB ghi version <em>trước</em> vào undo và sửa row hiện tại (trx_id mới, roll_ptr trỏ về undo). Purge xoá U2, U1 khi không read view nào còn cần.</p>
+
+<h3 id="part6-d3">Diagram 3 — Redo log WAL sequence</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant App as Application
+    participant BP as Buffer Pool
+    participant RB as Redo Log Buffer
+    participant RF as Redo Log File (ib_logfile0/1 hoặc innodb_redo)
+    participant CP as Checkpoint
+    participant DK as Data Disk
+    App-&gt;&gt;BP: UPDATE page (dirty)
+    BP-&gt;&gt;RB: tạo redo record (LSN++)
+    App-&gt;&gt;RF: COMMIT → fsync redo log
+    RF--&gt;&gt;App: commit OK (durable)
+    Note over CP: định kỳ / redo đầy
+    CP-&gt;&gt;DK: flush dirty page (LSN page ≤ checkpoint)
+    DK--&gt;&gt;CP: page bền trên disk</code></pre>
+
+<p><strong>Giải thích:</strong> durability đến ở <strong>bước fsync redo</strong>, không phải lúc data page rời buffer pool. Crash sau commit → replay redo từ checkpoint; crash trước commit → transaction chưa có commit record trong redo → rollback bằng undo.</p>
+
+<h3 id="part6-d4">Diagram 4 — Lock hierarchy tree</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    T[Table<br/>IS / IX / S / X] --&gt; P[Page 16KB]
+    P --&gt; R1[Record: PK=100<br/>S / X]
+    P --&gt; R2[Record: PK=101<br/>S / X]
+    P --&gt; G["Gap: (100, 101)<br/>Gap S / Gap X"]
+    R1 --&gt; NK[Next-Key = Record 101 + Gap trước nó]
+    G --&gt; NK
+    T -.kiểm tra trước.-&gt; R1</code></pre>
+
+<p><strong>Giải thích:</strong> intention lock ở table cho phép table-S/table-X hoà giải với record lock bên dưới mà không cần quét toàn bảng; Next-Key = Record + Gap trước, là unit mặc định của InnoDB ở RR.</p>
+
+<h3 id="part6-d5">Diagram 5 — Deadlock wait-for graph</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    T1[T1] --&gt;|chờ lock row 2| T2[T2]
+    T2 --&gt;|chờ lock row 3| T3[T3]
+    T3 --&gt;|chờ lock row 1| T1
+    C{DFS phát hiện cycle?} --&gt;|yes| V[Chọn victim:<br/>undo nhỏ nhất → rollback<br/>ERROR 1213]
+    V --&gt; R[Application retry]</code></pre>
+
+<p><strong>Giải thích:</strong> cycle = deadlock. InnoDB rollback victim (ít work nhất), victim retry — đó là lý do application <strong>phải</strong> có retry logic (Lab 2).</p>
+
+<h3 id="part6-d6">Diagram 6 — Isolation level vs locks acquired (phantom prevention)</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    Q[SELECT * FROM t WHERE id BETWEEN 3 AND 7] --&gt; L{Isolation?}
+    L --&gt;|READ COMMITTED| RC[Record lock trên rows khớp<br/>Gap KHÔNG khoá → phantom possible]
+    L --&gt;|REPEATABLE READ| RR[Next-Key Lock:<br/>rows + mọi gap trong range<br/>INSERT vào range bị block]
+    L --&gt;|SERIALIZABLE| SV[Next-Key + mọi SELECT<br/>thành LOCK IN SHARE MODE<br/>+ insert intention check]
+    RC --&gt; P1[Phantom: T2 INSERT id=6 thành công]
+    RR --&gt; P2[Phantom bị chặn:<br/>T2 chờ tới khi T1 commit]
+    SV --&gt; P2</code></pre>
+
+<p><strong>Giải thích:</strong> gap lock là thứ biến RR thành "repeatable" với cả phantom read (với locking read); plain consistent read ở RR dựa vào read view chứ không gap lock.</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-uc1">Use case 1 — Flash sale: RR + FOR UPDATE vs optimistic version column</h3>
+
+<p><strong>Pessimistic:</strong> <code>SELECT ... FOR UPDATE</code> theo PK sản phẩm → serialize mọi buyer trên cùng row. Đơn giản, đúng, nhưng 1.000 buyer → 999 chờ → throughput thấp.</p>
+
+<p><strong>Optimistic:</strong> thêm cột <code>version</code>; <code>UPDATE products SET stock=stock-1, version=version+1 WHERE id=? AND version=?</code> → affected rows = 0 nghĩa là conflict → retry. Phù hợp conflict thấp; flash sale conflict <strong>rất cao</strong> → retry storm. <strong>Kết luận Staff:</strong> flash sale nên dùng pessimistic + queue/raffle ở tầng application (giảm số transaction chạm DB), không nên optimistic pure.</p>
+
+<h3 id="part7-uc2">Use case 2 — Social feed read-heavy: READ COMMITTED</h3>
+
+<p>Feed 95% đọc, 5% ghi. RR giữ gap lock lâu hơn + undo sống lâu hơn → RC giảm lock overhead đáng kể. Phantom read ở đây vô hại (feed là eventual anyway). <strong>RC + MVCC</strong> = đọc gần như không khoá → p99 đọc thấp.</p>
+
+<h3 id="part7-uc3">Use case 3 — Financial ledger: SERIALIZABLE cho audit, MVCC cho reporting</h3>
+
+<p>Ledger ghi (transfer) cần <strong>zero lost update</strong> → <code>SERIALIZABLE</code> hoặc RR + <code>FOR UPDATE</code> + retry. Reporting đọc 10 phút trên ledger → dùng <strong>MVCC snapshot</strong> (consistent read, không lock) trên replica — đọc snapshot không bao giờ block ghi. Tách read workload sang replica = bài toán kinh điển: <strong>write primary, read replica với MVCC</strong>.</p>
+
+<h3 id="part7-uc4">Use case 4 — Inventory: gap lock range check chống oversell</h3>
+
+<p><code>SELECT stock FROM inventory WHERE product_id=? FOR UPDATE</code> trên PK → record lock. Nếu check "stock &gt; số lượng giỏ" bằng range query không có index → scan + gap lock khắp nơi → deadlock dễ. <strong>Fix:</strong> index trên <code>product_id</code>, giữ lock phạm vi nhỏ nhất, sắp xếp thứ tự lock giữa các transaction (như Code 4).</p>
+
+<h3 id="part7-monitor">Production monitoring</h3>
+
+<pre><code class="language-sql">-- Lock hiện tại theo loại:
+SELECT object_schema, object_name, lock_type, lock_mode, lock_status, owner_thread_id
+FROM performance_schema.data_locks;
+-- Ai chờ ai:
+SELECT * FROM performance_schema.data_lock_waits;</code></pre>
+
+<p><strong>Config tuning:</strong></p>
+
+<ul>
+<li><code>innodb_lock_wait_timeout</code> (mặc định 50s): giảm xuống 5–10s cho OLTP web → fail nhanh + retry thay vì treo connection.</li>
+<li><code>innodb_deadlock_detect=ON</code> (mặc định): giữ cho tới khi chứng minh detection là bottleneck.</li>
+<li><code>innodb_print_all_deadlocks=ON</code>: ghi deadlock vào error log cho postmortem.</li>
+<li><code>innodb_undo_log_truncate=ON</code> + monitor undo tablespace size.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="part8-s1">Scenario 1 — Lost update</h3>
+
+<p>2 transaction đọc cùng row, cả 2 ghi, last write wins (PART 2 tình huống 1). <strong>Fix:</strong> <code>SELECT ... FOR UPDATE</code> (pessimistic) hoặc version column (optimistic); đúng thứ tự lock; retry.</p>
+
+<h3 id="part8-s2">Scenario 2 — Phantom read</h3>
+
+<p>T1 <code>SELECT WHERE id BETWEEN 3 AND 7</code> thấy 2 rows; T2 <code>INSERT id=6</code> (nếu không có gap lock); T1 SELECT lại → thấy row mới, tổng tiền report thay đổi giữa chừng. <strong>Fix:</strong> RR (gap lock qua locking read) hoặc SERIALIZABLE; hoặc application tính theo snapshot transaction.</p>
+
+<h3 id="part8-s3">Scenario 3 — Deadlock spiral</h3>
+
+<p>3 transaction chờ nhau vòng tròn; mỗi vòng detection + rollback + retry; nếu retry ngay lập tức và cùng pattern → <strong>livelock-ish spiral</strong>, throughput rớt 80%. <strong>Fix:</strong> retry với <strong>exponential backoff + jitter</strong>, sắp xếp thứ tự lock nhất quán (luôn khoá id tăng dần), giữ transaction ngắn.</p>
+
+<h3 id="part8-s4">Scenario 4 — Undo bloat</h3>
+
+<p><code>SELECT</code> dài 30 phút (report quên <code>LIMIT</code>, connection leak) giữ read view cũ → mọi UPDATE/DELETE sau đó không purge được → undo tablespace 100GB → disk full → DB dừng ghi. <strong>Fix:</strong> kill transaction dài (<code>SELECT * FROM information_schema.innodb_trx ORDER BY trx_started</code>), <code>innodb_undo_log_truncate=ON</code>, monitor undo size, giới hạn thời gian report.</p>
+
+<h3 id="part8-s5">Scenario 5 — Lock escalation kiểu full scan</h3>
+
+<p><code>SELECT ... FOR UPDATE WHERE email='x@y.z'</code> trên cột <strong>không index</strong> → InnoDB scan toàn bảng + khoá mọi record/gap → effectively table lock → mọi write khác block → hệ thống stall. <strong>Fix:</strong> index cho mọi cột khoá; <code>EXPLAIN</code> trước khi chạy locking read; chỉ lock đúng rows cần.</p>
+
+<h3 id="part8-s6">Scenario 6 — Gap lock deadlock</h3>
+
+<p>T1 <code>SELECT ... WHERE id=5 FOR UPDATE</code> (gap (4,6) bị khoá X), T2 <code>INSERT id=5</code> (cần insert intention lock vào gap) — và scenario đảo chiều: cả hai transaction cùng <code>INSERT</code> vào cùng gap trống với cùng điều kiện unique check → cả hai giữ gap lock, đều chờ nhau → deadlock. <strong>Fix:</strong> thứ tự lock nhất quán, tránh range check trùng nhau, retry.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3 id="part9-t1">Bảng 1 — Isolation level toàn diện</h3>
+
+<table>
+<thead><tr><th>Isolation Level</th><th>Lock Type</th><th>Throughput</th><th>Phantom Read</th><th>Deadlock Risk</th><th>Use Case</th></tr></thead>
+<tbody>
+<tr><td>READ UNCOMMITTED</td><td>None</td><td>Highest</td><td>Có</td><td>None*</td><td>Analytics thô, staging</td></tr>
+<tr><td>READ COMMITTED</td><td>Record only</td><td>High</td><td>Có</td><td>Thấp</td><td>Web apps, social feeds</td></tr>
+<tr><td>REPEATABLE READ</td><td>Next-Key (default)</td><td>Medium</td><td>Không**</td><td>Trung bình</td><td>Default MySQL, hầu hết apps</td></tr>
+<tr><td>SERIALIZABLE</td><td>Next-Key + insert intention + SELECT→S</td><td>Low</td><td>Không</td><td>Cao</td><td>Financial, audit, ledger</td></tr>
+</tbody>
+</table>
+
+<p>* Không lock → không deadlock, nhưng đọc được dirty data (kém nhất về consistency).<br>
+** Consistent read dựa read view; locking read cần gap lock để chặn phantom.</p>
+
+<h3 id="part9-t2">Bảng 2 — MVCC vs pessimistic locking</h3>
+
+<table>
+<thead><tr><th>Tiêu chí</th><th>MVCC (non-locking read)</th><th>Pessimistic (FOR UPDATE / 2PL)</th></tr></thead>
+<tbody>
+<tr><td>Đọc có chờ ghi?</td><td>Không</td><td>Có</td></tr>
+<tr><td>Ghi có chờ đọc?</td><td>Không (đọc snapshot)</td><td>Đọc thường không chờ (MVCC) nhưng write-write chờ nhau</td></tr>
+<tr><td>Conflict xử lý</td><td>Retry / version check</td><td>Chờ lock</td></tr>
+<tr><td>Chi phí ẩn</td><td>Undo log + purge (bộ nhớ, IO)</td><td>Waiting time, deadlock risk</td></tr>
+<tr><td>Phantom (RC)</td><td>Có</td><td>Chặn được bằng range lock</td></tr>
+<tr><td>Phù hợp</td><td>Read-heavy, conflict thấp</td><td>Write-heavy, conflict cao, cần đúng tuyệt đối</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t3">Bảng 3 — Ba trade-off cốt lõi</h3>
+
+<ol>
+<li><strong>MVCC read performance vs write amplification:</strong> đọc không lock rất nhanh, nhưng mỗi UPDATE tạo undo record + purge phải dọn → write tốn hơn; transaction dài làm undo phình (Scenario 4).</li>
+<li><strong>Gap lock safety vs deadlock frequency:</strong> gap lock chặn phantom nhưng khoá phạm vi lớn hơn → hai transaction cùng range dễ deadlock nhau (Scenario 6). RC giảm gap lock → ít deadlock hơn, chấp nhận phantom.</li>
+<li><strong>Deadlock detection CPU vs lock wait timeout latency:</strong> detection ON phát hiện ngay, retry nhanh nhưng tốn CPU khi nhiều transaction chờ; OFF không tốn CPU nhưng deadlock treo tới 50s (mặc định) → p99 latency spike.</li>
+</ol>
+
+<h3 id="part9-tree">Decision tree — optimistic hay pessimistic?</h3>
+
+<pre><code class="language-text">Conflict rate thấp (&lt;10% retry OK) và transaction ngắn?
+  ├─ Có → Optimistic (version column) — không lock overhead
+  └─ Không → Pessimistic (SELECT FOR UPDATE)
+       └─ Luôn kèm: retry + backoff, thứ tự lock nhất quán, transaction ngắn
+Range check / chống phantom là bắt buộc?
+  ├─ Có → RR hoặc SERIALIZABLE (gap lock)
+  └─ Không (eventual OK) → RC</code></pre>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="part10-l1">Lab 67.1 — MVCC Visibility Experiment (30–40 phút)</h3>
+
+<p><strong>Setup:</strong></p>
+
+<pre><code class="language-sql">USE l67_demo;
+CREATE TABLE orders (id INT PRIMARY KEY, status VARCHAR(20), version INT DEFAULT 0);
+INSERT INTO orders VALUES (1,'NEW',0),(2,'PAID',0),(3,'SHIPPED',0),(4,'NEW',0),(5,'NEW',0);</code></pre>
+
+<p><strong>Task (2 terminal MySQL):</strong></p>
+
+<ol>
+<li>Session A: <code>SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; START TRANSACTION; SELECT * FROM orders WHERE id=1;</code></li>
+<li>Session B: <code>UPDATE orders SET status='PAID', version=version+1 WHERE id=1; COMMIT;</code></li>
+<li>Session A: <code>SELECT * FROM orders WHERE id=1;</code> — vẫn thấy <code>NEW</code> (snapshot); <code>SELECT * FROM orders WHERE id=1 FOR UPDATE;</code> — thấy <code>PAID</code> (locking read bỏ qua read view); <code>COMMIT;</code> rồi SELECT lại → <code>PAID</code>.</li>
+<li>Lặp lại toàn bộ với <code>SET TRANSACTION ISOLATION LEVEL READ COMMITTED;</code> ở Session A — sau khi B commit, SELECT thường đã thấy <code>PAID</code>.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+
+<ol>
+<li>Ở RR: SELECT thường (consistent read) sau khi B commit vẫn trả <code>NEW</code>; sau <code>COMMIT</code> của A thì thấy <code>PAID</code>.</li>
+<li>Ở RR: <code>SELECT ... FOR UPDATE</code> (locking read) thấy <code>PAID</code> ngay cả khi A chưa commit.</li>
+<li>Ở RC: SELECT thường thấy <code>PAID</code> ngay sau khi B commit (non-repeatable read xảy ra đúng như dự đoán).</li>
+<li>Học viên viết được 1 đoạn giải thích truy nguyên visibility algorithm (PART 5.1) cho từng kết quả trên.</li>
+</ol>
+
+<h3 id="part10-l2">Lab 67.2 — Deadlock Detection &amp; Resolution (30–40 phút)</h3>
+
+<p><strong>Setup:</strong></p>
+
+<pre><code class="language-sql">CREATE TABLE inventory (product_id INT PRIMARY KEY, stock INT NOT NULL);
+INSERT INTO inventory VALUES (1, 100), (2, 100), (3, 100);
+SET GLOBAL innodb_print_all_deadlocks = ON;</code></pre>
+
+<p><strong>Task:</strong></p>
+
+<ol>
+<li>Session A: <code>START TRANSACTION; UPDATE inventory SET stock=stock-1 WHERE product_id=1;</code> — giữ X trên product_id=1.</li>
+<li>Session B (ngay sau): <code>START TRANSACTION; UPDATE inventory SET stock=stock-1 WHERE product_id=2;</code> — giữ X trên product_id=2 (thành công vì A chưa khoá 2).</li>
+<li>Session A: <code>UPDATE inventory SET stock=stock-1 WHERE product_id=2;</code> — <strong>block</strong> (chờ X của B).</li>
+<li>Session B: <code>UPDATE inventory SET stock=stock-1 WHERE product_id=1;</code> — tạo vòng chờ A→B→A; InnoDB phát hiện deadlock, rollback 1 session với <code>ERROR 1213: Deadlock found when trying to get lock</code>.</li>
+<li>Kiểm tra: <code>SHOW ENGINE INNODB STATUS\G</code> → mục <code>LATEST DETECTED DEADLOCK</code>; <code>SELECT * FROM performance_schema.data_lock_waits;</code></li>
+<li>Viết retry trong Java (bài 12.3.1) chạy lại script transfer đảo thứ tự → chứng minh retry thành công.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+
+<ol>
+<li>Ít nhất 1 session nhận <code>ERROR 1213</code> (Deadlock found when trying to get lock).</li>
+<li><code>SHOW ENGINE INNODB STATUS</code> hiển thị deadlock, nêu rõ 2 transaction và victim được chọn.</li>
+<li>Error log (với <code>innodb_print_all_deadlocks=ON</code>) chứa bản ghi deadlock.</li>
+<li>Java retry logic (exponential backoff 100ms, max 3 retries) chạy script gây deadlock thành công ≥ 1 lần sau khi retry — in ra log retry rõ ràng.</li>
+</ol>
+
+<h3 id="part10-l3">Lab 67.3 — Gap Lock &amp; Phantom Read Prevention (30–40 phút)</h3>
+
+<p><strong>Setup:</strong></p>
+
+<pre><code class="language-sql">CREATE TABLE events (id INT PRIMARY KEY, event_date DATE);
+INSERT INTO events VALUES (1,'2026-01-01'),(5,'2026-01-05'),(10,'2026-01-10');</code></pre>
+
+<p><strong>Task:</strong></p>
+
+<ol>
+<li>Session A: <code>START TRANSACTION; SELECT * FROM events WHERE id BETWEEN 3 AND 7;</code> — consistent read: thấy 1, 5, 10; <strong>read view được tạo tại đây</strong>.</li>
+<li>Session A: <code>SELECT * FROM events WHERE id BETWEEN 3 AND 7 FOR UPDATE;</code> (RR) — khoá Next-Key trên range 3–7.</li>
+<li>Session B: <code>INSERT INTO events VALUES (6,'2026-01-06');</code> — <strong>bị block</strong> (cần insert intention lock vào gap đang bị khoá).</li>
+<li>Đo thời gian chờ B (vd <code>SELECT NOW(6)</code> trước/sau, hoặc để B timeout với <code>innodb_lock_wait_timeout=5</code>).</li>
+<li>Session A re-read consistent <code>SELECT * FROM events WHERE id BETWEEN 3 AND 7;</code> — vẫn thấy 1, 5, 10 (B chưa commit vì đang chờ lock).</li>
+<li>Session A: <code>COMMIT;</code> → B insert thành công; Session A (transaction mới) SELECT lại → thấy 1, 5, 6, 10.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+
+<ol>
+<li>T2 wait time &gt; 0 (bị block thực sự, không phải chạy ngay).</li>
+<li>Sau T1 COMMIT, T2 insert succeed; transaction mới của T1 thấy id=6.</li>
+<li>Trong transaction T1 (chưa commit), mọi consistent read chỉ thấy 3 rows cũ (1, 5, 10) — không có id=6; giải thích được vì sao (read view của T1 + B chưa commit do đang bị gap lock chặn).</li>
+<li>Lặp lại ở READ COMMITTED: T2 insert <strong>không</strong> bị block, và T1 re-read <strong>thấy</strong> id=6 (RC tạo read view mỗi statement) — đối chiếu với RR: RR có cả gap lock (chặn ghi) lẫn read view (chặn đọc); RC không có gap lock. Ghi khác biệt này vào notebook.</li>
+</ol>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff &amp; Principal Engineer Perspective</h2>
+
+<h3 id="part11-case">Case study: "Flash Sale Disaster at E-Commerce Platform"</h3>
+
+<p><strong>Context.</strong> Đêm flash sale 10.000 units, 50.000 user online. Platform chạy MySQL 8.0 mặc định REPEATABLE READ; mỗi lần mua là 1 transaction: <code>SELECT stock ... FOR UPDATE</code> → kiểm tra → <code>UPDATE stock</code> → <code>INSERT orders</code>. Trong 30 giây đầu của sale, monitoring báo <strong>200 deadlock/giây</strong>, p99 latency checkout nhảy từ 180ms lên <strong>15 giây</strong>, và connection pool (500 connections) cạn kiệt — toàn bộ site, không chỉ flash sale, bắt đầu timeout.</p>
+
+<p><strong>Investigation.</strong> Team mở <code>SHOW ENGINE INNODB STATUS</code>, thấy <code>LATEST DETECTED DEADLOCK</code> lặp liên tục: các transaction khoá range theo <code>WHERE product_id BETWEEN ... FOR UPDATE</code> (có batch check tồn kho) và giữ gap lock trên cùng một dải PK. Wait-for graph cho thấy vòng: T1 giữ gap (1000,1050) chờ insert intention của T2, T2 giữ gap (1050,1100) chờ T1. Lock contention heatmap từ <code>performance_schema.data_locks</code> xác nhận: 80% lock là <strong>gap lock</strong> trên 3 range PK hot, không phải record lock trên row thật — nhiều transaction khoá nhau trên <em>khoảng trống</em> chưa có row nào.</p>
+
+<p>Điểm then chốt của điều tra: nguyên nhân không phải "row bị hot" mà là <strong>range query + gap lock tạo ra lock conflict trên những gì chưa tồn tại</strong>. Mười nghìn units, nhưng khoá lại quanh các range chưa có đơn nào ghi vào.</p>
+
+<p><strong>Solution.</strong> Đội quyết định thay đổi ba thứ cùng lúc, theo thứ tự có kiểm chứng từng bước:</p>
+
+<ol>
+<li><strong>Đổi sang READ COMMITTED</strong> cho service checkout — gap lock biến mất khỏi locking read trên range; phantom read được chấp nhận vì business chỉ cần "đừng oversell", không cần snapshot report trong cùng transaction.</li>
+<li><strong>Thay pessimistic range-check bằng optimistic version column</strong> trên row thật: <code>UPDATE inventory SET stock = stock - ?, version = version + 1 WHERE product_id = ? AND version = ? AND stock &gt;= ?</code> — affected rows = 0 → client retry. Không còn range lock, lock chỉ nằm trên đúng 1 row đang bán.</li>
+<li><strong>Batch UPDATE với LIMIT + sắp xếp khoá nhất quán</strong> cho các job đồng bộ tồn kho, cộng <strong>retry exponential backoff</strong> ở tầng application (mỗi client mua retry tối đa 3 lần, backoff 100ms × 2^n + jitter).</li>
+</ol>
+
+<p><strong>Result.</strong> Sau 2 tuần canary và 1 đêm sale thử (1.000 units): deadlock giảm <strong>99%</strong> (200/giây → dưới 2/giây), throughput checkout tăng <strong>8×</strong> (đo bằng completed orders/giây), p99 latency từ 15s về 340ms, và — con số quan trọng nhất với business — <strong>oversell = 0</strong> qua 3 đêm sale liên tiếp.</p>
+
+<p><strong>Lesson.</strong> Isolation level choice là <strong>business decision</strong>, không phải technical default. "REPEATABLE READ là mặc định của MySQL" không có nghĩa nó đúng cho flash sale — đúng là nó chống phantom, nhưng cái giá là gap lock deadlock dưới concurrency cực cao. Khi trade-off giữa "snapshot nhất quán của report" và "50.000 người không được chờ 15 giây", Staff engineer phải đưa ra lựa chọn rõ ràng với product: accepts phantom trong transaction mua (vì oversell được chặn bằng version check ở row level) để đổi lấy throughput. Nguyên tắc chung rút ra: <strong>chọn isolation level theo business invariant cần bảo vệ, không theo mặc định của engine</strong> — và mọi thay đổi isolation phải đi kèm metric (deadlock rate, p99, oversell count) chứng minh nó hoạt động trước khi sale thật.</p>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="part12-1">12.1 — Multiple Choice (5 câu)</h3>
+
+<p><strong>Q1:</strong> Trong MVCC, transaction A (trx_id=100) đọc row có <code>DB_TRX_ID=200</code>; read view của A có <code>up_limit_id=200</code>, <code>m_trx_ids=[200]</code>, <code>low_limit_id=300</code>. Row version nào visible với A?</p>
+<ul>
+<li>(a) Version hiện tại (DB_TRX_ID=200)</li>
+<li>(b) Version trước đó trong undo chain</li>
+<li>(c) Không version nào</li>
+<li>(d) Chỉ version có DB_TRX_ID &gt; 300</li>
+</ul>
+
+<p><strong>Q2:</strong> Lock nào KHÔNG tồn tại trong InnoDB?</p>
+<ul>
+<li>(a) Record Lock</li>
+<li>(b) Gap Lock</li>
+<li>(c) Table Lock</li>
+<li>(d) Page Lock</li>
+<li>(e) Next-Key Lock</li>
+</ul>
+
+<p><strong>Q3:</strong> Redo log ghi trước data page (WAL) để giải quyết vấn đề gì?</p>
+<ul>
+<li>(a) Deadlock</li>
+<li>(b) Lost update</li>
+<li>(c) Partial page write</li>
+<li>(d) Phantom read</li>
+</ul>
+
+<p><strong>Q4:</strong> Với <code>innodb_deadlock_detect=OFF</code> và <code>innodb_lock_wait_timeout=50</code>, khi có deadlock xảy ra thì điều gì xảy ra?</p>
+<ul>
+<li>(a) InnoDB tự động rollback victim ngay lập tức</li>
+<li>(b) Một trong hai transaction chờ tới 50 giây rồi nhận lỗi lock wait timeout</li>
+<li>(c) Cả hai transaction chết cùng lúc</li>
+<li>(d) Deadlock được ghi vào undo log và replay sau</li>
+</ul>
+
+<p><strong>Q5:</strong> Isolation level nào sử dụng gap lock để prevent phantom read (trong locking read)?</p>
+<ul>
+<li>(a) READ UNCOMMITTED</li>
+<li>(b) READ COMMITTED</li>
+<li>(c) REPEATABLE READ</li>
+<li>(d) Cả (b) và (c)</li>
+</ul>
+
+<h3 id="part12-2">12.2 — Short Answer (3 câu)</h3>
+
+<ol>
+<li><strong>Q6:</strong> Giải thích tại sao long-running SELECT gây undo bloat. Làm sao fix?</li>
+<li><strong>Q7:</strong> So sánh Next-Key Lock và Gap Lock. Khi nào InnoDB dùng cái nào?</li>
+<li><strong>Q8:</strong> Tại sao <code>SELECT ... FOR UPDATE</code> trên cột không có index có thể gây "table lock" và block mọi write?</li>
+</ol>
+
+<h3 id="part12-3">12.3 — Coding (2 bài)</h3>
+
+<ul>
+<li><strong>Bài 9:</strong> Viết Java code retry logic cho deadlock: bắt <code>SQLTransactionRollbackException</code> / error 1213, exponential backoff 100ms, max 3 retries.</li>
+<li><strong>Bài 10:</strong> Viết Python script simulate 50 concurrent transfer, đo deadlock rate ở READ COMMITTED vs REPEATABLE READ (dựa trên Code 4 PART 3, sửa số thread = 50, in bảng so sánh).</li>
+</ul>
+
+<h3 id="part12-4">12.4 — Design (1 bài)</h3>
+
+<p><strong>Bài 11:</strong> Thiết kế concurrency control cho banking system: 1M accounts, 10K TPS transfers, zero lost update, p99 &lt; 50ms. Chọn isolation level, locking strategy, monitoring metrics — và giải thích vì sao lựa chọn đó đạt được cả 3 ràng buộc (đúng tuyệt đối, đủ nhanh, đo được).</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard"><div class="q">Flashcard 1: MVCC read view — 4 fields chính và visibility rule?</div><div class="a"><code>creator_trx_id</code> (thấy thay đổi của mình), <code>m_trx_ids</code> (active set — không thấy), <code>low_limit_id</code> (≥ đây là sinh sau → invisible), <code>up_limit_id</code> (&lt; đây là commit trước → visible); không match → traverse undo chain.</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 2: Undo log vs Redo log — purpose, location, lifecycle?</div><div class="a">Undo: rollback + MVCC version chain, nằm undo tablespace, sống tới khi purge (không read view nào cần); Redo: crash recovery/WAL, nằm ib_logfile*, ghi trước khi data page flush, replay từ checkpoint.</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 3: Gap Lock vs Next-Key Lock — definition, khi nào dùng?</div><div class="a">Gap Lock = khoá khoảng mở giữa 2 records (chặn INSERT); Next-Key = Record + Gap trước nó — default locking read ở RR; RC chỉ dùng Record Lock.</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 4: Deadlock detection algorithm — wait-for graph, victim selection?</div><div class="a">Graph nodes = transaction chờ lock, edge = waits-for; DFS tìm cycle (back-edge); victim = transaction undo nhỏ nhất (ít work nhất) → ERROR 1213, application retry.</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 5: Isolation level → lock type mapping?</div><div class="a">RU: none; RC: Record only; RR: Next-Key (+ gap); SERIALIZABLE: Next-Key + insert intention + mọi SELECT thành LOCK IN SHARE MODE.</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 6: Hidden columns — DB_TRX_ID, DB_ROLL_PTR, DB_ROW_ID?</div><div class="a">6 bytes trx_id cuối sửa row; 7 bytes trỏ undo version trước; 6 bytes row id nội bộ (dùng làm PK nếu bạn không có PK).</div></div>
+
+<div class="flashcard"><div class="q">Flashcard 7: WAL protocol — redo log buffer → file → checkpoint?</div><div class="a">UPDATE → dirty page + redo buffer; COMMIT → fsync redo file (điểm durable); checkpoint định kỳ flush dirty page về disk; crash → replay redo từ checkpoint.</div></div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt 5 ý chính</h3>
+
+<ol>
+<li><strong>MVCC cho phép read không block write, write không block read (trừ conflict)</strong> — đọc đi undo chain theo read view; RC tạo read view mỗi statement, RR tạo một lần ở SELECT đầu.</li>
+<li><strong>Undo log phục vụ rollback và MVCC; redo log phục vụ crash recovery (WAL)</strong> — undo sống tới khi purge, redo phải fsync trước commit; hai log khác nhau hoàn toàn về purpose lẫn lifecycle.</li>
+<li><strong>Lock hierarchy: Intention → Table → Page → Record → Gap → Next-Key</strong> — intention lock hoà giải multi-granularity; Next-Key = Record + Gap, mặc định ở RR; RC chỉ Record Lock.</li>
+<li><strong>Isolation level choice = business decision (consistency vs throughput)</strong> — không theo mặc định; RC cho read-heavy/social, RR cho hầu hết apps, SERIALIZABLE cho ledger/audit, và luôn đo bằng metric.</li>
+<li><strong>Deadlock là inevitable ở high concurrency — cần retry logic + monitoring</strong> — wait-for graph + victim selection (undo nhỏ nhất); bật <code>innodb_print_all_deadlocks</code>, monitor <code>data_locks</code>/<code>data_lock_waits</code>, backoff+jitter khi retry.</li>
+</ol>
+
+<h3 id="part14-checklist">Production checklist</h3>
+
+<ul class="checklist">
+<li>Monitor <code>performance_schema.data_locks</code> và <code>data_lock_waits</code> (query mẫu PART 7)</li>
+<li>Tune <code>innodb_lock_wait_timeout</code> cho OLTP (5–10s thay vì 50s)</li>
+<li><code>innodb_deadlock_detect=ON</code> (hoặc OFF + app retry khi chứng minh bottleneck)</li>
+<li><code>innodb_print_all_deadlocks=ON</code>, <code>innodb_undo_log_truncate=ON</code></li>
+<li>Mọi locking read đều có index; <code>EXPLAIN</code> trước khi <code>FOR UPDATE</code></li>
+<li>Retry logic exponential backoff + jitter ở mọi transaction write</li>
+<li>Giữ transaction ngắn; kill transaction dài theo lịch (<code>innodb_trx</code>)</li>
+<li>Isolation level per service được quyết định có metric chứng minh (deadlock rate, p99, business invariant)</li>
+</ul>
+
+<h3 id="part14-completion">Completion criteria (đạt bài)</h3>
+
+<ul class="checklist">
+<li>Giải thích được visibility algorithm với timeline cụ thể, không cần tài liệu.</li>
+<li>Phân biệt được undo vs redo bằng purpose/location/lifecycle (Flashcard 2).</li>
+<li>Chạy được 3 lab: MVCC visibility (RR vs RC), deadlock (ERROR 1213 + SHOW ENGINE), gap lock (T2 bị block &gt;0s).</li>
+<li>Chạy được Python stress test, đọc được bảng throughput/deadlock theo 4 isolation level.</li>
+<li>Viết được Java retry deadlock (exponential backoff 100ms, max 3).</li>
+<li>Thiết kế được banking concurrency (10K TPS, zero lost update, p99 &lt; 50ms) với isolation + locking + monitoring metrics.</li>
+<li>Trả lời được assessment 5+3+2+1 (tự chấm, không đáp án).</li>
+</ul>
+
+<hr>
+
+<p><strong>Hết Lesson 67 — InnoDB Concurrency.</strong></p>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="lesson_66.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>InnoDB Storage Internals</div>
+  </a>
+  <a href="lesson_68.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>InnoDB Crash Recovery &amp; Replication</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Infrastructure &amp; DevOps · Lesson 67 · InnoDB Concurrency: MVCC, Undo/Redo Log, Gap Lock, Intention Lock, Deadlock Detection</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-67-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

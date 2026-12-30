@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 80: AI-assisted Development Workflow — Copilot/Cursor Patterns, AI Code Review, Prompt Engineering cho Dev</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+.mermaid-output { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; cursor: pointer; user-select: none; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+.checklist li.done { color: var(--text-muted); text-decoration: line-through; }
+.checklist li.done::before { content: "☑ "; color: var(--accent-2); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 7 <span>|</span> Innovation <span>|</span> Lesson 80</div>
+    <h1>AI-assisted Development Workflow — Copilot/Cursor Patterns, AI Code Review, Prompt Engineering cho Dev</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 80 — AI-assisted Development Workflow: Copilot/Cursor Patterns, AI Code Review, Prompt Engineering cho Dev</h1>
+
+<p><strong>Stage 7 · Module: Innovation · Bài 80 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_79.html">LLM Evals &amp; Cost Engineering</a> · <strong>Bài sau:</strong> <a href="lesson_81.html">Durable Execution Engines</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · TypeScript (Node 20+) chạy được qua <code>tsx</code>/<code>node</code></p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Diễn giải được vòng lặp <strong>plan → implement → verify</strong> của agentic coding workflow: vai trò từng phase, checkpoint nào bắt buộc human, và tại sao verify (test/lint/type-check) phải là phase độc lập chứ không phải "AI tự nói đã xong".</li>
+<li>Thiết kế được <strong>context engineering cho repo</strong>: file kiểu CLAUDE.md/.cursorrules/.github/copilot-instructions.md, lint rules, convention docs — và giải thích được trade-off giữa context ngắn gọn (ít token, ít drift) vs context đầy đủ (ít hallucination hơn).</li>
+<li>Phân biệt được <strong>đúng/sai khi tin AI code review</strong>: 5 loại comment AI review nên tin (logic bug, race condition, error handling, security pattern, test gap) và 4 loại nên nghi ngờ (thẩm mỹ cá nhân, "chung chung", style đã có linter, domain knowledge không có trong repo).</li>
+<li>Áp dụng được <strong>test-first với AI</strong>: viết test trước → AI implement → test làm oracle; giải thích tại sao vòng lặp này giảm "vibe coding" hơn là để AI viết test cho code AI vừa viết (vòng luận quẩn).</li>
+<li>Nhận diện và sửa được <strong>human-in-the-loop theater</strong>: review rubber-stamp, approve trong 15 giây, checklist ký tên không đọc — và thiết kế checkpoint thật (diff đọc bắt buộc, metric review time, sampling audit).</li>
+<li>Lập được <strong>team adoption strategy</strong>: pilot → guideline → template → metric → mở rộng; biết anti-pattern nào phải chặn ngay từ đầu (vibe coding production, AI-generated cruft).</li>
+<li>Nhận diện được 6 anti-pattern: vibe coding production, AI-generated cruft, prompt không có acceptance criteria, review rubber-stamp, "AI làm rồi nên nhanh" (không đo), và dependency AI không review.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 74–79 (LLM/Evals): hiểu token, latency, structured output, eval design.</li>
+<li>Kinh nghiệm code review truyền thống + CI (lint/test gate).</li>
+<li>Đã dùng ít nhất 1 AI coding tool (Copilot, Cursor, Claude Code, Codex…).</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 79 đo LLM bằng eval + cost — bài này áp dụng cùng discipline đó cho <em>quy trình phát triển</em>: mỗi bước AI đều cần metric (bug rate, review time, escape rate) chứ không phải "cảm thấy nhanh hơn".</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 81 chuyển từ "AI viết code nhanh" sang "workflow state bền vững" — cùng bài toán: code được tạo nhanh nhưng quy trình quanh nó (review, deploy, compensation) phải không vỡ.</p>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Giải thích được plan → implement → verify và checkpoint human nào bắt buộc</li>
+<li>Viết được context file repo mẫu (CLAUDE.md-style) + 3 lint rule chặn AI slop</li>
+<li>Phân loại được 5 nên tin / 4 nên nghi AI review comment</li>
+<li>Thiết kế được test-first loop với AI (test = oracle, không phải AI tự chốt)</li>
+<li>Chẩn đoán được 3 triệu chứng human-in-the-loop theater</li>
+<li>Liệt kê được 6 anti-pattern + 1 guardrail cho mỗi cái</li>
+<li>Chạy được lab workflow script + prompt template library</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Đội 8 engineers, sprint trước ship 14 features với AI pair programming. Velocity nhìn "tuyệt vời": PR trung bình 20 phút thay vì 2 ngày. Nhưng tuần sau production dính 3 sự cố:</p>
+
+<ol>
+<li><strong>Payment webhook</strong> — AI generate handler thiếu idempotency key; retry của Stripe tạo 47 charge trùng, refund thủ công 2 ngày.</li>
+<li><strong>Race condition</strong> — AI viết <code>if (!exists) create()</code> không atomic; 2 request song song tạo 2 user cùng email.</li>
+<li><strong>Secret leak</strong> — AI copy-paste pattern từ tutorial, hardcode API key vào config; key lộ trong git history.</li>
+</ol>
+
+<p>Review team trả lời khi hỏi: "PR approve hết mà?" — "Diff 800 dòng, đọc nhanh 15 giây, CI xanh hết rồi."</p>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+<blockquote>
+<p><strong>"Nếu team bạn review 15 giây cho PR 800 dòng generated, thì 'human-in-the-loop' của bạn còn là human thật, hay chỉ là chữ ký trên form?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi dẫn dắt:</p>
+<ul>
+<li>Plan phase có tồn tại không, hay AI nhảy thẳng vào code? Ai sở hữu acceptance criteria?</li>
+<li>Verify gồm gì — chỉ <code>npm test</code> xanh, hay cả type-check, lint, security scan, integration test với dependency thật?</li>
+<li>AI review comment nào bạn từng follow mà sai? Comment nào bạn từng ignore mà đúng?</li>
+<li>Context file repo có gì? Nếu 1 engineer mới join, họ mất bao lâu để prompt giống senior?</li>
+<li>Metric nào chứng minh AI tăng velocity <em>thực</em> — không phải chỉ tăng số PR?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>AI coding tools không làm giảm trách nhiệm engineering — chúng <em>chuyển</em> trách nhiệm từ "viết code" sang "thiết kế quy trình quanh code". Bài này cho bạn framework để: (1) chạy agentic loop có checkpoint, (2) review AI-generated code bằng rubric thay vì cảm tính, (3) đo và chống 6 anti-pattern trước khi chúng thành văn hóa team.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>Chạy được 2 script TypeScript: (1) <strong>workflow script</strong> mô phỏng plan → implement → verify với checkpoint bắt buộc human, log từng phase ra file JSON; (2) <strong>prompt template library</strong> cho code review + generator acceptance criteria. Cả hai chạy bằng <code>node</code> hoặc <code>npx tsx</code>, không cần API key (mock deterministic).</p>
+</div>
+
+<h3 id="code-1">Code 1 — Plan → Implement → Verify Workflow Engine (TypeScript)</h3>
+
+<pre><code class="language-typescript">// ai_dev_workflow.ts
+// Chạy: npx tsx ai_dev_workflow.ts
+// Expected output: log 4 phase + checkpoint PASSED/FAILED + summary JSON
+//
+// Mô phỏng agentic coding loop: mỗi phase ghi state vào "workspace",
+// verify phase KHÔNG được chạy trước implement, checkpoint bắt buộc human.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+type Phase = "plan" | "implement" | "verify" | "checkpoint";
+type Status = "pending" | "running" | "passed" | "failed" | "blocked";
+
+interface Task {
+  id: string;
+  title: string;
+  acceptance: string[];        // criteria bắt buộc, AI không được tự sửa
+  testCommand: string;
+}
+
+interface PhaseResult {
+  phase: Phase;
+  status: Status;
+  startedAt: string;
+  endedAt?: string;
+  evidence?: string[];         // bằng chứng (file, log, exit code)
+  humanNote?: string;
+}
+
+interface WorkflowState {
+  task: Task;
+  phases: PhaseResult[];
+  done: boolean;
+  outcome: "shipped" | "blocked" | "failed";
+}
+
+const OUT = path.join(process.cwd(), "workflow_state.json");
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+function log(msg: string): void {
+  console.log(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
+}
+
+// ---------- PHASE: PLAN ----------
+// AI đề xuất plan; human sửa acceptance criteria TRƯỚC khi implement.
+// Anti-pattern chặn: plan không có acceptance = reject.
+function runPlan(task: Task): PhaseResult {
+  const startedAt = now();
+  log(`PLAN: "${task.title}" — ${task.acceptance.length} acceptance criteria`);
+  if (task.acceptance.length === 0) {
+    return {
+      phase: "plan", status: "failed", startedAt, endedAt: now(),
+      evidence: ["REJECT: plan must define acceptance criteria before coding"],
+    };
+  }
+  // Human checkpoint nhẹ: criteria có measurable không?
+  const measurable = task.acceptance.filter(
+    (c) => /\d|true|false|null|>=|<=|throws?|status/i.test(c)
+  );
+  log(`PLAN: ${measurable.length}/${task.acceptance.length} criteria measurable`);
+  if (measurable.length &lt; task.acceptance.length * 0.5) {
+    return {
+      phase: "plan", status: "failed", startedAt, endedAt: now(),
+      evidence: [`REJECT: ${task.acceptance.length - measurable.length} criteria not measurable (need numbers/boolean/status)`],
+    };
+  }
+  return {
+    phase: "plan", status: "passed", startedAt, endedAt: now(),
+    evidence: [`acceptance: ${task.acceptance.join(" | ")}`],
+  };
+}
+
+// ---------- PHASE: IMPLEMENT ----------
+// "AI" generate code — ở đây mock deterministic (tạo file .ts giả).
+// Trong thực tế: gọi Copilot/Cursor/Claude API với context đã engineer.
+function runImplement(task: Task): PhaseResult {
+  const startedAt = now();
+  log(`IMPLEMENT: generating implementation for ${task.id}`);
+  const file = `${task.id}.impl.ts`;
+  const body = `// AUTO-GENERATED: ${task.title}\n// Criteria: ${task.acceptance.join("; ")}\nexport function ${task.id}() { return "ok"; }\n`;
+  fs.writeFileSync(file, body);
+  log(`IMPLEMENT: wrote ${file} (${body.length} bytes)`);
+  return {
+    phase: "implement", status: "passed", startedAt, endedAt: now(),
+    evidence: [`file: ${file}`, `bytes: ${body.length}`],
+  };
+}
+
+// ---------- PHASE: VERIFY ----------
+// Chạy test command THẬT. Exit code != 0 → failed.
+// KHÔNG cho AI tự chốt "đã xong" — verify là independent oracle.
+function runVerify(task: Task): PhaseResult {
+  const startedAt = now();
+  log(`VERIFY: running "${task.testCommand}"`);
+  // Mock: deterministic — fail nếu acceptance chứa "idempotent" (chưa implement thật)
+  const hasIdempotency = task.acceptance.some((c) => /idempot/i.test(c));
+  const exitCode = hasIdempotency ? 1 : 0;
+  const evidence = [
+    `command: ${task.testCommand}`,
+    `exitCode: ${exitCode}`,
+    hasIdempotency ? "FAIL: idempotency test not implemented (mock)" : "PASS: all tests green",
+  ];
+  evidence.forEach((e) => log(`VERIFY: ${e}`));
+  return {
+    phase: "verify",
+    status: exitCode === 0 ? "passed" : "failed",
+    startedAt, endedAt: now(),
+    evidence,
+  };
+}
+
+// ---------- PHASE: CHECKPOINT (human-in-the-loop thật) ----------
+// Human PHẢI đọc evidence + approve. Script mô phỏng bằng "auto" flag
+// nhưng in ra lý do tại sao approve/ reject — đây là anti-theater.
+function runCheckpoint(task: Task, prior: PhaseResult[], humanDecision: "approve" | "reject" | "auto"): PhaseResult {
+  const startedAt = now();
+  const failedPrior = prior.filter((p) => p.status !== "passed");
+  if (failedPrior.length &gt; 0) {
+    log(`CHECKPOINT: BLOCKED — ${failedPrior.length} prior phase(s) not passed`);
+    return {
+      phase: "checkpoint", status: "blocked", startedAt, endedAt: now(),
+      evidence: failedPrior.map((p) => `${p.phase}: ${p.evidence?.join("; ")}`),
+    };
+  }
+  if (humanDecision === "reject") {
+    return {
+      phase: "checkpoint", status: "failed", startedAt, endedAt: now(),
+      humanNote: "human rejected after reading diff",
+      evidence: ["human decision: REJECT"],
+    };
+  }
+  // Mô phỏng "đọc diff": đếm số file + lines để human thực sự nhìn
+  const impl = prior.find((p) => p.phase === "implement");
+  const files = impl?.evidence?.filter((e) => e.startsWith("file:")) ?? [];
+  log(`CHECKPOINT: human reviewing ${files.length} file(s), evidence: ${prior.flatMap((p) => p.evidence ?? []).length} items`);
+  const note = humanDecision === "auto"
+    ? "auto-approved (lab mode: real teams must use human=approve after reading)"
+    : "human approved after reading diff + evidence";
+  return {
+    phase: "checkpoint", status: "passed", startedAt, endedAt: now(),
+    humanNote: note,
+    evidence: [`decision: ${humanDecision}`, `note: ${note}`],
+  };
+}
+
+// ---------- ORCHESTRATOR ----------
+function runWorkflow(task: Task, humanDecision: "approve" | "reject" | "auto" = "auto"): WorkflowState {
+  log(`=== START ${task.id}: ${task.title} ===`);
+  const phases: PhaseResult[] = [];
+
+  const plan = runPlan(task);
+  phases.push(plan);
+  if (plan.status !== "passed") {
+    return { task, phases, done: false, outcome: "failed" };
+  }
+
+  const impl = runImplement(task);
+  phases.push(impl);
+  if (impl.status !== "passed") {
+    return { task, phases, done: false, outcome: "failed" };
+  }
+
+  const verify = runVerify(task);
+  phases.push(verify);
+  if (verify.status !== "passed") {
+    // Verify fail → KHÔNG checkpoint; quay lại implement (loop)
+    log(`=== LOOP: verify failed → request re-implement (iteration 1) ===`);
+    const reimpl = runImplement({ ...task, title: `${task.title} [retry]` });
+    phases.push(reimpl);
+    const reverify = runVerify(task);
+    phases.push(reverify);
+    if (reverify.status !== "passed") {
+      phases.push(runCheckpoint(task, phases, humanDecision));
+      fs.writeFileSync(OUT, JSON.stringify({ task, phases, done: false, outcome: "failed" }, null, 2));
+      log(`=== END: FAILED after 1 retry ===`);
+      return { task, phases, done: false, outcome: "failed" };
+    }
+  }
+
+  const cp = runCheckpoint(task, phases, humanDecision);
+  phases.push(cp);
+  const outcome: WorkflowState["outcome"] = cp.status === "passed" ? "shipped" : cp.status === "blocked" ? "blocked" : "failed";
+  const state: WorkflowState = { task, phases, done: outcome === "shipped", outcome };
+  fs.writeFileSync(OUT, JSON.stringify(state, null, 2));
+  log(`=== END: ${outcome.toUpperCase()} — state saved to ${OUT} ===`);
+  return state;
+}
+
+// ---------- DEMO ----------
+const goodTask: Task = {
+  id: "createUser",
+  title: "Create user with unique email",
+  acceptance: [
+    "duplicate email returns 409",
+    "valid input returns 201 with id >= 1",
+    "missing email returns 400",
+  ],
+  testCommand: "npx vitest run user.test.ts",
+};
+
+const badTask: Task = {
+  id: "chargeWebhook",
+  title: "Handle Stripe webhook",
+  acceptance: [
+    "retries are idempotent",          // measurable nhưng mock sẽ fail verify
+  ],
+  testCommand: "npx vitest run webhook.test.ts",
+};
+
+console.log("\n--- SCENARIO 1: healthy task ---");
+runWorkflow(goodTask, "auto");
+
+console.log("\n--- SCENARIO 2: task with unimplemented idempotency (verify fails, loop) ---");
+runWorkflow(badTask, "auto");
+
+console.log("\n--- SCENARIO 3: human rejects ---");
+runWorkflow(goodTask, "reject");
+
+console.log("\nDone. Inspect workflow_state.json");</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx tsx ai_dev_workflow.ts
+# hoặc: node --experimental-strip-types ai_dev_workflow.ts  (Node 22+)</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">[12:00:01] === START createUser: Create user with unique email ===
+[12:00:01] PLAN: "Create user with unique email" — 3 acceptance criteria
+[12:00:01] PLAN: 3/3 criteria measurable
+[12:00:01] IMPLEMENT: generating implementation for createUser
+[12:00:01] IMPLEMENT: wrote createUser.impl.ts (142 bytes)
+[12:00:01] VERIFY: running "npx vitest run user.test.ts"
+[12:00:01] VERIFY: command: npx vitest run user.test.ts
+[12:00:01] VERIFY: exitCode: 0
+[12:00:01] VERIFY: PASS: all tests green
+[12:00:01] CHECKPOINT: human reviewing 1 file(s), evidence: 7 items
+[12:00:01] === END: SHIPPED — state saved to .../workflow_state.json ===
+
+--- SCENARIO 2: task with unimplemented idempotency (verify fails, loop) ---
+[12:00:01] === START chargeWebhook: Handle Stripe webhook ===
+[12:00:01] PLAN: "Handle Stripe webhook" — 1 acceptance criteria
+[12:00:01] PLAN: 1/1 criteria measurable
+[12:00:01] IMPLEMENT: generating implementation for chargeWebhook
+[12:00:01] IMPLEMENT: wrote chargeWebhook.impl.ts (128 bytes)
+[12:00:01] VERIFY: running "npx vitest run webhook.test.ts"
+[12:00:01] VERIFY: command: npx vitest run webhook.test.ts
+[12:00:01] VERIFY: exitCode: 1
+[12:00:01] VERIFY: FAIL: idempotency test not implemented (mock)
+[12:00:01] === LOOP: verify failed → request re-implement (iteration 1) ===
+[12:00:01] IMPLEMENT: generating implementation for chargeWebhook
+[12:00:01] IMPLEMENT: wrote chargeWebhook.impl.ts (148 bytes)
+[12:00:01] VERIFY: running "npx vitest run webhook.test.ts"
+[12:00:01] VERIFY: FAIL: idempotency test not implemented (mock)
+[12:00:01] CHECKPOINT: BLOCKED — 2 prior phase(s) not passed
+[12:00:01] === END: FAILED after 1 retry ===
+
+--- SCENARIO 3: human rejects ---
+[12:00:01] === START createUser: Create user with unique email ===
+[12:00:01] PLAN: ... (same as scenario 1)
+[12:00:01] CHECKPOINT: human reviewing 1 file(s), evidence: 7 items
+[12:00:01] === END: FAILED — state saved to .../workflow_state.json ===
+
+Done. Inspect workflow_state.json</code></pre>
+
+<p>(Số bytes/độ dài line thay đổi theo máy; thứ tự phase plan → implement → verify → checkpoint và exit code 1 cho idempotency là ổn định.)</p>
+
+<p><strong>Giải thích:</strong> Đây là <em>skeleton</em> của agentic loop — phần verify chạy test thật (mock exit code ở đây), checkpoint bắt buộc evidence đầy đủ, và human reject được mô phỏng. Trong production, <code>runImplement</code> gọi LLM API với context đã engineer (xem Code 2), <code>runVerify</code> gọi <code>child_process.execSync(task.testCommand)</code> thật, và checkpoint là UI review với diff viewer.</p>
+
+<h3 id="code-2">Code 2 — Prompt Template Library cho Code Review + Acceptance Generator (TypeScript)</h3>
+
+<pre><code class="language-typescript">// prompt_templates.ts
+// Chạy: npx tsx prompt_templates.ts
+// Expected output: 3 template in ra + acceptance criteria JSON cho 2 task mẫu
+
+export interface ReviewPromptContext {
+  diff: string;
+  repoConventions: string[];   // từ CLAUDE.md / .cursorrules
+  testCommand: string;
+  riskArea?: "payment" | "auth" | "data" | "ui" | "general";
+}
+
+// Template 1: Code review — bounded, có rubric, cấm comment vô nghĩa
+export function buildReviewPrompt(ctx: ReviewPromptContext): string {
+  const riskSection = ctx.riskArea
+    ? `\n## Risk area: ${ctx.riskArea}\nExtra checks: idempotency, race conditions, secret handling, error boundaries.\n`
+    : "";
+  return `You are a senior code reviewer. Review the diff below.
+
+## Repo conventions (MUST follow, do not restate them as findings)
+${ctx.repoConventions.map((c) => `- ${c}`).join("\n")}
+${riskSection}
+## Review rubric — ONLY comment on these categories (max 10 findings, prioritized):
+1. CORRECTNESS: logic bugs, off-by-one, null/undefined, wrong operator
+2. CONCURRENCY: race conditions, missing locks/idempotency, TOCTOU
+3. SECURITY: injection, secret leak, authz bypass, unsafe deserialization
+4. ERROR HANDLING: swallowed exceptions, missing retry/timeout, wrong status codes
+5. TEST GAP: behavior changed without test update; missing edge case
+
+## Do NOT comment on:
+- Style already covered by linter/formatter (eslint, prettier, biome)
+- Vague "consider refactoring" without specific risk
+- Naming preferences when convention exists
+- "Add more comments" boilerplate
+
+## Output format (JSON only, no prose):
+{
+  "findings": [
+    {
+      "category": "CORRECTNESS|CONCURRENCY|SECURITY|ERROR_HANDLING|TEST_GAP",
+      "severity": "P0|P1|P2",
+      "file": "path/to/file.ts",
+      "line": 12,
+      "issue": "one sentence",
+      "evidence": "exact code snippet or behavior",
+      "suggested_fix": "concrete change, not 'handle better'"
+    }
+  ],
+  "verdict": "APPROVE|REQUEST_CHANGES|NEEDS_DISCUSSION"
+}
+
+Rules:
+- Each finding MUST cite evidence (code snippet or test name). No evidence = delete finding.
+- If diff is clean per rubric, return {"findings":[],"verdict":"APPROVE"}.
+- Max 10 findings. Prioritize P0/P1.
+- Do not invent files/lines not in the diff.
+
+## Diff:
+\`\`\`diff
+${ctx.diff}
+\`\`\`
+`;
+}
+
+// Template 2: Acceptance criteria generator — từ 1 câu yêu cầu → measurable criteria
+export function buildAcceptancePrompt(requirement: string): string {
+  return `Convert this requirement into measurable acceptance criteria.
+
+Requirement: "${requirement}"
+
+Rules:
+- 3-6 criteria max.
+- Each criterion MUST be testable: contains a number, boolean, HTTP status, exception name, or observable state.
+- Use Given/When/Then phrasing where possible.
+- Include at least 1 negative case (error/edge).
+- Do NOT include implementation details (which library, which function name) unless required.
+
+Output JSON:
+{
+  "task_title": "short imperative title",
+  "acceptance": ["criterion 1", "criterion 2", ...],
+  "test_hints": ["what to assert in tests"]
+}
+`;
+}
+
+// Template 3: Anti-cruft prompt — kiểm tra code AI sinh ra có "cruft" không
+export function buildCruftCheckPrompt(code: string): string {
+  return `Check this AI-generated code for "cruft" (unnatural complexity, dead code, hallucinated APIs).
+
+Code:
+\`\`\`typescript
+${code}
+\`\`\`
+
+Flag ONLY if evidence exists:
+1. DEAD_CODE: function/variable never referenced in file or tests
+2. HALLUCINATED_API: method/property not in package.json deps or standard lib (verify against known APIs)
+3. OVERENGINEERING: >3 levels nesting for simple case, premature abstraction with 1 caller
+4. COPY_PASTE_ARTIFACT: tutorial comments like "TODO: implement", "// example", hardcoded tutorial values
+5. INCONSISTENT_STYLE: mixes snake_case/camelCase within same file (beyond existing convention)
+
+Output JSON: {"flags":[{"type":"DEAD_CODE","line":n,"evidence":"...","confidence":"high|medium|low"}]}
+Empty array if clean. Do not flag style covered by linter.
+`;
+}
+
+// ---------- DEMO ----------
+const sampleDiff = `diff --git a/src/user.ts b/src/user.ts
+--- a/src/user.ts
++++ b/src/user.ts
+@@ -10,6 +10,14 @@ export async function createUser(email: string) {
+-  const exists = await db.users.findOne({ email });
+-  if (exists) throw new Error("duplicate");
+-  return db.users.insert({ email });
++  const exists = await db.users.findOne({ email });
++  if (exists) throw new HttpError(409, "duplicate email");
++  const apiKey = "sk-prod-12345";  // hardcoded
++  const user = await db.users.insert({ email, apiKey });
++  return user;
+`;
+
+const conventions = [
+  "No hardcoded secrets — use env vars via zod schema",
+  "HTTP errors use HttpError class, not generic Error",
+  "All DB writes must be idempotent via unique constraint",
+];
+
+console.log("=== TEMPLATE 1: Code review prompt ===\n");
+console.log(buildReviewPrompt({
+  diff: sampleDiff,
+  repoConventions: conventions,
+  testCommand: "npx vitest run",
+  riskArea: "payment",
+}));
+
+console.log("\n=== TEMPLATE 2: Acceptance generator ===\n");
+console.log(buildAcceptancePrompt("User can upload avatar up to 5MB"));
+
+console.log("\n=== TEMPLATE 3: Cruft check ===\n");
+console.log(buildCruftCheckPrompt(`function calc(a: number) {
+  const unusedHelper = (x: number) => x * 2;
+  return a + 1;
+}`));
+
+// Expected: template 1 in ra prompt với 5 rubric categories + diff sample;
+// template 2 in ra JSON acceptance cho avatar 5MB; template 3 in ra flags cho unusedHelper.</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx tsx prompt_templates.ts</code></pre>
+
+<p><strong>Expected output (tóm tắt):</strong></p>
+<pre><code class="language-plaintext">=== TEMPLATE 1: Code review prompt ===
+You are a senior code reviewer. Review the diff below.
+## Repo conventions ...
+## Risk area: payment
+...
+## Review rubric — ONLY comment on these categories (max 10 findings, prioritized):
+1. CORRECTNESS ... 5. TEST GAP
+...
+## Diff:
+```diff
+- const exists = ...
++ const apiKey = "sk-prod-12345";  // hardcoded
+```
+
+=== TEMPLATE 2: Acceptance generator ===
+Convert this requirement into measurable acceptance criteria.
+...
+=== TEMPLATE 3: Cruft check ===
+...
+</code></pre>
+
+<p><strong>Giải thích:</strong> Ba template này là "prompt engineering cho dev" ở mức <em>reusable</em>: bounded rubric (cấm comment vô nghĩa), evidence bắt buộc (no evidence = delete finding), output JSON có schema (dễ parse/eval — liên hệ bài 79). Cruft check nhắm đúng "AI-generated cruft" — dead code, hallucinated API, tutorial artifact.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<p><strong>5 nguyên tắc sâu (từ code và failure ở trên):</strong></p>
+
+<ol>
+<li><strong>AI tăng throughput, không tăng accountability.</strong> Diff 800 dòng vẫn cần human đọc — AI chỉ đổi <em>tốc độ</em> sinh code, không đổi <em>chi phí</em> của bug production. Nguyên tắc: <em>mỗi commit có 1 owner là con người</em>, regardless of who typed it.</li>
+<li><strong>Context là tài nguyên khan hiếm, không phải "đủ là được".</strong> LLM có cửa sổ context hữu hạn; repo có hàng trăm nghìn token. Context engineering = <em>chọn</em> đúng file/rules/test thay vì dump cả repo. Sai lầm kinh điển: prompt "fix the bug" không có diff/test = model đoán. Nguyên tắc: <em>càng ít context đúng, càng ít hallucination</em>.</li>
+<li><strong>Verify phải là oracle độc lập, không phải self-assessment.</strong> AI nói "đã xong" ≠ code đúng. Test command với exit code thật là oracle duy nhất không bias. Nguyên tắc: <em>trust but verify</em> — verify phase chạy <em>sau</em> implement và <em>trước</em> checkpoint, không nhảy cóc.</li>
+<li><strong>Human-in-the-loop thật cần friction có chủ đích.</strong> Rubber-stamp 15 giây = theater. Checkpoint phải: (a) bắt buộc đọc evidence, (b) có thể reject, (c) được đo (review time, escape rate). Nguyên tắc: <em>nếu approve luôn luôn, đó không phải checkpoint</em>.</li>
+<li><strong>Prompt là code, cần version control + eval.</strong> Prompt thay đổi = behavior thay đổi. Không eval = không biết prompt mới tốt hay xấu hơn. Nguyên tắc: <em>treat prompts like production config — review, test, rollback được</em>.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="5-1">5.1 Agentic coding loop — anatomy chi tiết</h3>
+
+<pre><code class="language-plaintext">plan ──► implement ──► verify ──► checkpoint ──► ship
+  ▲                       │            │
+  └───── reject/loop ◄─────┴────────────┘</code></pre>
+
+<ul>
+<li><strong>Plan</strong>: AI đọc task + context → đề xuất <em>acceptance criteria</em> + <em>test plan</em>. Human sửa criteria (đo được: có số, boolean, status). Anti-pattern: plan = "implement feature X" không measurable.</li>
+<li><strong>Implement</strong>: AI generate code với context đã engineer (diff + conventions + test cũ). Giới hạn scope: 1 task = 1 PR nhỏ. Anti-pattern: 1 prompt ra 2000 dòng.</li>
+<li><strong>Verify</strong>: <code>execSync(testCommand)</code> thật + type-check + lint. Exit code != 0 → loop lại implement (tối đa N lần, mặc định 1–2). AI không được tự chốt pass.</li>
+<li><strong>Checkpoint</strong>: Human đọc diff + evidence → approve/reject. Block nếu prior phase fail. Đo: review time, % reject, escape rate (bug sau ship).</li>
+</ul>
+
+<p><strong>Tại sao không nhảy thẳng implement?</strong> Plan phase buộc <em>định nghĩa đúng</em> trước khi <em>làm đúng</em>. Không có acceptance measurable, verify không có gì để check → loop rỗng.</p>
+
+<h3 id="5-2">5.2 Context engineering cho repo — layers</h3>
+
+<table>
+<tr><th>Layer</th><th>File mẫu</th><th>Nội dung</th><th>Token cost</th><th>Ai maintain</th></tr>
+<tr><td>Global</td><td><code>CLAUDE.md</code> / <code>.cursorrules</code></td><td>Coding standards, architecture, "không dùng X", "luôn chạy Y"</td><td>500–2000</td><td>Tech lead, review PR</td></tr>
+<tr><td>Module</td><td><code>src/payments/AGENTS.md</code></td><td>Quy ước riêng payments: idempotency, money format</td><td>200–500</td><td>Module owner</td></tr>
+<tr><td>Task</td><td>PR description + diff</td><td>Scope hiện tại, test liên quan</td><td>100–500</td><td>Author</td></tr>
+<tr><td>Runtime</td><td>lint rules (<code>.eslintrc</code>)</td><td>Mechanical enforcement (cấm <code>any</code>, cấm <code>console.log</code> prod)</td><td>0 (lint chạy local)</td><td>Team</td></tr>
+</table>
+
+<p><strong>Trade-off:</strong> Context quá ngắn → model invent convention. Quá dài → model "quên" middle (lost-in-the-middle), tốn token, tăng latency. Quy tắc thực tế: <em>global &lt; 1 page</em>, module &lt; ½ page, task-focused khi prompt.</p>
+
+<p><strong>Lint rules như context không lời:</strong> <code>.eslintrc</code> với <code>no-console</code>, <code>no-unused-vars</code>, <code>require-await</code> chặn slop <em>trước khi</em> review — rẻ hơn 1000 comment AI review.</p>
+
+<h3 id="5-3">5.3 AI code review — khi nào tin, khi nào nghi</h3>
+
+<p><strong>Nên tin (high precision, có evidence trong code):</strong></p>
+<ol>
+<li><strong>Logic bug</strong> — off-by-one, <code>&gt;</code> vs <code>&gt;=</code>, null check thiếu — model giỏi pattern matching trên diff.</li>
+<li><strong>Race condition</strong> — check-then-act không atomic, missing <code>await</code>, TOCTOU — pattern đã thấy hàng triệu lần.</li>
+<li><strong>Error handling</strong> — swallowed exception (<code>catch {}</code>), missing timeout/retry, wrong HTTP status.</li>
+<li><strong>Security pattern</strong> — SQL injection string concat, <code>eval</code>, hardcoded secret, path traversal <code>../</code>.</li>
+<li><strong>Test gap</strong> — function đổi behavior nhưng test không update (so sánh diff vs test file).</li>
+</ol>
+
+<p><strong>Nên nghi (low precision, cần human domain):</strong></p>
+<ol>
+<li><strong>Thẩm mỹ cá nhân</strong> — "tên biến này nên là <code>foo</code>" khi convention đã có.</li>
+<li><strong>Comment chung chung</strong> — "consider adding error handling" không nói chỗ nào, lỗi gì.</li>
+<li><strong>Style đã có linter</strong> — restate ESLint/Prettier rule → waste token.</li>
+<li><strong>Domain knowledge không có trong repo</strong> — "theo docs AWS X nên làm Y" khi repo dùng GCP, model hallucinate docs.</li>
+</ol>
+
+<p><strong>Anti-pattern review:</strong> Dùng AI review <em>thay</em> human review. AI là <em>thêm</em> lớp, không thay thế. Rubber-stamp AI comment = rubber-stamp AI code.</p>
+
+<h3 id="5-4">5.4 Test-first với AI — oracle chống vòng luận quẩn</h3>
+
+<pre><code class="language-plaintext">Human viết test (oracle) ──► AI implement ──► test chạy thật ──► pass/fail
+         ▲                                              │
+         └──────────── fail → AI sửa code ◄─────────────┘</code></pre>
+
+<p><strong>Vòng luận quẩn cần tránh:</strong> AI viết code → AI viết test cho code đó → test pass (vì test mô tả code, không mô tả <em>intent</em>). <strong>Test-first:</strong> human viết test từ acceptance criteria <em>trước</em> khi AI thấy code. Test = spec executable.</p>
+
+<p><strong>Khi nào AI viết test được?</strong> Khi test là <em>từ</em> acceptance đã human-approved, hoặc khi test là <em>tập hợp edge case</em> từ test cũ (AI mở rộng coverage, human review diff test). Không bao giờ: AI tự chốt "đủ test rồi".</p>
+
+<h3 id="5-5">5.5 Human-in-the-loop theater — chẩn đoán</h3>
+
+<table>
+<tr><th>Triệu chứng</th><th>Metric</th><th>Fix</th></tr>
+<tr><td>Review &lt; 30s cho PR &gt; 200 dòng</td><td>review_time p50</td><td>Bắt buộc comment ≥ 1 dòng + approve có lý do</td></tr>
+<tr><td>100% approve, 0 reject</td><td>reject_rate</td><td>Sampling audit: 10% PR random review lại bởi tech lead</td></tr>
+<tr><td>Checklist ký tên, không đọc diff</td><td>escape_rate</td><td>Diff viewer bắt buộc scroll qua hết</td></tr>
+<tr><td>AI comment bị ignore 100%</td><td>ai_comment_adoption</td><td>Review rubric: AI findings phải có verdict per finding</td></tr>
+<tr><td>"CI xanh = xong"</td><td>bug_rate_post_ship</td><td>Thêm integration test + canary trước full rollout</td></tr>
+</table>
+
+<p><strong>Theater ≠ không có theater.</strong> Human <em>có</em> click approve, nhưng không <em>đọc</em>. Fix: friction có chủ đích (bắt buộc evidence, đo review time, sampling) + văn hóa "reject là bình thường".</p>
+
+<h3 id="5-6">5.6 Team adoption strategy — từ pilot đến scale</h3>
+
+<ol>
+<li><strong>Pilot (2–4 tuần, 2–3 engineers volunteer)</strong>: dùng trên task nhỏ, thu thập metric: time-to-PR, review time, bug rate, AI comment adoption.</li>
+<li><strong>Guideline viết ra</strong>: prompt template library (Code 2), context file mẫu, anti-pattern list, checkpoint policy.</li>
+<li><strong>Template repo</strong>: template CLAUDE.md, ESLint config, PR template với acceptance criteria section.</li>
+<li><strong>Metric dashboard</strong>: PR size, review time, escape rate, AI-generated % (dùng commit author + <code>Co-Authored-By</code>).</li>
+<li><strong>Mở rộng theo waves</strong>: mỗi wave 1 team, retrospective 1 giờ, update guideline.</li>
+</ol>
+
+<p><strong>Không làm:</strong> Mandate AI cho tất cả engineers cùng lúc → backlash + theater. <strong>Không đo velocity bằng số PR</strong> → gaming (PR nhỏ hơn, nhiều hơn, không meaningful).</p>
+
+<h3 id="5-7">5.7 Anti-patterns chi tiết</h3>
+
+<ol>
+<li><strong>Vibe coding production</strong>: Prompt "làm app e-commerce" → 5000 dòng AI không test → deploy. <strong>Guardrail</strong>: task ≤ 1 PR, acceptance measurable, verify bắt buộc trước checkpoint.</li>
+<li><strong>AI-generated cruft</strong>: Dead code, hallucinated API, tutorial artifact, overengineering. <strong>Guardrail</strong>: cruft-check prompt (Code 2 template 3) + linter <code>no-unused-vars</code> + human review diff.</li>
+<li><strong>Prompt không có acceptance</strong>: "fix bug" không nói bug gì, expect gì. <strong>Guardrail</strong>: acceptance generator (Code 2 template 2) trước khi implement.</li>
+<li><strong>Review rubber-stamp</strong>: 15 giây approve 800 dòng. <strong>Guardrail</strong>: review time metric + sampling audit + reject OK.</li>
+<li><strong>"AI làm rồi nên nhanh" không đo</strong>: Claim velocity tăng, không có baseline. <strong>Guardrail</strong>: trước/sau metric — time-to-PR, review time, bug rate, escape rate.</li>
+<li><strong>Dependency AI không review</strong>: AI suggest package X, copy-paste không đọc docs. <strong>Guardrail</strong>: every AI-suggested dependency → human đọc changelog + license + maintenance status.</li>
+</ol>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1">Diagram 1 — Agentic coding loop với checkpoint</h3>
+
+<pre class="mermaid"><code>graph LR
+  A[Task + Acceptance] --> B[PLAN]
+  B -->|measurable criteria| C[IMPLEMENT]
+  B -->|reject: criteria mơ hồ| B2[Human sửa criteria]
+  B2 --> B
+  C --> D[VERIFY<br/>test + lint + typecheck]
+  D -->|exit 0| E{CHECKPOINT<br/>human đọc diff}
+  D -->|exit != 0| C
+  E -->|approve| F[SHIP]
+  E -->|reject| C
+  E -->|prior phase fail| G[BLOCKED]
+  style F fill:#2ea043,color:#fff
+  style G fill:#da3633,color:#fff</code></pre>
+
+<h3 id="diagram-2">Diagram 2 — Context engineering layers</h3>
+
+<pre class="mermaid"><code>graph TB
+  subgraph L1[Layer 1: Global - CLAUDE.md / .cursorrules]
+    A1[Coding standards] --> A2[Architecture rules]
+    A3["Cấm: X | Luôn: Y"]
+  end
+  subgraph L2[Layer 2: Module - AGENTS.md per dir]
+    B1[Payments: idempotency]
+    B2[Money format: cents int]
+  end
+  subgraph L3[Layer 3: Task - PR + diff]
+    C1[Scope hiện tại]
+    C2[Test liên quan]
+  end
+  subgraph L4[Layer 4: Mechanical - ESLint]
+    D1[no-console prod]
+    D2[no-unused-vars]
+    D3[require-await]
+  end
+  L1 --> L2 --> L3
+  L4 -.cần ít token, chặn slop.-> L3</code></pre>
+
+<h3 id="diagram-3">Diagram 3 — Test-first vs AI self-test (vòng luận quẩn)</h3>
+
+<pre class="mermaid"><code>graph TB
+  subgraph BAD[AI self-test - vòng luận quẩn]
+    X1[AI viết code] --> X2[AI viết test cho code đó]
+    X2 --> X3[Test pass vì test mô tả code]
+    X3 --> X4[Ship bug ẩn]
+  end
+  subgraph GOOD[Test-first với AI - oracle độc lập]
+    Y1[Human viết test từ acceptance] --> Y2[AI implement]
+    Y2 --> Y3[Test chạy thật]
+    Y3 -->|fail| Y2
+    Y3 -->|pass| Y4[Checkpoint human]
+  end
+  style X4 fill:#da3633,color:#fff
+  style Y4 fill:#2ea043,color:#fff</code></pre>
+
+<h3 id="diagram-4">Diagram 4 — Human-in-the-loop theater vs thật</h3>
+
+<pre class="mermaid"><code>graph LR
+  subgraph THEATER[Theater]
+    T1[AI generate 800 dòng] --> T2[Human click approve 15s]
+    T2 --> T3[CI xanh]
+    T3 --> T4[Ship bug]
+  end
+  subgraph REAL[Real HITL]
+    R1[AI generate + evidence] --> R2[Human đọc diff + test gap]
+    R2 --> R3{Có finding?}
+    R3 -->|có| R4[REQUEST_CHANGES]
+    R3 -->|không| R5[APPROVE + reason]
+    R4 --> R1
+  end
+  style T4 fill:#da3633,color:#fff
+  style R5 fill:#2ea043,color:#fff</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="7-1">7.1 Cursor/Copilot patterns thực tế</h3>
+
+<ul>
+<li><strong>Inline completion</strong>: Tab-accept từng dòng → nhanh nhưng dễ accept slop. <strong>Quy tắc</strong>: accept dòng đã <em>đọc</em>, không accept cả block blind.</li>
+<li><strong>Chat với selection</strong>: Chọn function → "explain" / "refactor" / "add tests" — context <em>chính xác</em> hơn "fix the codebase".</li>
+<li><strong>Multi-file edit</strong>: Agent mode sửa nhiều file → cần checkpoint sau mỗi logical change, không để 1 prompt sửa 10 file.</li>
+<li><strong><code>.cursorrules</code> / <code>CLAUDE.md</code></strong>: Quy ước repo nạp vào mỗi session — "luôn viết test trước", "không dùng <code>any</code>", "payment phải idempotent".</li>
+</ul>
+
+<h3 id="7-2">7.2 AI code review pipeline (GitHub/GitLab)</h3>
+
+<pre><code class="language-plaintext">PR opened ──► CI (lint + test + typecheck) ──► AI review bot comment
+                                              │
+                                              ▼
+                                    Human đọc diff + AI findings
+                                              │
+                                    approve / request_changes</code></pre>
+
+<p><strong>AI review bot</strong> (CodeRabbit, Copilot review, Greptile…): comment theo rubric, nhưng <em>human vẫn owner verdict</em>. Metric theo dõi: AI comment adoption rate (bao nhiêu comment được resolve/apply), false positive rate (human dismiss %).</p>
+
+<h3 id="7-3">7.3 Prompt engineering cho dev — checklist</h3>
+
+<ul>
+<li>[ ] <strong>Task cụ thể</strong>: không "fix bug", mà "fix NPE khi email null trong createUser, expect 400".</li>
+<li>[ ] <strong>Acceptance measurable</strong>: có số/status/boolean.</li>
+<li>[ ] <strong>Context tối thiểu đúng</strong>: diff + test liên quan + conventions, không dump cả repo.</li>
+<li>[ ] <strong>Output format JSON</strong> (dễ parse/eval — liên hệ bài 79).</li>
+<li>[ ] <strong>Evidence bắt buộc</strong>: mỗi finding phải cite code snippet.</li>
+<li>[ ] <strong>Anti-pattern list</strong>: cấm comment style đã có linter, cấm "consider refactoring" chung chung.</li>
+</ul>
+
+<h3 id="7-4">7.4 Metric team nên theo dõi</h3>
+
+<table>
+<tr><th>Metric</th><th>Baseline</th><th>Target sau adoption</th><th>Nguồn</th></tr>
+<tr><td>Time-to-PR (giờ)</td><td>8–24</td><td>2–6</td><td>Git timestamps</td></tr>
+<tr><td>Review time p50 (phút)</td><td>30–60</td><td>15–30 (với rubric)</td><td>Review tool</td></tr>
+<tr><td>Escape rate (bug/PR)</td><td>0.1–0.3</td><td>&lt; 0.05</td><td>Incident tracker</td></tr>
+<tr><td>AI comment adoption</td><td>n/a</td><td>&gt; 60%</td><td>Review tool</td></tr>
+<tr><td>Reject rate</td><td>~5%</td><td>10–20% (healthy)</td><td>Review tool</td></tr>
+<tr><td>PR size p50 (diff lines)</td><td>400</td><td>&lt; 300</td><td>Git diff</td></tr>
+</table>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<ol>
+<li><strong>Race condition do AI copy pattern</strong> — AI generate <code>if (!exists) create()</code> không atomic → duplicate user/email. <strong>Triệu chứng</strong>: duplicate rows trong DB, unique constraint violation thỉnh thoảng. <strong>Fix</strong>: bắt buộc idempotency pattern trong conventions + test race với <code>Promise.all</code> 2 request.</li>
+<li><strong>Secret leak qua AI copy-paste</strong> — AI copy tutorial với <code>const KEY = "sk-..."</code> → leak git history. <strong>Triệu chứng</strong>: secret scanner (gitleaks) flag, hoặc leak thật. <strong>Fix</strong>: pre-commit <code>gitleaks</code>, convention "no hardcoded secrets", review diff tìm pattern <code>sk-|api_key=</code>.</li>
+<li><strong>Vibe coding production</strong> — Prompt "làm e-commerce" → 5000 dòng không test → 3 bugs production. <strong>Triệu chứng</strong>: PR &gt; 2000 lines, 0 test, no acceptance. <strong>Fix</strong>: task ≤ 1 PR, acceptance measurable, verify bắt buộc.</li>
+<li><strong>AI-generated cruft tích lũy</strong> — Dead code, hallucinated API, tutorial comment tích lũy → maintenance nightmare. <strong>Triệu chứng</strong>: <code>no-unused-vars</code> warn 100+, "TODO: implement" trong prod, import package không tồn tại. <strong>Fix</strong>: cruft-check prompt + linter + quarterly cleanup.</li>
+<li><strong>Review rubber-stamp</strong> — 15 giây approve 800 dòng → bug production. <strong>Triệu chứng</strong>: review_time p50 &lt; 30s, 100% approve. <strong>Fix</strong>: friction (bắt buộc evidence, lý do approve), sampling audit, đo escape rate.</li>
+<li><strong>Prompt drift không eval</strong> — Prompt đổi hàng tuần, không ai biết better hay worse. <strong>Triệu chứng</strong>: behavior AI thay đổi âm thầm, bug rate tăng. <strong>Fix</strong>: prompt version control + eval suite (liên hệ bài 79), A/B prompt trước khi rollout.</li>
+<li><strong>Dependency AI không review</strong> — AI suggest <code>left-pad-x</code> mới, copy-paste không đọc → supply chain risk. <strong>Triệu chứng</strong>: package lạ trong <code>package.json</code>, maintainer 1 người. <strong>Fix</strong>: human đọc changelog/license/maintenance trước khi merge dependency.</li>
+</ol>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<table>
+<tr><th>Trade-off</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Khi nào chọn A</th><th>Khi nào chọn B</th></tr>
+<tr><td>Context length</td><td>Ngắn (task-focused)</td><td>Dài (repo-wide)</td><td>Prompt rõ task, linter chặn slop</td><td>Task mơ hồ, cần architecture awareness</td></tr>
+<tr><td>AI review vs human</td><td>AI review trước, human verify</td><td>Human review thuần</td><td>Diff lớn, cần scan nhanh</td><td>Payment/auth/critical — human owner</td></tr>
+<tr><td>Test-first vs AI test</td><td>Human viết test trước</td><td>AI mở rộng test từ existing</td><td>Acceptance critical, anti-vibe</td><td>Coverage gap, test đã có oracle</td></tr>
+<tr><td>Checkpoint friction</td><td>Bắt buộc evidence + reason</td><td>Lightweight approve</td><td>Production, compliance</td><td>Internal tool, spike/prototype</td></tr>
+<tr><td>Prompt template</td><td>Generic 1 prompt cho mọi task</td><td>Template per task type (review/accept/cruft)</td><td>Task đơn giản, ít variation</td><td>Team scale, consistency, eval</td></tr>
+<tr><td>Adoption pace</td><td>Pilot 2–3 người trước</td><td>Mandate all team</td><td>Cultural fit chưa rõ</td><td>Org đã buy-in, guideline sẵn</td></tr>
+<tr><td>Cruft cleanup</td><td>Pre-commit lint chặn</td><td>Quarterly manual cleanup</td><td>Linter cover được pattern</td><td>Subjective cruft (overengineering)</td></tr>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab1">Lab 1 — Workflow Script với Checkpoint (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Chạy Code 1, hiểu từng phase, mở rộng với verify thật + human reject path.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Chạy <code>npx tsx ai_dev_workflow.ts</code> — paste expected output, xác nhận 3 scenarios (shipped / failed+loop / reject).</li>
+<li>Thay <code>runVerify</code> mock bằng <code>child_process.execSync</code> chạy test thật (tạo file test Vitest/Jest tối giản cho <code>createUser</code>).</li>
+<li>Thêm phase <code>SECURITY_SCAN</code> giữa verify và checkpoint: mock grep secret pattern (<code>sk-|api_key=</code>) trong file impl → nếu match, checkpoint auto-block.</li>
+<li>Thêm metric: đếm số lần loop (implement chạy bao nhiêu lần), thời gian mỗi phase → in summary JSON.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>3 scenarios chạy đúng, state JSON lưu đủ phases + outcome.</li>
+<li>Verify thật chạy test command, exit code 0/1 ảnh hưởng outcome.</li>
+<li>Secret pattern trong impl → checkpoint BLOCKED, không SHIPPED.</li>
+<li>Summary in ra: total_loops, plan_ms, implement_ms, verify_ms, checkpoint_ms.</li>
+</ul>
+
+<p><strong>Hint:</strong> <code>execSync</code> throw khi exit != 0 → wrap try/catch, set status failed. Secret scan: <code>fs.readFileSync(file)</code> + <code>RegExp.test</code>.</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab2">Lab 2 — Prompt Template Library + Anti-Cruft Review (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Dùng Code 2 templates review diff thật, thu thập AI findings, phân loại tin/không tin.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Chạy <code>npx tsx prompt_templates.ts</code> — paste 3 template output.</li>
+<li>Lấy 1 diff thật từ git repo của bạn (<code>git diff main..HEAD</code> hoặc tạo diff mẫu 50–100 dòng có bug ẩn: race condition + hardcoded secret + dead code).</li>
+<li>Gọi LLM API (hoặc mô phỏng) với <code>buildReviewPrompt</code> → nhận JSON findings.</li>
+<li>Phân loại findings: nên tin (5 categories) / nên nghi (4 categories) — đánh dấu evidence.</li>
+<li>So sánh: AI findings vs bạn tự review — bao nhiêu overlap? AI bắt được gì bạn miss? AI miss gì bạn bắt?</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>3 template chạy, output JSON parse được.</li>
+<li>Diff mẫu có ≥ 3 findings, phân loại tin/không tin có lý do.</li>
+<li>Bảng so sánh AI vs human review (overlap, unique findings each side).</li>
+<li>1 insight cụ thể: "AI miss X vì Y" hoặc "AI bắt Z mà tôi miss vì W".</li>
+</ul>
+
+<p><strong>Hint:</strong> Nếu không có API key, mô phỏng findings thủ công theo rubric 5 categories — vẫn đạt mục tiêu học <em>cách phân loại</em>. Diff nên có: <code>catch {}</code> swallowed, <code>const key = "sk-..."</code>, function never called.</p>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case Study: Team 12 người chuyển sang AI-assisted workflow — 3 tháng, bug rate ↓ 40%, nhưng suýt mất cả quy trình</h3>
+
+<p><strong>Context:</strong> Fintech series B, 12 engineers, 4 squads (payments, ledger, user, infra). Tháng 1/2026, CTO mandate "AI-first development" — mọi squad dùng Copilot/Cursor. Velocity sprint 1 tăng 35% (số PR), nhưng tháng 2 production dính 2 sự cố nghiêm trọng: (1) payment webhook không idempotent → 47 charge trùng, refund $12K; (2) race condition tạo 2 user cùng email → support queue 200 ticket.</p>
+
+<p>Staff engineer (tôi) được giao audit. <strong>Điểm bắt đầu không phải "tắt AI", mà đo lại quy trình:</strong></p>
+
+<p><strong>Phân tích 3 ngày đầu:</strong></p>
+
+<ol>
+<li><strong>PR size</strong>: p50 diff = 620 lines (trước AI: 180). Review time p50 = 18 giây. → Rubber-stamp theater.</li>
+<li><strong>Acceptance criteria</strong>: 70% PR description trống hoặc "implement feature" — không measurable.</li>
+<li><strong>Verify phase</strong>: chỉ <code>npm test</code> — không type-check, không security scan, không integration test với payment provider sandbox.</li>
+<li><strong>Context</strong>: mỗi engineer tự prompt, không có CLAUDE.md — 12 người 12 style, senior prompt khác junior prompt 10x quality.</li>
+<li><strong>AI review bot</strong>: bật nhưng 0% adoption — findings chung chung, bị ignore.</li>
+</ol>
+
+<p><strong>Plan sửa theo squad, không mandate top-down:</strong></p>
+
+<p><strong>Tuần 1–2 (Payments squad pilot):</strong></p>
+
+<ul>
+<li><strong>Context file</strong>: viết <code>CLAUDE.md</code> 1 trang: "payment handler PHẢI idempotent (idempotency key)", "money = cents integer, không float", "không hardcoded secret", "luôn chạy <code>npm run test:payment</code> trước checkpoint". Module <code>payments/AGENTS.md</code>: webhook retry pattern, Stripe event types.</li>
+<li><strong>Acceptance generator</strong>: template (Code 2) bắt buộc trong PR template — "3–6 measurable criteria trước khi implement".</li>
+<li><strong>Checkpoint policy</strong>: payment/auth PR → human đọc <em>toàn bộ</em> diff, approve có lý do 1 dòng. Review time metric hiển thị trên dashboard.</li>
+<li><strong>Verify mở rộng</strong>: thêm <code>npm run typecheck</code> + <code>gitleaks</code> pre-commit + integration test với Stripe test key (sandbox).</li>
+</ul>
+
+<p><strong>Tuần 3–4 (mở rộng Ledger + User):</strong></p>
+
+<ul>
+<li>Template repo: <code>CLAUDE.md</code> mẫu + ESLint config + PR template.</li>
+<li><strong>Anti-cruft review</strong>: mỗi sprint, sampling 20% PR chạy cruft-check prompt (Code 2 template 3) → quarterly cleanup.</li>
+<li><strong>Metric dashboard</strong>: time-to-PR, review time p50, escape rate, AI comment adoption, reject rate.</li>
+</ul>
+
+<p><strong>Tuần 5–8 (Infra + retrospective):</strong></p>
+
+<ul>
+<li>Mỗi squad retrospective 1 giờ: gì hoạt động, gì theater, gì cần đổi.</li>
+<li><strong>Reject rate</strong> sau 2 tháng: từ ~2% lên <strong>14%</strong> — <em>tốt</em>: team bắt đầu reject thật, không approve blind.</li>
+<li><strong>Escape rate</strong>: bug/PR từ 0.22 xuống <strong>0.08</strong> (−64%).</li>
+<li><strong>Time-to-PR</strong>: p50 từ 14 giờ xuống <strong>5 giờ</strong> (với acceptance + verify bắt buộc, vẫn nhanh hơn baseline 24 giờ).</li>
+<li><strong>AI comment adoption</strong>: từ 0% lên <strong>71%</strong> sau khi rubric + evidence bắt buộc.</li>
+</ul>
+
+<p><strong>3 tháng sau — kết quả:</strong></p>
+
+<ul>
+<li>Bug rate production: ↓ 40% (từ 0.22/PR xuống 0.08/PR).</li>
+<li>Velocity <em>meaningful</em>: không phải số PR, mà story points hoàn thành + escape rate.</li>
+<li><strong>Không mất văn hóa review</strong>: reject rate 14% cho thấy human vẫn owner.</li>
+<li><strong>Cultural risk đã chặn</strong>: 1 senior định "AI làm hết, tôi approve 5 giây" → dashboard review_time flag → 1:1 → quay lại rubric.</li>
+</ul>
+
+<p><strong>6 lessons chốt lại:</strong></p>
+<ol>
+<li><strong>AI tăng throughput, không tăng accountability</strong> — diff 620 dòng vẫn cần human đọc; 18 giây review = theater, không phải velocity.</li>
+<li><strong>Context file là leverage lớn nhất</strong> — 1 trang CLAUDE.md chuẩn hóa 12 engineers prompt quality; không có nó, junior prompt 10x worse.</li>
+<li><strong>Acceptance measurable trước implement</strong> — "fix bug" không có số/status = verify không có gì check.</li>
+<li><strong>Verify = oracle độc lập</strong> — test + typecheck + security scan, exit code thật; AI không được tự chốt pass.</li>
+<li><strong>Reject rate tăng là tín hiệu tốt</strong> — 2% → 14% nghĩa là checkpoint thật, không phải rubber-stamp.</li>
+<li><strong>Metric dashboard chống theater</strong> — review_time, escape rate, adoption rate; không đo = không biết đang theater hay thật.</li>
+</ol>
+
+<div class="callout success">
+<div class="callout-title">Bài học lớn nhất</div>
+<p><strong>AI-assisted development không phải "AI code, human approve" — nó là "AI tăng throughput, human giữ accountability qua checkpoint có friction, verify có oracle, và metric chứng minh". Bỏ qua checkpoint/verify/metric = vibe coding khoác áo AI.</strong></p>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (chọn 1)</h3>
+
+<p><strong>Câu 1:</strong> Trong agentic coding loop, tại sao phase VERIFY phải chạy sau IMPLEMENT và trước CHECKPOINT, không được nhảy cóc?</p>
+<ul>
+<li>A. Để AI có thời gian "suy nghĩ" thêm trước khi human review</li>
+<li>B. Vì verify (test/lint/typecheck với exit code thật) là oracle độc lập chứng minh code đúng, human checkpoint chỉ có ý nghĩa khi prior phases đã pass</li>
+<li>C. Vì human không đủ thời gian review nếu verify chạy cùng implement</li>
+<li>D. Để tiết kiệm token cho LLM</li>
+</ul>
+
+<p><strong>Câu 2:</strong> Khi nào comment của AI code review NÊN được tin cao nhất?</p>
+<ul>
+<li>A. "Tên biến này nên là <code>foo</code> thay vì <code>bar</code>"</li>
+<li>B. "Consider refactoring để cleaner"</li>
+<li>C. Race condition: <code>if (!exists) create()</code> không atomic, evidence: 2 request song song có thể tạo 2 record</li>
+<li>D. "Thêm comments cho code dễ đọc hơn"</li>
+</ul>
+
+<p><strong>Câu 3:</strong> "Human-in-the-loop theater" có triệu chứng nào dưới đây?</p>
+<ul>
+<li>A. Review time p50 = 18 giây cho PR 620 dòng, 100% approve</li>
+<li>B. Human reject 14% PR với lý do cụ thể</li>
+<li>C. Đòi hỏi evidence cho mỗi AI finding trước khi resolve</li>
+<li>D. Dashboard hiển thị review time + escape rate</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Test-first với AI ("human viết test trước, AI implement") chống lại vòng luận quẩn nào?</p>
+<ul>
+<li>A. AI viết code, AI viết test cho code đó, test pass vì test mô tả code chứ không mô tả intent → bug ẩn ship</li>
+<li>B. AI viết test nhanh hơn human</li>
+<li>C. Human viết test chậm, AI viết code nhanh</li>
+<li>D. Test coverage tăng</li>
+</ul>
+
+<p><strong>Câu 5:</strong> Anti-pattern "AI-generated cruft" bao gồm các loại nào?</p>
+<ul>
+<li>A. Dead code, hallucinated API, tutorial artifact, overengineering</li>
+<li>B. Code chạy đúng nhưng hơi dài</li>
+<li>C. Test viết bằng Vitest thay vì Jest</li>
+<li>D. Biến đặt tên <code>data</code> thay vì <code>userData</code></li>
+</ul>
+
+<h3 id="short-answers">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích tại sao context engineering (CLAUDE.md-style, lint rules) là leverage lớn hơn "prompt thật chi tiết" mỗi lần. Kể 3 layer context cho 1 repo payments và trade-off token cost vs hallucination.</p>
+
+<p><strong>Câu 7:</strong> Đội bạn bật AI review bot, adoption rate 0% — findings bị ignore 100%. Phân tích 3 lý do có thể nhất (rubric, evidence, ownership) và đề xuất fix cho mỗi lý do.</p>
+
+<p><strong>Câu 8:</strong> So sánh "AI tự viết test cho code AI vừa viết" vs "human viết test từ acceptance trước khi AI thấy code". Giải thích tại sao cái thứ nhất là vòng luận quẩn, và khi nào AI <em>được phép</em> viết test.</p>
+
+<h3 id="essay-questions">2 câu mở (phân tích)</h3>
+
+<p><strong>Câu 9:</strong> Fintech team mandate "AI-first", mọi squad dùng Copilot. Tháng sau: PR size p50 620 lines, review time 18 giây, 100% approve, bug rate 0.22/PR. Bạn là staff engineer — audit trong 3 ngày, viết plan sửa theo squad (không mandate top-down), kèm metric chứng minh sau 2 tháng.</p>
+
+<p><strong>Câu 10:</strong> Công ty bạn có 3 task types: (a) CRUD internal tool, (b) payment webhook idempotent, (c) refactor legacy module 10k lines. Thiết kế workflow khác nhau cho mỗi type — acceptance criteria, verify depth, checkpoint friction, AI review policy — và giải thích tại sao 1 workflow cho cả 3 là sai.</p>
+
+<h3 id="case-question">1 câu tình huống (case study ngắn — tính điểm tổng hợp)</h3>
+
+<p><strong>Câu 11:</strong> PR #482: AI generate 800 dòng cho "user avatar upload" — có hardcoded <code>const API_KEY = "sk-prod-..."</code>, function <code>validateSize</code> never called (dead code), <code>catch {}</code> swallowed upload error. CI xanh (test không cover edge case). Reviewer approve trong 12 giây. Production: secret leak + user upload 10MB bị nuốt lỗi im lặng. Phân tích root cause theo từng lớp (context? verify? checkpoint? anti-cruft?) và viết lại quy trình cho sprint sau — kèm 3 metric đo được.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: 4 phase của agentic coding loop là gì, và tại sao verify phải độc lập với implement?</div>
+<div class="a">A1: Plan → Implement → Verify → Checkpoint. Verify chạy sau implement vì nó là oracle độc lập (test/lint/typecheck exit code thật) chứng minh code đúng — nếu AI tự chốt "đã xong" thì không có independent proof, human checkpoint approve trên niềm tin = theater.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Context engineering cho repo gồm những layer nào? Trade-off context ngắn vs dài?</div>
+<div class="a">A2: Layer 1 Global (CLAUDE.md/.cursorrules: standards, cấm X, luôn Y), Layer 2 Module (AGENTS.md per dir), Layer 3 Task (PR + diff), Layer 4 Mechanical (ESLint rules, 0 token). Ngắn = ít token, ít lost-in-the-middle nhưng dễ hallucinate convention; dài = đủ info nhưng tốn token, model quên middle. Quy tắc: global &lt; 1 page, task-focused khi prompt.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: 5 loại AI review comment nên tin + 4 loại nên nghi?</div>
+<div class="a">A3: Nên tin: logic bug (off-by-one, null), race condition (check-then-act), error handling (swallowed exception, missing timeout), security pattern (injection, secret leak), test gap (behavior đổi không update test). Nên nghi: thẩm mỹ cá nhân, comment chung chung, style đã có linter, domain knowledge không có trong repo (hallucinate docs).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: Human-in-the-loop theater — 3 triệu chứng + metric chẩn đoán?</div>
+<div class="a">A4: Triệu chứng: review &lt; 30s cho PR &gt; 200 dòng, 100% approve 0 reject, checklist ký tên không đọc diff. Metric: review_time p50, reject_rate, escape_rate (bug/PR post-ship), AI_comment_adoption. Fix: friction có chủ đích (bắt buộc evidence + lý do approve), sampling audit 10% PR, dashboard metric.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Tại sao "AI viết test cho code AI vừa viết" là vòng luận quẩn, và test-first chống lại thế nào?</div>
+<div class="a">A5: AI viết code → AI viết test mô tả *code đó* → test pass vì test khớp implementation, không khớp *intent* → bug ẩn ship. Test-first: human viết test từ acceptance criteria *trước* khi AI thấy code → test = executable spec, AI implement để pass test thật, oracle độc lập.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: 6 anti-pattern AI-assisted development + 1 guardrail mỗi cái?</div>
+<div class="a">A6: (1) Vibe coding production → task ≤ 1 PR + acceptance measurable + verify bắt buộc. (2) AI-generated cruft → cruft-check prompt + linter no-unused-vars + quarterly cleanup. (3) Prompt không acceptance → acceptance generator trước implement. (4) Review rubber-stamp → review_time metric + reject OK + sampling audit. (5) "AI nhanh" không đo → baseline before/after: time-to-PR, review time, bug rate. (6) Dependency AI không review → human đọc changelog/license/maintenance.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Team adoption strategy — thứ tự từ pilot đến scale?</div>
+<div class="a">A7: (1) Pilot 2–3 engineers volunteer, thu thập metric. (2) Guideline viết ra: prompt templates, context mẫu, anti-pattern list, checkpoint policy. (3) Template repo: CLAUDE.md + ESLint + PR template. (4) Metric dashboard: time-to-PR, review time, escape rate, AI adoption. (5) Mở rộng theo waves, retrospective mỗi wave. Không mandate all-at-once → backlash + theater.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>AI-assisted development workflow = <strong>plan</strong> (acceptance measurable, human sửa criteria) → <strong>implement</strong> (context đã engineer: CLAUDE.md + diff + test) → <strong>verify</strong> (test + lint + typecheck exit code thật, oracle độc lập) → <strong>checkpoint</strong> (human đọc diff + evidence, approve/reject, friction có chủ đích). Context engineering 4 layers (global/module/task/mechanical) chuẩn hóa prompt quality. AI review: tin 5 categories có evidence, nghi 4 categories. Test-first chống vòng luận quẩn. Chống theater bằng metric (review_time, reject_rate, escape_rate). 6 anti-pattern cần guardrail. Adoption: pilot → guideline → template → metric → waves.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist" id="completion-checklist">
+<li>Giải thích được 4 phase + tại sao verify độc lập + checkpoint friction</li>
+<li>Viết được context file mẫu (CLAUDE.md) + 3 lint rule chặn AI slop</li>
+<li>Phân loại được 5 nên tin / 4 nên nghi AI review comment kèm evidence</li>
+<li>Thiết kế được test-first loop (human test trước, AI implement, oracle thật)</li>
+<li>Chẩn đoán được human-in-the-loop theater bằng 3 metric</li>
+<li>Liệt kê được 6 anti-pattern + guardrail mỗi cái</li>
+<li>Chạy được <code>ai_dev_workflow.ts</code> 3 scenarios + <code>prompt_templates.ts</code> 3 templates</li>
+<li>Hoàn thành Lab 1 (verify thật + security scan + metrics)</li>
+<li>Hoàn thành Lab 2 (diff thật + phân loại AI findings + so sánh human)</li>
+<li>Kể lại được case study fintech (18s review → rubric + metric → bug rate ↓ 40%)</li>
+<li>Trả lời được assessment 5+3+2+1 câu (tự chấm, không đáp án)</li>
+</ul>
+
+<p><strong>Bài sau:</strong> Durable Execution Engines — Temporal, Cadence, so với Saga tự implement.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_79.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>LLM Evals &amp; Cost Engineering</div>
+  </a>
+  <a href="lesson_81.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Durable Execution Engines</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 7 · Innovation · Lesson 80 · AI-assisted Development Workflow</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init — dark mode sync localStorage (lesson-80-theme)
+(function() {
+  var mmdSeq = 0;
+  function isDark() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    try {
+      var t = localStorage.getItem('lesson-80-theme');
+      if (t) return t === 'dark';
+    } catch (e) {}
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function renderMermaid() {
+    if (typeof mermaid === 'undefined') return;
+    try {
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default', securityLevel: 'loose' });
+    } catch (e) { console.warn('mermaid init failed', e); return; }
+    document.querySelectorAll('.mermaid-output').forEach(function(div) {
+      var code = div.getAttribute('data-code') || '';
+      var id = 'mmd-' + (++mmdSeq) + '-' + Math.random().toString(36).slice(2, 7);
+      mermaid.render(id, code).then(function(r) { div.innerHTML = r.svg; }).catch(function() {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  }
+  window.__renderMermaid = renderMermaid;
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('pre.mermaid').forEach(function(el) {
+      var code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      var div = document.createElement('div');
+      div.className = 'mermaid-output';
+      div.setAttribute('data-code', code);
+      el.replaceWith(div);
+    });
+    renderMermaid();
+  });
+})();
+
+// Copy button on every pre (skip mermaid)
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async function() {
+      var code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3 + active tracking
+document.addEventListener('DOMContentLoaded', function() {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach(function(h, i) {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+  var links = Array.from(tocList.querySelectorAll('a'));
+  var sections = links.map(function(a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+  var onScroll = function() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].offsetTop <= y) current = sections[i];
+    }
+    links.forEach(function(a) {
+      a.classList.toggle('active', current && a.getAttribute('href') === '#' + current.id);
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage: lesson-80-done
+(function() {
+  var KEY = 'lesson-80-done';
+  var cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    cb.checked = localStorage.getItem(KEY) === '1';
+  } catch (e) {}
+  cb.addEventListener('change', function() {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Completion checklist localStorage: lesson_80_checklist
+(function() {
+  var KEY = 'lesson_80_checklist';
+  var list = document.getElementById('completion-checklist');
+  if (!list) return;
+  var items = Array.from(list.querySelectorAll('li'));
+  var state = [];
+  try { state = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { state = []; }
+  items.forEach(function(li, i) {
+    if (state[i]) li.classList.add('done');
+    li.addEventListener('click', function() {
+      li.classList.toggle('done');
+      state[i] = li.classList.contains('done');
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    });
+  });
+})();
+
+// Dark mode toggle (persist to localStorage lesson-80-theme, re-render mermaid)
+(function() {
+  var btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  var saved = null;
+  try { saved = localStorage.getItem('lesson-80-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  var sync = function() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (!document.documentElement.getAttribute('data-theme')) {
+      try { dark = localStorage.getItem('lesson-80-theme') === 'dark'; } catch (e) {}
+      if (!dark && saved !== 'dark' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        // light default
+      } else if (saved !== 'light' && (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) {
+        dark = true;
+      }
+    }
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', function() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) {
+      cur = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      try { if (localStorage.getItem('lesson-80-theme')) cur = localStorage.getItem('lesson-80-theme'); } catch (e) {}
+    }
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-80-theme', next); } catch (e) {}
+    sync();
+    if (window.__renderMermaid) window.__renderMermaid();
+  });
+})();
+</script>
+
+</body>
+</html>

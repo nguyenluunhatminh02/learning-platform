@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package logifast.orders;
+
+option java_package = "com.logifast.orders";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+// Enum phải có giá trị 0
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_PENDING = 1;
+  ORDER_STATUS_PROCESSING = 2;
+  ORDER_STATUS_SHIPPED = 3;
+  ORDER_STATUS_DELIVERED = 4;
+  ORDER_STATUS_CANCELLED = 5;
+}
+
+message Order {
+  string order_id = 1;           // tag 1-15 = 1 byte header
+  string customer_id = 2;
+  OrderStatus status = 3;
+  google.protobuf.Timestamp created_at = 4;
+  repeated OrderItem items = 5;  // repeated = packed mặc định
+  map<string, string> metadata = 6;
+
+  // oneof: chỉ 1 field được set
+  oneof payment_info {
+    CreditCardPayment credit_card = 7;
+    BankTransferPayment bank_transfer = 8;
+  }
+}
+
+message OrderItem {
+  string product_id = 1;
+  int32 quantity = 2;
+  double price = 3;
+}
+
+message CreditCardPayment {
+  string card_number = 1;
+  string expiry = 2;
+  string cvv = 3;
+}
+
+message BankTransferPayment {
+  string bank_code = 1;
+  string account_number = 2;
+}
+
+// Requests & Responses
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message ListOrdersRequest {
+  string customer_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+  string next_page_token = 2;
+}
+
+message TrackShipmentRequest {
+  string order_id = 1;
+}
+
+message ShipmentEvent {
+  google.protobuf.Timestamp timestamp = 1;
+  string location = 2;
+  string status = 3;
+}
+
+message ImportOrdersRequest {
+  Order order = 1;
+}
+
+message ImportOrdersResponse {
+  int32 success_count = 1;
+  int32 failure_count = 2;
+  repeated string errors = 3;
+}
+
+message ValidateOrderRequest {
+  Order order = 1;
+}
+
+message ValidateOrderResponse {
+  bool is_valid = 1;
+  repeated string validation_errors = 2;
+}
+
+// Service với 4 RPC patterns
+service OrderService {
+  // 1. Unary: request-response đơn giản
+  rpc GetOrder(GetOrderRequest) returns (Order);
+
+  // 2. Server streaming: 1 request → N responses (real-time tracking)
+  rpc TrackShipment(TrackShipmentRequest) returns (stream ShipmentEvent);
+
+  // 3. Client streaming: N requests → 1 response (bulk import)
+  rpc ImportOrders(stream ImportOrdersRequest) returns (ImportOrdersResponse);
+
+  // 4. Bidirectional streaming: 2-way communication (validation progress)
+  rpc ValidateOrders(stream ValidateOrderRequest) returns (stream ValidateOrderResponse);
+}

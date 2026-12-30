@@ -1,0 +1,22 @@
+graph TB
+    subgraph Cluster["Elasticsearch cluster (3 nodes)"]
+        subgraph N1[Node 1]
+            P0[Primary shard 0]
+            R1[Replica shard 1]
+        end
+        subgraph N2[Node 2]
+            P1[Primary shard 1]
+            R2[Replica shard 2]
+        end
+        subgraph N3[Node 3]
+            P2[Primary shard 2]
+            R0[Replica shard 0]
+        end
+    end
+    Client[Client] --> CO[Coordinator: hash id % 3]
+    CO -->|query| P0
+    CO -->|query| P1
+    CO -->|query| P2
+    P0 -.sync. R0
+    P1 -.sync. R1
+    P2 -.sync. R2

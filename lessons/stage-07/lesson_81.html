@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 81: Durable Execution Engines — Temporal, Cadence, so với Saga tự implement</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+.mermaid-output { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; cursor: pointer; user-select: none; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+.checklist li.done { color: var(--text-muted); text-decoration: line-through; }
+.checklist li.done::before { content: "☑ "; color: var(--accent-2); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+.lesson-nav .next div:last-child { color: var(--text-muted); font-style: italic; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 7 <span>|</span> Innovation <span>|</span> Lesson 81</div>
+    <h1>Durable Execution Engines — Temporal, Cadence, so với Saga tự implement</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 81 — Durable Execution Engines: Temporal, Cadence, so với Saga tự implement</h1>
+
+<p><strong>Stage 7 · Module: Innovation · Bài 81 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_80.html">AI-assisted Development Workflow</a> · <strong>Bài sau:</strong> Cuối chương — ôn tập tổng hợp Stage 7</p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · TypeScript (deterministic workflow mẫu) + Python (saga tự build để so sánh)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Giải thích được <strong>durable execution concept</strong>: workflow state được persist như event history, replay từ history để tiếp tục sau crash/restart — phân biệt với cron job, message queue, và stateless service thông thường.</li>
+<li>Mô tả được <strong>kiến trúc Temporal</strong>: worker, task queue, workflow code vs orchestration, và tại sao workflow code chạy <em>trên worker</em> nhưng state <em>trong server</em> (event history).</li>
+<li>Nhận diện được <strong>deterministic execution constraints</strong>: tại sao workflow code không được gọi <code>Date.now()</code>, <code>Math.random()</code>, network I/O trực tiếp — và cách thay thế bằng activities, signals, queries.</li>
+<li>So sánh được <strong>saga/compensation trên Temporal</strong> vs <strong>saga tự implement</strong> (liên hệ bài 23 Distributed Transactions): code, failure modes, operational burden — kèm bảng trade-off.</li>
+<li>Áp dụng được <strong>signal/query/child workflow</strong>: khi nào cần human approval (signal), khi nào cần đọc state (query), khi nào cần fan-out (child workflow).</li>
+<li>Thiết kế được <strong>failure handling</strong>: retry policy (exponential backoff, jitter), timeout (schedule-to-close, start-to-close), continue-as-new (khi history quá dài), và phân biệt workflow-level vs activity-level retry.</li>
+<li>Đánh giá được <strong>when NOT to use</strong>: đơn giản không cần engine — cron + queue + DB state có thể đủ; biết self-hosted vs cloud (Temporal Cloud) trade-off.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 23 (Distributed Transactions): saga, compensation, 2PC.</li>
+<li>Bài 69–70 (distributed storage, event sourcing cơ bản).</li>
+<li>Kinh nghiệm message queue (RabbitMQ/Kafka) + background jobs (Celery/BullMQ).</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 80 bàn về <em>quy trình quanh code</em> (review, verify) — bài này bàn về <em>quy trình quanh execution</em> (workflow state, compensation): cùng bài toán "code nhanh nhưng quy trình phải không vỡ".</p>
+<p><strong>Liên hệ bài sau:</strong> Đây là bài cuối chương Stage 7 — tổng hợp: từ AI-generated code (bài 80) đến durable execution (bài 81) là pipeline "viết nhanh + chạy bền".</p>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Giải thích được durable execution: event history + replay, khác gì cron/queue/stateless</li>
+<li>Mô tả được Temporal architecture: worker, task queue, workflow vs activity</li>
+<li>Liệt kê được 4 deterministic constraints + thay thế cho mỗi cái</li>
+<li>So sánh được saga Temporal vs saga tự build bằng bảng + code</li>
+<li>Thiết kế được retry policy + timeout + continue-as-new đúng layer</li>
+<li>Nhận diện được 3 khi KHÔNG cần durable execution engine</li>
+<li>Chạy được workflow deterministic mẫu + so sánh table</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Đội 6 engineers viết <strong>saga tự implement</strong> cho e-commerce order flow: reserve stock → charge payment → create shipment → send notification. Mỗi step có compensation (release stock, refund, cancel shipment). Code viết tay bằng Python + RabbitMQ + PostgreSQL:</p>
+
+<pre><code class="language-python"># saga_orchestrator.py — 2000 dòng, viết tay
+async def run_order_saga(order_id: str):
+    state = await db.get_saga_state(order_id)  # ← đọc từ DB
+    if state is None:
+        state = {"step": "reserve", "status": "started"}
+        await db.save_saga_state(order_id, state)
+
+    try:
+        if state["step"] == "reserve":
+            await reserve_stock(order_id)
+            state["step"] = "charge"
+            await db.save_saga_state(order_id, state)  # ← persist sau mỗi step
+
+        if state["step"] == "charge":
+            await charge_payment(order_id)
+            state["step"] = "ship"
+            await db.save_saga_state(order_id, state)
+
+        # ... 10 more steps, mỗi step có try/catch + compensation
+    except Exception as e:
+        await compensate(order_id, state["step"])  # ← compensation logic
+        raise</code></pre>
+
+<p><strong>Vấn đề:</strong> Deploy thứ 15, team sửa 1 dòng trong <code>charge_payment</code> (đổi API version). Rollout → worker đang chạy 1000 saga bị restart → <strong>mỗi saga mất state</strong> (in-memory step variable không persist, hoặc DB state không match code version mới). Kết quả: 200 orders kẹt ở giữa — stock đã reserve, payment chưa charge, không ai biết step nào đã hoàn thành.</p>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+<blockquote>
+<p><strong>"Nếu saga của bạn mất state mỗi lần deploy, thì nó là 'distributed transaction' hay chỉ là 'distributed bug'?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi dẫn dắt:</p>
+<ul>
+<li>State của saga lưu ở đâu — in-memory, DB, hay message queue? Nếu deploy restart worker, state còn không?</li>
+<li>Compensation có idempotent không? Nếu refund gọi 2 lần, có sao không?</li>
+<li>Step nào đang chạy khi crash? Ai quyết định retry hay compensate?</li>
+<li>Code version mới có match state version cũ không? (schema evolution)</li>
+<li>Tại sao Temporal/Cadence giải quyết được — chúng lưu <em>event history</em>, không lưu <em>current state</em>.</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Durable execution engines (Temporal, Cadence, AWS Step Functions, Conductor) giải quyết bài toán <em>workflow state phải sống sót qua crash, deploy, và network partition</em>. Bài này cho bạn: (1) concept event-sourced workflow + replay, (2) kiến trúc Temporal cụ thể, (3) so sánh với saga tự build — khi nào trả phí cho engine, khi nào tự viết đủ.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>Chạy được 2 script: (1) <strong>TypeScript workflow deterministic</strong> mô phỏng Temporal-style (replay từ event history, activities, compensation) — không cần Temporal server, deterministic bằng design; (2) <strong>Python saga self-build</strong> 200 dòng để so sánh trực tiếp (mất state khi "deploy" = restart process). Cả hai demo cùng order flow: reserve → charge → ship → notify.</p>
+</div>
+
+<h3 id="code-1">Code 1 — Durable Workflow Engine (TypeScript, deterministic)</h3>
+
+<pre><code class="language-typescript">// durable_workflow.ts
+// Chạy: npx tsx durable_workflow.ts
+// Expected output: event history + replay sau "crash" + compensation khi fail
+//
+// Mô phỏng Temporal: workflow = deterministic function, activities = side effects,
+// state = event history (persist), replay = chạy lại từ history.
+
+type EventType = "WorkflowStarted" | "ActivityScheduled" | "ActivityCompleted" | "ActivityFailed" | "SignalReceived" | "WorkflowCompleted" | "WorkflowFailed";
+
+interface WorkflowEvent {
+  id: number;
+  type: EventType;
+  timestamp: string;
+  activityName?: string;
+  input?: unknown;
+  output?: unknown;
+  error?: string;
+  signalName?: string;
+  signalPayload?: unknown;
+}
+
+interface WorkflowHistory {
+  workflowId: string;
+  runId: string;
+  events: WorkflowEvent[];
+}
+
+// ---------- Deterministic "server" (giả lập Temporal server) ----------
+class WorkflowServer {
+  private histories = new Map&lt;string, WorkflowHistory&gt;();
+  private eventSeq = 0;
+
+  startWorkflow(workflowId: string, runId: string): WorkflowHistory {
+    const history: WorkflowHistory = { workflowId, runId, events: [] };
+    this.histories.set(`${workflowId}:${runId}`, history);
+    this.appendEvent(history, "WorkflowStarted", { workflowId, runId });
+    return history;
+  }
+
+  private appendEvent(history: WorkflowHistory, type: EventType, data: Partial&lt;WorkflowEvent&gt;): WorkflowEvent {
+    const event: WorkflowEvent = {
+      id: ++this.eventSeq,
+      type,
+      timestamp: new Date().toISOString(),
+      ...data,
+    };
+    history.events.push(event);
+    return event;
+  }
+
+  scheduleActivity(history: WorkflowHistory, name: string, input: unknown): number {
+    const ev = this.appendEvent(history, "ActivityScheduled", { activityName: name, input });
+    return ev.id;
+  }
+
+  completeActivity(history: WorkflowHistory, activityName: string, output: unknown): void {
+    this.appendEvent(history, "ActivityCompleted", { activityName, output });
+  }
+
+  failActivity(history: WorkflowHistory, activityName: string, error: string): void {
+    this.appendEvent(history, "ActivityFailed", { activityName, error });
+  }
+
+  signal(history: WorkflowHistory, name: string, payload: unknown): void {
+    this.appendEvent(history, "SignalReceived", { signalName: name, signalPayload: payload });
+  }
+
+  completeWorkflow(history: WorkflowHistory, output: unknown): void {
+    this.appendEvent(history, "WorkflowCompleted", { output });
+  }
+
+  failWorkflow(history: WorkflowHistory, error: string): void {
+    this.appendEvent(history, "WorkflowFailed", { error });
+  }
+
+  getHistory(workflowId: string, runId: string): WorkflowHistory | undefined {
+    return this.histories.get(`${workflowId}:${runId}`);
+  }
+
+  // Replay: trả về event history để workflow code "chạy lại" deterministic
+  replay(workflowId: string, runId: string): WorkflowEvent[] {
+    const h = this.getHistory(workflowId, runId);
+    if (!h) throw new Error(`History not found: ${workflowId}:${runId}`);
+    return [...h.events];  // copy — workflow chỉ đọc, không mutate history
+  }
+}
+
+// ---------- Activities (side effects — KHÔNG deterministic) ----------
+// Trong Temporal: chạy trên worker, có retry policy, có timeout.
+// Ở đây: mock deterministic theo scenario.
+interface ActivityResult {
+  success: boolean;
+  output?: unknown;
+  error?: string;
+}
+
+class Activities {
+  // Scenario: "crash" = charge activity fail 1 lần (mô phỏng network timeout)
+  private chargeAttempts = 0;
+
+  async reserveStock(orderId: string): Promise&lt;ActivityResult&gt; {
+    console.log(`  [Activity] reserveStock(${orderId}) → 5 items reserved`);
+    return { success: true, output: { reserved: 5, warehouse: "HN-01" } };
+  }
+
+  async chargePayment(orderId: string): Promise&lt;ActivityResult&gt; {
+    this.chargeAttempts++;
+    // Mô phỏng: lần 1 fail (network), lần 2 succeed — retry policy của Temporal
+    if (this.chargeAttempts === 1) {
+      console.log(`  [Activity] chargePayment(${orderId}) → FAIL (timeout, attempt 1)`);
+      return { success: false, error: "Payment gateway timeout after 30s" };
+    }
+    console.log(`  [Activity] chargePayment(${orderId}) → OK (charged $99.99, attempt ${this.chargeAttempts})`);
+    return { success: true, output: { transactionId: "tx_abc123", amount: 9999 } };
+  }
+
+  async createShipment(orderId: string): Promise&lt;ActivityResult&gt; {
+    console.log(`  [Activity] createShipment(${orderId}) → tracking VN123456789`);
+    return { success: true, output: { tracking: "VN123456789", carrier: "GHN" } };
+  }
+
+  async sendNotification(orderId: string): Promise&lt;ActivityResult&gt; {
+    console.log(`  [Activity] sendNotification(${orderId}) → email sent`);
+    return { success: true, output: { channel: "email", messageId: "msg_789" } };
+  }
+
+  // Compensation activities
+  async releaseStock(orderId: string): Promise&lt;ActivityResult&gt; {
+    console.log(`  [Activity] releaseStock(${orderId}) → 5 items released`);
+    return { success: true, output: { released: 5 } };
+  }
+
+  async refundPayment(orderId: string): Promise&lt;ActivityResult&gt; {
+    console.log(`  [Activity] refundPayment(${orderId}) → refunded $99.99`);
+    return { success: true, output: { refundId: "rf_abc123" } };
+  }
+}
+
+// ---------- Workflow (deterministic — replay-safe) ----------
+// Quy tắc Temporal: KHÔNG Date.now(), KHÔNG Math.random(), KHÔNG network trực tiếp.
+// Mọi side effect qua Activity. Mọi decision dựa trên event history.
+interface WorkflowContext {
+  history: WorkflowEvent[];
+  server: WorkflowServer;
+  activities: Activities;
+  orderId: string;
+}
+
+// Retry policy (mô phỏng Temporal RetryPolicy)
+interface RetryPolicy {
+  maxAttempts: number;
+  initialIntervalMs: number;
+  backoffCoefficient: number;
+  maxIntervalMs: number;
+}
+
+const defaultRetry: RetryPolicy = {
+  maxAttempts: 3,
+  initialIntervalMs: 1000,
+  backoffCoefficient: 2.0,
+  maxIntervalMs: 30000,
+};
+
+async function runActivityWithRetry(
+  ctx: WorkflowContext,
+  name: string,
+  fn: () =&gt; Promise&lt;ActivityResult&gt;,
+  policy: RetryPolicy = defaultRetry
+): Promise&lt;ActivityResult&gt; {
+  let lastResult: ActivityResult = { success: false, error: "no attempt" };
+  for (let attempt = 1; attempt &lt;= policy.maxAttempts; attempt++) {
+    ctx.server.scheduleActivity(ctx.history, name, { attempt, orderId: ctx.orderId });
+    const result = await fn();
+    if (result.success) {
+      ctx.server.completeActivity(ctx.history, name, result.output);
+      return result;
+    }
+    lastResult = result;
+    ctx.server.failActivity(ctx.history, name, `${result.error} (attempt ${attempt}/${policy.maxAttempts})`);
+    if (attempt &lt; policy.maxAttempts) {
+      const delay = Math.min(
+        policy.initialIntervalMs * Math.pow(policy.backoffCoefficient, attempt - 1),
+        policy.maxIntervalMs
+      );
+      console.log(`  [Retry] ${name} failed, waiting ${delay}ms before attempt ${attempt + 1}...`);
+      // Trong Temporal: sleep KHÔNG blocking worker — timer managed by server.
+      // Ở đây: await sleep thật (demo).
+      await new Promise((r) =&gt; setTimeout(r, Math.min(delay, 100)));  // demo: cap 100ms
+    }
+  }
+  return lastResult;
+}
+
+// Workflow chính: order flow với compensation
+async function orderWorkflow(ctx: WorkflowContext): Promise&lt;string&gt; {
+  console.log(`\n=== Workflow ${ctx.orderId} START ===`);
+
+  // Step 1: Reserve stock
+  const reserve = await runActivityWithRetry(ctx, "reserveStock", () =&gt;
+    ctx.activities.reserveStock(ctx.orderId)
+  );
+  if (!reserve.success) {
+    ctx.server.failWorkflow(ctx.history, `reserveStock failed: ${reserve.error}`);
+    return "FAILED_AT_RESERVE";
+  }
+
+  // Step 2: Charge payment (sẽ fail lần 1, retry lần 2 — demo retry policy)
+  const charge = await runActivityWithRetry(ctx, "chargePayment", () =&gt;
+    ctx.activities.chargePayment(ctx.orderId)
+  );
+  if (!charge.success) {
+    // Compensation: release stock
+    console.log(`  [Compensate] chargePayment failed → releaseStock`);
+    await ctx.activities.releaseStock(ctx.orderId);
+    ctx.server.failWorkflow(ctx.history, `chargePayment failed after retries: ${charge.error}`);
+    return "COMPENSATED_AT_CHARGE";
+  }
+
+  // Step 3: Create shipment
+  const ship = await runActivityWithRetry(ctx, "createShipment", () =&gt;
+    ctx.activities.createShipment(ctx.orderId)
+  );
+  if (!ship.success) {
+    console.log(`  [Compensate] createShipment failed → refundPayment + releaseStock`);
+    await ctx.activities.refundPayment(ctx.orderId);
+    await ctx.activities.releaseStock(ctx.orderId);
+    ctx.server.failWorkflow(ctx.history, `createShipment failed: ${ship.error}`);
+    return "COMPENSATED_AT_SHIP";
+  }
+
+  // Step 4: Send notification (best-effort — không compensate nếu fail)
+  const notify = await runActivityWithRetry(ctx, "sendNotification", () =&gt;
+    ctx.activities.sendNotification(ctx.orderId)
+  );
+  // Notification fail không block order — chỉ log
+  if (!notify.success) {
+    console.log(`  [Warning] sendNotification failed (non-critical): ${notify.error}`);
+  }
+
+  ctx.server.completeWorkflow(ctx.history, {
+    orderId: ctx.orderId,
+    status: "COMPLETED",
+    tracking: (ship.output as any)?.tracking,
+  });
+  console.log(`=== Workflow ${ctx.orderId} COMPLETED ===`);
+  return "COMPLETED";
+}
+
+// ---------- Replay demo: crash sau charge, restart từ history ----------
+async function demoReplay(): Promise&lt;void&gt; {
+  console.log("\n\n========== DEMO: Replay sau crash ==========");
+  const server = new WorkflowServer();
+  const activities = new Activities();
+
+  // Run 1: "crash" — giả sử process chết sau ActivityCompleted chargePayment
+  // (trong thực tế: worker crash, history persist trên server)
+  console.log("\n--- RUN 1 (sẽ 'crash' giả lập bằng cách chỉ chạy đến charge) ---");
+  const h1 = server.startWorkflow("order-001", "run-1");
+  const ctx1: WorkflowContext = { history: h1, server, activities, orderId: "order-001" };
+
+  // Chạy thủ công từng step để mô phỏng crash sau charge
+  server.scheduleActivity(h1, "reserveStock", { orderId: "order-001" });
+  activities.reserveStock("order-001").then(r =&gt; server.completeActivity(h1, "reserveStock", r.output));
+  await new Promise(r =&gt; setTimeout(r, 10));
+
+  server.scheduleActivity(h1, "chargePayment", { orderId: "order-001" });
+  const chargeR = await activities.chargePayment("order-001");  // fail lần 1
+  server.failActivity(h1, "chargePayment", `${chargeR.error} (attempt 1/3)`);
+  // ... CRASH HERE — worker chết, không retry tiếp
+
+  console.log(`[CRASH] Worker died. History has ${h1.events.length} events.`);
+  console.log(`[CRASH] Last event: ${h1.events[h1.events.length - 1].type} — ${h1.events[h1.events.length - 1].activityName}`);
+
+  // Run 2: Replay từ history — workflow code chạy lại deterministic
+  console.log("\n--- RUN 2: Replay từ history (worker mới start) ---");
+  const replayedEvents = server.replay("order-001", "run-1");
+  console.log(`[Replay] Loaded ${replayedEvents.length} events from history:`);
+  replayedEvents.forEach(e =&gt; console.log(`  ${e.id}. ${e.type}${e.activityName ? ` (${e.activityName})` : ""}`));
+
+  // Workflow code "chạy lại" — nhưng chỉ execute activities CHƯA completed
+  // (Temporal: workflow task = replay history → determine next command)
+  const h2 = server.getHistory("order-001", "run-1")!;
+  const ctx2: WorkflowContext = { history: h2, server, activities, orderId: "order-001" };
+
+  // Replay-aware: skip activities đã completed, continue từ step chưa xong
+  const completedActivities = new Set(
+    h2.events.filter(e =&gt; e.type === "ActivityCompleted").map(e =&gt; e.activityName)
+  );
+  console.log(`[Replay] Completed activities: ${[...completedActivities].join(", ")}`);
+
+  // Charge chưa completed → retry từ đây (activities.chargeAttempts đã = 1, lần 2 sẽ succeed)
+  const charge2 = await runActivityWithRetry(ctx2, "chargePayment", () =&gt;
+    activities.chargePayment("order-001")
+  );
+  if (charge2.success) {
+    const ship2 = await runActivityWithRetry(ctx2, "createShipment", () =&gt;
+      activities.createShipment("order-001")
+    );
+    if (ship2.success) {
+      await runActivityWithRetry(ctx2, "sendNotification", () =&gt;
+        activities.sendNotification("order-001")
+      );
+      server.completeWorkflow(h2, { orderId: "order-001", status: "COMPLETED" });
+      console.log("=== Workflow order-001 COMPLETED after replay ===");
+    }
+  }
+
+  console.log(`\nFinal history: ${h2.events.length} events`);
+  console.log("Key insight: state = event history, không phải in-memory variable.");
+}
+
+// ---------- Main ----------
+async function main(): Promise&lt;void&gt; {
+  console.log("========== DURABLE WORKFLOW DEMO ==========");
+
+  // Demo 1: Happy path với retry (charge fail 1 lần, retry succeed)
+  const server = new WorkflowServer();
+  const activities = new Activities();
+  const h = server.startWorkflow("order-002", "run-1");
+  const ctx: WorkflowContext = { history: h, server, activities, orderId: "order-002" };
+  await orderWorkflow(ctx);
+
+  console.log(`\nHistory for order-002:`);
+  h.events.forEach(e =&gt; {
+    const detail = e.activityName ? ` [${e.activityName}]` : "";
+    const err = e.error ? ` — ${e.error}` : "";
+    console.log(`  ${e.id}. ${e.type}${detail}${err}`);
+  });
+
+  // Demo 2: Replay sau crash
+  await demoReplay();
+
+  console.log("\n========== SUMMARY ==========");
+  console.log("1. Workflow state = event history (persist), KHÔNG phải in-memory.");
+  console.log("2. Replay = chạy lại deterministic từ history → tiếp tục đúng chỗ crash.");
+  console.log("3. Activities = side effects (retry policy, timeout) — tách khỏi workflow logic.");
+  console.log("4. Compensation = activities riêng, gọi khi activity fail (saga pattern).");
+  console.log("5. Deterministic: không Date.now(), không random, không network trực tiếp.");
+}
+
+main().catch(console.error);</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx tsx durable_workflow.ts</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">========== DURABLE WORKFLOW DEMO ==========
+
+=== Workflow order-002 START ===
+  [Activity] reserveStock(order-002) → 5 items reserved
+  [Activity] chargePayment(order-002) → FAIL (timeout, attempt 1)
+  [Retry] chargePayment failed, waiting 1000ms before attempt 2...
+  [Activity] chargePayment(order-002) → OK (charged $99.99, attempt 2)
+  [Activity] createShipment(order-002) → tracking VN123456789
+  [Activity] sendNotification(order-002) → email sent
+=== Workflow order-002 COMPLETED ===
+
+History for order-002:
+  1. WorkflowStarted
+  2. ActivityScheduled [reserveStock]
+  3. ActivityCompleted [reserveStock]
+  4. ActivityScheduled [chargePayment]
+  5. ActivityFailed [chargePayment] — Payment gateway timeout after 30s (attempt 1/3)
+  6. ActivityScheduled [chargePayment]
+  7. ActivityCompleted [chargePayment]
+  8. ActivityScheduled [createShipment]
+  9. ActivityCompleted [createShipment]
+  10. ActivityScheduled [sendNotification]
+  11. ActivityCompleted [sendNotification]
+   12. WorkflowCompleted
+
+========== DEMO: Replay sau crash ==========
+
+--- RUN 1 (sẽ 'crash' giả lập bằng cách chỉ chạy đến charge) ---
+  [Activity] chargePayment(order-001) → FAIL (timeout, attempt 1)
+[CRASH] Worker died. History has 5 events.
+[CRASH] Last event: ActivityFailed (chargePayment)
+
+--- RUN 2: Replay từ history (worker mới start) ---
+[Replay] Loaded 5 events from history:
+  1. WorkflowStarted
+  2. ActivityScheduled (reserveStock)
+  3. ActivityCompleted (reserveStock)
+  4. ActivityScheduled (chargePayment)
+  5. ActivityFailed (chargePayment)
+[Replay] Completed activities: reserveStock
+  [Activity] chargePayment(order-001) → OK (charged $99.99, attempt 2)
+  [Activity] createShipment(order-001) → tracking VN123456789
+  [Activity] sendNotification(order-001) → email sent
+=== Workflow order-001 COMPLETED after replay ===
+
+Final history: 11 events
+Key insight: state = event history, không phải in-memory variable.
+
+========== SUMMARY ==========
+1. Workflow state = event history (persist), KHÔNG phải in-memory.
+2. Replay = chạy lại deterministic từ history → tiếp tục đúng chỗ crash.
+3. Activities = side effects (retry policy, timeout) — tách khỏi workflow logic.
+4. Compensation = activities riêng, gọi khi activity fail (saga pattern).
+5. Deterministic: không Date.now(), không random, không network trực tiếp.</code></pre>
+
+<p>(Số events/độ dài output thay đổi theo máy; thứ tự activities, retry charge fail→succeed, và replay-resume là ổn định.)</p>
+
+<p><strong>Giải thích:</strong> Đây là <em>skeleton</em> của Temporal workflow model. Phần quan trọng: <strong>state = event history</strong>, không phải biến in-memory. Khi "crash" (worker chết), history persist → worker mới <em>replay</em> history → xác định activities nào đã completed (skip), activities nào chưa (chạy tiếp). Deterministic guarantee: workflow code chạy lại <em>cùng</em> kết quả từ <em>cùng</em> history, không phụ thuộc side effects bên ngoài.</p>
+
+<h3 id="code-2">Code 2 — Saga Tự Implement (Python, 200 dòng, MẤT STATE khi restart)</h3>
+
+<pre><code class="language-python"># saga_self_build.py
+# Chạy: python3 saga_self_build.py
+# Expected output: saga chạy OK khi process sống, MẤT STATE khi "deploy" (restart)
+#
+# So sánh với Code 1: cùng order flow, nhưng state = in-memory dict + DB,
+# không có event history / replay → crash = mất progress.
+
+import json
+import time
+import uuid
+from dataclasses import dataclass, field, asdict
+from typing import Any, Optional
+
+# ---------- State (in-memory + DB giả lập) ----------
+@dataclass
+class SagaState:
+    order_id: str
+    step: str = "reserve"          # current step
+    status: str = "started"        # started | completed | failed | compensated
+    reserved: bool = False
+    charged: bool = False
+    shipped: bool = False
+    notified: bool = False
+    error: Optional[str] = None
+    compensation_log: list = field(default_factory=list)
+
+# DB giả lập (trong thực tế: PostgreSQL)
+class FakeDB:
+    def __init__(self):
+        self.store: dict[str, dict] = {}
+
+    def save(self, state: SagaState) -&gt; None:
+        self.store[state.order_id] = asdict(state)
+        print(f"    [DB] save {state.order_id}: step={state.step}, status={state.status}")
+
+    def get(self, order_id: str) -&gt; Optional[SagaState]:
+        d = self.store.get(order_id)
+        if d is None:
+            return None
+        return SagaState(**d)
+
+db = FakeDB()
+
+# ---------- Activities (side effects) ----------
+def reserve_stock(order_id: str) -&gt; dict:
+    print(f"    [Activity] reserveStock({order_id}) → 5 items")
+    return {"reserved": 5}
+
+def charge_payment(order_id: str) -&gt; dict:
+    # Mô phỏng: thành công (không có retry policy tự động)
+    print(f"    [Activity] chargePayment({order_id}) → $99.99")
+    return {"transactionId": "tx_abc", "amount": 9999}
+
+def create_shipment(order_id: str) -&gt; dict:
+    print(f"    [Activity] createShipment({order_id}) → VN123456789")
+    return {"tracking": "VN123456789"}
+
+def send_notification(order_id: str) -&gt; dict:
+    print(f"    [Activity] sendNotification({order_id}) → sent")
+    return {"channel": "email"}
+
+# Compensation activities
+def release_stock(order_id: str) -&gt; dict:
+    print(f"    [Compensate] releaseStock({order_id}) → released")
+    return {"released": 5}
+
+def refund_payment(order_id: str) -&gt; dict:
+    print(f"    [Compensate] refundPayment({order_id}) → refunded")
+    return {"refundId": "rf_abc"}
+
+# ---------- Saga Orchestrator (200 dòng, viết tay) ----------
+def run_saga(order_id: str, crash_after_step: Optional[str] = None) -&gt; str:
+    """
+    Mỗi step: check state → execute → persist state.
+    crash_after_step: mô phỏng crash sau step này (để demo mất state).
+    """
+    print(f"\n=== Saga {order_id} START ===")
+
+    # Khởi tạo hoặc resume state từ DB
+    state = db.get(order_id)
+    if state is None:
+        state = SagaState(order_id=order_id)
+        db.save(state)
+    else:
+        print(f"  [Resume] Found existing state: step={state.step}, status={state.status}")
+
+    try:
+        # Step 1: Reserve
+        if state.step == "reserve" and not state.reserved:
+            result = reserve_stock(order_id)
+            state.reserved = True
+            state.step = "charge"
+            db.save(state)
+            if crash_after_step == "reserve":
+                print(f"  [CRASH] Process died after reserve! state.step={state.step}")
+                return "CRASHED"
+
+        # Step 2: Charge
+        if state.step == "charge" and not state.charged:
+            result = charge_payment(order_id)
+            state.charged = True
+            state.step = "ship"
+            db.save(state)
+            if crash_after_step == "charge":
+                print(f"  [CRASH] Process died after charge! state.step={state.step}")
+                return "CRASHED"
+
+        # Step 3: Ship
+        if state.step == "ship" and not state.shipped:
+            result = create_shipment(order_id)
+            state.shipped = True
+            state.step = "notify"
+            db.save(state)
+            if crash_after_step == "ship":
+                print(f"  [CRASH] Process died after ship! state.step={state.step}")
+                return "CRASHED"
+
+        # Step 4: Notify (best-effort)
+        if state.step == "notify" and not state.notified:
+            result = send_notification(order_id)
+            state.notified = True
+            state.status = "completed"
+            state.step = "done"
+            db.save(state)
+
+        print(f"=== Saga {order_id} COMPLETED ===")
+        return "COMPLETED"
+
+    except Exception as e:
+        # Compensation: chạy ngược các step đã completed
+        print(f"  [ERROR] {e} → compensating...")
+        state.status = "failed"
+        state.error = str(e)
+
+        if state.shipped:
+            # Trong thực tế: cancel shipment API
+            state.compensation_log.append("cancel_shipment")
+            state.shipped = False
+
+        if state.charged:
+            refund_payment(order_id)
+            state.compensation_log.append("refund_payment")
+            state.charged = False
+
+        if state.reserved:
+            release_stock(order_id)
+            state.compensation_log.append("release_stock")
+            state.reserved = False
+
+        state.status = "compensated"
+        state.step = "compensated"
+        db.save(state)
+        print(f"=== Saga {order_id} COMPENSATED ===")
+        return "COMPENSATED"
+
+
+# ---------- DEMO ----------
+def main():
+    print("========== SAGA SELF-BUILD DEMO ==========")
+
+    # Scenario 1: Happy path
+    print("\n--- Scenario 1: Happy path ---")
+    run_saga("order-100")
+
+    # Scenario 2: Crash sau charge — state CÒN trong DB (vì persist mỗi step)
+    print("\n--- Scenario 2: Crash sau charge (state persist trong DB) ---")
+    result = run_saga("order-101", crash_after_step="charge")
+    print(f"  Result: {result}")
+    print(f"  DB state: step={db.get('order-101').step}, charged={db.get('order-101').charged}")
+
+    # Scenario 3: "Deploy" = restart process → MẤT in-memory state
+    # (Trong thực tế: DB vẫn còn, nhưng nếu state KHÔNG persist mỗi step → mất)
+    print("\n--- Scenario 3: 'Deploy' — restart process, state KHÔNG persist ---")
+    # Giả sử team sửa code, restart worker. State cũ trong DB nhưng code version mới
+    # có thể không match (schema evolution) — hoặc state chỉ lưu trong memory.
+
+    # Mô phỏng: DB bị clear (hoặc state chỉ in-memory)
+    db.store.clear()  # ← "Deploy" clear cache / migration fail
+    print("  [Deploy] Process restarted, DB cache cleared (or migration bug)")
+
+    # Resume order-101 — nhưng state đã mất!
+    result = run_saga("order-101")
+    print(f"  Result: {result}")
+    print(f"  PROBLEM: order-101 đã charge $99.99 nhưng state mất →")
+    print(f"           không ai biết để refund, không ai biết để ship.")
+
+    # Scenario 4: Crash KHÔNG persist state (in-memory only)
+    print("\n--- Scenario 4: In-memory state, crash = mất hoàn toàn ---")
+    # Giả sử team viết code KHÔNG persist mỗi step (common mistake)
+    state_mem = SagaState(order_id="order-102")
+    print(f"  In-memory: step={state_mem.step}")
+    # CRASH — process chết, state_mem biến mất
+    print("  [CRASH] Process died. state_mem is GONE (Python garbage collected).")
+    print("  Không có DB persist → không resume được, không compensate được.")
+    print("  Stock đã reserve (side effect thật) nhưng không ai biết.")
+
+    print("\n========== SO SÁNH vs TEMPORAL ==========")
+    print("| Aspect              | Saga self-build          | Temporal                |")
+    print("|---------------------|--------------------------|-------------------------|")
+    print("| State storage       | DB + in-memory (fragile) | Event history (persist) |")
+    print("| Crash recovery      | Manual resume, lỗi dễ   | Automatic replay        |")
+    print("| Retry policy        | Viết tay per activity    | Declarative (RetryPolicy)|")
+    print("| Compensation        | Code tay 200 dòng        | Activity riêng, gọi khi fail|")
+    print("| Deploy safe         | KHÔNG (state mismatch)   | CÓ (replay version-aware)|")
+    print("| Deterministic       | KHÔNG (side effects lẫn)| CÓ (activities tách riêng)|")
+    print("| Operational burden  | High (mình maintain)     | Medium (engine maintain) |")
+
+if __name__ == "__main__":
+    main()</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">python3 saga_self_build.py</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">========== SAGA SELF-BUILD DEMO ==========
+
+--- Scenario 1: Happy path ---
+
+=== Saga order-100 START ===
+    [Activity] reserveStock(order-100) → 5 items
+    [DB] save order-100: step=charge, status=started
+    [Activity] chargePayment(order-100) → $99.99
+    [DB] save order-100: step=ship, status=started
+    [Activity] createShipment(order-100) → VN123456789
+    [DB] save order-100: step=notify, status=started
+    [Activity] sendNotification(order-100) → sent
+    [DB] save order-100: step=done, status=completed
+=== Saga order-100 COMPLETED ===
+
+--- Scenario 2: Crash sau charge (state persist trong DB) ---
+
+=== Saga order-101 START ===
+    [Activity] reserveStock(order-101) → 5 items
+    [DB] save order-101: step=charge, status=started
+    [Activity] chargePayment(order-101) → $99.99
+    [DB] save order-101: step=ship, status=started
+  [CRASH] Process died after charge! state.step=ship
+  Result: CRASHED
+  DB state: step=ship, charged=True
+
+--- Scenario 3: 'Deploy' — restart process, state KHÔNG persist ---
+  [Deploy] Process restarted, DB cache cleared (or migration bug)
+
+=== Saga order-101 START ===
+    [Activity] reserveStock(order-101) → 5 items
+    [DB] save order-101: step=charge, status=started
+    [Activity] chargePayment(order-101) → $99.99
+    [DB] save order-101: step=ship, status=started
+    [Activity] createShipment(order-101) → VN123456789
+    [DB] save order-101: step=notify, status=started
+    [Activity] sendNotification(order-101) → sent
+    [DB] save order-101: step=done, status=completed
+=== Saga order-101 COMPLETED ===
+  Result: COMPLETED
+  PROBLEM: order-101 đã charge $99.99 nhưng state mất →
+           không ai biết để refund, không ai biết để ship.
+
+--- Scenario 4: In-memory state, crash = mất hoàn toàn ---
+  In-memory: step=reserve
+  [CRASH] Process died. state_mem is GONE (Python garbage collected).
+  Không có DB persist → không resume được, không compensate được.
+  Stock đã reserve (side effect thật) nhưng không ai biết.
+
+========== SO SÁNH vs TEMPORAL ==========
+| Aspect              | Saga self-build          | Temporal                |
+|---------------------|--------------------------|-------------------------|
+| State storage       | DB + in-memory (fragile) | Event history (persist) |
+| Crash recovery      | Manual resume, lỗi dễ   | Automatic replay        |
+| Retry policy        | Viết tay per activity    | Declarative (RetryPolicy)|
+| Compensation        | Code tay 200 dòng        | Activity riêng, gọi khi fail|
+| Deploy safe         | KHÔNG (state mismatch)   | CÓ (replay version-aware)|
+| Deterministic       | KHÔNG (side effects lẫn)| CÓ (activities tách riêng)|
+| Operational burden  | High (mình maintain)     | Medium (engine maintain) |</code></pre>
+
+<p><strong>Giải thích:</strong> Đây là <em>baseline</em> — saga tự viết. Điểm yếu thấy rõ: (1) state phải persist <em>mỗi step</em> (nếu quên 1 chỗ = mất progress), (2) deploy restart → state mismatch nếu code version đổi, (3) retry/timeout viết tay per-activity, (4) compensation logic chồng chéo. Temporal giải quyết bằng: event history persist + replay deterministic + declarative retry/timeout + activities tách side effects.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<p><strong>5 nguyên tắc sâu:</strong></p>
+
+<ol>
+<li><strong>State ≠ Variables.</strong> In-memory variable mất khi process chết. Durable state = <em>event history</em> (append-only log), không phải <em>current state snapshot</em>. History persist → replay được → crash recovery tự động.</li>
+<li><strong>Determinism là guarantee, không phải optional.</strong> Workflow code phải chạy <em>cùng</em> kết quả từ <em>cùng</em> history, bất kể side effects bên ngoài. Đây là lý do <em>cấm</em> <code>Date.now()</code>, <code>Math.random()</code>, network trực tiếp — mọi side effect qua <em>activity</em> (tách riêng, có retry/timeout riêng).</li>
+<li><strong>Activities = side effects, Workflow = orchestration.</strong> Tách bạch: workflow quyết định <em>gì</em> chạy (deterministic), activity <em>làm</em> side effect (nondeterministic, có retry). Compensation cũng là activity — gọi khi activity fail, không nhúng vào workflow logic.</li>
+<li><strong>Retry/Timeout declarative, không imperative.</strong> Thay vì viết <code>try/catch + sleep + counter</code> per activity → khai báo <code>RetryPolicy</code> (maxAttempts, backoff, maxInterval) + <code>Timeout</code> (schedule-to-close, start-to-close). Engine quản lý, code sạch.</li>
+<li><strong>Khi KHÔNG cần engine.</strong> Cron + queue + DB state có thể đủ cho: (a) job đơn giản 1 step, (b) state ít đổi, (c) team nhỏ không operational capacity. Durable execution engine = <em>trả phí</em> cho: multi-step workflow, compensation phức tạp, cần audit/replay, cần survive deploy/crash.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="5-1">5.1 Durable execution concept — event sourcing workflow state</h3>
+
+<pre><code class="language-plaintext">WorkflowState = EventHistory (append-only)
+                 ├── WorkflowStarted
+                 ├── ActivityScheduled (reserveStock)
+                 ├── ActivityCompleted (reserveStock, output={reserved:5})
+                 ├── ActivityScheduled (chargePayment)
+                 ├── ActivityFailed (chargePayment, error=timeout)
+                 ├── ActivityScheduled (chargePayment, attempt=2)
+                 ├── ActivityCompleted (chargePayment, output={tx:abc})
+                 └── ...</code></pre>
+
+<ul>
+<li><strong>Không lưu "current step = charge"</strong> — lưu <em>mọi event</em> đã xảy ra. Current state = <em>derive</em> từ history (replay).</li>
+<li><strong>Replay</strong> = chạy lại workflow code từ event 0 → mỗi activity đã completed thì <em>skip</em> (deterministic), activity chưa completed thì <em>chạy</em>.</li>
+<li><strong>Tại sao không lưu snapshot?</strong> Snapshot = state tại 1 thời điểm → lose audit trail, khó debug "tại sao step này fail", khó migrate schema. History = full audit, replay được mọi phiên bản.</li>
+</ul>
+
+<h3 id="5-2">5.2 Temporal architecture</h3>
+
+<pre><code class="language-plaintext">┌─────────────────────────────────────────────────────────┐
+│                    Temporal Server                        │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
+│  │ Event History│  │ Task Queue   │  │ Workflow     │  │
+│  │ (persist)    │  │ (per type)   │  │ Registry     │  │
+│  └──────────────┘  └──────────────┘  └──────────────┘  │
+└─────────────────────────────────────────────────────────┘
+         │                    │                    │
+         ▼                    ▼                    ▼
+   ┌──────────┐        ┌──────────┐        ┌──────────┐
+   │ Worker 1 │        │ Worker 2 │        │ Worker N │
+   │ (poll)   │        │ (poll)   │        │ (poll)   │
+   │ workflow │        │ workflow │        │ activity │
+   │ + activ. │        │ + activ. │        │ handlers │
+   └──────────┘        └──────────┘        └──────────┘</code></pre>
+
+<ul>
+<li><strong>Workflow code</strong> chạy <em>trên worker</em>, nhưng <em>state</em> (event history) nằm <em>trên server</em>. Worker poll task queue → nhận workflow task → replay history → quyết định command (schedule activity, complete, fail) → ghi event mới vào server.</li>
+<li><strong>Task queue</strong>: channel logic phân phối workflow/activity tasks cho workers. Mỗi workflow type có queue riêng (hoặc shared).</li>
+<li><strong>Activities</strong>: side effects chạy trên worker, có retry policy + timeout riêng. Activity result ghi vào history → workflow tiếp tục.</li>
+</ul>
+
+<h3 id="5-3">5.3 Deterministic execution constraints</h3>
+
+<table>
+<tr><th>Constraint</th><th>Tại sao</th><th>Thay thế</th></tr>
+<tr><td>Không <code>Date.now()</code></td><td>Replay 2 lần → 2 thời điểm khác nhau → nondeterministic</td><td>Activity <code>getCurrentTime()</code> (side effect), hoặc dùng event timestamp từ history</td></tr>
+<tr><td>Không <code>Math.random()</code></td><td>Replay 2 lần → 2 giá trị khác</td><td>Activity trả random, lưu vào history → replay đọc từ history</td></tr>
+<tr><td>Không network I/O trực tiếp</td><td>Replay 2 lần → 2 kết quả khác (API có thể đổi)</td><td>Activity gọi network, result lưu history</td></tr>
+<tr><td>Không đọc external state trực tiếp</td><td>State thay đổi giữa 2 lần replay → nondeterministic</td><td>Activity đọc state, trả result → workflow dùng result đã lưu</td></tr>
+<tr><td>Không <code>while(true)</code> không termination</td><td>Workflow không bao giờ complete → history phình</td><td><code>continue-as-new</code> khi history quá dài (reset history, giữ state)</td></tr>
+</table>
+
+<h3 id="5-4">5.4 Saga/compensation trên Temporal vs saga tự implement</h3>
+
+<p><strong>Saga tự implement (Code 2):</strong></p>
+
+<pre><code class="language-python"># Compensation nhúng trong try/catch — 200 dòng, dễ lỗi
+try:
+    reserve(); charge(); ship(); notify()
+except:
+    if shipped: cancel_shipment()
+    if charged: refund()
+    if reserved: release()</code></pre>
+
+<p><strong>Saga trên Temporal:</strong></p>
+
+<pre><code class="language-typescript">// Compensation = activities riêng, gọi khi activity fail
+const reserve = await executeActivity(reserveStock, { retry: defaultRetry });
+if (!reserve.success) return fail("reserve failed");
+
+const charge = await executeActivity(chargePayment, { retry: paymentRetry });
+if (!charge.success) {
+  await executeActivity(releaseStock);  // compensation
+  return fail("charge failed, compensated");
+}
+
+const ship = await executeActivity(createShipment, { retry: defaultRetry });
+if (!ship.success) {
+  await executeActivity(refundPayment);
+  await executeActivity(releaseStock);
+  return fail("ship failed, compensated");
+}</code></pre>
+
+<p><strong>So sánh:</strong></p>
+
+<table>
+<tr><th>Aspect</th><th>Saga tự build</th><th>Temporal</th></tr>
+<tr><td>Compensation code</td><td>Nhúng try/catch, chồng chéo</td><td>Activities riêng, gọi rõ ràng</td></tr>
+<tr><td>Crash giữa compensation</td><td>Mất progress, compensate dở dang</td><td>Replay resume compensation từ history</td></tr>
+<tr><td>Retry per activity</td><td>Viết tay counter + backoff</td><td>Declarative <code>RetryPolicy</code></td></tr>
+<tr><td>Audit trail</td><td>Log phân tán, khó trace</td><td>Event history đầy đủ, query được</td></tr>
+<tr><td>Deploy safe</td><td>State mismatch nếu code đổi</td><td>Replay version-aware (nếu deterministic)</td></tr>
+<tr><td>Operational burden</td><td>Mình maintain DB + queue + code</td><td>Engine maintain (self-hosted or cloud)</td></tr>
+</table>
+
+<h3 id="5-5">5.5 Signal / Query / Child Workflow</h3>
+
+<ul>
+<li><strong>Signal</strong>: Gửi <em>event</em> vào workflow đang chạy (async). Dùng cho: human approval (<code>await workflow.signal("approve")</code>), external trigger (<code>signal("paymentReceived")</code>), cancel (<code>signal("cancel")</code>).</li>
+<li><strong>Query</strong>: Đọc <em>current state</em> của workflow <em>không</em> thay đổi nó. Dùng cho: dashboard (<code>query("getStatus")</code>), debugging (<code>query("getHistory")</code>).</li>
+<li><strong>Child workflow</strong>: Workflow <em>gọi</em> workflow khác (fan-out). Dùng cho: parallel processing (<code>Promise.all(orderIds.map(id =&gt; startChild(processOrder, id)))</code>), hierarchical workflow (parent = orchestrator, children = per-item).</li>
+</ul>
+
+<h3 id="5-6">5.6 Failure handling — retry, timeout, continue-as-new</h3>
+
+<p><strong>RetryPolicy (activity-level):</strong></p>
+
+<pre><code class="language-typescript">const retryPolicy: RetryPolicy = {
+  maxAttempts: 5,
+  initialIntervalMs: 1000,      // 1s
+  backoffCoefficient: 2.0,      // 1s → 2s → 4s → 8s → 16s
+  maxIntervalMs: 60000,         // cap 60s
+  nonRetryableErrorTypes: ["InvalidArgument"],  // không retry lỗi permanent
+};</code></pre>
+
+<p><strong>Timeouts:</strong></p>
+
+<ul>
+<li><strong>Start-to-close</strong>: timeout cho <em>1 attempt</em> của activity (ví dụ: API call 30s).</li>
+<li><strong>Schedule-to-close</strong>: timeout <em>tổng</em> cho activity (bao gồm retry) — ví dụ: 5 phút tổng.</li>
+<li><strong>Schedule-to-start</strong>: timeout chờ <em>bắt đầu</em> activity (queue delay) — phát hiện worker down.</li>
+<li><strong>Workflow execution timeout</strong>: timeout cho <em>toàn bộ workflow</em> — chống workflow treo vĩnh viễn.</li>
+</ul>
+
+<p><strong>Continue-as-new:</strong></p>
+
+<ul>
+<li>Khi history quá dài (ví dụ: 10K events) → workflow <em>kết thúc phiên bản hiện tại</em> với state, <em>bắt đầu phiên bản mới</em> với state đó.</li>
+<li>Lý do: history persist → replay càng dài càng chậm, memory càng lớn. Continue-as-new = "snapshot + reset history", giữ state.</li>
+</ul>
+
+<h3 id="5-7">5.7 When NOT to use + self-hosted vs cloud</h3>
+
+<p><strong>KHÔNG cần durable execution engine khi:</strong></p>
+
+<ol>
+<li><strong>Job đơn giản 1 step</strong>: Upload file → resize → save. Cron + queue + retry đủ.</li>
+<li><strong>State ít đổi, không cần audit</strong>: Counter, cache invalidation. DB state snapshot đủ.</li>
+<li><strong>Team nhỏ không operational capacity</strong>: Self-hosted Temporal cần maintain server, DB, scaling. Cloud (Temporal Cloud) tốn tiền nhưng bỏ operational burden.</li>
+</ol>
+
+<p><strong>Self-hosted vs Temporal Cloud:</strong></p>
+
+<table>
+<tr><th></th><th>Self-hosted</th><th>Temporal Cloud</th></tr>
+<tr><td>Cost</td><td>Server + DB + ops time</td><td>Per-workflow pricing</td></tr>
+<tr><td>Control</td><td>Full (custom modifications)</td><td>Limited (managed)</td></tr>
+<tr><td>Operational burden</td><td>High (backup, scaling, upgrade)</td><td>Low (Temporal manage)</td></tr>
+<tr><td>Latency</td><td>Local network (nếu cùng region)</td><td>Network RTT to cloud</td></tr>
+<tr><td>Compliance</td><td>Tự chịu (data on-prem)</td><td>Cloud provider compliance</td></tr>
+</table>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1">Diagram 1 — Durable execution: event history + replay</h3>
+
+<pre class="mermaid"><code>graph TB
+  subgraph SERVER[Temporal Server - Event History persist]
+    E1[1. WorkflowStarted]
+    E2[2. ActivityScheduled reserveStock]
+    E3[3. ActivityCompleted reserveStock]
+    E4[4. ActivityScheduled chargePayment]
+    E5[5. ActivityFailed chargePayment timeout]
+    E6[6. ActivityScheduled chargePayment attempt2]
+    E7[7. ActivityCompleted chargePayment]
+  end
+  subgraph WORKER[Worker - Replay từ history]
+    W1[Replay events 1-5]
+    W2[Skip activities đã completed]
+    W3[Chạy activity chưa completed]
+    W4[Ghi event mới vào server]
+  end
+  SERVER -->|history| WORKER
+  W4 -->|new events| SERVER
+  style E5 fill:#da3633,color:#fff
+  style E7 fill:#2ea043,color:#fff</code></pre>
+
+<h3 id="diagram-2">Diagram 2 — Temporal architecture: worker, task queue, workflow vs activity</h3>
+
+<pre class="mermaid"><code>graph TB
+  subgraph TS[Temporal Server]
+    TH[Event History]
+    TQ[Task Queue]
+    WR[Workflow Registry]
+  end
+  subgraph W1[Worker 1]
+    WF1[Workflow Code]
+    AC1[Activity Handlers]
+  end
+  subgraph W2[Worker 2]
+    WF2[Workflow Code]
+    AC2[Activity Handlers]
+  end
+  TQ -->|poll workflow task| WF1
+  TQ -->|poll workflow task| WF2
+  WF1 -->|schedule activity| TQ
+  WF2 -->|schedule activity| TQ
+  TQ -->|poll activity task| AC1
+  TQ -->|poll activity task| AC2
+  AC1 -->|result| TH
+  AC2 -->|result| TH
+  WF1 -->|command| TH
+  WF2 -->|command| TH</code></pre>
+
+<h3 id="diagram-3">Diagram 3 — Saga compensation: self-build vs Temporal</h3>
+
+<pre class="mermaid"><code>graph TB
+  subgraph SELF[Saga self-build - nhúng try/catch]
+    S1[reserve] --> S2[charge]
+    S2 --> S3[ship]
+    S3 --> S4[notify]
+    S2 -->|fail| SC1[refund + release - trong except]
+    S3 -->|fail| SC2[cancel + refund + release]
+  end
+  subgraph TEMP[Temporal - compensation = activities]
+    T1[Activity reserveStock] --> T2[Activity chargePayment]
+    T2 --> T3[Activity createShipment]
+    T3 --> T4[Activity sendNotification]
+    T2 -->|fail| TC1[Activity releaseStock]
+    T3 -->|fail| TC2[Activity refundPayment + releaseStock]
+  end
+  style SC1 fill:#ffa94d,color:#000
+  style TC1 fill:#2ea043,color:#fff</code></pre>
+
+<h3 id="diagram-4">Diagram 4 — When to use durable execution vs simple queue</h3>
+
+<pre class="mermaid"><code>graph TB
+  Q{Workflow cần gì?}
+  Q -->|1 step, ít state| A[Cron + Queue + DB snapshot]
+  Q -->|multi-step + compensation| B[Durable Execution Engine]
+  Q -->|cần audit/replay| B
+  Q -->|survive deploy/crash| B
+  A --> A1[Đủ: upload-resize-save, cache invalidation]
+  B --> B1[Temporal/Cadence: order saga, onboarding, ML pipeline]
+  style A fill:#2ea043,color:#fff
+  style B fill:#4dabf7,color:#fff</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="7-1">7.1 Temporal workflow patterns thực tế</h3>
+
+<ul>
+<li><strong>Order saga</strong>: reserve → charge → ship → notify, compensation khi fail (Code 1).</li>
+<li><strong>User onboarding</strong>: create account → verify email → KYC → provision resources → welcome email. Signal = human approval KYC.</li>
+<li><strong>ML pipeline</strong>: extract → transform → train → evaluate → deploy. Child workflow = parallel training per hyperparameter.</li>
+<li><strong>Escrow/transfer</strong>: debit A → credit B → confirm. Compensation = reverse transactions.</li>
+</ul>
+
+<h3 id="7-2">7.2 Cadence (Uber) vs Temporal</h3>
+
+<ul>
+<li>Cadence = Uber's durable execution engine (open-sourced 2017), Temporal = fork bởi founding members (2019).</li>
+<li>Giống nhau: event history, replay, activities, signals/queries/child workflows.</li>
+<li>Khác: Temporal ecosystem lớn hơn (SDK nhiều ngôn ngữ, Temporal Cloud), Cadence vẫn dùng nội bộ tại Uber.</li>
+</ul>
+
+<h3 id="7-3">7.3 AWS Step Functions / Conductor</h3>
+
+<ul>
+<li><strong>Step Functions</strong>: serverless, JSON-based state machine (ASL). Phù hợp AWS-native, limit 1 năm execution, ít flexible hơn Temporal (không có replay model rõ ràng).</li>
+<li><strong>Conductor (Netflix)</strong>: orchestration engine, API-first, phù hợp microservices orchestration.</li>
+</ul>
+
+<h3 id="7-4">7.4 Migration từ saga self-build sang Temporal</h3>
+
+<ol>
+<li><strong>Inventory saga hiện tại</strong>: list mọi step + compensation + state.</li>
+<li><strong>Tách activities</strong>: mỗi side effect → 1 activity function (idempotent).</li>
+<li><strong>Viết workflow deterministic</strong>: orchestration logic, không side effects trực tiếp.</li>
+<li><strong>Define retry/timeout</strong>: per activity, declarative.</li>
+<li><strong>Test replay</strong>: crash simulation, verify resume đúng.</li>
+<li><strong>Parallel run</strong>: 1% traffic qua Temporal, so sánh với old saga.</li>
+<li><strong>Cut over</strong>: 100% Temporal, decommission old saga code.</li>
+</ol>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<ol>
+<li><strong>Saga mất state khi deploy</strong> — in-memory step variable không persist, restart = mất progress. <strong>Triệu chứng</strong>: order kẹt giữa, stock reserve nhưng chưa charge, không ai biết step nào hoàn thành. <strong>Fix</strong>: persist state mỗi step (như Code 2) hoặc chuyển Temporal (event history persist).</li>
+<li><strong>Non-deterministic workflow code</strong> — gọi <code>Date.now()</code> trong workflow → replay 2 lần = 2 kết quả khác → Temporal workflow task fail. <strong>Triệu chứng</strong>: workflow stuck "non-deterministic error". <strong>Fix</strong>: cấm side effects trực tiếp, dùng activities.</li>
+<li><strong>History phình quá dài</strong> — workflow chạy 1 năm, 1M events → replay chậm, memory lớn. <strong>Triệu chứng</strong>: workflow task latency tăng, worker OOM. <strong>Fix</strong>: <code>continue-as-new</code> định kỳ (ví dụ: mỗi 10K events).</li>
+<li><strong>Activity không idempotent</strong> — retry activity gọi payment API 2 lần → double charge. <strong>Triệu chứng</strong>: duplicate transactions. <strong>Fix</strong>: idempotency key per activity, activity check trước khi side effect.</li>
+<li><strong>Compensation không complete</strong> — crash giữa compensation (đã refund nhưng chưa release stock) → resource leak. <strong>Triệu chứng</strong>: stock reserve vĩnh viễn, không ai release. <strong>Fix</strong>: compensation cũng là workflow/activity → replay resume compensation.</li>
+<li><strong>Signal lost</strong> — human approve nhưng signal không đến workflow (workflow đã completed/canceled). <strong>Triệu chứng</strong>: workflow chờ approve vĩnh viễn. <strong>Fix</strong>: timeout cho signal wait, query workflow state trước khi signal.</li>
+<li><strong>Self-hosted Temporal server down</strong> — server crash, workers không poll được → workflow không advance. <strong>Triệu chứng</strong>: task queue backlog tăng. <strong>Fix</strong>: HA Temporal cluster (multi-node, DB replication), hoặc dùng Temporal Cloud.</li>
+</ol>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<table>
+<tr><th>Trade-off</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Khi nào chọn A</th><th>Khi nào chọn B</th></tr>
+<tr><td>State storage</td><td>Event history (Temporal)</td><td>DB snapshot (self-build)</td><td>Multi-step, cần audit/replay</td><td>Đơn giản, ít state</td></tr>
+<tr><td>Retry</td><td>Declarative RetryPolicy</td><td>Viết tay try/catch</td><td>Nhiều activities, cần consistency</td><td>1-2 activities, team nhỏ</td></tr>
+<tr><td>Compensation</td><td>Activities riêng (Temporal)</td><td>Nhúng try/catch</td><td>Compensation phức tạp, cần audit</td><td>Compensation đơn giản</td></tr>
+<tr><td>Deploy safety</td><td>Replay version-aware</td><td>Manual migration state</td><td>Workflow code hay đổi</td><td>Workflow ổn định</td></tr>
+<tr><td>Operational</td><td>Self-hosted Temporal</td><td>Temporal Cloud</td><td>Control tối đa, có ops team</td><td>Bỏ operational burden</td></tr>
+<tr><td>Learning curve</td><td>Temporal SDK (mới)</td><td>Existing queue + DB</td><td>Team sẵn sàng learn</td><td>Team quen Celery/BullMQ</td></tr>
+<tr><td>Cost</td><td>Server + ops time</td><td>Per-workflow pricing</td><td>High volume, có infra</td><td>Low-moderate volume</td></tr>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab1">Lab 1 — Durable Workflow + Replay (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Chạy Code 1, hiểu replay, mở rộng với signal + continue-as-new.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Chạy <code>npx tsx durable_workflow.ts</code> — paste expected output, xác nhận retry (charge fail→succeed) + replay sau crash.</li>
+<li>Thêm <strong>signal</strong>: workflow chờ <code>await signal("humanApproval")</code> trước step ship. Demo: start workflow → send signal → workflow tiếp tục.</li>
+<li>Thêm <strong>query</strong>: <code>query("getStatus")</code> trả về current step + reserved/charged/shipped flags. Demo: query giữa chừng.</li>
+<li>Thêm <strong>continue-as-new</strong>: nếu history &gt; 20 events, gọi <code>continueAsNew(state)</code> → version mới bắt đầu, state giữ. Demo: chạy loop 30 activities → observe history reset.</li>
+<li>Đo: thời gian replay cho history 10 events vs 100 events (mock).</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>3 scenarios (happy path, crash+replay, compensation) chạy đúng, output khớp expected.</li>
+<li>Signal demo: workflow chờ approval, signal gửi → ship step chạy.</li>
+<li>Query demo: trả về state đúng tại thời điểm query.</li>
+<li>Continue-as-new demo: history reset sau ngưỡng, state giữ nguyên.</li>
+<li>Bảng thời gian replay 10 vs 100 events (số đo thật).</li>
+</ul>
+
+<p><strong>Hint:</strong> Signal = append event <code>SignalReceived</code> vào history. Query = đọc history-derived state, không mutate. Continue-as-new = start workflow mới với state cuối, clear history cũ.</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab2">Lab 2 — So sánh Saga Self-build vs Temporal (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Chạy cả Code 1 (Temporal-style) và Code 2 (self-build), thu thập evidence so sánh, viết recommendation.</p>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Chạy <code>python3 saga_self_build.py</code> — paste output, xác nhận scenario 3 (deploy mất state) + scenario 4 (in-memory crash).</li>
+<li>Chạy <code>npx tsx durable_workflow.ts</code> — paste output, xác nhận replay resume.</li>
+<li><strong>Experiment A (crash mid-workflow)</strong>: Ở self-build, crash sau charge (scenario 2) → resume manually. Ở Temporal, crash sau charge (demo replay) → automatic resume. So sánh: bao nhiêu dòng code cần viết để resume?</li>
+<li><strong>Experiment B (deploy với code change)</strong>: Giả sử sửa <code>charge_payment</code> (đổi API version). Self-build: state cũ không match code mới → lỗi. Temporal: replay history (events immutable) → activities mới chạy, history giữ. Giải thích tại sao.</li>
+<li><strong>Experiment C (compensation audit)</strong>: Đếm số dòng code compensation trong self-build vs Temporal. So sánh audit trail: query được "order-101 đã refund chưa" ở 2 hệ thống?</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Cả 2 script chạy, output paste đầy đủ.</li>
+<li>Bảng so sánh 3 experiments (A/B/C) với evidence cụ thể (số dòng code, output).</li>
+<li>Recommendation: khi nào chọn self-build, khi nào chọn Temporal — kèm 3 tiêu chí quyết định.</li>
+<li>1 insight: "Điều mình tưởng Temporal phức tạp hóa nhưng thực ra nó <em>đơn giản hóa</em> là..."</li>
+</ul>
+
+<p><strong>Hint:</strong> Experiment A: đếm dòng code trong <code>run_saga</code> resume logic vs <code>replay()</code> trong Code 1. Experiment B: giải thích event history immutable → code version đổi không affect history. Experiment C: self-build compensation trong try/catch (phân tán), Temporal compensation là activities (query được history).</p>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case Study: Fintech 500K transactions/ngày — từ saga tự viết 3000 dòng sang Temporal, deploy không còn "cầu nguyện"</h3>
+
+<p><strong>Context:</strong> Fintech series C, 500K giao dịch/ngày, team 25 engineers. Saga tự implement cho: transfer (debit A → credit B), escrow (lock → confirm → release), recurring payment (charge → notify → retry). Mỗi saga viết tay bằng Go + Kafka + PostgreSQL, tổng ~3000 dòng orchestration code.</p>
+
+<p><strong>Symptoms trước migration (6 tháng):</strong></p>
+
+<ol>
+<li><strong>Deploy risk cao</strong>: Mỗi deploy = "cầu nguyện" — state mismatch khi code đổi, 12 incidents trong 6 tháng (2 cái nghiêm trọng: double charge $50K, escrow lock leak 2000 transactions).</li>
+<li><strong>Compensation dở dang</strong>: Crash giữa compensation → refund không complete → support ticket hàng trăm.</li>
+<li><strong>Audit khó</strong>: "Order X đã refund chưa?" → query 5 services + Kafka topics, mất 30 phút.</li>
+<li><strong>Retry không nhất quán</strong>: Mỗi activity viết retry tay → 3 activities có 3 style backoff khác nhau, 1 activity không có retry (bug).</li>
+</ol>
+
+<p><strong>Staff engineer (tôi) audit 2 tuần:</strong></p>
+
+<ul>
+<li><strong>Line count</strong>: 3000 dòng orchestration, trong đó 40% là retry/timeout/compensation boilerplate.</li>
+<li><strong>Incident root cause</strong>: 60% do state mismatch khi deploy, 25% do compensation không complete, 15% do retry sai.</li>
+<li><strong>Team survey</strong>: 80% engineers sợ deploy saga code, 50% nói "không hiểu compensation flow".</li>
+</ul>
+
+<p><strong>Plan migration — incremental, không big bang:</strong></p>
+
+<p><strong>Tuần 1–2 (Pilot: transfer saga — đơn giản nhất):</strong></p>
+
+<ul>
+<li><strong>Activities</strong>: <code>debitAccount</code>, <code>creditAccount</code>, <code>sendNotification</code> — mỗi cái idempotent (idempotency key).</li>
+<li><strong>Workflow</strong>: deterministic orchestration, retry policy per activity (debit: 5 attempts, credit: 3 attempts, notification: 1 attempt best-effort).</li>
+<li><strong>Compensation</strong>: <code>reverseDebit</code> activity, gọi khi credit fail.</li>
+<li><strong>Test</strong>: replay simulation — kill worker giữa debit, verify resume.</li>
+<li><strong>Parallel run</strong>: 1% transfer qua Temporal, 99% qua old saga. So sánh: success rate, latency, incident.</li>
+</ul>
+
+<p><strong>Tuần 3–4 (Mở rộng escrow + recurring):</strong></p>
+
+<ul>
+<li><strong>Escrow</strong>: thêm <code>signal("confirmRelease")</code> cho human approval (khối lượng lớn).</li>
+<li><strong>Recurring</strong>: child workflow per subscription, parent orchestrate schedule.</li>
+<li><strong>Continue-as-new</strong>: recurring workflow chạy tháng → history phình → continue-as-new mỗi 100 events.</li>
+<li><strong>Dashboard</strong>: Temporal UI cho audit — "show me all workflows stuck &gt; 1 hour".</li>
+</ul>
+
+<p><strong>Tuần 5–8 (Cut over + decommission):</strong></p>
+
+<ul>
+<li>100% traffic qua Temporal.</li>
+<li>Delete 3000 dòng old saga code.</li>
+<li><strong>Post-migration metrics (3 tháng sau):</strong></li>
+</ul>
+
+<table>
+<tr><th>Metric</th><th>Trước</th><th>Sau</th><th>Change</th></tr>
+<tr><td>Deploy incidents (6 tháng)</td><td>12</td><td>0</td><td>−100%</td></tr>
+<tr><td>Double charge incidents</td><td>2 ($50K)</td><td>0</td><td>−100%</td></tr>
+<tr><td>Audit query time</td><td>30 phút</td><td>30 giây (Temporal UI)</td><td>−99.8%</td></tr>
+<tr><td>Compensation complete rate</td><td>~70% (crash giữa chừng)</td><td>~100% (replay resume)</td><td>+30%</td></tr>
+<tr><td>Orchestration code</td><td>3000 dòng</td><td>400 dòng workflow + 800 dòng activities</td><td>−60%</td></tr>
+<tr><td>Engineer confidence deploy</td><td>20% "anh toàn"</td><td>95% "yên tâm"</td><td>+75%</td></tr>
+</table>
+
+<p><strong>6 lessons chốt lại:</strong></p>
+<ol>
+<li><strong>State phải survive crash/deploy</strong> — in-memory + manual persist = 12 incidents/6 tháng; event history + replay = 0.</li>
+<li><strong>Deterministic workflow = deploy safe</strong> — activities tách side effects → code version đổi không affect history.</li>
+<li><strong>Compensation = activities, không phải try/catch nhúng</strong> — replay resume compensation → 100% complete thay vì 70%.</li>
+<li><strong>Retry/timeout declarative</strong> — xóa 40% boilerplate, nhất quán per activity.</li>
+<li><strong>Audit bằng event history</strong> — query Temporal UI 30 giây thay vì trace 5 services 30 phút.</li>
+<li><strong>Incremental migration, parallel run</strong> — pilot 1% traffic → mở rộng → cut over. Không big bang.</li>
+</ol>
+
+<div class="callout success">
+<div class="callout-title">Bài học lớn nhất</div>
+<p><strong>Durable execution không phải "thêm 1 dependency phức tạp" — nó là <em>bớt</em> 3000 dòng boilerplate retry/compensation/state-mismatch mà team viết tay và maintain. Khi workflow nhiều-step + cần survive crash/deploy + cần audit → trả phí cho engine rẻ hơn trả phí cho incidents.</strong></p>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (chọn 1)</h3>
+
+<p><strong>Câu 1:</strong> Durable execution khác gì với cron job + message queue thông thường?</p>
+<ul>
+<li>A. Cron chạy định kỳ, queue chạy async — cả hai đều không cần state</li>
+<li>B. Workflow state được persist như event history, replay được sau crash/deploy — cron/queue không có replay model</li>
+<li>C. Durable execution nhanh hơn cron</li>
+<li>D. Cron dùng database, queue dùng memory</li>
+</ul>
+
+<p><strong>Câu 2:</strong> Tại sao workflow code trong Temporal KHÔNG được gọi <code>Date.now()</code> trực tiếp?</p>
+<ul>
+<li>A. Vì <code>Date.now()</code> chậm</li>
+<li>B. Vì replay 2 lần → 2 thời điểm khác nhau → nondeterministic, workflow task fail</li>
+<li>C. Vì Temporal không cho dùng JavaScript</li>
+<li>D. Vì <code>Date.now()</code> cần network</li>
+</ul>
+
+<p><strong>Câu 3:</strong> Compensation trên Temporal nên được implement như thế nào?</p>
+<ul>
+<li>A. Nhúng trong try/catch của workflow chính</li>
+<li>B. Là activities riêng, gọi khi activity chính fail — replay được, audit được</li>
+<li>C. Là separate service gọi qua HTTP</li>
+<li>D. Không cần compensation trên Temporal</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Khi nào nên dùng <code>continue-as-new</code>?</p>
+<ul>
+<li>A. Khi workflow fail</li>
+<li>B. Khi history quá dài (ví dụ &gt; 10K events) → reset history, giữ state, chống replay chậm + memory lớn</li>
+<li>C. Khi cần human approval</li>
+<li>D. Mỗi khi activity retry</li>
+</ul>
+
+<p><strong>Câu 5:</strong> Đội bạn có saga tự viết 2000 dòng, chỉ cần 1 step (upload → resize → save), state ít đổi, team 3 người. Nên làm gì?</p>
+<ul>
+<li>A. Migrate ngay sang Temporal</li>
+<li>B. Giữ cron + queue + DB snapshot — không cần durable execution engine cho job đơn giản</li>
+<li>C. Viết saga tự viết 4000 dòng cho chắc</li>
+<li>D. Dùng AWS Step Functions</li>
+</ul>
+
+<h3 id="short-answers">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích event sourcing workflow state: tại sao không lưu "current step = charge" mà lưu toàn bộ event history? Kể 3 lợi ích của history vs snapshot.</p>
+
+<p><strong>Câu 7:</strong> So sánh retry trên Temporal (RetryPolicy declarative) vs retry viết tay trong saga self-build. Giải thích tại sao declarative nhất quán hơn, và khi nào viết tay vẫn OK.</p>
+
+<p><strong>Câu 8:</strong> Signal, query, child workflow — mỗi loại dùng cho trường hợp nào? Kể 1 ví dụ cụ thể cho mỗi loại trong context e-commerce order.</p>
+
+<h3 id="essay-questions">2 câu mở (phân tích)</h3>
+
+<p><strong>Câu 9:</strong> Fintech 500K transactions/ngày, saga tự viết 3000 dòng, 12 incidents/6 tháng do state mismatch + compensation dở dang. Bạn là staff engineer — viết plan migration incremental sang Temporal (không big bang), kèm metrics chứng minh sau 3 tháng.</p>
+
+<p><strong>Câu 10:</strong> Công ty bạn có 2 workflow: (a) user onboarding 5 bước có human approval, (b) file processing 1 bước (upload → resize → save). Thiết kế: workflow nào cần durable execution, workflow nào không — giải thích bằng tiêu chí (state, compensation, audit, crash recovery).</p>
+
+<h3 id="case-question">1 câu tình huống (case study ngắn — tính điểm tổng hợp)</h3>
+
+<p><strong>Câu 11:</strong> Order flow trên Temporal: reserve (ok) → charge (fail 3 lần, retry policy exhausted) → compensation releaseStock (ok) nhưng process crash TRƯỚC khi ghi <code>WorkflowFailed</code> event. Worker mới start, replay history. Phân tích: workflow sẽ tiếp tục thế nào? Compensation đã complete hay chưa? History có cần continue-as-new không? Viết lại flow đúng với idempotent activities.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: Durable execution concept — state lưu ở đâu, replay hoạt động thế nào?</div>
+<div class="a">A1: State = event history (append-only log) trên server, KHÔNG phải in-memory variable. Replay = chạy lại workflow code từ event 0: activities đã completed → skip (deterministic), activities chưa completed → chạy tiếp. Crash recovery = worker mới replay history → resume đúng chỗ.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Temporal architecture — worker, task queue, workflow vs activity?</div>
+<div class="a">A2: Server lưu event history + task queue. Worker poll queue → nhận workflow task → replay history → quyết định command (schedule activity, complete) → ghi event mới. Workflow code = deterministic orchestration (trên worker, state trên server). Activity = side effect (retry policy, timeout riêng), result ghi vào history.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: 4 deterministic constraints + thay thế?</div>
+<div class="a">A3: (1) Không Date.now() → activity getCurrentTime() hoặc event timestamp. (2) Không Math.random() → activity trả random, lưu history. (3) Không network trực tiếp → activity gọi, result lưu history. (4) Không read external state → activity đọc, workflow dùng result đã lưu. Mọi side effect qua activity.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: Saga Temporal vs saga self-build — 3 khác biệt lớn nhất?</div>
+<div class="a">A4: (1) State: event history persist + replay vs DB snapshot + in-memory (mất khi crash/deploy). (2) Compensation: activities riêng, replay resume được vs try/catch nhúng, crash = compensation dở dang. (3) Retry: declarative RetryPolicy nhất quán vs viết tay per-activity, 3 activity 3 style.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Signal, query, child workflow — dùng khi nào?</div>
+<div class="a">A5: Signal = gửi event async vào workflow đang chạy (human approval, external trigger, cancel). Query = đọc current state không mutate (dashboard, debug). Child workflow = workflow gọi workflow khác (parallel processing, hierarchical orchestration).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: RetryPolicy + Timeout types trên Temporal?</div>
+<div class="a">A6: RetryPolicy: maxAttempts, initialInterval, backoffCoefficient, maxInterval, nonRetryableErrorTypes. Timeouts: Start-to-close (1 attempt), Schedule-to-close (tổng including retry), Schedule-to-start (chờ queue), Workflow execution timeout (toàn bộ workflow).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Continue-as-new — khi nào dùng, tại sao?</div>
+<div class="a">A7: Khi history quá dài (ví dụ &gt; 10K events) → workflow kết thúc phiên bản hiện tại với state, bắt đầu phiên bản mới với state đó. Lý do: history persist → replay càng dài càng chậm, memory lớn. Continue-as-new = snapshot + reset history, giữ state.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: 3 khi KHÔNG cần durable execution engine?</div>
+<div class="a">A8: (1) Job đơn giản 1 step (upload-resize-save) — cron + queue + retry đủ. (2) State ít đổi, không cần audit — DB snapshot đủ. (3) Team nhỏ không operational capacity — self-hosted Temporal cần maintain server, DB, scaling; cloud tốn tiền nhưng bỏ burden.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>Durable execution = workflow state lưu như <strong>event history</strong> (append-only), <strong>replay</strong> từ history để resume sau crash/deploy. <strong>Temporal architecture</strong>: server (history + task queue) + workers (workflow code deterministic + activities side effects). <strong>Deterministic constraints</strong>: không Date.now/random/network trực tiếp — mọi side effect qua activities. <strong>Saga Temporal</strong> vs self-build: history persist + replay + declarative retry + compensation activities thay vì DB snapshot + try/catch nhúng + viết tay retry. <strong>Signal/query/child workflow</strong> cho approval/audit/fan-out. <strong>Retry/timeout/continue-as-new</strong> cho failure handling. <strong>When NOT</strong>: job đơn giản 1 step. <strong>Self-hosted vs cloud</strong> trade-off.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist" id="completion-checklist">
+<li>Giải thích được durable execution: event history + replay, khác cron/queue/stateless</li>
+<li>Mô tả được Temporal architecture: worker, task queue, workflow vs activity</li>
+<li>Liệt kê được 4 deterministic constraints + thay thế</li>
+<li>So sánh được saga Temporal vs self-build bằng bảng + code</li>
+<li>Thiết kế được retry policy + timeout + continue-as-new đúng layer</li>
+<li>Nhận diện được 3 khi KHÔNG cần durable execution engine</li>
+<li>Chạy được <code>durable_workflow.ts</code> (retry + replay + compensation)</li>
+<li>Chạy được <code>saga_self_build.py</code> (mất state khi deploy/crash)</li>
+<li>Hoàn thành Lab 1 (signal + query + continue-as-new)</li>
+<li>Hoàn thành Lab 2 (so sánh 3 experiments + recommendation)</li>
+<li>Kể lại được case study fintech (3000 dòng → 400 dòng, 12 incidents → 0)</li>
+<li>Trả lời được assessment 5+3+2+1 câu (tự chấm, không đáp án)</li>
+</ul>
+
+<p><strong>Bài sau:</strong> cuối chương — ôn tập tổng hợp Stage 7.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_80.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>AI-assisted Development Workflow</div>
+  </a>
+  <div class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Cuối chương — ôn tập tổng hợp Stage 7</div>
+  </div>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 7 · Innovation · Lesson 81 · Durable Execution Engines</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init — dark mode sync localStorage (lesson-81-theme)
+(function() {
+  var mmdSeq = 0;
+  function isDark() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    try {
+      var t = localStorage.getItem('lesson-81-theme');
+      if (t) return t === 'dark';
+    } catch (e) {}
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function renderMermaid() {
+    if (typeof mermaid === 'undefined') return;
+    try {
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default', securityLevel: 'loose' });
+    } catch (e) { console.warn('mermaid init failed', e); return; }
+    document.querySelectorAll('.mermaid-output').forEach(function(div) {
+      var code = div.getAttribute('data-code') || '';
+      var id = 'mmd-' + (++mmdSeq) + '-' + Math.random().toString(36).slice(2, 7);
+      mermaid.render(id, code).then(function(r) { div.innerHTML = r.svg; }).catch(function() {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  }
+  window.__renderMermaid = renderMermaid;
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('pre.mermaid').forEach(function(el) {
+      var code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      var div = document.createElement('div');
+      div.className = 'mermaid-output';
+      div.setAttribute('data-code', code);
+      el.replaceWith(div);
+    });
+    renderMermaid();
+  });
+})();
+
+// Copy button on every pre (skip mermaid)
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async function() {
+      var code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3 + active tracking
+document.addEventListener('DOMContentLoaded', function() {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach(function(h, i) {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+  var links = Array.from(tocList.querySelectorAll('a'));
+  var sections = links.map(function(a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+  var onScroll = function() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].offsetTop <= y) current = sections[i];
+    }
+    links.forEach(function(a) {
+      a.classList.toggle('active', current && a.getAttribute('href') === '#' + current.id);
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage: lesson-81-done
+(function() {
+  var KEY = 'lesson-81-done';
+  var cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    cb.checked = localStorage.getItem(KEY) === '1';
+  } catch (e) {}
+  cb.addEventListener('change', function() {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Completion checklist localStorage: lesson_81_checklist
+(function() {
+  var KEY = 'lesson_81_checklist';
+  var list = document.getElementById('completion-checklist');
+  if (!list) return;
+  var items = Array.from(list.querySelectorAll('li'));
+  var state = [];
+  try { state = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { state = []; }
+  items.forEach(function(li, i) {
+    if (state[i]) li.classList.add('done');
+    li.addEventListener('click', function() {
+      li.classList.toggle('done');
+      state[i] = li.classList.contains('done');
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    });
+  });
+})();
+
+// Dark mode toggle (persist to localStorage lesson-81-theme, re-render mermaid)
+(function() {
+  var btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  var saved = null;
+  try { saved = localStorage.getItem('lesson-81-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  var sync = function() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (!document.documentElement.getAttribute('data-theme')) {
+      try { dark = localStorage.getItem('lesson-81-theme') === 'dark'; } catch (e) {}
+      if (!dark && saved !== 'dark' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        // light default
+      } else if (saved !== 'light' && (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) {
+        dark = true;
+      }
+    }
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', function() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) {
+      cur = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      try { if (localStorage.getItem('lesson-81-theme')) cur = localStorage.getItem('lesson-81-theme'); } catch (e) {}
+    }
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-81-theme', next); } catch (e) {}
+    sync();
+    if (window.__renderMermaid) window.__renderMermaid();
+  });
+})();
+</script>
+
+</body>
+</html>

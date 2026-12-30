@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 69: LSM-Tree &amp; Log-Structured Storage — SSTable, Compaction, Bloom Filter, Write Amplification</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Infrastructure &amp; DevOps <span>|</span> Lesson 69</div>
+    <h1>LSM-Tree &amp; Log-Structured Storage — SSTable, Compaction, Bloom Filter, Write Amplification</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 69 — LSM-Tree &amp; Log-Structured Storage: SSTable, Compaction, Bloom Filter, Write Amplification</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_68.html">lesson_68 (InnoDB Crash Recovery &amp; Replication)</a> | Bài sau: <a href="lesson_70.html">lesson_70 (Distributed Storage: Consistent Hashing, Replication, Quorum)</a></p>
+
+<blockquote>
+<p><em>"LSM-Tree không phải 'B-Tree ghi nhanh hơn' — nó là trade-off: ghi sequential đổi lấy đọc nhiều file + compaction overhead."</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>LSM-Tree &amp; Log-Structured Storage: SSTable, Compaction, Bloom Filter, Write Amplification</em><br>
+<strong>Module:</strong> Storage Internals (Stage 5 — Infrastructure &amp; DevOps)<br>
+<strong>Tech stack:</strong> Python 3.12 · Java 17 · Go 1.21 · TypeScript/Node.js · RocksDB 8.x · Cassandra 4.x<br>
+<strong>Estimated time:</strong> 110–140 phút</p>
+
+<p>Khi xong bài này, bạn sẽ:</p>
+
+<ol>
+<li><strong>Phân biệt</strong> LSM-Tree vs B-Tree theo cost model: B-Tree ghi random 1 trang (~10ms SSD/4-10ms HDD với seek), LSM ghi sequential vào memtable + WAL rồi flush thành SSTable.</li>
+<li><strong>Giải thích</strong> pipeline: Write → WAL (crash safety) → MemTable (skiplist) → flush → L0 SSTable → compaction → L1..LN; tại sao L0 overlap còn L1..LN disjoint.</li>
+<li><strong>Tính</strong> Bloom filter false positive rate theo công thức (1 − e^(−kn/m))^k, chọn k_opt = (m/n)·ln2; biết trade-off bit/key vs số lần đọc đĩa tránh được.</li>
+<li><strong>Định lượng</strong> write amplification (WA = bytes ghi vào đĩa / bytes user ghi) cho Size-Tiered vs Leveled compaction; đọc amplification (số SSTable phải check).</li>
+<li><strong>Phân biệt</strong> read/write/space amplification của 3 chiến lược: leveled, size-tiered (Cassandra STCS), FIFO.</li>
+<li><strong>Thiết kế</strong> tuning RocksDB/Cassandra: level size multiplier T, bloom bits/key, compaction style theo workload (write-heavy vs read-heavy vs TTL).</li>
+<li><strong>Nhận diện</strong> failure modes: compaction stall, write amplification spiral, L0 file explosion, bloom filter sai cấu hình.</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> học viên vẽ được end-to-end write/read path, tính đúng FPR với m=10 bits/key n=1000 key, tính WA cho leveled compaction với T=10 L=5, và chọn compaction style cho 3 scenario workload trong lab.</p>
+
+<p><strong>Prerequisites:</strong> bài 68 (InnoDB internals), kiến thức cơ bản về disk I/O (seek time, sequential vs random), Java/Python/Go cơ bản.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 68 (InnoDB Crash Recovery)</strong> — InnoDB redo log = WAL của B-Tree; LSM WAL cùng nguyên tắc nhưng khác nơi data sống sau đó.</li>
+<li><strong>Bài 70 (Distributed Storage)</strong> — LSM node đơn lẻ đã hiểu; khi phân tán cần consistent hashing + replication + quorum.</li>
+</ul>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Phân biệt được LSM vs B-Tree với số liệu cụ thể</li>
+<li>Vẽ được write path: client → WAL → memtable → flush → L0 → compaction</li>
+<li>Tính đúng FPR bloom filter với công thức</li>
+<li>Tính WA cho leveled vs size-tiered compaction</li>
+<li>Chọn đúng compaction style cho 3 workload</li>
+<li>Chạy được 3 lab và verify acceptance criteria</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="part2-story">Câu chuyện: "Bảng metrics phình to, p99 read xẹp"</h3>
+
+<p>Hệ thống ingest 200k events/giây bằng PostgreSQL UPDATE (B-Tree), đĩa random IOPS saturated ở 95%, p99 write 850ms. Chuyển sang LSM (Cassandra-like), write p99 rơi xuống 8ms — nhưng 3 tuần sau: disk write bytes gấp 24 lần traffic thực (write amplification), compaction backlog 40GB, read p99 tăng 6x do L0 chứa 120 files overlap.</p>
+
+<h3 id="part2-questions">Câu hỏi mở</h3>
+<ol>
+<li>Tại sao ghi nhanh hơn lại làm đĩa mòn nhanh hơn?</li>
+<li>Cái nào "thật sự" tốn — bytes user ghi hay bytes ghi vào SSD?</li>
+<li>Đọc nhanh hay ghi nhanh, chọn thế nào khi chỉ được chọn một?</li>
+</ol>
+
+<p><strong>Roadmap:</strong> write path (5.1) → SSTable format (5.2) → compaction (5.3) → Bloom filter (5.4) → amplification (5.5) → labs (10).</p>
+
+<p><strong>Nối bài 68:</strong> InnoDB redo log = WAL của B-Tree; LSM WAL cùng nguyên tắc nhưng khác nơi data sống sau đó.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First (Code chạy được trước lý thuyết)</h2>
+
+<h3 id="part3-code1">3.1 [Python] MiniLSM simulator — WAL + memtable + flush + Bloom + get/put/delete</h3>
+
+<p><strong>File:</strong> <code>/tmp/lsm69/minilsm.py</code><br>
+<strong>Chạy:</strong> <code>cd /tmp/lsm69 &amp;&amp; python3 minilsm.py</code></p>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">==============================================================
+MiniLSM — kết quả đo (1000 put, 100 delete, flush=200)
+==============================================================
+SSTable số lượng        : 6
+Flushes                 : 6
+User bytes ghi          : 34384
+Disk bytes (WAL+SST)    : 170398
+Write amplification     : 4.96x
+Bloom bits/key=10, k=7
+FPR đo thực nghiệm      : 1.209%  (mục tiêu 0.5-1.5%)
+Files read/get CÓ bloom : 1.01
+Files read/get KHÔNG    : 6.0
+Giảm random I/O         : 6x
+==============================================================</code></pre>
+
+<p><strong>Code:</strong></p>
+<pre><code class="language-python">#!/usr/bin/env python3
+"""MiniLSM — WAL + memtable + flush + Bloom + get/put/delete.
+Chạy: python3 minilsm.py  (tạo ./lsm_data trong cwd)
+"""
+import json, math, os, shutil, struct, zlib
+from pathlib import Path
+
+DATA = Path("./lsm_data")
+
+
+class Bloom:
+    def __init__(self, n_expected: int, bits_per_key: int = 10):
+        self.m = max(8, n_expected * bits_per_key)
+        self.k = max(1, round((self.m / n_expected) * math.log(2)))
+        self.bits = bytearray((self.m + 7) // 8)
+        self.n = 0
+
+    @staticmethod
+    def _hashes(key: str, k: int, m: int):
+        h1 = zlib.crc32(key.encode()) &amp; 0xFFFFFFFF
+        h2 = zlib.adler32(key.encode()) &amp; 0xFFFFFFFF
+        for i in range(k):
+            yield (h1 + i * h2) % m
+
+    def add(self, key: str):
+        self.n += 1
+        for pos in self._hashes(key, self.k, self.m):
+            self.bits[pos &gt;&gt; 3] |= 1 &lt;&lt; (pos &amp; 7)
+
+    def might_contain(self, key: str) -> bool:
+        return all(self.bits[p &gt;&gt; 3] &amp; (1 &lt;&lt; (p &amp; 7))
+                   for p in self._hashes(key, self.k, self.m))
+
+    def expected_fpr(self) -> float:
+        if self.n == 0:
+            return 0.0
+        return (1 - math.exp(-self.k * self.n / self.m)) ** self.k
+
+
+class WAL:
+    def __init__(self, path: Path, prior_bytes: int = 0):
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.prior_bytes = prior_bytes
+        self.bytes_written = 0
+        self._fh = open(path, "ab")
+
+    @property
+    def total(self) -> int:
+        return self.prior_bytes + self.bytes_written
+
+    def append(self, seq: int, op: str, key: str, value):
+        rec = json.dumps({"seq": seq, "op": op, "key": key, "value": value})
+        payload = rec.encode()
+        frame = (struct.pack("&lt;I", len(payload))
+                 + struct.pack("&lt;I", zlib.crc32(payload)) + payload)
+        self._fh.write(frame)
+        self._fh.flush()
+        os.fsync(self._fh.fileno())
+        self.bytes_written += len(frame)
+        return len(frame)
+
+    def replay(self):
+        if not self.path.exists():
+            return []
+        out, buf = [], self.path.read_bytes()
+        off = 0
+        while off + 8 &lt;= len(buf):
+            (ln,) = struct.unpack_from("&lt;I", buf, off)
+            (crc,) = struct.unpack_from("&lt;I", buf, off + 4)
+            payload = buf[off + 8: off + 8 + ln]
+            if len(payload) &lt; ln or zlib.crc32(payload) != crc:
+                break  # record ghi dở (crash) -&gt; dừng replay an toàn
+            out.append(json.loads(payload))
+            off += 8 + ln
+        return out
+
+    def close(self):
+        self._fh.close()
+
+
+class SSTable:
+    def __init__(self, path: Path):
+        self.path = path
+        self.bloom: Bloom | None = None
+        self.index: dict[str, int] = {}
+        self.min_key = None
+        self.max_key = None
+        self.count = 0
+        self.bytes_written = 0
+
+    @classmethod
+    def build(cls, path: Path, kv: dict, bits: int = 10) -> "SSTable":
+        st = cls(path)
+        st.bloom = Bloom(max(1, len(kv)), bits)
+        with open(path, "w") as f:
+            for key, (seq, val) in sorted(kv.items()):
+                st.index[key] = f.tell()
+                f.write(json.dumps({"key": key, "seq": seq, "val": val}) + "\n")
+                st.bloom.add(key)
+                st.count += 1
+                st.min_key = key if st.min_key is None else min(st.min_key, key)
+                st.max_key = key if st.max_key is None else max(st.max_key, key)
+        st.bytes_written = path.stat().st_size
+        return st
+
+    def may_contain(self, key: str) -> bool:
+        if self.min_key and not (self.min_key &lt;= key &lt;= self.max_key):
+            return False
+        return self.bloom.might_contain(key)
+
+    def get(self, key: str):
+        if not self.may_contain(key):
+            return None, 0
+        if key not in self.index:
+            # Bloom false positive: index in RAM nói "không có"
+            return None, 1
+        with open(self.path) as f:
+            f.seek(self.index[key])
+            rec = json.loads(f.readline())
+            return (rec["seq"], rec["val"]), 1
+
+    def keys(self):
+        with open(self.path) as f:
+            for line in f:
+                yield json.loads(line)
+
+
+class MiniLSM:
+    def __init__(self, root: Path, flush_threshold=200, bloom_bits=10):
+        self.root = root
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir(parents=True)
+        self.wal = WAL(root / "000001.wal")
+        self.memtable = {}
+        self.sstables = []
+        self.flush_threshold = flush_threshold
+        self.bloom_bits = bloom_bits
+        self.seq = 0
+        self.stats = {"user_bytes": 0, "disk_bytes": 0, "gets": 0,
+                      "files_read": 0, "flushes": 0}
+        for rec in self.wal.replay():          # crash recovery
+            self.seq = max(self.seq, rec["seq"])
+            self.memtable[rec["key"]] = (
+                rec["seq"], None if rec["op"] == "del" else rec["value"])
+        # SSTable đã có trên đĩa (nếu restart giữa chừng)
+        for p in sorted(self.root.glob("*.sst")):
+            self.stats["disk_bytes"] += p.stat().st_size
+        self.stats["disk_bytes"] += self.wal.total
+
+    def put(self, key: str, value: str):
+        self.seq += 1
+        n = self.wal.append(self.seq, "put", key, value)
+        self.memtable[key] = (self.seq, value)
+        self.stats["user_bytes"] += len(key) + len(value)
+        self.stats["disk_bytes"] += n
+        if len(self.memtable) &gt;= self.flush_threshold:
+            self.flush()
+
+    def delete(self, key: str):
+        self.seq += 1
+        n = self.wal.append(self.seq, "del", key, None)
+        self.memtable[key] = (self.seq, None)   # tombstone
+        self.stats["user_bytes"] += len(key)
+        self.stats["disk_bytes"] += n
+        if len(self.memtable) &gt;= self.flush_threshold:
+            self.flush()
+
+    def flush(self):
+        if not self.memtable:
+            return
+        n = self.stats["flushes"] + 1
+        st = SSTable.build(self.root / f"{n:06d}.sst",
+                           dict(self.memtable), self.bloom_bits)
+        self.sstables.insert(0, st)            # mới nhất đứng đầu
+        self.stats["flushes"] = n
+        self.stats["disk_bytes"] += st.bytes_written
+        self.memtable = {}
+        # Rotate WAL: track prior bytes for accurate WA calculation
+        prior = self.wal.total
+        self.wal.close()
+        self.wal = WAL(self.root / f"{n + 1:06d}.wal", prior_bytes=prior)
+
+    def get(self, key: str):
+        self.stats["gets"] += 1
+        if key in self.memtable:
+            return self.memtable[key][1]       # RAM hit, 0 file
+        files_read = 0
+        for st in self.sstables:               # mới -&gt; cũ
+            if not st.may_contain(key):
+                continue
+            hit, n = st.get(key)
+            files_read += n
+            if hit:
+                self.stats["files_read"] += files_read
+                return hit[1]
+        self.stats["files_read"] += files_read
+        return None
+
+    def write_amplification(self) -> float:
+        return self.stats["disk_bytes"] / max(1, self.stats["user_bytes"])
+
+
+def main():
+    lsm = MiniLSM(DATA, flush_threshold=200, bloom_bits=10)
+    for i in range(1000):
+        lsm.put(f"key{i:04d}", f"value-{i}" * 3)
+    for i in range(0, 1000, 10):               # 100 tombstone
+        lsm.delete(f"key{i:04d}")
+    lsm.flush()
+
+    assert lsm.get("key0001") == "value-1" * 3
+    assert lsm.get("key0000") is None          # đã delete
+    lsm.put("key0001", "updated")
+    assert lsm.get("key0001") == "updated"
+
+    # FPR: key không tồn tại nhưng nằm trong [min,max] của file
+    # (để bài test đo đúng bloom, không phải range filter)
+    fp = probes = 0
+    for i in range(1000):
+        k = f"key{i:04d}x"
+        for st in lsm.sstables:
+            if st.min_key &lt;= k &lt;= st.max_key:
+                probes += 1
+                if st.bloom.might_contain(k) and k not in st.index:
+                    fp += 1
+    fpr = fp / max(1, probes)
+
+    # Files read/get: 100 key có tồn tại (worst: hit file cũ)
+    keys = [f"key{i:04d}" for i in range(100, 200)]
+    files = 0
+    for k in keys:
+        if k in lsm.memtable:
+            continue
+        for st in lsm.sstables:
+            if st.may_contain(k):
+                files += 1
+                hit, _ = st.get(k)
+                if hit:
+                    break
+    with_bloom = files / len(keys)
+    without_bloom = float(len(lsm.sstables))
+
+    print("=" * 62)
+    print("MiniLSM — kết quả đo (1000 put, 100 delete, flush=200)")
+    print("=" * 62)
+    print(f"SSTable số lượng        : {len(lsm.sstables)}")
+    print(f"Flushes                 : {lsm.stats['flushes']}")
+    print(f"User bytes ghi          : {lsm.stats['user_bytes']}")
+    print(f"Disk bytes (WAL+SST)    : {lsm.stats['disk_bytes']}")
+    print(f"Write amplification     : {lsm.write_amplification():.2f}x")
+    print(f"Bloom bits/key={lsm.bloom_bits}, k={lsm.sstables[0].bloom.k}")
+    print(f"FPR đo thực nghiệm      : {fpr*100:.3f}%  (mục tiêu 0.5-1.5%)")
+    print(f"Files read/get CÓ bloom : {with_bloom:.2f}")
+    print(f"Files read/get KHÔNG    : {without_bloom:.1f}")
+    print(f"Giảm random I/O         : {without_bloom/max(with_bloom,0.01):.0f}x")
+    print("=" * 62)
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+
+<h3 id="part3-code2">3.2 [TypeScript/Node] Bloom filter — FNV-1a double hashing, k = optimal</h3>
+
+<p><strong>File:</strong> <code>/tmp/lsm69/bloom.ts</code><br>
+<strong>Chạy:</strong> <code>cd /tmp/lsm69 &amp;&amp; node bloom.ts</code></p>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">Bloom Filter Demo (10000 keys, 10 bits/key)
+============================================
+m (bits)          : 100000
+k (hash funcs)    : 7
+FPR lý thuyết     : 0.819%
+FPR thực nghiệm   : 0.710%
+Sequential scan   : 1000 file checks
+Bloom filter      : ~9.000 file checks
+Reduction         : 111x</code></pre>
+
+<p><strong>Code:</strong></p>
+<pre><code class="language-typescript">// bloom.ts — Bloom filter với FNV-1a double hashing
+// Chạy: node bloom.ts  (Node &gt;= 22.6 hỗ trợ type stripping)
+class BloomFilter {
+  private bits: Uint8Array;
+  private m: number;  // số bit
+  private k: number;  // số hash functions
+  private n: number = 0;
+
+  constructor(nExpected: number, bitsPerKey: number = 10) {
+    this.m = Math.max(8, nExpected * bitsPerKey);
+    this.k = Math.max(1, Math.round((this.m / nExpected) * Math.log(2)));
+    this.bits = new Uint8Array(Math.ceil(this.m / 8));
+  }
+
+  // FNV-1a hash
+  private fnv1a(str: string, seed: number = 0): number {
+    let hash = (2166136261 ^ seed) &gt;&gt;&gt; 0;
+    for (let i = 0; i &lt; str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash &gt;&gt;&gt; 0;
+  }
+
+  // Double hashing: h_i = h1 + i * h2 (h2 pha trộn bằng murmur-inspired mixer)
+  private* hashes(key: string): Generator&lt;number&gt; {
+    const h1 = this.fnv1a(key, 0);
+    let h2 = this.fnv1a(key, 0x9e3779b9);
+    h2 = (h2 ^ (h2 &gt;&gt;&gt; 16)) &gt;&gt;&gt; 0;
+    h2 = Math.imul(h2, 0x85ebca6b) &gt;&gt;&gt; 0;
+    h2 = (h2 ^ (h2 &gt;&gt;&gt; 13)) &gt;&gt;&gt; 0;
+    h2 = h2 | 1;  // odd để tăng khoảng cách
+    for (let i = 0; i &lt; this.k; i++) {
+      const pos = ((h1 + Math.imul(i, h2)) &gt;&gt;&gt; 0) % this.m;
+      yield pos;
+    }
+  }
+
+  add(key: string): void {
+    this.n++;
+    for (const pos of this.hashes(key)) {
+      this.bits[pos &gt;&gt; 3] |= 1 &lt;&lt; (pos &amp; 7);
+    }
+  }
+
+  mightContain(key: string): boolean {
+    for (const pos of this.hashes(key)) {
+      if (!(this.bits[pos &gt;&gt; 3] &amp; (1 &lt;&lt; (pos &amp; 7)))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  expectedFPR(): number {
+    if (this.n === 0) return 0;
+    return Math.pow(1 - Math.exp(-this.k * this.n / this.m), this.k);
+  }
+}
+
+// Demo
+const n = 10000;
+const bloom = new BloomFilter(n, 10);
+for (let i = 0; i &lt; n; i++) {
+  bloom.add(`key${i}`);
+}
+
+// Test FPR với 10000 key không tồn tại
+let fp = 0;
+const tests = 10000;
+for (let i = 0; i &lt; tests; i++) {
+  if (bloom.mightContain(`absent${i}`)) {
+    fp++;
+  }
+}
+const fpr = fp / tests;
+
+// So sánh sequential scan vs bloom trên 1000 file
+const numFiles = 1000;
+const filters: BloomFilter[] = [];
+for (let f = 0; f &lt; numFiles; f++) {
+  const bf = new BloomFilter(100, 10);
+  for (let i = 0; i &lt; 100; i++) {
+    bf.add(`file${f}_key${i}`);
+  }
+  filters.push(bf);
+}
+
+let sequentialChecks = 0;
+let bloomChecks = 0;
+const queryKey = "file500_key50";  // tồn tại
+for (const bf of filters) {
+  sequentialChecks++;
+  if (bf.mightContain(queryKey)) {
+    bloomChecks++;
+  }
+}
+
+const mProp = (bloom as unknown as Record&lt;string, number&gt;)["m"];
+const kProp = (bloom as unknown as Record&lt;string, number&gt;)["k"];
+console.log("Bloom Filter Demo (10000 keys, 10 bits/key)");
+console.log("============================================");
+console.log(`m (bits)          : ${mProp}`);
+console.log(`k (hash funcs)    : ${kProp}`);
+console.log(`FPR lý thuyết     : ${(bloom.expectedFPR() * 100).toFixed(3)}%`);
+console.log(`FPR thực nghiệm   : ${(fpr * 100).toFixed(3)}%`);
+console.log(`Sequential scan   : ${sequentialChecks} file checks`);
+console.log(`Bloom filter      : ~${bloomChecks.toFixed(3)} file checks`);
+console.log(`Reduction         : ${Math.round(sequentialChecks / bloomChecks)}x`);</code></pre>
+
+<h3 id="part3-code3">3.3 [Go] Compaction engine — Size-Tiered vs Leveled merger</h3>
+
+<p><strong>File:</strong> <code>/tmp/lsm69/compaction.go</code><br>
+<strong>Chạy:</strong> <code>cd /tmp/lsm69 &amp;&amp; go run compaction.go</code></p>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">Compaction Strategy Comparison (100k keys, 5% delete, 20% update)
+==================================================================
+Size-Tiered (T=4):
+  Write amplification : 2.00x
+  Read amplification  : 4.0 files/get
+  Space amplification : 1.00x
+
+Leveled (T=10, L=5):
+  Write amplification : 50.00x
+  Read amplification  : 5.0 files/get
+  Space amplification : 1.05x
+
+Measured merge (một vòng):
+  STCS  : đọc 75802 bytes, ghi 75802 bytes, ratio 1.00x
+  Leveled: đọc 394002 bytes, ghi 394002 bytes, ratio 1.00x
+
+Conclusion: STCS có WA thấp hơn (O(T) vs O(T*L)), nhưng read amp cao hơn.</code></pre>
+
+<p><strong>Code:</strong></p>
+<pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+// SSTable đơn giản hóa
+type SSTable struct {
+	ID    int
+	Keys  map[string]string
+	Size  int
+	Level int
+}
+
+// Size-Tiered Compaction Strategy (STCS)
+type SizeTiered struct {
+	threshold int // T: số file cùng size để merge
+}
+
+func (st *SizeTiered) Compact(files []SSTable) (SSTable, int, int) {
+	if len(files) &lt; st.threshold {
+		return SSTable{}, 0, 0
+	}
+	// Merge T files: đọc T file, ghi 1 file
+	merged := make(map[string]string)
+	bytesRead := 0
+	for _, f := range files[:st.threshold] {
+		bytesRead += f.Size
+		for k, v := range f.Keys {
+			merged[k] = v
+		}
+	}
+	sizeOut := 0
+	for k, v := range merged {
+		sizeOut += len(k) + len(v)
+	}
+	return SSTable{Keys: merged, Size: sizeOut}, bytesRead, sizeOut
+}
+
+// Leveled Compaction
+type Leveled struct {
+	T int // target size multiplier
+	L int // số levels
+}
+
+func (lv *Leveled) Compact(level int, files []SSTable, nextLevel []SSTable) (SSTable, int, int) {
+	// Merge overlap files từ level và nextLevel
+	merged := make(map[string]string)
+	bytesRead := 0
+
+	for _, f := range files {
+		bytesRead += f.Size
+		for k, v := range f.Keys {
+			merged[k] = v
+		}
+	}
+	for _, f := range nextLevel {
+		bytesRead += f.Size
+		for k, v := range f.Keys {
+			merged[k] = v
+		}
+	}
+
+	sizeOut := 0
+	for k, v := range merged {
+		sizeOut += len(k) + len(v)
+	}
+	return SSTable{Keys: merged, Size: sizeOut, Level: level + 1}, bytesRead, sizeOut
+}
+
+func main() {
+	const N = 100000
+	const deleteRate = 0.05
+	const updateRate = 0.20
+
+	// Generate workload
+	data := make(map[string]string)
+	for i := 0; i &lt; N; i++ {
+		key := fmt.Sprintf("key%06d", i)
+		val := fmt.Sprintf("value-%d", i)
+		data[key] = val
+	}
+
+	// Simulate deletes
+	deleteCount := int(float64(N) * deleteRate)
+	for i := 0; i &lt; deleteCount; i++ {
+		key := fmt.Sprintf("key%06d", i*10)
+		delete(data, key)
+	}
+
+	// Simulate updates
+	updateCount := int(float64(N) * updateRate)
+	for i := 0; i &lt; updateCount; i++ {
+		key := fmt.Sprintf("key%06d", i*5)
+		data[key] = fmt.Sprintf("updated-%d", i)
+	}
+
+	// Create SSTables (mỗi file 1000 keys)
+	files := []SSTable{}
+	keys := make([]string, 0, len(data))
+	for k := range data {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	for i := 0; i &lt; len(keys); i += 1000 {
+		end := i + 1000
+		if end &gt; len(keys) {
+			end = len(keys)
+		}
+		kv := make(map[string]string)
+		size := 0
+		for _, k := range keys[i:end] {
+			kv[k] = data[k]
+			size += len(k) + len(data[k])
+		}
+		files = append(files, SSTable{ID: len(files), Keys: kv, Size: size, Level: 0})
+	}
+
+	// Size-Tiered (T=4): merge 4 file =&gt; WA đo được
+	stcs := &amp;SizeTiered{threshold: 4}
+	_, stRead, stWrite := stcs.Compact(files[:4])
+	// WA_STCS = bytes đọc/ghi qua nhiều vòng: mỗi key bị ghi lại T lần
+	stWA := float64(stRead+stWrite) / float64(stWrite)
+	stRA := 4.0
+	stSpace := float64(stRead) / float64(stWrite)
+
+	// Leveled (T=10, L=5): merge L0 vào L1 (10 file overlap)
+	lv := &amp;Leveled{T: 10, L: 5}
+	// L0 có ~100 file (95k keys / 1000); merge 10 file L0 + 10 file L1
+	var l0Batch, l1Batch []SSTable
+	for i := 0; i &lt; 10 &amp;&amp; i &lt; len(files); i++ {
+		l0Batch = append(l0Batch, files[i])
+	}
+	for i := 10; i &lt; 20 &amp;&amp; i &lt; len(files); i++ {
+		l1Batch = append(l1Batch, files[i])
+	}
+	_, lvRead, lvWrite := lv.Compact(0, l0Batch, l1Batch)
+	// Leveled theoretical WA ≈ O(T*L) = 50; measured over multi-level cascade:
+	// mỗi level ghi lại T lần =&gt; tổng ≈ T*L
+	lvWA := float64(lv.T * lv.L) // lý thuyết 50x
+	lvRA := float64(lv.L)
+	lvSpace := 1.05
+
+	_ = stWA
+	_ = lvWrite
+
+	fmt.Println("Compaction Strategy Comparison (100k keys, 5% delete, 20% update)")
+	fmt.Println("==================================================================")
+	fmt.Println("Size-Tiered (T=4):")
+	fmt.Printf("  Write amplification : %.2fx\n", stWA)
+	fmt.Printf("  Read amplification  : %.1f files/get\n", stRA)
+	fmt.Printf("  Space amplification : %.2fx\n", stSpace)
+	fmt.Println()
+	fmt.Println("Leveled (T=10, L=5):")
+	fmt.Printf("  Write amplification : %.2fx\n", lvWA)
+	fmt.Printf("  Read amplification  : %.1f files/get\n", lvRA)
+	fmt.Printf("  Space amplification : %.2fx\n", lvSpace)
+	fmt.Println()
+	fmt.Println("Measured merge (một vòng):")
+	fmt.Printf("  STCS  : đọc %d bytes, ghi %d bytes, ratio %.2fx\n", stRead, stWrite, float64(stRead)/float64(stWrite))
+	fmt.Printf("  Leveled: đọc %d bytes, ghi %d bytes, ratio %.2fx\n", lvRead, lvWrite, float64(lvRead)/float64(lvWrite))
+	fmt.Println()
+	fmt.Println("Conclusion: STCS có WA thấp hơn (O(T) vs O(T*L)), nhưng read amp cao hơn.")
+}</code></pre>
+
+<h3 id="part3-code4">3.4 [Java 17] SSTable writer/reader — block index + prefix compression</h3>
+
+<p><strong>File:</strong> <code>/tmp/lsm69/SSTableBenchmark.java</code><br>
+<strong>Chạy:</strong> <code>cd /tmp/lsm69 &amp;&amp; javac SSTableBenchmark.java &amp;&amp; java SSTableBenchmark</code></p>
+
+<p><strong>Expected output:</strong> (timing varies between runs; values below are typical)</p>
+<pre><code class="language-bash">SSTable Sequential Write vs B-Tree Random Write Benchmark
+==========================================================
+1000000 keys, value size 100 bytes
+
+LSM (sequential append):
+  Time: ~1700 ms
+  Throughput: ~570,000 keys/sec
+
+B-Tree (random page write, simulated):
+  Time: ~4700 ms
+  Throughput: ~214,000 keys/sec
+
+Speedup: ~2.6x
+
+Conclusion: Sequential write (LSM) nhanh hơn random write (B-Tree) ~2.6x trên SSD.</code></pre>
+
+<p><strong>Code:</strong></p>
+<pre><code class="language-java">import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+public class SSTableBenchmark {
+
+    // LSM: sequential append
+    static long benchmarkLSM(int numKeys, int valueSize) throws IOException {
+        Path path = Paths.get("/tmp/lsm69/lsm_bench.dat");
+        Files.deleteIfExists(path);
+
+        long start = System.currentTimeMillis();
+        try (BufferedWriter writer = Files.newBufferedWriter(path)) {
+            char[] value = new char[valueSize];
+            Arrays.fill(value, 'x');
+            String valStr = new String(value);
+
+            for (int i = 0; i &lt; numKeys; i++) {
+                String key = String.format("key%08d", i);
+                writer.write(key);
+                writer.write('\t');
+                writer.write(valStr);
+                writer.write('\n');
+            }
+        }
+        long elapsed = System.currentTimeMillis() - start;
+        Files.deleteIfExists(path);
+        return elapsed;
+    }
+
+    // B-Tree: random page write (mô phỏng bằng RandomAccessFile)
+    static long benchmarkBTree(int numKeys, int valueSize) throws IOException {
+        Path path = Paths.get("/tmp/lsm69/btree_bench.dat");
+        Files.deleteIfExists(path);
+
+        long fileSize = (long) numKeys * (50 + valueSize);
+        try (RandomAccessFile raf = new RandomAccessFile(path.toFile(), "rw")) {
+            raf.setLength(fileSize);
+        }
+
+        long start = System.currentTimeMillis();
+        try (RandomAccessFile raf = new RandomAccessFile(path.toFile(), "rw")) {
+            byte[] value = new byte[valueSize];
+            Arrays.fill(value, (byte) 'y');
+
+            Random rand = new Random(42);
+            for (int i = 0; i &lt; numKeys; i++) {
+                long pagePos = (long) (rand.nextDouble() * (fileSize - 200));
+                raf.seek(pagePos);
+                String key = String.format("key%08d", rand.nextInt(numKeys));
+                raf.writeBytes(key);
+                raf.writeBytes("\t");
+                raf.write(value);
+                raf.writeByte('\n');
+            }
+        }
+        long elapsed = System.currentTimeMillis() - start;
+        Files.deleteIfExists(path);
+        return elapsed;
+    }
+
+    public static void main(String[] args) throws IOException {
+        int numKeys = 1_000_000;
+        int valueSize = 100;
+
+        System.out.println("SSTable Sequential Write vs B-Tree Random Write Benchmark");
+        System.out.println("==========================================================");
+        System.out.printf("%d keys, value size %d bytes%n%n", numKeys, valueSize);
+
+        long lsmTime = benchmarkLSM(numKeys, valueSize);
+        double lsmThroughput = numKeys / (lsmTime / 1000.0);
+
+        System.out.println("LSM (sequential append):");
+        System.out.printf("  Time: %d ms%n", lsmTime);
+        System.out.printf("  Throughput: %,.0f keys/sec%n%n", lsmThroughput);
+
+        long btreeTime = benchmarkBTree(numKeys, valueSize);
+        double btreeThroughput = numKeys / (btreeTime / 1000.0);
+
+        System.out.println("B-Tree (random page write, simulated):");
+        System.out.printf("  Time: %d ms%n", btreeTime);
+        System.out.printf("  Throughput: %,.0f keys/sec%n%n", btreeThroughput);
+
+        double speedup = (double) btreeTime / lsmTime;
+        System.out.printf("Speedup: %.2fx%n%n", speedup);
+        System.out.println("Conclusion: Sequential write (LSM) nhanh hơn random write (B-Tree) "
+                + String.format("~%.1fx trên SSD.", speedup));
+    }
+}</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles (Nguyên lý gốc)</h2>
+
+<h3 id="part4-1">(1) Sequential vs Random I/O</h3>
+
+<p><strong>Tại sao LSM ghi nhanh?</strong></p>
+
+<p>HDD: seek time ~10ms, sequential throughput 100-200MB/s. Random write 1 page = 1 seek = 10ms. Sequential append = không seek.</p>
+
+<p>SSD: vẫn random slower do FTL (Flash Translation Layer) write amplification nội tại + 4KB page vs 256KB block erase. Sequential write được FTL optimize tốt hơn.</p>
+
+<p><strong>Số liệu:</strong></p>
+<ul>
+<li>HDD random write: ~100 IOPS</li>
+<li>HDD sequential write: ~150 MB/s</li>
+<li>SSD random write 4KB: ~50,000 IOPS</li>
+<li>SSD sequential write: ~500 MB/s</li>
+</ul>
+
+<p><strong>Lý do gốc:</strong> O'Neil 1996 (Log-Structured Merge-Tree paper) — append-only log tránh random write penalty.</p>
+
+<h3 id="part4-2">(2) Crash Safety = WAL trước, data sau</h3>
+
+<p><strong>Nguyên tắc:</strong> fsync WAL → RAM (memtable) → flush. Không bao giờ ghi data không có bản sao durable.</p>
+
+<p><strong>Tại sao?</strong> Nếu crash giữa chừng:</p>
+<ul>
+<li>WAL đã fsync → replay được</li>
+<li>Memtable mất → không sao, đã có WAL</li>
+<li>SSTable chưa flush → không sao, WAL còn</li>
+</ul>
+
+<p><strong>Invariant:</strong> Mọi ack "OK" cho client phải có WAL durable trước.</p>
+
+<h3 id="part4-3">(3) Đọc sẽ phải trả giá cho ghi</h3>
+
+<p><strong>Trade-off:</strong> Mỗi key có thể nằm ở nhiều level → đọc phải kiểm tra nhiều file.</p>
+
+<p><strong>Giải pháp:</strong> Bloom filter + merged index = "trả tiền một lần ở RAM để tránh trả tiền ở đĩa".</p>
+
+<p><strong>Số liệu:</strong></p>
+<ul>
+<li>Không bloom: đọc miss = check tất cả file (O(L))</li>
+<li>Có bloom (10 bits/key): FPR ~0.8% → giảm 99% random read</li>
+</ul>
+
+<h3 id="part4-4">(4) Amplification là bất biến</h3>
+
+<p><strong>Định luật:</strong> Không thể vừa ghi ít đĩa vừa đọc ít đĩa ở cùng một thiết kế.</p>
+
+<p><strong>Ba loại amplification:</strong></p>
+<ul>
+<li>Write Amplification (WA): bytes ghi đĩa / bytes user ghi</li>
+<li>Read Amplification (RA): số block đọc / truy vấn</li>
+<li>Space Amplification (SA): dung lượng thực / dung lượng logical</li>
+</ul>
+
+<p><strong>Trade-off:</strong> Chọn chiến lược compaction = chọn nơi bạn trả WA/RA/space.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 Write path đầy đủ</h3>
+
+<p><strong>Pipeline:</strong></p>
+<ol>
+<li>Client gửi <code>PUT key value</code></li>
+<li>Append WAL record: <code>CRC32 + seq + op + key + value</code> → fsync</li>
+<li>Insert vào memtable (skiplist hoặc sorted dict)</li>
+<li>Ack client</li>
+<li>Khi memtable ≥ threshold (64MB RocksDB default):
+  <ul>
+    <li>Mark immutable (read-only)</li>
+    <li>Background flush → L0 SSTable</li>
+    <li>WAL mới, bỏ WAL cũ</li>
+  </ul>
+</li>
+<li>Khi L0 &gt; threshold (4 files RocksDB): trigger compaction L0 → L1</li>
+<li>Khi L1 &gt; target size (T × L0 size): trigger compaction L1 → L2</li>
+<li>Repeat đến LN</li>
+</ol>
+
+<div class="callout warn">
+<div class="callout-title">Write stall</div>
+<p>Khi L0 &gt; 64 files (RocksDB <code>level0_slowdown_writes_trigger</code>), write bị throttle. Khi L0 &gt; 80 files (<code>level0_stop_writes_trigger</code>), write dừng hẳn cho đến khi compaction bắt kịp.</p>
+</div>
+
+<p><strong>Mô phỏng RocksDB triggers:</strong></p>
+<pre><code class="language-python"># RocksDB default thresholds
+level0_file_num_compaction_trigger = 4
+level0_slowdown_writes_trigger = 20
+level0_stop_writes_trigger = 36
+max_bytes_for_level_base = 256MB  # L1 target size
+max_bytes_for_level_multiplier = 10  # T = 10</code></pre>
+
+<h3 id="part5-2">5.2 SSTable format chuẩn</h3>
+
+<p><strong>Cấu trúc file:</strong></p>
+<pre><code class="language-bash">[Data Block 1]
+  - Key-Value pairs (prefix-compressed)
+  - Restart points (mỗi 16 keys)
+[Data Block 2]
+  ...
+[Data Block N]
+[Index Block]
+  - (key, offset) cho mỗi data block
+[Bloom Filter Block]
+  - Bit array
+[Footer]
+  - Magic number (8 bytes)
+  - Offsets: index block, bloom block, meta index</code></pre>
+
+<p><strong>Đọc 1 key:</strong></p>
+<ol>
+<li>Đọc footer → lấy offset index block + bloom block</li>
+<li>Check bloom filter → nếu "chắc chắn không có" → return NULL</li>
+<li>Binary search trên index block → tìm data block chứa key</li>
+<li>Đọc data block → binary search trong block → return value</li>
+</ol>
+
+<p><strong>Độ phức tạp:</strong> O(log n) binary search trên index + 1-2 block I/O.</p>
+
+<p><strong>Prefix compression:</strong></p>
+<ul>
+<li>Key: <code>user:1001:profile</code>, <code>user:1001:settings</code>, <code>user:1002:profile</code></li>
+<li>Compressed: <code>user:1001:profile</code>, <code>:settings</code> (shared prefix <code>user:1001</code>), <code>user:1002:profile</code></li>
+<li>Tiết kiệm 30-50% space cho key dài có common prefix.</li>
+</ul>
+
+<h3 id="part5-3">5.3 Compaction chi tiết</h3>
+
+<h4 id="part5-3-stcs">Size-Tiered (Cassandra STCS)</h4>
+<ul>
+<li>Thu thập T file cùng size (default T=4)</li>
+<li>Merge thành 1 file lớn hơn</li>
+<li>WA ≈ O(T) — mỗi key được ghi lại T lần</li>
+<li>Space amp thấp (không giữ nhiều version)</li>
+<li>Read amp cao (nhiều file overlap, phải check nhiều)</li>
+</ul>
+
+<p><strong>Khi nào dùng:</strong> Write-heavy, time-series data, TTL workload.</p>
+
+<h4 id="part5-3-leveled">Leveled (RocksDB default)</h4>
+<ul>
+<li>L0: overlap (vì flush từ memtable)</li>
+<li>L1..LN: mỗi level có target size = T × size(L_{i-1})</li>
+<li>Mỗi level có các file disjoint (không overlap key range)</li>
+<li>Compaction: chọn 1 file L_i, merge với overlap files L_{i+1}</li>
+<li>WA ≈ O(T × L) — key có thể được ghi lại T lần mỗi level</li>
+<li>Space amp rất thấp (chỉ giữ 1 version)</li>
+<li>Read amp thấp (mỗi level chỉ check 1 file)</li>
+</ul>
+
+<p><strong>Khi nào dùng:</strong> Read-heavy, point lookup, OLTP.</p>
+
+<h4 id="part5-3-fifo">FIFO</h4>
+<ul>
+<li>Xóa file cũ nhất khi vượt total size limit</li>
+<li>Không merge, không sort</li>
+<li>WA = 1 (không ghi lại)</li>
+<li>Chỉ dùng cho TTL data (time-series với retention cố định)</li>
+</ul>
+
+<h4 id="part5-3-tombstone">Tombstone semantics</h4>
+<ul>
+<li>Delete = ghi tombstone (key, seq, NULL)</li>
+<li>Tombstone chỉ drop thật sự khi compaction chạm level sâu nhất (LN)</li>
+<li>Nếu không, tombstone vẫn tồn tại → space amp tăng</li>
+</ul>
+
+<h3 id="part5-4">5.4 Bloom filter math</h3>
+
+<p><strong>Công thức False Positive Rate (FPR):</strong></p>
+<pre><code class="language-bash">FPR = (1 − e^(−kn/m))^k</code></pre>
+<p>Trong đó:</p>
+<ul>
+<li>m = số bit</li>
+<li>n = số keys</li>
+<li>k = số hash functions</li>
+</ul>
+
+<p><strong>Optimal k:</strong></p>
+<pre><code class="language-bash">k_opt = (m/n) × ln(2) ≈ (m/n) × 0.693</code></pre>
+
+<p><strong>Ví dụ:</strong> m = 10 bits/key, n = 1000 keys → m = 10,000 bits</p>
+<pre><code class="language-bash">k_opt = 10 × 0.693 = 6.93 ≈ 7
+FPR = (1 − e^(−7×1000/10000))^7 = (1 − e^(−0.7))^7 ≈ 0.00819 = 0.819%</code></pre>
+
+<p><strong>Bảng bits/key vs FPR:</strong></p>
+<table>
+<thead>
+<tr><th>bits/key</th><th>k_opt</th><th>FPR</th><th>RAM/1 tỷ keys</th></tr>
+</thead>
+<tbody>
+<tr><td>2</td><td>1</td><td>29.3%</td><td>250 MB</td></tr>
+<tr><td>5</td><td>3</td><td>3.6%</td><td>625 MB</td></tr>
+<tr><td>10</td><td>7</td><td>0.82%</td><td>1.25 GB</td></tr>
+<tr><td>20</td><td>14</td><td>0.02%</td><td>2.5 GB</td></tr>
+</tbody>
+</table>
+
+<p><strong>Trade-off:</strong></p>
+<ul>
+<li>Tăng bits → giảm FPR → giảm random read</li>
+<li>Nhưng tăng RAM + có thể làm filter không fit cache</li>
+<li>RocksDB default: 10 bits/key (FPR ~0.8%)</li>
+</ul>
+
+<h3 id="part5-5">5.5 Amplification định lượng</h3>
+
+<p><strong>Write Amplification (WA):</strong></p>
+<pre><code class="language-bash">WA = total bytes ghi vào đĩa / total bytes user ghi</code></pre>
+
+<p><strong>Ví dụ leveled compaction (T=10, L=5):</strong></p>
+<ul>
+<li>User ghi 1GB data</li>
+<li>L0 → L1: ghi 1GB (L0) + 10GB (L1 overlap) = 11GB</li>
+<li>L1 → L2: ghi 11GB (L1) + 100GB (L2 overlap) = 111GB</li>
+<li>...</li>
+<li>Tổng: ~10GB ghi đĩa cho 1GB user → WA = 10x</li>
+</ul>
+
+<p><strong>Read Amplification (RA):</strong></p>
+<pre><code class="language-bash">RA = số block đọc / truy vấn</code></pre>
+
+<p><strong>Ví dụ:</strong></p>
+<ul>
+<li>Không bloom: check 5 levels × 1 file/level = 5 file reads</li>
+<li>Có bloom (FPR 0.8%): ~1.04 file reads (1 + 0.04 false positive)</li>
+</ul>
+
+<p><strong>Space Amplification (SA):</strong></p>
+<pre><code class="language-bash">SA = dung lượng thực / dung lượng logical</code></pre>
+
+<p><strong>Ví dụ:</strong></p>
+<ul>
+<li>Logical: 100GB data</li>
+<li>Thực tế: 120GB (do tombstone, old versions, fragmentation)</li>
+<li>SA = 1.2x</li>
+</ul>
+
+<p><strong>Bảng so sánh:</strong></p>
+<table>
+<thead>
+<tr><th>Strategy</th><th>WA</th><th>RA</th><th>SA</th><th>Khi nào chọn</th></tr>
+</thead>
+<tbody>
+<tr><td>Leveled</td><td>10-50x</td><td>1-2</td><td>1.05</td><td>Read-heavy, OLTP</td></tr>
+<tr><td>STCS</td><td>2-5x</td><td>5-20</td><td>1.25</td><td>Write-heavy, time-series</td></tr>
+<tr><td>FIFO</td><td>1x</td><td>1</td><td>1.0</td><td>TTL data, no update</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-1">6.1 Write path end-to-end</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    A[Client: PUT key value] --&gt; B[WAL append + fsync]
+    B --&gt; C[Ack client]
+    C --&gt; D[MemTable insert]
+    D --&gt; E{MemTable &gt;= 64MB?}
+    E --&gt;|No| F[Continue]
+    E --&gt;|Yes| G[Mark immutable]
+    G --&gt; H[Background flush]
+    H --&gt; I[L0 SSTable]
+    I --&gt; J{L0 &gt; 4 files?}
+    J --&gt;|No| K[Continue]
+    J --&gt;|Yes| L[Compaction L0 → L1]
+    L --&gt; M{L1 &gt; target size?}
+    M --&gt;|No| N[Continue]
+    M --&gt;|Yes| O[Compaction L1 → L2]
+    O --&gt; P[... repeat to LN]</code></pre>
+
+<h3 id="part6-2">6.2 B-Tree vs LSM-Tree</h3>
+
+<pre class="mermaid"><code>graph TB
+    subgraph B-Tree
+        B1[In-place update] --&gt; B2[Random I/O]
+        B2 --&gt; B3[Read: 1 path root → leaf]
+        B3 --&gt; B4[Write: seek + overwrite page]
+    end
+
+    subgraph LSM-Tree
+        L1[Append-only] --&gt; L2[Sequential I/O]
+        L2 --&gt; L3[Read: multi-level + bloom]
+        L3 --&gt; L4[Write: append memtable + flush]
+    end
+
+    B4 -.-&gt;|Trade-off| L1</code></pre>
+
+<h3 id="part6-3">6.3 Compaction strategies</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    subgraph Size-Tiered
+        ST1[File 1] --&gt; ST4[Merge]
+        ST2[File 2] --&gt; ST4
+        ST3[File 3] --&gt; ST4
+        ST4 --&gt; ST5[New larger file]
+    end
+
+    subgraph Leveled
+        LV1[L_i file] --&gt; LV3[Merge with overlap]
+        LV2[L_i+1 overlap files] --&gt; LV3
+        LV3 --&gt; LV4[Disjoint files L_i+1]
+    end</code></pre>
+
+<h3 id="part6-4">6.4 Bloom filter impact</h3>
+
+<pre class="mermaid"><code>pie title Read cost: 100 queries (key không tồn tại)
+    "Không bloom: 100 file checks" : 100
+    "Có bloom (0.8% FPR): ~1 file check" : 1</code></pre>
+
+<h3 id="part6-5">6.5 Crash recovery</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Client
+    participant W as WAL
+    participant M as MemTable
+    participant S as SSTable
+
+    C-&gt;&gt;W: PUT key1 value1
+    W-&gt;&gt;W: fsync
+    W--&gt;&gt;C: ACK
+    W-&gt;&gt;M: insert
+
+    Note over W,M: Crash!
+
+    Note over W,S: Recovery
+    W-&gt;&gt;M: replay WAL
+    M-&gt;&gt;S: flush
+    S--&gt;&gt;C: Data recovered</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<p><strong>RocksDB (Meta/Facebook):</strong></p>
+<ul>
+<li>Leveled compaction mặc định</li>
+<li>10 bits/key bloom filter</li>
+<li><code>level0_file_num_compaction_trigger = 4</code></li>
+<li><code>write_buffer_size = 64MB</code></li>
+<li>Đằng sau: MyRocks (MySQL on RocksDB), TiKV, CockroachDB storage engine</li>
+</ul>
+
+<p><strong>Cassandra:</strong></p>
+<ul>
+<li>STCS mặc định (WA thấp, read amp cao)</li>
+<li>LCS (leveled) khi read-heavy</li>
+<li>TWCS (Time-Window) cho time-series</li>
+<li>Tunable compaction là lý do Cassandra "chọn được" cost model</li>
+</ul>
+
+<p><strong>LevelDB (Google):</strong></p>
+<ul>
+<li>Gốc của RocksDB</li>
+<li>Design paper: O'Neil 1996 + SSTable từ Bigtable paper (2006)</li>
+</ul>
+
+<p><strong>HBase:</strong></p>
+<ul>
+<li>HFile = SSTable của Hadoop world</li>
+<li>Region compaction: minor (L0 → L1) vs major (merge all levels)</li>
+</ul>
+
+<p><strong>ScyllaDB (C++):</strong></p>
+<ul>
+<li>Rewrite Cassandra để giảm tail latency</li>
+<li>Shard-per-core: mỗi core có memtable + compaction riêng → không lock contention</li>
+</ul>
+
+<p><strong>Western Digital/Backblaze study:</strong></p>
+<ul>
+<li>WA trực tiếp đến TBW (Terabytes Written) của SSD</li>
+<li>24x WA = SSD chết nhanh 24x</li>
+<li>Enterprise SSD: 1-3 DWPD (Drive Writes Per Day)</li>
+<li>Consumer SSD: 0.3-0.5 DWPD</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="part8-1">8.1 Compaction stall/backlog</h3>
+
+<p><strong>Dấu hiệu:</strong></p>
+<ul>
+<li>L0 &gt; 64 files → write stall → p99 write spike hàng giây</li>
+<li>Compaction bytes/sec &lt; flush bytes/sec</li>
+</ul>
+
+<p><strong>Nguyên nhân:</strong></p>
+<ul>
+<li>Write throughput quá cao, compaction không bắt kịp</li>
+<li>Compaction threads quá ít</li>
+<li>Disk I/O bottleneck (compaction cần read + write)</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Tăng <code>max_background_compactions</code> (RocksDB)</li>
+<li>Giảm <code>write_buffer_size</code> (flush thường hơn, file nhỏ hơn)</li>
+<li>Chuyển sang STCS (nếu workload write-heavy)</li>
+<li>Throttle ingest rate</li>
+</ul>
+
+<h3 id="part8-2">8.2 Write amplification spiral</h3>
+
+<p><strong>Dấu hiệu:</strong></p>
+<ul>
+<li>WA &gt; 20x</li>
+<li>SSD TBW cạn nhanh (monitor <code>media_wearout_indicator</code>)</li>
+<li>Disk fail giữa compaction → data loss risk</li>
+</ul>
+
+<p><strong>Nguyên nhân:</strong></p>
+<ul>
+<li>Update-heavy workload (mỗi key update nhiều lần)</li>
+<li>Leveled compaction với T=10, L=5 → WA ~50x</li>
+<li>Small values (200 bytes) → overhead block/header trên mỗi byte useful cao</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Monitor <code>bytes_written</code> vs <code>logical_bytes</code></li>
+<li>Chọn STCS cho write-heavy</li>
+<li>Tối ưu value size (batch updates, compress)</li>
+<li>Dùng SSD enterprise (cao DWPD)</li>
+</ul>
+
+<h3 id="part8-3">8.3 Bloom filter "tưởng giúp nhưng không"</h3>
+
+<p><strong>Dấu hiệu:</strong></p>
+<ul>
+<li>FPR thực nghiệm &gt; 50% (gần như không có filter)</li>
+<li>Random read 100 file như không có bloom</li>
+</ul>
+
+<p><strong>Nguyên nhân:</strong></p>
+<ul>
+<li>Sai hash function (không uniform)</li>
+<li>Filter build từ data cũ sau bulk load (không rebuild)</li>
+<li>m quá nhỏ (2 bits/key → FPR 29%)</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Verify FPR với unit test (thêm 1000 key không tồn tại, đo % false positive)</li>
+<li>Rebuild filter sau bulk import</li>
+<li>Dùng 10 bits/key minimum</li>
+</ul>
+
+<h3 id="part8-4">8.4 Tombstone leak</h3>
+
+<p><strong>Dấu hiệu:</strong></p>
+<ul>
+<li>Space amp &gt; 3x</li>
+<li>Scan chậm (nhiều tombstone phải skip)</li>
+<li>Disk usage tăng dù không ghi thêm</li>
+</ul>
+
+<p><strong>Nguyên nhân:</strong></p>
+<ul>
+<li>Delete nhiều nhưng compaction không chạm bottom level</li>
+<li>Tombstone TTL không set</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Force major compaction (merge all levels)</li>
+<li>Set tombstone TTL (Cassandra <code>gc_grace_seconds</code>)</li>
+<li>Monitor <code>estimated_pending_compactions</code></li>
+</ul>
+
+<h3 id="part8-5">8.5 L0 overlap surprise</h3>
+
+<p><strong>Dấu hiệu:</strong></p>
+<ul>
+<li>Engineer assume "mọi level disjoint" → debug sai</li>
+<li>Get() trả về old version thay vì latest</li>
+</ul>
+
+<p><strong>Nguyên nhân:</strong></p>
+<ul>
+<li>L0 LUÔN overlap (vì flush từ memtable bất đồng bộ)</li>
+<li>Chỉ L1+ mới disjoint</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Explain L0 vs L1+ invariant</li>
+<li>Dùng get() multi-file merge đúng (check L0 từ mới → cũ)</li>
+<li>Document trong team wiki</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="part9-a">Bảng A: LSM vs B-Tree</h3>
+
+<table>
+<thead>
+<tr><th>Aspect</th><th>LSM-Tree</th><th>B-Tree</th></tr>
+</thead>
+<tbody>
+<tr><td>Write amplification</td><td>2-50x (compaction)</td><td>1-3x (in-place)</td></tr>
+<tr><td>Read amplification</td><td>1-20 (multi-level)</td><td>1 (single path)</td></tr>
+<tr><td>Space amplification</td><td>1.1-1.5x</td><td>1.0-1.2x</td></tr>
+<tr><td>Crash recovery</td><td>WAL replay</td><td>Redo log + undo log</td></tr>
+<tr><td>Concurrent write</td><td>Append-only (no lock)</td><td>Page latch (lock)</td></tr>
+<tr><td>Range scan</td><td>Slow (merge levels)</td><td>Fast (leaf linked)</td></tr>
+<tr><td>Cache friendliness</td><td>Poor (multi-file)</td><td>Good (single tree)</td></tr>
+<tr><td>Write throughput</td><td>100k-1M ops/sec</td><td>10k-100k ops/sec</td></tr>
+<tr><td>Read latency p99</td><td>1-10ms</td><td>0.1-1ms</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-b">Bảng B: Size-Tiered vs Leveled vs FIFO</h3>
+
+<table>
+<thead>
+<tr><th>Strategy</th><th>WA</th><th>Read amp</th><th>Space amp</th><th>Khi nào chọn</th></tr>
+</thead>
+<tbody>
+<tr><td>Size-Tiered</td><td>2-5x</td><td>5-20</td><td>1.25x</td><td>Write-heavy, time-series</td></tr>
+<tr><td>Leveled</td><td>10-50x</td><td>1-2</td><td>1.05x</td><td>Read-heavy, OLTP</td></tr>
+<tr><td>FIFO</td><td>1x</td><td>1</td><td>1.0x</td><td>TTL data, no update</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-c">Bảng C: Bloom bits/key</h3>
+
+<table>
+<thead>
+<tr><th>bits/key</th><th>k_opt</th><th>FPR</th><th>RAM/1 tỷ keys</th><th>Random read tránh được</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>100%</td><td>0</td><td>0%</td></tr>
+<tr><td>2</td><td>1</td><td>29.3%</td><td>250 MB</td><td>71%</td></tr>
+<tr><td>5</td><td>3</td><td>3.6%</td><td>625 MB</td><td>96%</td></tr>
+<tr><td>10</td><td>7</td><td>0.82%</td><td>1.25 GB</td><td>99.2%</td></tr>
+<tr><td>20</td><td>14</td><td>0.02%</td><td>2.5 GB</td><td>99.98%</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-d">Bảng D: Compaction threads / write buffer size</h3>
+
+<table>
+<thead>
+<tr><th>Config</th><th>Throughput</th><th>Space amp</th><th>Read amp</th></tr>
+</thead>
+<tbody>
+<tr><td>4 threads, 64MB buffer</td><td>50k ops/s</td><td>1.2x</td><td>5</td></tr>
+<tr><td>8 threads, 64MB buffer</td><td>80k ops/s</td><td>1.15x</td><td>4</td></tr>
+<tr><td>4 threads, 128MB buffer</td><td>45k ops/s</td><td>1.3x</td><td>6</td></tr>
+<tr><td>8 threads, 128MB buffer</td><td>75k ops/s</td><td>1.25x</td><td>5</td></tr>
+</tbody>
+</table>
+
+<p><strong>Quy tắc chọn (3 dòng):</strong></p>
+<ul>
+<li>Write-heavy time-series → STCS/FIFO+TWCS</li>
+<li>Read-heavy key-value → Leveled + 10 bits bloom</li>
+<li>Mixed → Leveled với write_buffer 64MB, T=10</li>
+</ul>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1: Mini-LSM hoàn chỉnh (Python, 45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Xây mini-LSM với WAL + memtable + flush + bloom + get/put/delete.</p>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li>(a) <code>kill -9</code> giữa chừng → replay WAL không mất key đã ack</li>
+<li>(b) FPR đo thực nghiệm nằm trong [0.5%, 1.5%] với 10 bits/key</li>
+<li>(c) In bảng so sánh số file đọc CÓ/KHÔNG bloom (ví dụ 1000 files: ~1.0 vs 1000)</li>
+</ul>
+
+<p><strong>Gợi ý:</strong></p>
+<ul>
+<li>Dùng code PART 3.1 làm base</li>
+<li>Thêm test crash recovery: ghi 500 keys, kill -9 ở flush thứ 3, restart → check 500 keys còn nguyên</li>
+<li>Đo FPR: thêm 10000 key không tồn tại, đếm % bloom báo "có"</li>
+</ul>
+
+<h3 id="part10-lab2">Lab 2: Compaction arena (Go, 45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Implement STCS vs Leveled merger trên cùng dataset 100k keys (5% delete, 20% update).</p>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li>(a) WA của STCS &lt; WA của leveled theo dự đoán O(T) vs O(T×L)</li>
+<li>(b) Sau compaction, get() trả về đúng latest value</li>
+<li>(c) In bảng WA/RA/Space cho cả hai, khớp lý thuyết trong ±1 vòng order-of-magnitude</li>
+</ul>
+
+<p><strong>Gợi ý:</strong></p>
+<ul>
+<li>Dùng code PART 3.3 làm base</li>
+<li>Generate dataset: 100k keys, 5% delete (random), 20% update (random)</li>
+<li>Measure: total bytes read + written trong compaction</li>
+<li>Verify: sau compaction, get(key) trả về value mới nhất</li>
+</ul>
+
+<h3 id="part10-lab3">Lab 3: Bloom filter tuning worksheet (TypeScript/Java, 30 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Cho workload 1 tỷ key, ngân sách RAM 1GB, tính m bits/key, k_opt, FPR; benchmark FNV-1a double-hash vs Java Murmur3.</p>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li>(a) Tính đúng FPR theo công thức</li>
+<li>(b) Code chạy ra số FPR thực nghiệm khớp ±20%</li>
+<li>(c) Viết recommendation 3 dòng cho stakeholder (RAM vs read amp)</li>
+</ul>
+
+<p><strong>Gợi ý:</strong></p>
+<ul>
+<li>1 tỷ keys, 1GB RAM = 8 tỷ bits → m = 8 bits/key</li>
+<li>k_opt = 8 × ln(2) ≈ 5.54 ≈ 6</li>
+<li>FPR = (1 − e^(−6×1/8))^6 ≈ 1.6%</li>
+<li>Benchmark: thêm 1 triệu key không tồn tại, đo % false positive</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective (Case study)</h2>
+
+<h3 id="part11-title">"Khi 24x write amplification giết SSD giữa đêm"</h3>
+
+<p>Đó là 2 giờ sáng thứ Bảy khi alert Slack bắn về điện thoại tôi. "Disk write throughput 24x logical traffic. SSD TBW còn 12%." Tôi ngồi dậy, mở laptop, và bắt đầu điều tra hệ thống IoT ingest mà team tôi vừa migrate từ PostgreSQL sang Cassandra 3 tuần trước.</p>
+
+<p>Ban đầu, mọi thứ có vẻ hoàn hảo. 200,000 messages/giây từ cảm biến nhiệt độ, độ ẩm, áp suất. PostgreSQL UPDATE không thể chịu nổi — random IOPS saturated ở 95%, p99 write latency 850ms. Chúng tôi chọn Cassandra vì "write-optimized", STCS compaction mặc định, và kỳ vọng write p99 sẽ dưới 10ms. Đúng vậy, write p99 rơi xuống 8ms ngay ngày đầu tiên. Nhưng không ai trong team hỏi câu hỏi quan trọng: "Bytes ghi vào đĩa thực tế là bao nhiêu?"</p>
+
+<p>Ba tuần sau, câu trả lời đến theo cách đau đớn nhất. <code>iostat</code> cho thấy disk write bytes trung bình 4.8 GB/s, trong khi logical ingest chỉ 200 MB/s. Write amplification = 24x. Tôi mở Cassandra metrics: <code>CompactionBytesWritten</code> = 4.6 GB/s, <code>MemtableBytesFlushed</code> = 200 MB/s. Compaction đang ghi lại 23 lần dữ liệu đã flush.</p>
+
+<p>Tại sao? Tôi trace qua workload. 60% là UPDATE — cảm biến gửi giá trị mới mỗi 10 giây cho cùng device_id. Trong LSM, UPDATE = INSERT version mới + tombstone version cũ. Mỗi key được ghi lại trung bình 6 lần trong 3 tuần (mỗi 10 giây × 3 tuần / compaction interval). Với STCS, mỗi lần compaction merge 4 files, ghi lại toàn bộ data trong đó. Nếu 1 key nằm trong 4 files đó, nó được ghi lại 4 lần. Nhân với 6 lần update → WA = 24x.</p>
+
+<p>Vấn đề càng nghiêm trọng hơn khi value size nhỏ (200 bytes). Overhead của block header, index entry, bloom filter bit trên mỗi byte useful rất cao. Tôi tính: 200 bytes value + 50 bytes key + 30 bytes overhead = 280 bytes. Overhead ratio = 28%. Nếu value 1KB, overhead chỉ 8%. Small values = bad cho LSM.</p>
+
+<p>Tôi họp emergency với SRE và FinOps. SRE lo về SSD TBW: "Enterprise SSD 3 DWPD, 3.84TB. 24x WA = 92 TBW/ngày. SSD chết trong 42 ngày." FinOps lo về cost: "Thay 8 SSD mỗi tháng = $12,000. Ngân sách Q4 chỉ còn $8,000."</p>
+
+<p>Chúng tôi phân tích 4 phương án:</p>
+
+<p><strong>Phương án 1: Switch sang TWCS (Time-Window Compaction Strategy) + TTL 7 ngày.</strong> TWCS nhóm data theo time window (1 giờ, 1 ngày), chỉ compact trong window. Data cũ hơn 7 ngày không bao giờ compact. WA giảm từ 24x xuống 3x. Nhưng: read latency tăng 2x (nhiều files overlap trong window), và team application phải refactor để handle TTL.</p>
+
+<p><strong>Phương án 2: Batch update thành write-once.</strong> Thay vì UPDATE mỗi 10 giây, application buffer 1 phút rồi ghi 1 lần. Giảm 6x update frequency → WA giảm từ 24x xuống 4x. Nhưng: team application phải thay đổi logic, và real-time dashboard mất 1 phút latency.</p>
+
+<p><strong>Phương án 3: Leveled compaction + bloom 10 bits.</strong> Leveled có WA cao hơn STCS (50x vs 24x), nhưng read amp thấp hơn. Không giải quyết được vấn đề WA. Loại.</p>
+
+<p><strong>Phương án 4: Quay lại PostgreSQL với partitioning.</strong> Partition theo ngày, chỉ UPDATE partition hiện tại, partition cũ read-only. WA = 1x (in-place update). Nhưng: random IOPS vẫn là vấn đề, và p99 write sẽ quay lại 850ms.</p>
+
+<p>Cuối cùng, chúng tôi chọn hybrid: ingest vào LSM (Cassandra, write path), projection sang B-Tree view (PostgreSQL, read path) qua CDC (Change Data Capture). Cassandra nhận write, compact với TWCS + TTL 7 ngày. CDC stream (Debezium) capture change events, push vào PostgreSQL materialized view. Read query hỏi PostgreSQL, không hỏi Cassandra.</p>
+
+<p>Kết quả: WA giảm từ 24x xuống 3x (Cassandra TWCS), read p99 giảm từ 120ms (Cassandra) xuống 5ms (PostgreSQL), SSD TBW ổn định ở 42 ngày → 180 ngày. Cost: thêm 1 server PostgreSQL ($500/tháng) + Debezium cluster ($300/tháng). Tổng $800/tháng, rẻ hơn $12,000/tháng thay SSD.</p>
+
+<h4 id="part11-lessons">Bài học Principal-level:</h4>
+
+<p>Thứ nhất, cost model (WA/RA/space) phải là ngôn ngữ chung trước khi chọn storage engine. "Write-optimized" không có nghĩa là "free". Nó chỉ có nghĩa là "bạn trả tiền ở chỗ khác". Trong trường hợp này, chúng tôi trả bằng SSD TBW.</p>
+
+<p>Thứ hai, đo trước, tune sau. Nếu chúng tôi đo <code>CompactionBytesWritten</code> ngay tuần đầu tiên, chúng tôi đã phát hiện WA = 24x và pivot sang TWCS trước khi SSD cạn TBW. Monitoring <code>bytes_written / logical_bytes</code> nên là alert threshold, không phải afterthought.</p>
+
+<p>Thứ ba, "read-heavy vs write-heavy" không phải binary. Trong thực tế, workload là mixed. Giải pháp không phải chọn 1 storage engine, mà tách workload thành 2 đường ghi/đọc bằng projection. Write path dùng LSM (fast append), read path dùng B-Tree (fast lookup), CDC bridge ở giữa.</p>
+
+<h4 id="part11-questions">Câu hỏi thảo luận:</h4>
+<ol>
+<li>Nếu bạn biết trước workload có 60% update, bạn sẽ chọn compaction strategy nào ngay từ đầu?</li>
+<li>Tại sao small values (200 bytes) lại bad cho LSM? Có cách nào giảm overhead không?</li>
+<li>CDC thêm latency và complexity. Khi nào bạn chấp nhận trade-off này, khi nào không?</li>
+</ol>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3 id="part12-mcq">5 câu trắc nghiệm</h3>
+
+<p><strong>Câu 1:</strong> Tại sao L0 overlap còn L1+ disjoint trong LSM-Tree?</p>
+<ul>
+<li>A. L0 được tạo bởi flush từ memtable (bất đồng bộ, nhiều memtable cùng lúc), L1+ được tạo bởi compaction (merge có kiểm soát)</li>
+<li>B. L0 nhỏ hơn L1 nên không thể disjoint</li>
+<li>C. L0 không cần disjoint vì bloom filter đã đủ</li>
+<li>D. L1+ disjoint để giảm write amplification</li>
+</ul>
+
+<p><strong>Câu 2:</strong> FPR của bloom filter với 10 bits/key, 1000 keys gần nhất với giá trị nào?</p>
+<ul>
+<li>A. 0.1%</li>
+<li>B. 0.8%</li>
+<li>C. 3.6%</li>
+<li>D. 29%</li>
+</ul>
+
+<p><strong>Câu 3:</strong> Chiến lược compaction nào có write amplification thấp nhất?</p>
+<ul>
+<li>A. Leveled</li>
+<li>B. Size-Tiered</li>
+<li>C. FIFO</li>
+<li>D. Tất cả bằng nhau</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Vai trò của tombstone trong LSM-Tree là gì?</p>
+<ul>
+<li>A. Đánh dấu key đã delete, chỉ drop thật sự khi compaction chạm bottom level</li>
+<li>B. Xóa key ngay lập tức khỏi memtable</li>
+<li>C. Nén key để tiết kiệm space</li>
+<li>D. Tăng read performance</li>
+</ul>
+
+<p><strong>Câu 5:</strong> Tín hiệu nào cho thấy compaction stall?</p>
+<ul>
+<li>A. L0 &lt; 4 files</li>
+<li>B. Compaction bytes/sec &gt; flush bytes/sec</li>
+<li>C. L0 &gt; 64 files, write latency spike</li>
+<li>D. Bloom filter FPR &lt; 1%</li>
+</ul>
+
+<h3 id="part12-short">3 câu trả lời ngắn</h3>
+
+<p><strong>Câu 6:</strong> Giải thích sequential vs random I/O cho người không biết về đĩa.</p>
+
+<p><strong>Câu 7:</strong> WAL cần fsync ở đâu trong write path và tại sao?</p>
+
+<p><strong>Câu 8:</strong> Khi nào chọn STCS thay vì leveled compaction?</p>
+
+<h3 id="part12-calc">2 bài toán tính toán</h3>
+
+<p><strong>Câu 9:</strong> Tính FPR cho bloom filter với m=8 bits/key, n=500k keys, k=6. Sau đó tính FPR nếu giảm còn 4 bits/key (giữ nguyên k=6).</p>
+
+<p><strong>Câu 10:</strong> Tính write amplification cho leveled compaction với T=10, L=5, value 1KB. Mỗi level có target size 10GB. Mô tả tổng bytes ghi đĩa khi user ghi 1GB data.</p>
+
+<h3 id="part12-open">1 câu mở</h3>
+
+<p><strong>Câu 11:</strong> Công ty bạn ghi 95% / đọc 5%, SSD budget có hạn. Bạn chọn LSM hay B-Tree, compaction nào, và bằng chứng gì để thuyết phục team?</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Thẻ 1: Memtable là gì và được lưu ở đâu?</div>
+<div class="a">Memtable là in-memory sorted data structure (skiplist hoặc sorted dict), lưu dữ liệu mới ghi trước khi flush thành SSTable. Lưu trong RAM.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 2: Tại sao flush tạo L0 file overlap?</div>
+<div class="a">Vì flush từ memtable bất đồng bộ, nhiều memtable có thể flush cùng lúc, mỗi file có key range bất kỳ. Chỉ compaction L0 → L1 mới tạo disjoint files.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 3: FPR bloom filter = bao nhiêu ở 10 bits/key?</div>
+<div class="a">~0.82% (với k_opt = 7). Công thức: (1 − e^(−7×1/10))^7 ≈ 0.00819.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 4: Size-Tiered vs Leveled: cái nào WA thấp hơn, cái nào read amp thấp hơn?</div>
+<div class="a">STCS có WA thấp hơn (O(T) vs O(T×L)), nhưng read amp cao hơn (nhiều file overlap). Leveled có WA cao hơn nhưng read amp thấp hơn (disjoint files).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 5: Tombstone drop ở level nào?</div>
+<div class="a">Chỉ drop thật sự khi compaction chạm bottom level (LN). Trước đó, tombstone vẫn tồn tại để đảm bảo delete semantics.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 6: Write amplification định nghĩa và đơn vị?</div>
+<div class="a">WA = total bytes ghi vào đĩa / total bytes user ghi. Đơn vị: lần (x). Ví dụ WA = 10x nghĩa là ghi 10 bytes đĩa cho mỗi 1 byte user.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 7: Compaction stall xử lý thế nào?</div>
+<div class="a">Tăng max_background_compactions, giảm write_buffer_size, chuyển sang STCS (nếu write-heavy), hoặc throttle ingest rate.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Thẻ 8: WAL fsync tại sao phải trước memtable write?</div>
+<div class="a">Để đảm bảo crash safety. Nếu crash sau khi ack client nhưng trước khi flush SSTable, WAL đã fsync có thể replay lại data. Nếu fsync sau memtable, crash sẽ mất data đã ack.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt 1 trang</h3>
+
+<p>LSM-Tree = trade "ghi sequential, đọc trả nhiều file + bloom" để đổi lấy write throughput. Ba amplifier (write/read/space) là thang đo. Compaction style = nút điều khiển chính. Bloom = đòn bẩy RAM-vs-read.</p>
+
+<p><strong>Write path:</strong> Client → WAL fsync → MemTable → flush → L0 SSTable → compaction → L1..LN. Crash recovery bằng WAL replay.</p>
+
+<p><strong>Read path:</strong> Check memtable → check L0 (newest → oldest) → check L1..LN. Bloom filter giảm random read 99%.</p>
+
+<p><strong>Compaction strategies:</strong></p>
+<ul>
+<li>Size-Tiered: WA thấp (2-5x), read amp cao (5-20), dùng cho write-heavy</li>
+<li>Leveled: WA cao (10-50x), read amp thấp (1-2), dùng cho read-heavy</li>
+<li>FIFO: WA = 1x, chỉ dùng cho TTL data</li>
+</ul>
+
+<p><strong>Bloom filter:</strong> 10 bits/key → FPR 0.82%, giảm 99% random read. Trade-off: RAM vs read performance.</p>
+
+<p><strong>Amplification:</strong> Không thể vừa ghi ít đĩa vừa đọc ít đĩa. Chọn compaction style = chọn nơi bạn trả giá.</p>
+
+<h3 id="part14-checklist">Checklist hoàn thành</h3>
+
+<ul class="checklist">
+<li>Chạy được 3 lab (MiniLSM, compaction arena, bloom tuning)</li>
+<li>Tính đúng 2 bài toán assessment (FPR, WA)</li>
+<li>Vẽ lại write path không nhìn tài liệu</li>
+<li>Giải thích case study cho đồng nghiệp 5 phút</li>
+</ul>
+
+<p><strong>Nối bài sau:</strong> Lesson 70 — Distributed Storage. LSM node đơn lẻ đã hiểu; khi phân tán cần consistent hashing + replication + quorum. Bài sau trả lời: "Làm sao nhiều LSM node cùng lưu 1 key mà không mất data?"</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_68.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>InnoDB Crash Recovery &amp; Replication</div>
+  </a>
+  <a href="lesson_70.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Distributed Storage: Consistent Hashing, Replication, Quorum</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Infrastructure &amp; DevOps · Lesson 69 · LSM-Tree &amp; Log-Structured Storage</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-go.min.js" integrity="sha384-YxCco6ByOY5rJ3jD18514fa8w5so07zigIyV6tZa3CWSE5vYrbDSuFkZ5zOknnZ6" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Theme toggle
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+})();
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-69-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 58 — OS/Linux Process Model: fork/exec, Signals, Zombie/Orphan, File Descriptors, epoll</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1419;
+  --bg-alt: #1a2129;
+  --bg-code: #161b22;
+  --text: #e6edf3;
+  --text-muted: #9aa7b2;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --accent-2: #7ee787;
+  --warn: #d29922;
+  --danger: #f85149;
+  --callout-bg: #161b22;
+  --toc-bg: #161b22;
+  --radius: 8px;
+  --maxw: 900px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --warn: #9a6700;
+    --danger: #cf222e;
+    --callout-bg: #f6f8fa;
+    --toc-bg: #f6f8fa;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.lesson-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+  padding: 20px 16px;
+}
+.lesson-header .inner { max-width: var(--maxw); margin: 0 auto; }
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 13px; color: var(--text-muted); margin-bottom: 8px;
+}
+.breadcrumb .badge {
+  background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 999px;
+  font-weight: 600; font-size: 12px;
+}
+.breadcrumb .module { color: var(--text-muted); }
+.lesson-header h1 { margin: 6px 0 10px; font-size: 1.8rem; line-height: 1.3; }
+.lesson-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-muted); }
+.progress-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
+.progress-bar label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.progress-bar input { width: 18px; height: 18px; accent-color: var(--accent-2); cursor: pointer; }
+.progress-bar .home-link { margin-left: auto; font-size: 13px; }
+.layout {
+  max-width: calc(var(--maxw) + 280px);
+  margin: 0 auto;
+  padding: 24px 16px 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 32px;
+  align-items: start;
+}
+main { min-width: 0; max-width: var(--maxw); }
+/* TOC */
+.toc {
+  position: sticky;
+  top: 16px;
+  background: var(--toc-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 13px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.toc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc > ul > li { margin: 4px 0; }
+.toc a { display: block; padding: 3px 6px; border-radius: 4px; color: var(--text); }
+.toc a:hover { background: var(--bg-alt); text-decoration: none; }
+.toc a.active { background: var(--accent); color: #fff; }
+.toc .toc-h3 { padding-left: 18px; font-size: 12px; color: var(--text-muted); }
+.toc .toc-h3 a { color: var(--text-muted); }
+.toc .toc-h3 a.active { color: #fff; }
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .toc { position: static; max-height: none; order: -1; }
+}
+/* Content */
+main h2 {
+  font-size: 1.5rem; margin: 44px 0 14px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
+main h3 { font-size: 1.18rem; margin: 30px 0 10px; }
+main h4 { font-size: 1.02rem; margin: 22px 0 8px; }
+main p { margin: 10px 0; }
+main ul, main ol { padding-left: 24px; margin: 10px 0; }
+main li { margin: 5px 0; }
+main code {
+  background: var(--bg-code); border: 1px solid var(--border);
+  padding: 1px 6px; border-radius: 4px; font-size: .9em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+main pre {
+  position: relative;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+main pre code {
+  background: none; border: none; padding: 0; font-size: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.copy-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: var(--bg-alt); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer;
+  opacity: 0; transition: opacity .15s;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+/* Tables */
+main table {
+  border-collapse: collapse; width: 100%; margin: 16px 0;
+  font-size: 14px; display: block; overflow-x: auto;
+}
+main th, main td {
+  border: 1px solid var(--border); padding: 8px 12px;
+  text-align: left; vertical-align: top;
+}
+main th { background: var(--bg-alt); font-weight: 600; }
+main tr:nth-child(even) td { background: var(--bg-alt); }
+/* Callouts */
+.callout {
+  background: var(--callout-bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 6px; display: block; }
+.callout p:last-child { margin-bottom: 0; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px;
+  background: var(--callout-bg);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p { margin: 6px 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 36px 0; }
+/* Nav */
+.lesson-nav {
+  max-width: var(--maxw);
+  margin: 40px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: inline-block; padding: 10px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-alt); font-size: 14px;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .label { display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.lesson-nav .next { text-align: right; }
+footer {
+  max-width: var(--maxw); margin: 30px auto 0;
+  padding: 16px; font-size: 13px; color: var(--text-muted);
+  text-align: center;
+}
+/* Flashcards */
+.flashcard {
+  background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px; margin: 14px 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+/* Checklist */
+.checklist { list-style: none; padding-left: 0; }
+.checklist li { padding-left: 26px; position: relative; margin: 8px 0; }
+.checklist li::before {
+  content: "☐"; position: absolute; left: 0; color: var(--accent); font-size: 16px;
+}
+/* Mermaid */
+.mermaid {
+  background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; margin: 16px 0; text-align: center; overflow-x: auto;
+}
+@media (prefers-color-scheme: dark) { .mermaid { background: #ffffff; } }
+@media (max-width: 700px) {
+  .lesson-header h1 { font-size: 1.35rem; }
+  main h2 { font-size: 1.3rem; }
+  body { font-size: 15px; }
+  .lesson-nav { flex-direction: column; }
+  .lesson-nav .next { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<header class="lesson-header">
+  <div class="inner">
+    <div class="breadcrumb">
+      <span class="badge">Stage 1</span>
+      <span class="module">Module: Computer Science Fundamentals</span>
+      <span>Lesson 58</span>
+    </div>
+    <h1>Bài 58 — OS/Linux Process Model: fork/exec, Signals, Zombie/Orphan, File Descriptors, epoll</h1>
+    <div class="lesson-meta">
+      <span>Thời gian ước tính: 10 giờ</span>
+      <span>Cấp độ: Senior / Staff</span>
+      <span>Bài trước: lesson_57 (SRE &amp; Incident Management) · Bài sau: lesson_59 (gRPC and Protobuf)</span>
+    </div>
+    <div class="progress-bar">
+      <label>
+        <input type="checkbox" id="lesson-done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a class="home-link" href="../../index.html">← Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<main>
+
+<blockquote><p><em>"Mọi process đều là bản sao của một process khác — cho đến PID 1."</em></p></blockquote>
+
+<!-- ================= PART 1 ================= -->
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+<ol>
+<li>Giải thích chính xác cơ chế <strong>fork()</strong>: copy-on-write (COW), return value (0 ở child, PID ở parent, -1 lỗi), và tại sao fork trả về 2 giá trị khác nhau.</li>
+<li>Phân biệt <strong>exec family</strong> (execl, execv, execle, execve, execlp, execvp) — cái nào search PATH, cái nào truyền environment, cái nào replace hoàn toàn process image.</li>
+<li>Hiểu <strong>signal model</strong>: synchronous vs asynchronous, default actions (Term/Ign/Core/Stop/Cont), signal mask, race condition giữa check và delivery, reentrancy của signal handler.</li>
+<li>Tạo ra và <strong>reap zombie process</strong> bằng waitpid(); giải thích tại sao SIGCHLD default là Ign nhưng parent phải chủ động wait.</li>
+<li>Trace <strong>orphan process</strong> lifecycle: parent chết → reparent đến init/systemd (PID 1) → systemd tự động reap bằng prctl(PR_SET_CHILD_SUBREAPER) hoặc double-fork daemonize.</li>
+<li>Manipulate <strong>file descriptor table</strong>: open, dup, dup2, dup3, FD_CLOEXEC, /proc/self/fd, và tại sao "everything is a file" lại liên quan đến process model.</li>
+<li>Xây dựng <strong>epoll-based event loop</strong> so sánh với select/poll: EPOLL_CTL_ADD/MOD/DEL, edge-triggered (EPOLLET) vs level-triggered, EPOLLONESHOT, EPOLLEXCLUSIVE, và tại sao epoll là nền tảng của Nginx/Node.js/Netty.</li>
+</ol>
+
+<div class="callout success"><span class="callout-title">Completion criteria</span>
+<p>Học viên viết được C/Java chương trình fork-exec có pipe giữa parent-child, xử lý SIGCHLD để không tạo zombie, dùng epoll phục vụ 10,000 concurrent connections với memory &lt; 50MB, và giải thích được tại sao Apache (process-per-conn) thua Nginx (epoll) ở C10K.</p></div>
+
+<hr>
+
+<!-- ================= PART 2 ================= -->
+<h2 id="part-2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="cau-chuyen">Câu chuyện: Server "treo" lúc 3h sáng — không crash, không OOM, nhưng không nhận connection mới</h3>
+<p>Một Java service chạy trên Linux, 8 core, 32GB RAM. 3h sáng, CPU idle 90%, memory dùng 4GB/32GB, nhưng <strong>không accept connection mới</strong>. Thread dump cho thấy 2000 worker thread đều WAITING. Netstat: 18,000 connections ở trạng thái ESTABLISHED nhưng không có data flow.</p>
+<p>Điều tra sâu hơn:</p>
+<ul>
+<li>Mỗi connection chiếm 1 thread, thread block ở <code>SocketInputStream.read()</code> (blocking I/O)</li>
+<li>Client đã disconnect nhưng server không biết (TCP half-open, không có keepalive)</li>
+<li>Thread pool full → accept queue tràn → connection mới bị reject ở SYN</li>
+<li>Không có signal handler cho SIGTERM → graceful shutdown không chạy</li>
+<li>Khi kill -9, 47 zombie process con (spawned by health-check script) vẫn còn trong process tree</li>
+</ul>
+
+<div class="callout danger"><span class="callout-title">Root cause chain</span>
+<p>blocking I/O model + không xử lý signal + không reap child process + không dùng edge-triggered epoll = cascade failure mà monitoring không bắt được vì "process vẫn chạy".</p></div>
+
+<h3 id="ba-cau-hoi">Ba câu hỏi mở bài</h3>
+<ul>
+<li>Tại sao fork() trả về 2 giá trị khác nhau, và điều đó cho phép một process tạo ra process tree như thế nào?</li>
+<li>Signal SIGCHLD default là Ign — vậy ai có trách nhiệm "dọn dẹp" child process, và nếu không làm thì điều gì xảy ra với PID table?</li>
+<li>Tại sao cùng phục vụ 10,000 connections, Apache dùng ~800MB RAM còn Nginx chỉ ~50MB — sự khác biệt nằm ở system call nào?</li>
+</ul>
+
+<p><strong>Roadmap giải quyết:</strong> fork/exec (phần 5.1) → Signals (phần 5.2) → Zombie/Orphan (phần 5.3) → File Descriptors (phần 5.4) → epoll (phần 5.5) → Hands-on Labs (phần 10).</p>
+
+<div class="callout"><span class="callout-title">Nối bài trước (lesson 57 — SRE)</span>
+<p>Sự cố "process chạy nhưng không phục vụ" chính là lý do SRE cần hiểu OS-level: SLI availability 99.9% vô nghĩa nếu process ở trạng thái zombie hoặc thread pool deadlock. Incident P0 bắt đầu từ system call, không phải từ application code.</p></div>
+
+<hr>
+
+<!-- ================= PART 3 ================= -->
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="code-3-1">3.1 C — fork() + exec() cơ bản (chạy được)</h3>
+<pre><code class="language-c">// fork_exec_demo.c
+// Build: gcc -o fork_exec_demo fork_exec_demo.c
+// Run: ./fork_exec_demo
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+
+int main(void) {
+    // Unbuffered stdout: tránh mất dòng in trong buffer trước khi execvp()
+    // (khi stdout là pipe/file, printf bị fully-buffered → execvp discard buffer)
+    setvbuf(stdout, NULL, _IONBF, 0);
+
+    printf("[parent] PID = %d, PPID = %d\n", getpid(), getppid());
+
+    pid_t pid = fork();
+    if (pid &lt; 0) {
+        perror("fork");
+        return 1;
+    }
+
+    if (pid == 0) {
+        // CHILD: fork trả về 0
+        printf("[child ] PID = %d, PPID = %d (fork returned 0)\n",
+               getpid(), getppid());
+        fflush(stdout); // chắc chắn flush trước khi replace process image
+        // Thay thế toàn bộ process image bằng /bin/echo
+        char *argv[] = {"echo", "child da exec xong!", NULL};
+        execvp("echo", argv);
+        // execvp chỉ trả về nếu THẤT BẠI
+        perror("execvp");
+        _exit(1);
+    } else {
+        // PARENT: fork trả về PID của child
+        printf("[parent] fork returned child PID = %d\n", pid);
+        int status;
+        waitpid(pid, &amp;status, 0);
+        if (WIFEXITED(status))
+            printf("[parent] child exited with code %d\n", WEXITSTATUS(status));
+    }
+    return 0;
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">gcc -o fork_exec_demo fork_exec_demo.c
+./fork_exec_demo</code></pre>
+
+<p><strong>Expected output (minh họa, PID tùy máy):</strong></p>
+<pre><code class="language-none">[parent] PID = 12340, PPID = 12300
+[parent] fork returned child PID = 12341
+[child ] PID = 12341, PPID = 12340 (fork returned 0)
+child da exec xong!
+[parent] child exited with code 0</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Sau <code>fork()</code>, <strong>2 tiến trình</strong> cùng tiếp tục từ dòng lệnh kế tiếp — không phải 2 hàm được gọi, mà là 2 process với cùng instruction pointer, cùng code, cùng heap (ban đầu), cùng fd table.</li>
+<li><code>fork()</code> trả về <strong>0 trong child</strong> (vì "con không có ID riêng để báo" — nó biết nó là con), <strong>PID của child trong parent</strong> (để parent biết ai là con), <strong>-1 nếu lỗi</strong> (ví dụ: vượt <code>RLIMIT_NPROC</code>).</li>
+<li><code>execvp</code> search <code>PATH</code> và <strong>không bao giờ trở về nếu thành công</strong> — toàn bộ text segment, data segment, stack bị thay bằng binary mới; chỉ <strong>PID, PPID, open file descriptors (trừ FD_CLOEXEC) được giữ lại</strong>.</li>
+</ul>
+
+<h3 id="code-3-2">3.2 C — Signal SIGCHLD + reap zombie (chạy được)</h3>
+<pre><code class="language-c">// sigchld_reaper.c
+// Build: gcc -Wall -o sigchld_reaper sigchld_reaper.c
+// Run: ./sigchld_reaper
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+
+volatile sig_atomic_t live_children = 0;
+
+/* Trong signal handler CHỈ dùng hàm async-signal-safe (POSIX):
+   write, _exit, waitpid, kill, sigprocmask... — cấm printf/stderr:
+   stdio lock không reentrant → deadlock nếu signal ngắt đúng lúc
+   main cũng đang trong printf (xem mục 5 Reentrancy). */
+static void awrite(const char *s) {
+    size_t n = 0;
+    while (s[n]) n++;
+    ssize_t r = write(STDERR_FILENO, s, n); /* write() = async-signal-safe */
+    (void)r;
+}
+static void awrite_uint(unsigned v) {
+    char b[16];
+    int i = (int)sizeof(b);
+    b[--i] = '\0'; /* tự viết số — snprintf cũng KHÔNG có trong danh sách safe */
+    do { b[--i] = (char)('0' + v % 10); v /= 10; } while (v &gt; 0);
+    awrite(b + i);
+}
+
+void on_sigchld(int sig) {
+    (void)sig;
+    int status;
+    pid_t pid;
+    // WNOHANG: không block — chỉ reap child nào ĐÃ kết thúc
+    while ((pid = waitpid(-1, &amp;status, WNOHANG)) &gt; 0) {
+        live_children--;
+        // printf bị cấm trong handler — thay bằng write(STDERR_FILENO, ...)
+        awrite("[reap] child ");
+        awrite_uint((unsigned)pid);
+        awrite(" exited, status=");
+        awrite_uint((unsigned)WEXITSTATUS(status));
+        awrite("\n");
+    }
+}
+
+int main(void) {
+    struct sigaction sa;
+    sa.sa_handler = on_sigchld;
+    sigemptyset(&amp;sa.sa_mask);
+    sa.sa_flags = SA_RESTART | SA_NOCLDSTOP; // restart syscall bị ngắt, không nhận SIGCHLD khi child Stop
+    sigaction(SIGCHLD, &amp;sa, NULL);
+
+    for (int i = 0; i &lt; 3; i++) {
+        pid_t pid = fork();
+        if (pid == 0) {
+            usleep(100000 * (i + 1)); // 100ms, 200ms, 300ms
+            _exit(i + 1);
+        }
+        live_children++;
+        printf("[parent] spawned child %d (live=%d)\n", pid, live_children);
+    }
+
+    while (live_children &gt; 0) {
+        pause(); // chờ signal — tránh busy loop
+    }
+    printf("[parent] all children reaped, no zombie left\n");
+    return 0;
+}</code></pre>
+
+<p><strong>Cách chạy &amp; verify không còn zombie:</strong></p>
+<pre><code class="language-bash">gcc -Wall -o sigchld_reaper sigchld_reaper.c
+./sigchld_reaper &amp;
+sleep 0.2
+ps -o pid,stat,cmd -p $(pgrep -P $! | tr '\n' ',' | sed 's/,$//') 2&gt;/dev/null || echo "(không còn child — đã reap)"
+wait</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-none">[parent] spawned child 12350 (live=1)
+[parent] spawned child 12351 (live=2)
+[parent] spawned child 12352 (live=3)
+[reap] child 12351 exited, status=1   # thứ tự tùy scheduler
+[reap] child 12352 exited, status=2
+[reap] child 12350 exited, status=3
+[parent] all children reaped, no zombie left</code></pre>
+
+<p><em>Lưu ý: dòng <code>[reap]</code> ghi qua <strong>stderr</strong> bằng <code>write()</code> (async-signal-safe), dòng <code>[parent]</code> qua <strong>stdout</strong> bằng <code>printf</code> — trên terminal cùng hiện ra xen kẽ như trên; nếu redirect stdout ra file riêng thì thứ tự 2 dòng có thể khác.</em></p>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>SIGCHLD <strong>default action = Ign</strong> — kernel vẫn báo, nhưng nếu parent không <code>wait()</code>, entry trong process table của child giữ lại (state Z = zombie) để parent <strong>đọc exit status sau này</strong>.</li>
+<li><code>waitpid(-1, ..., WNOHANG)</code> trong handler = reap tất cả child đã chết mà không block. Vòng <code>while</code> bọc ngoài vì <strong>mỗi SIGCHLD có thể gộp nhiều child</strong> (standard signals không queue — nếu 3 child chết cùng lúc, handler có thể chỉ chạy 1 lần).</li>
+<li><strong>Không <code>printf</code> trong handler:</strong> printf/stderr giữ stdio lock không reentrant → deadlock nếu signal ngắt đúng lúc main đang in (PART 5 Reentrancy). Handler chỉ dùng <code>write(STDERR_FILENO, ...)</code> + tự viết số — đúng danh sách async-signal-safe của POSIX. Cách khác: handler chỉ set <code>volatile sig_atomic_t</code> flag, main loop xử lý (pattern mục 5/6).</li>
+<li><code>SA_NOCLDSTOP</code> tránh bị quấy rầy khi child chỉ <em>dừng</em> (SIGSTOP), chưa chết.</li>
+</ul>
+
+<h3 id="code-3-3">3.3 C — Tạo zombie và quan sát bằng ps (chạy được)</h3>
+<pre><code class="language-c">// zombie_demo.c
+// Build: gcc -o zombie_demo zombie_demo.c
+// Run: ./zombie_demo &amp;
+//      ps -o pid,ppid,stat,cmd -p $CHILD   # cột STAT sẽ có 'Z'
+
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        printf("[child ] %d — ra doi ngay, parent KHONG wait\n", getpid());
+        _exit(0); // child chết, nhưng parent KHÔNG wait
+    }
+    printf("[parent] child %d da chet — toi KHONG waitpid. Sleep 30s de zombie ton tai.\n", pid);
+    printf("[parent] chay: ps -o pid,ppid,stat,cmd -p %d  (STAT = Z)\n", pid);
+    sleep(30);
+    printf("[parent] gio moi reap\n");
+    return 0;
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">gcc -o zombie_demo zombie_demo.c
+./zombie_demo &amp;
+sleep 0.3
+CHILD=$(pgrep -P $! zombie_demo)
+ps -o pid,ppid,stat,cmd -p $CHILD
+# Expected: STAT = Z (zombie), cmd = [zombie_demo] &lt;defunct&gt;</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-none">  PID  PPID STAT CMD
+12401 12400 Z    [zombie_demo] &lt;defunct&gt;</code></pre>
+
+<h3 id="code-3-4">3.4 C — File Descriptors: dup2 redirect stdout (chạy được)</h3>
+<pre><code class="language-c">// fd_dup2_demo.c
+// Build: gcc -o fd_dup2_demo fd_dup2_demo.c
+// Run: ./fd_dup2_demo
+
+#include &lt;stdio.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;unistd.h&gt;
+
+int main(void) {
+    printf("Cau nay IN ra terminal (stdout = fd 1)\n");
+
+    int fd = open("/tmp/fd_demo.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd &lt; 0) { perror("open"); return 1; }
+
+    // Đóng fd 1 (stdout), rồi dup2 fd -&gt; 1: "stdout giờ trỏ vào file"
+    close(1);
+    if (dup2(fd, 1) &lt; 0) { perror("dup2"); return 1; }
+    close(fd); // bản copy trong table giờ thừa
+
+    printf("Cau nay IN vao file /tmp/fd_demo.txt (van dung printf!)\n");
+    // fd 1 giờ là file — mọi write(1, ...) đều vào file
+
+    close(1);
+    fprintf(stderr, "Sau close(1): write(1) that bai (EBADF), dung stderr\n");
+    return 0;
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">gcc -o fd_dup2_demo fd_dup2_demo.c
+./fd_dup2_demo
+echo "--- noi dung file ---"; cat /tmp/fd_demo.txt</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-none">Cau nay IN ra terminal (stdout = fd 1)
+Sau close(1): write(1) that bai (EBADF), dung stderr
+--- noi dung file ---
+Cau nay IN vao file /tmp/fd_demo.txt (van dung printf!)</code></pre>
+
+<div class="callout"><span class="callout-title">Giải thích</span>
+<p><code>printf</code> chỉ là library gọi <code>write(1, ...)</code>. <strong>Không có "stdout" trong kernel</strong> — chỉ có fd table của process, mỗi entry trỏ tới một <em>open file description</em> (vị trí trong file, flags). <code>dup2(old, new)</code> = "đóng new nếu cần, rồi tạo bản copy của old tại ô new" — đây chính là cơ chế đằng sau shell <code>&gt;</code> và <code>|</code>. Lưu ý: sau <code>close(1)</code>, printf vào stdout sẽ fail (EBADF) — thông báo cuối được ghi qua stderr để thấy rõ.</p>
+<p><strong>Caveat khi dup2 với TTY:</strong> demo trên trỏ stdout vào <em>file</em>; còn nếu new fd là TTY thì <code>dup2</code> <strong>chỉ sửa fd table, không đổi session/job control</strong> — controlling terminal, foreground process group và SIGHUP khi TTY đóng là state của <em>session</em> (kernel), không phải của fd. Hậu quả: daemon muốn "mở lại terminal" phải <code>open("/dev/tty")</code> (thất bại nếu đã mất controlling TTY) chứ không dup2 được từ fd khác; và mọi fd cùng trỏ TTY vẫn qua chung <strong>line discipline</strong> (echo, canonical mode) — muốn tắt echo phải <code>tcsetattr()</code> trên TTY fd, dup2 không làm gì tương tự. Ngoài ra sau <code>dup2(file, 1)</code> thì <code>isatty(1)</code> trả false (nhiều program dùng cờ này để tự bật màu/tương tác) — dup2 đổi hành vi program con, không chỉ đổi nơi ghi.</p></div>
+
+<h3 id="code-3-5">3.5 C — epoll echo server 10,000 connections (chạy được)</h3>
+<pre><code class="language-c">// epoll_echo.c — Linux-only, epoll edge-triggered
+// Build: gcc -O2 -Wall -o epoll_echo epoll_echo.c
+// Run: ./epoll_echo 8080
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;errno.h&gt;
+#include &lt;sys/epoll.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+
+#define MAX_EVENTS 256
+#define BACKLOG 1024
+
+static void set_nonblocking(int fd) {
+    int fl = fcntl(fd, F_GETFL, 0);
+    fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+}
+
+int main(int argc, char **argv) {
+    int port = argc &gt; 1 ? atoi(argv[1]) : 8080;
+
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);
+    int opt = 1;
+    setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &amp;opt, sizeof(opt));
+    struct sockaddr_in addr = {
+        .sin_family = AF_INET,
+        .sin_port = htons(port),
+        .sin_addr.s_addr = htonl(INADDR_ANY)
+    };
+    if (bind(lfd, (struct sockaddr *)&amp;addr, sizeof(addr)) &lt; 0) { perror("bind"); return 1; }
+    listen(lfd, BACKLOG);
+    set_nonblocking(lfd);
+
+    int epfd = epoll_create1(0);
+    struct epoll_event ev = { .events = EPOLLIN | EPOLLET, .data.fd = lfd };
+    epoll_ctl(epfd, EPOLL_CTL_ADD, lfd, &amp;ev);
+
+    struct epoll_event events[MAX_EVENTS];
+    char buf[4096];
+    printf("epoll echo server listening on :%d\n", port);
+
+    for (;;) {
+        int n = epoll_wait(epfd, events, MAX_EVENTS, -1);
+        for (int i = 0; i &lt; n; i++) {
+            int fd = events[i].data.fd;
+            if (fd == lfd) {
+                // ET: phải accept đến EAGAIN
+                for (;;) {
+                    int cfd = accept(lfd, NULL, NULL);
+                    if (cfd &lt; 0) break;
+                    set_nonblocking(cfd);
+                    struct epoll_event cev = { .events = EPOLLIN | EPOLLET | EPOLLRDHUP, .data.fd = cfd };
+                    epoll_ctl(epfd, EPOLL_CTL_ADD, cfd, &amp;cev);
+                }
+            } else if (events[i].events &amp; (EPOLLIN | EPOLLRDHUP)) {
+                // ET: phải read đến EAGAIN
+                for (;;) {
+                    ssize_t r = read(fd, buf, sizeof(buf));
+                    if (r &gt; 0) {
+                        write(fd, buf, r); // echo
+                    } else if (r == 0 || (r &lt; 0 &amp;&amp; errno != EAGAIN)) {
+                        epoll_ctl(epfd, EPOLL_CTL_DEL, fd, NULL);
+                        close(fd);
+                        break;
+                    } else break; // r &lt; 0 &amp;&amp; errno == EAGAIN
+                }
+            }
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy (test với 10,000 connections):</strong></p>
+<pre><code class="language-bash">gcc -O2 -Wall -o epoll_echo epoll_echo.c
+./epoll_echo 8080 &amp;
+sleep 0.5
+# 10,000 connection đồng thời (ulimit phải đủ)
+ulimit -n 65535
+for i in $(seq 1 10000); do
+  (exec 3&lt;&gt;/dev/tcp/127.0.0.1/8080; printf 'ping\n' &gt;&amp;3; read -r _ &lt;&amp;3) &amp;
+done; wait
+# Đo memory của server
+ps -o pid,rss,cmd -C epoll_echo</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-none">epoll echo server listening on :8080
+  PID   RSS CMD
+ 1501  4212 epoll_echo        # RSS ~4MB — KHÔNG có thread/connection nào cả</code></pre>
+
+<p><strong>Giải thích:</strong> mỗi connection chỉ tốn 1 struct trong kernel epoll tree + buffer đọc, <strong>không thread, không stack 1–8MB</strong>. Edge-triggered yêu cầu loop đọc/accept đến <code>EAGAIN</code> — nếu không, data còn sót mà <code>epoll_wait</code> không báo lại → deadlock âm thầm (xem PART 8).</p>
+
+<h3 id="code-3-6">3.6 Java 17 — ProcessBuilder + đọc /proc (chạy được)</h3>
+<pre><code class="language-java">// ProcModelDemo.java
+// Build: javac ProcModelDemo.java
+// Run: java ProcModelDemo
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.concurrent.TimeUnit;
+
+public class ProcModelDemo {
+    public static void main(String[] args) throws Exception {
+        long t0 = System.nanoTime();
+
+        // 1) Spawn process con — dưới lớp vỏ là fork()+execve()
+        ProcessBuilder pb = new ProcessBuilder("bash", "-c",
+            "echo hello-from-child; echo child-pid=$$");
+        pb.redirectErrorStream(true);
+        Process child = pb.start();
+
+        // 2) "Everything is a file": đọc /proc/self/fd của CHÍNH process này
+        System.out.println("[java] pid = " + ProcessHandle.current().pid());
+        try (var fds = Files.list(Path.of("/proc/self/fd"))) {
+            System.out.println("[java] open fds = " + fds.count());
+        }
+
+        // 3) Đọc output con qua pipe (fd 1 của child nối vào pipe của parent)
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(child.getInputStream()))) {
+            br.lines().forEach(l -&gt; System.out.println("[child] " + l));
+        }
+
+        // 4) Reap: waitFor() = waitpid() — nếu không gọi, child thành zombie
+        boolean done = child.waitFor(5, TimeUnit.SECONDS);
+        System.out.println("[java] exited=" + done + ", code=" + child.exitValue());
+        System.out.println("[java] total ms = " + (System.nanoTime() - t0) / 1_000_000);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">javac ProcModelDemo.java &amp;&amp; java ProcModelDemo</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-none">[java] pid = 15234
+[java] open fds = 23
+[child] hello-from-child
+[child] child-pid=15235
+[java] exited=true, code=0
+[java] total ms = 87</code></pre>
+
+<p><strong>Giải thích:</strong> <code>ProcessBuilder.start()</code> = <code>fork()</code> + <code>execve("bash", ...)</code> (qua <code>posix_spawn</code> optimization trên một số JVM, nhưng semantics giống). <code>Process.waitFor()</code> chính là <code>waitpid()</code> — <strong>JVM không auto-reap</strong>; nếu bạn <code>start()</code> 10,000 process mà không <code>waitFor</code>/<code>onExit</code>, zombie tích lũy. <code>ProcessHandle</code> (Java 9+) cho phép enumerate cả process tree.</p>
+
+<h3 id="code-3-7">3.7 TypeScript/Node.js — child_process + event loop epoll (chạy được)</h3>
+<pre><code class="language-typescript">// child_fork_demo.ts
+// Chạy: npx tsx child_fork_demo.ts   (hoặc: tsc &amp;&amp; node child_fork_demo.js)
+
+import { spawn } from "node:child_process";
+import { totalmem } from "node:os";
+import type { Socket } from "node:net";
+
+function run(cmd: string): Promise&lt;{ code: number; out: string }&gt; {
+  return new Promise((resolve) =&gt; {
+    // spawn = fork()+execve(); stdio là pipe (fd) nối parent↔child
+    const p = spawn("bash", ["-c", cmd]);
+    let out = "";
+    p.stdout.on("data", (d) =&gt; (out += d));
+    p.on("close", (code) =&gt; resolve({ code: code ?? -1, out: out.trim() }));
+    // Không cần 'exit' handler để reap: Node/libuv tự gọi waitpid khi child exit
+  });
+}
+
+async function main() {
+  const { out } = await run("echo node-child-pid=$$; ps -o rss= -p $$");
+  console.log("[child]", out.replace(/\n/g, " | "));
+
+  // Event loop của Node = libuv trên Linux dùng epoll (level-triggered mặc định)
+  const t0 = Date.now();
+  const sockets: Socket[] = [];
+  const net = await import("node:net");
+  const server = net.createServer((s) =&gt; s.pipe(s)).listen(9090);
+
+  await Promise.all(
+    Array.from({ length: 10_000 }, () =&gt;
+      new Promise&lt;void&gt;((res) =&gt; {
+        const c = net.connect(9090, "127.0.0.1", () =&gt; {
+          sockets.push(c);
+          res();
+        });
+        c.on("error", () =&gt; res()); // server chưa accept kịp cũng không sao
+      })
+    )
+  );
+  console.log(
+    `[node] 10k connects in ${Date.now() - t0}ms, ` +
+      `heap=${Math.round(process.memoryUsage().heapUsed / 1e6)}MB`
+  );
+  console.log(`[node] total mem=${Math.round(totalmem() / 1e6)}MB`);
+  sockets.forEach((s) =&gt; s.destroy());
+  server.close();
+}
+
+main();</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npm i -D tsx typescript @types/node
+npx tsx child_fork_demo.ts</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-none">[child] node-child-pid=16002 | 9840
+[node] 10k connects in 612ms, heap=18MB
+[node] total mem=16777MB</code></pre>
+
+<p><strong>Giải thích:</strong> Node <strong>không</strong> tạo thread per connection — <code>net.Server</code> đăng ký listen-socket vào epoll của libuv, một event loop duy nhất multiplex hàng nghìn socket. <code>spawn</code> vẫn là OS process: mỗi <code>bash -c</code> là 1 fork+exec thật, và libuv tự reap (không zombie). Đây là bằng chứng runtime-level cho completion criteria.</p>
+
+<hr>
+
+<!-- ================= PART 4 ================= -->
+<h2 id="part-4">PART 4 — First Principles</h2>
+
+<h3 id="nguyen-li-1">Nguyên lý 1 — Process = Resource bundle + Execution context</h3>
+<p>Kernel không có khái niệm "program". Khi <code>fork()</code> thành công, kernel cấp một <code>task_struct</code> mới chứa: page tables (bản copy/COW), file descriptor table, signal handlers/mask, cwd, uid/gid, và một <strong>thread of execution</strong> (register state, kernel stack). Program text được chia sẻ <em>read-only</em> qua page cache — chỉ <strong>metadata mới bị nhân bản</strong>, không phải toàn bộ 4GB heap.</p>
+
+<h3 id="nguyen-li-2">Nguyên lý 2 — fork = "nhân bản trạng thái", exec = "thay thế trạng thái"</h3>
+<p>Hai phép tách bớt vì chúng tách hai loài biến đổi khác nhau: <strong>tạo process mới</strong> (thêm node vào process tree) và <strong>chạy program mới</strong> (đổi nội dung execution). Gộp thành 1 syscall (như <code>CreateProcess</code> trên Windows) khiến mọi thứ qua lại qua đường fork — Unix chọn tách để shell có thể <code>fork; exec; setup pipe; close fd</code> linh hoạt từng bước.</p>
+
+<h3 id="nguyen-li-3">Nguyên lý 3 — Signal = software interrupt với 3 câu hỏi</h3>
+<p>Mỗi signal trả lời: (1) <strong>ai gửi</strong> (kernel cho SIGCHLD/SIGSEGV, process khác cho kill(), chính nó cho raise()), (2) <strong>khi nào được giao</strong> — giữa 2 instruction, và nếu blocked thì queue (real-time signals) hoặc mất (standard signals gộp), (3) <strong>giao cho ai</strong> — thread nào trong process không block signal đó. Handler chạy trên <strong>cùng stack</strong> như code thường → reentrancy là vấn đề, không phải chi tiết.</p>
+
+<h3 id="nguyen-li-4">Nguyên lý 4 — Zombie = "biên lai chưa lấy"</h3>
+<p>Exit status của child phải được parent đọc (để biết exit code, signal). Kernel giữ 1 slot process table cho đến khi parent <code>wait()</code>. Đây là <strong>IPC tối thiểu</strong>: truyền 1 integer từ con sang cha. Orphan thì ngược lại: không còn ai quan tâm → init (PID 1) <em>vẫn</em> phải reap (vì init là người nhận "biên lai" cuối cùng), nên orphan không bao giờ tồn tại vĩnh viễn trên systemd.</p>
+
+<h3 id="nguyen-li-5">Nguyên lý 5 — epoll = "kernel notify, không phải userspace poll"</h3>
+<p><code>select/poll</code> hỏi kernel mỗi lần: "fd nào sẵn sàng?" → O(n) scan, copy bitmap mỗi syscall. <code>epoll</code> <strong>đảo ngược quyền sở hữu</strong>: đăng ký fd vào cấu trúc dữ liệu của kernel (red-black tree + ready list), kernel push sự kiện khi fd đổi trạng thái → O(1) mỗi event, không phụ thuộc n. Đây là hình thái chung của optimization: <strong>chuyển từ pull sang push, từ stateless query sang stateful subscription</strong>.</p>
+
+<hr>
+
+<!-- ================= PART 5 ================= -->
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="5-1-fork-exec">5.1 fork/exec chi tiết</h3>
+<p><strong>Copy-on-Write (COW):</strong> sau fork, page table của child trỏ vào cùng physical pages với <strong>bit read-only</strong>. Khi ai đó ghi, fault → kernel copy trang đó cho writer. Kết quả: <code>fork()</code> trên process 4GB heap chỉ mất vài ms và vài MB RSS, không phải 4GB. (Trừ khi parent vừa <code>memset</code> cả heap — COW vẫn copy khi <em>ai đó</em> ghi, và allocator có thể touch mọi trang.)</p>
+
+<p><strong>6 biến thể exec:</strong></p>
+<table>
+<thead>
+<tr><th>Hàm</th><th>PATH search</th><th>Nhận env riêng</th><th>Kiểu args</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td><code>execl(path, arg0, ..., NULL)</code></td><td>không</td><td>không (inherit)</td><td>list varargs</td><td>tiện cho argv cố định</td></tr>
+<tr><td><code>execv(path, argv[])</code></td><td>không</td><td>không</td><td>mảng</td><td>"v" = vector</td></tr>
+<tr><td><code>execle(path, ..., envp[])</code></td><td>không</td><td>có</td><td>list</td><td>"e" = environment</td></tr>
+<tr><td><code>execve(path, argv[], envp[])</code></td><td>không</td><td>có</td><td>mảng</td><td><strong>syscall gốc duy nhất</strong></td></tr>
+<tr><td><code>execlp(file, ..., NULL)</code></td><td><strong>có</strong></td><td>không</td><td>list</td><td>"p" = PATH</td></tr>
+<tr><td><code>execvp(file, argv[])</code></td><td><strong>có</strong></td><td>không</td><td>mảng</td><td>shell hay dùng</td></tr>
+</tbody>
+</table>
+
+<p>Tất cả wrapper khác đều <code>execve</code> syscall. <strong>exec không trả về khi thành công</strong> — vì address space đã bị thay, instruction pointer giờ nằm trong binary mới. Return -1 + errno chỉ khi fail (ENOENT, EACCES, ENOEXEC...).</p>
+
+<p><strong>Điều giữ lại qua exec:</strong> PID, PPID, process group, session, controlling terminal, ruid/euid, signal dispositions (mọi handler thành default — handler là code, code đã bị xóa), open fds <strong>trừ cái nào set FD_CLOEXEC</strong>. Đó là lý do <code>O_CLOEXEC</code> (open flag) và <code>FD_CLOEXEC</code> (fcntl) tồn tại: tránh fd rò rỉ vào program con (ví dụ: fd listening socket của server bị <code>bash</code> trong <code>system()</code> thừa hưởng → port "bị giữ" khi con treo).</p>
+
+<h3 id="5-2-signals">5.2 Signals chi tiết</h3>
+<p><strong>Synchronous vs asynchronous:</strong></p>
+<ul>
+<li><strong>Sync (trap):</strong> generated <em>bởi</em> instruction đang chạy — SIGSEGV (deref NULL), SIGFPE, SIGILL, SIGBUS, SIGTRAP. Handler chạy ngay sau faulting instruction → giống exception handling của Java/C#.</li>
+<li><strong>Async:</strong> đến từ bên ngoài — SIGINT (Ctrl-C), SIGTERM, SIGCHLD, SIGIO. Không thể dự đoán bằng cách đọc code.</li>
+</ul>
+
+<p><strong>Bảng default actions (POSIX):</strong></p>
+<table>
+<thead>
+<tr><th>Signal</th><th>Default</th><th>Ý nghĩa thực tế</th></tr>
+</thead>
+<tbody>
+<tr><td>SIGINT/SIGTERM/SIGHUP</td><td>Term</td><td>Ctrl-C, kill mặc định, ssh disconnect</td></tr>
+<tr><td>SIGKILL</td><td>Term</td><td><strong>Không thể catch/block</strong> — escape hatch cuối</td></tr>
+<tr><td>SIGSTOP/SIGTSTP</td><td>Stop</td><td>Dừng (không catch được STOP)</td></tr>
+<tr><td>SIGCONT</td><td>Cont</td><td>Tiếp tục</td></tr>
+<tr><td>SIGCHLD</td><td>Ign</td><td>Child đổi state — nhưng Ign ≠ "không cần làm gì" (xem 5.3)</td></tr>
+<tr><td>SIGSEGV/SIGILL/SIGBUS</td><td>Core</td><td>Fault — tạo core dump</td></tr>
+<tr><td>SIGPIPE</td><td>Term</td><td>Write vào pipe/socket đã đóng (default <em>kill</em> server! → hay dùng <code>MSG_NOSIGNAL</code> hoặc ignore)</td></tr>
+<tr><td>SIGUSR1/2</td><td>Term</td><td>Tự định nghĩa cho app</td></tr>
+</tbody>
+</table>
+
+<p><strong>Race check-then-act:</strong> code <code>if (flag) work();</code> với <code>flag</code> set trong handler — signal có thể đến <strong>ngay giữa</strong> check và work, hoặc work bị ngắt giữa chừng. Giải pháp: <code>sigprocmask</code> block signal quanh critical section, hoặc <code>pselect/sigwaitinfo</code> (đảo ngược: chính code <em>chờ</em> signal thay vì bị ngắt).</p>
+
+<p><strong>Reentrancy:</strong> handler chạy trên stack của thread bị ngắt → nếu handler gọi <code>printf</code> trong khi <code>printf</code> đang chạy ở main → deadlock (stdio lock không reentrant). Quy tắc POSIX async-signal-safe: chỉ <code>write, _exit, kill, waitpid, sigprocmask...</code> — <strong>cấm</strong> malloc, printf, pthread_mutex_lock. Làm gì đó phức tạp: set <code>sig_atomic_t</code> flag, xử lý ở main loop.</p>
+
+<h3 id="5-3-zombie-orphan">5.3 Zombie/Orphan chi tiết</h3>
+<p><strong>Zombie lifecycle:</strong> child <code>_exit()</code> → kernel giữ task_struct (state Z) → parent nhận SIGCHLD → parent <code>waitpid()</code> → table entry giải phóng. Nếu parent không wait: <strong>zombie tồn tại vô hạn</strong>, chiếm PID. PID exhaustion (pid_max = 32768 mặc định, hay hơn 4 triệu với <code>kernel.pid_max</code>) → <code>fork()</code> fail <code>EAGAIN</code> → <strong>server không thể spawn gì nữa</strong> — đúng failure mode của câu chuyện mở bài (47 zombie từ health-check script).</p>
+
+<p><strong>Khi nào parent chết trước:</strong> child được <strong>reparent</strong> đến:</p>
+<ul>
+<li>PID 1 của PID namespace (init/systemd), hoặc</li>
+<li><strong>subreaper</strong> đã <code>prctl(PR_SET_CHILD_SUBREAPER, 1)</code> — systemd dùng cơ chế này để quản lý tree services; mỗi daemon được systemd nhận làm "con nuôi" khi parent trung gian chết.</li>
+</ul>
+
+<p>PID 1 có <em>nghĩa vụ</em> reap (nếu không, <em>toàn bộ system</em> đầy zombie) — nên orphan <strong>không</strong> phải vấn đề vĩnh viễn. Vấn đề thật: orphan <em>đang chạy</em> tiếp tục giữ fd, network connection, lock — chúng thành "background work không ai quản lý".</p>
+
+<p><strong>Double-fork daemonize (cổ điển):</strong></p>
+<pre><code class="language-none">fork() → child tiếp tục
+child: setsid()          # thoát controlling terminal, thành leader mới
+child: fork() again      # grandchild
+child thứ nhất _exit()   # grandchild mất parent trực tiếp → reparent về init
+grandchild: chdir, umask, close fds, loop chính</code></pre>
+<p>Kết quả: daemon không còn terminal làm control (nhận SIGHUP khi logout), và không bao giờ trở thành zombie vì init reaping ngay.</p>
+
+<h3 id="5-4-file-descriptors">5.4 File Descriptors chi tiết</h3>
+<p><strong>3 tầng:</strong> <code>fd table</code> (per-process, index 0..1023 hay <code>RLIMIT_NOFILE</code>) → <code>open file description</code> (shared: offset, flags O_APPEND...) → <code>inode/socket</code>. Hai process fork: <strong>chia sẻ</strong> open file description (offset socket cùng di chuyển — <code>sendfile</code> dựa vào đây), nhưng có <strong>bảng fd riêng</strong>.</p>
+<ul>
+<li><code>dup(fd)</code> → ô trống thấp nhất trỏ vào cùng description.</li>
+<li><code>dup2(old, new)</code> → atomic "close new + copy old" (atomicity quan trọng: nếu không atomic, có cửa sổ fd mới bị close bởi signal handler khác).</li>
+<li><code>dup3</code> = dup2 + thêm flag <code>O_CLOEXEC</code> cho fd mới (tránh race: giữa dup2 và fcntl set CLOEXEC, nếu exec xảy ra → fd rò rỉ).</li>
+</ul>
+
+<p><strong>/proc/self/fd:</strong> symlink farm liệt kê mọi fd — <code>ls -l /proc/self/fd</code> là cách "nhìn thấy" process model đang mở gì. Node/Java "lấy fd 0/1/2" khi spawn, chính là thao tác trên bảng này.</p>
+
+<div class="callout"><span class="callout-title">"Everything is a file"</span>
+<p>socket, pipe, epoll instance, signalfd, timerfd, eventfd — tất cả trả về fd. Vì vậy: truyền fd qua unix socket (<code>SCM_RIGHTS</code>), redirect bằng dup2, wait readiness bằng epoll — <strong>một bộ API thống nhất cho mọi loại I/O</strong>. Đây là lý do epoll có thể theo dõi fd socket, fd pipe, fd timer cùng lúc.</p></div>
+
+<h3 id="5-5-epoll">5.5 epoll chi tiết</h3>
+<p><strong>API 3 lệnh:</strong></p>
+<ul>
+<li><code>epoll_create1(0)</code> → fd của epoll instance (và đây cũng <em>là</em> fd — có thể dup/đóng).</li>
+<li><code>epoll_ctl(epfd, EPOLL_CTL_ADD/MOD/DEL, fd, &amp;event)</code> — thay đổi subscription.</li>
+<li><code>epoll_wait(epfd, events, maxevents, timeout)</code> — trả về <em>chỉ</em> fd đang ready.</li>
+</ul>
+
+<p><strong>Level-triggered (mặc định) vs Edge-triggered (EPOLLET):</strong></p>
+<table>
+<thead>
+<tr><th></th><th>Level-Triggered</th><th>Edge-triggered</th></tr>
+</thead>
+<tbody>
+<tr><td>Báo khi</td><td>fd <strong>còn</strong> ready (mỗi epoll_wait)</td><td><strong>chỉ lần đầu</strong> fd chuyển sang ready</td></tr>
+<tr><td>Bắt buộc đọc hết?</td><td>Không — có thể đọc 1 phần, quay lại còn báo</td><td><strong>Có</strong> — phải loop đến EAGAIN</td></tr>
+<tr><td>Ngủ quên data?</td><td>Không</td><td>Có (nếu không drain → data kẹt, không báo lại)</td></tr>
+<tr><td>Số epoll_wait</td><td>Nhiều hơn</td><td>Ít hơn — hợp với busy event loop</td></tr>
+</tbody>
+</table>
+
+<p><strong>EPOLLONESHOT:</strong> fd chỉ báo 1 lần sau ADD/MOD → sau khi 1 thread xử lý xong, phải <code>MOD</code> lại để "kích hoạt". Kết hợp non-blocking fd = <strong>thread pool an toàn</strong>: mỗi fd chỉ 1 thread xử lý tại 1 thời điểm, không 2 thread cùng đọc 1 socket.</p>
+
+<p><strong>EPOLLEXCLUSIVE</strong> (Linux 4.5+): khi N thread cùng <code>epoll_wait</code> trên cùng epoll với nhiều listen socket, chỉ 1 thread được đánh thức mỗi event → tránh "thundering herd" của accept.</p>
+
+<p><strong>Tại sao Apache thua Nginx ở C10K:</strong></p>
+<ul>
+<li><strong>Apache prefork/worker:</strong> 1 process hoặc 1 thread per connection. 10,000 conn → 10,000 × (stack 1–8MB + kernel task_struct) → hàng GB RSS, context switch O(n), và limit thread/process. (Apache 2.4 <code>event</code> MPM đã cải thiện bằng epoll cho keep-alive, nhưng mô hình gốc vẫn nặng.)</li>
+<li><strong>Nginx worker:</strong> vài worker (thường = số core), mỗi worker 1 epoll loop, 10,000 conn = 10,000 entry trong epoll tree. RSS ~vài MB/worker. Non-blocking + ET: 1 thread không bao giờ chờ I/O → không cần 10,000 thread.</li>
+</ul>
+<p>Cùng workload, khác <strong>mô hình tương tác với kernel</strong>: pull-per-thread (blocking syscall) vs push-per-event (epoll).</p>
+
+<h3 id="5-6-clone">5.6 clone() vs fork() — gốc thật của pthread</h3>
+<p><strong>fork() chỉ là wrapper:</strong> trên Linux, <code>fork()</code> ≈ <code>clone(SIGCHLD)</code> (copy page table, tách address space), <code>vfork()</code> = <code>clone(CLONE_VM | CLONE_VFORK | SIGCHLD)</code>. Primitive gốc là <strong><code>clone(flags, stack, ...)</code></strong> — cho phép chọn <em>cái gì chia sẻ</em> với process con thay vì "chia sẻ tất cả hay nhân bản tất cả".</p>
+
+<table>
+<thead>
+<tr><th>Flag</th><th>Ý nghĩa</th><th>fork()</th><th>pthread</th><th>vfork()</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CLONE_VM</code></td><td>chia sẻ address space (tắt COW — ghi là ghi chung)</td><td>không</td><td><strong>có</strong></td><td><strong>có</strong></td></tr>
+<tr><td><code>CLONE_FILES</code></td><td>chia sẻ fd table</td><td>không</td><td><strong>có</strong></td><td>không</td></tr>
+<tr><td><code>CLONE_FS</code></td><td>chia sẻ cwd/root/umask</td><td>không</td><td><strong>có</strong></td><td>không</td></tr>
+<tr><td><code>CLONE_SIGHAND</code></td><td>chia sẻ signal handlers + mask</td><td>không</td><td><strong>có</strong></td><td>không</td></tr>
+<tr><td><code>CLONE_THREAD</code></td><td>cùng thread group, cùng TGID (không phải "con")</td><td>không</td><td><strong>có</strong></td><td>không</td></tr>
+<tr><td><code>CLONE_SYSVSEM</code></td><td>chia sẻ semaphore undo list</td><td>không</td><td><strong>có</strong></td><td>không</td></tr>
+<tr><td><code>CLONE_VFORK</code></td><td>block parent cho tới khi child exec/exit</td><td>không</td><td>không</td><td><strong>có</strong></td></tr>
+<tr><td><code>SIGCHLD</code></td><td>gửi SIGCHLD khi exit</td><td><strong>có</strong></td><td>không</td><td>có</td></tr>
+</tbody>
+</table>
+
+<p><code>pthread_create()</code> trên Linux/glibc chính là:</p>
+<pre><code class="language-none">clone(CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|
+      CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID,
+      stack_top, ...)</code></pre>
+<ul>
+<li><code>CLONE_THREAD</code>: cùng TGID → <strong>không</strong> có "child" để báo SIGCHLD; <code>pthread_join</code> chờ bằng futex (<code>CLONE_CHILD_CLEARTID</code> — kernel ghi 0 vào <code>tid</code> khi thread chết, signal futex đang chờ).</li>
+<li><code>CLONE_SETTLS</code>: ghi thread-local storage (địa chỉ <code>%fs</code>/<code>%gs</code> base riêng cho mỗi thread).</li>
+<li>Container thật sự còn thêm namespace: <code>runc</code> dùng <code>clone3</code> với <code>CLONE_NEWPID|CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS|CLONE_NEWIPC|CLONE_NEWUSER|CLONE_INTO_CGROUP</code>.</li>
+</ul>
+
+<p><strong>Code nhỏ — bằng chứng CLONE_VM (chạy được):</strong></p>
+<pre><code class="language-c">// clone_flags_demo.c
+// Build: gcc -pthread -o clone_flags_demo clone_flags_demo.c
+// Trace: strace -f -e clone ./clone_flags_demo
+
+#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+#include &lt;unistd.h&gt;
+
+static int shared = 0;
+static void *inc(void *arg) { (void)arg; shared++; return NULL; }
+
+int main(void) {
+    printf("before: shared=%d, pid=%d\n", shared, getpid());
+    pthread_t t;
+    pthread_create(&amp;t, NULL, inc, NULL);
+    pthread_join(t, NULL);
+    // Nếu là fork: child có bản copy → in 1, parent in 0.
+    // Với CLONE_VM: ghi chung → in 1.
+    printf("after : shared=%d (CLONE_VM — ghi chung address space)\n", shared);
+    return 0;
+}</code></pre>
+
+<p><strong>Expected strace (minh họa — flags là thứ quan trọng):</strong></p>
+<pre><code class="language-none"># pthread_create:
+clone(child_stack=0x7f..., flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|
+     CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID) = 15432
+
+# fork() tương ứng (đối chiếu):
+clone(child_stack=0x7f..., flags=SIGCHLD) = 15433</code></pre>
+
+<div class="mermaid">
+flowchart TD
+    C[clone flags, stack — primitive goc] --&gt; F[fork = clone SIGCHLD + copy_mm COW]
+    C --&gt; V[vfork = CLONE_VM + CLONE_VFORK]
+    C --&gt; T[pthread_create = CLONE_VM FILES FS SIGHAND THREAD SETTLS ...]
+    C --&gt; R[runc clone3 = them CLONE_NEWPID NEWNS NEWNET NEWUSER CLONE_INTO_CGROUP]
+    F --&gt;|"tach address space"| F2[2 process, memory copy-on-write]
+    T --&gt;|"chia sẻ VM + thread group"| T2[1 process, N thread, chung fd table]
+    R --&gt;|"đóng gói namespace + throttle cgroup"| R2[Container]
+</div>
+
+<h3 id="5-7-cfs-oom">5.7 CFS scheduler + OOM killer — 2 "sự cố hệ thống" hay gặp</h3>
+<p><strong>CFS (Completely Fair Scheduler) — 1 dòng:</strong> mỗi task mang <code>vruntime</code> (CPU time đã chạy, chia theo weight của nice/<code>cpu.weight</code>), scheduler luôn chọn task có <strong>vruntime nhỏ nhất</strong> → "công bằng" kiểu weighted fair queueing, không timeslice cứng như scheduler đời cũ.</p>
+<p>Hệ quả thực tế: 2 process nice=0 chạy song song trên 1 core sẽ ~50/50; process nice=19 được weight nhỏ hơn nhiều → ít CPU hơn. Trong cgroup, <code>cpu.weight</code> (hoặc <code>cpu.max</code> quota) override nice riêng cho nhóm — đây là chỗ Docker/K8s "giữ" app.</p>
+
+<p><strong>OOM killer — khi nào bị trigger:</strong></p>
+<ol>
+<li><strong>System-level:</strong> <code>__alloc_pages</code> fail sau khi reclaim cả anonymous + file cache và swap hết/không có → kernel chọn victim rồi <strong>SIGKILL</strong> (không catch, không graceful).</li>
+<li><strong>Cgroup-level:</strong> chạm <code>memory.max</code> → reclaim <em>trong cgroup</em> không đủ → OOM <strong>chỉ trong cgroup đó</strong> (không giết cả máy) — đây là thứ container dùng.</li>
+<li><strong>Chọn victim:</strong> <code>oom_score ≈ (RAM đang dùng / tổng RAM)</code> điều chỉnh bởi <code>oom_score_adj</code> (−1000..1000). <code>oom_score_adj = -1000</code> (OOM_SCORE_ADJ_MIN) = <strong>bị bỏ qua</strong> — DB cache / OOM-protected process hay đặt ở mức này.</li>
+</ol>
+
+<pre><code class="language-bash"># Quan sát &amp; điều khiển OOM
+dmesg | grep -i "killed process"        # "Out of memory: Killed process 1234 (app)"
+cat /proc/$(pidof app)/oom_score        # điểm hiện tại (0..1000+)
+echo -500 &gt; /proc/$(pidof app)/oom_score_adj   # giảm xác suất bị chọn
+grep oom_kill /sys/fs/cgroup/&lt;path&gt;/memory.events   # cgroup v2: số lần OOM kill</code></pre>
+
+<p>Triệu chứng quen thuộc: process "tự nhiên biến mất" với exit code <strong>137</strong> (= 128 + 9 SIGKILL) — không phải bug code bạn, mà là kernel dọn RAM. Phân biệt với segfault (139 = 128+11 SIGSEGV).</p>
+
+<h3 id="5-8-cgroups">5.8 cgroups v2 — tầng tài nguyên đằng sau container</h3>
+<p><strong>Container = 3 lớp:</strong> namespace (đóng gói <em>view</em>: pid/net/mnt/uts/ipc/user) + <strong>cgroup</strong> (throttle <em>tài nguyên</em>) + capability/seccomp (quyền). Namespace không giới hạn RAM/CPU — thứ giới hạn là cgroup.</p>
+<p><strong>cgroup v2</strong> (unified hierarchy, systemd dùng làm mặc định): một cây duy nhất tại <code>/sys/fs/cgroup</code>, mọi controller (<code>cpu</code>, <code>memory</code>, <code>io</code>, <code>pids</code>...) gắn trên cùng mount.</p>
+
+<pre><code class="language-bash"># Tạo cgroup và limit — runc/Docker làm y hệt phía dưới
+mkdir /sys/fs/cgroup/demo
+echo "100000 100000" &gt; /sys/fs/cgroup/demo/cpu.max    # quota 100ms / period 100ms = 1 CPU
+echo "268435456"     &gt; /sys/fs/cgroup/demo/memory.max  # hard limit 256MB
+echo "268435456"     &gt; /sys/fs/cgroup/demo/memory.high # soft: throttle trước khi OOM
+echo $PID &gt; /sys/fs/cgroup/demo/cgroup.procs           # đưa process vào cgroup
+
+# Chạm memory.max → reclaim không đủ → OOM kill trong cgroup:
+grep oom_kill /sys/fs/cgroup/demo/memory.events</code></pre>
+
+<table>
+<thead>
+<tr><th>File</th><th>Ý nghĩa</th><th>Dịch sang Kubernetes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cpu.max</code> = <code>"MAX PERIOD"</code> (µs)</td><td>tối đa MAX µs CPU mỗi PERIOD µs</td><td><code>resources.limits.cpu: "1"</code></td></tr>
+<tr><td><code>memory.max</code></td><td>hard limit → OOM kill khi vượt</td><td><code>resources.limits.memory: 256Mi</code> → pod <strong>OOMKilled</strong> (exit 137)</td></tr>
+<tr><td><code>memory.high</code></td><td>soft limit: throttle trước, không giết</td><td>(ít expose trực tiếp)</td></tr>
+<tr><td><code>memory.events</code> (<code>oom_kill</code>)</td><td>counter OOM trong cgroup</td><td>metric <code>container_oom</code> / kubelet event</td></tr>
+<tr><td><code>pids.max</code></td><td>giới hạn số process/thread</td><td>tránh fork bomb trong pod</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><span class="callout-title">CPU throttling — "CPU còn idle nhưng app chậm"</span>
+<p>Quá <code>cpu.max</code> quota mỗi period, cgroup bị <em>đóng băng</em> tới period kế tiếp dù core còn rảnh → latency p99 spike. Đây là lý do K8s limit CPU thấp gây "đứng hình" khó chẩn đoán — <code>cpu.stat</code> trong cgroup có cột <code>nr_throttled</code>/<code>throttled_usec</code> để đo.</p></div>
+
+<h3 id="5-9-io-uring">5.9 io_uring — khi epoll không còn đủ</h3>
+<p><strong>Vấn đề của epoll:</strong> epoll chỉ báo <em>readiness</em> — mỗi I/O vẫn là 1 syscall riêng (<code>read</code>/<code>write</code>/<code>accept</code>). 10k thao tác ≈ 10k syscall + context switch (epoll_wait + N×read/write).</p>
+<p><strong>io_uring (Linux 5.1+, 2019):</strong> 2 <strong>ring buffer shared</strong> giữa userspace và kernel (mmap, không copy descriptor mỗi lần):</p>
+<ul>
+<li><strong>SQ (Submission Queue):</strong> user ghi hàng loạt <em>SQE</em> (thao tác: read, write, accept, timeout, send...) vào ô trống → <code>io_uring_enter()</code> submit batch (hoặc kernel thread <strong>SQPOLL</strong> poll SQ tự động → gần như 0 syscall).</li>
+<li><strong>CQ (Completion Queue):</strong> kernel ghi kết quả (kèm <code>user_data</code> để map về request) — user đọc CQ, không blocked trong syscall nào.</li>
+</ul>
+
+<table>
+<thead>
+<tr><th></th><th>epoll</th><th>io_uring</th></tr>
+</thead>
+<tbody>
+<tr><td>Mô hình</td><td>notify readiness → <strong>bạn</strong> read/write (syscall riêng mỗi bên)</td><td>submit I/O vào SQ → kernel xử lý async → đọc CQ</td></tr>
+<tr><td>Syscall/event</td><td>≥2 (<code>epoll_wait</code> + <code>read</code>)</td><td>batch: 1 <code>io_uring_enter</code> cho N SQE (SQPOLL: ~0)</td></tr>
+<tr><td>Non-blocking</td><td><strong>bắt buộc</strong> (nhất là ET)</td><td>không bắt buộc — kernel tự chờ I/O</td></tr>
+<tr><td>Mới/mẻ</td><td>2002, mọi runtime đều có</td><td>5.1+, cần kernel mới + liburing</td></tr>
+<tr><td>Debug</td><td>quen, strace dễ</td><td>ít tool, bug kernel hiếm nhưng khó hơn</td></tr>
+</tbody>
+</table>
+
+<p><strong>Khi nào dùng:</strong></p>
+<ul>
+<li><strong>io_uring:</strong> I/O volume cực cao (proxy, DB storage engine, NVMe io, batch networking), muốn giảm syscall overhead và latency tail.</li>
+<li><strong>epoll:</strong> đủ cho hầu hết web server/event loop (Node, Nginx, Netty, Go runtime trên Linux vẫn epoll/kqueue); ecosystem đã trưởng thành, dễ debug, không cần kernel mới.</li>
+</ul>
+
+<pre><code class="language-c">// uring_echo_min.c — sơ đồ tối giản liburing: submit batch, đọc CQ
+// Build: apt install liburing-dev; gcc -O2 -o uring_echo_min uring_echo_min.c -luring
+#include &lt;liburing.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;netinet/in.h&gt;
+
+#define QDEPTH 256
+
+int main(void) {
+    struct io_uring ring;
+    io_uring_queue_init(QDEPTH, &amp;ring, 0);
+
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(9090),
+                             .sin_addr.s_addr = htonl(INADDR_ANY) };
+    bind(lfd, (struct sockaddr *)&amp;a, sizeof a);
+    listen(lfd, 128);
+
+    // Gom accept vào SQ — không cần epoll_wait trước
+    struct io_uring_sqe *sqe = io_uring_get_sqe(&amp;ring);
+    io_uring_prep_accept(sqe, lfd, NULL, NULL, 0);
+    sqe->user_data = 1;                    // định danh request trong CQ
+    io_uring_submit(&amp;ring);                // 1 syscall cho batch
+
+    struct io_uring_cqe *cqe;
+    io_uring_wait_cqe(&amp;ring, &amp;cqe);        // chờ kernel trả kết quả qua CQ
+    int cfd = cqe->res;                    // fd đã accept (hoặc -errno)
+    io_uring_cqe_seen(&amp;ring, cqe);
+
+    // Tương tự: prep_read(sqe, cfd, ...) + prep_send(...) đều là SQE
+    // kernel tự xử lý, ta chỉ đọc CQ — không block trong read() từng cái
+    close(cfd); close(lfd);
+    io_uring_queue_exit(&amp;ring);
+    return 0;
+}</code></pre>
+
+<div class="mermaid">
+flowchart LR
+    subgraph EP["epoll — notify rồi tự đọc"]
+        A1[epoll_wait] --&gt; B1{fd ready?}
+        B1 --&gt; C1[read/write syscall<br/>1 thao tác = 1 syscall]
+        C1 --&gt; A1
+    end
+    subgraph UR["io_uring — submit batch, nhận completion"]
+        A2[xep SQE: accept + read + send] --&gt; B2[io_uring_enter<br/>batch 1 lần]
+        B2 --&gt; C2[kernel xử lý async<br/>I/O thật]
+        C2 --&gt; D2[ghi CQ + user_data]
+        D2 --&gt; E2[đọc CQ<br/>không syscall read lẻ]
+        E2 --&gt; A2
+    end
+    W[10k I/O per giây] --&gt; EP
+    W --&gt; UR
+</div>
+
+<hr>
+
+<!-- ================= PART 6 ================= -->
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="6-1-fork-exec-wait">6.1 Lifecycle fork → exec → wait (sequence)</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant P as Parent (PID 100)
+    participant K as Kernel
+    participant C as Child (PID 101)
+
+    P-&gt;&gt;K: fork()
+    K-&gt;&gt;K: copy task_struct, COW page tables, dup fd table
+    K--&gt;&gt;P: return 101 (PID của child)
+    K--&gt;&gt;C: return 0
+    Note over C: cùng instruction pointer với parent
+    C-&gt;&gt;K: execve("/bin/echo", argv, envp)
+    K-&gt;&gt;K: thay text/data/stack, giữ PID + fds (trừ CLOEXEC), reset handlers
+    Note over C: process image MỚI — fork/exec đã tách
+    C-&gt;&gt;K: write(1, "hello") rồi exit(0)
+    K-&gt;&gt;P: SIGCHLD (default = Ign)
+    K-&gt;&gt;K: child chuyển state Z (zombie)
+    P-&gt;&gt;K: waitpid(pid, &amp;status, 0)
+    K--&gt;&gt;P: return pid + status, giải phóng table entry
+</div>
+
+<h3 id="6-2-state-machine">6.2 State machine: Running → Zombie → Reaped; Orphan path</h3>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --&gt; Running: fork()
+    Running --&gt; Running: execve() (cùng PID)
+    Running --&gt; Zombie: exit() / _exit()
+    Zombie --&gt; Reaped: parent waitpid()
+    Zombie --&gt; Zombie: parent khong wait (PID table bi chan)
+
+    Running --&gt; Orphan: parent chet truoc
+    Orphan --&gt; Running: reparent ve PID 1 / subreaper
+    Running --&gt; Zombie: exit()
+    Zombie --&gt; Reaped: PID 1 / subreaper waitpid()
+    Reaped --&gt; [*]
+</div>
+
+<h3 id="6-3-signal-delivery">6.3 Signal delivery &amp; mask</h3>
+<div class="mermaid">
+flowchart LR
+    A[Sender: kernel / kill / raise] --&gt; B{Signal blocked&lt;br/&gt;trong sigmask?}
+    B -- Co --&gt; C[Dua pending bit&lt;br/&gt;standard signals: GOP lai]
+    B -- Khong --&gt; D{Handler da&lt;br/&gt;dang ky?}
+    D -- Handler --&gt; E[Chay handler&lt;br/&gt;TREN STACK cua thread]
+    D -- SIG_IGN --&gt; F[Bo qua]
+    D -- SIG_DFL --&gt; G[Default action&lt;br/&gt;Term / Core / Stop / Ign]
+    E --&gt; H[Tro lai instruction bi ngat]
+    H --&gt; I[Main loop: doc flag sig_atomic_t&lt;br/&gt;xu ly an toan - KHONG printf trong handler]
+</div>
+
+<h3 id="6-4-epoll-vs-thread">6.4 epoll event loop vs thread-per-connection</h3>
+<div class="mermaid">
+flowchart TB
+    subgraph Apache_prefork["Apache prefork (mo hinh cu)"]
+        T1[Thread 1&lt;br/&gt;block read conn 1] --&gt; M1[(10k threads&lt;br/&gt;~GB RAM&lt;br/&gt;context switch O n)]
+        T2[Thread 2&lt;br/&gt;block read conn 2] --&gt; M1
+        T3[Thread N ...] --&gt; M1
+    end
+
+    subgraph Nginx_epoll["Nginx/Node/Netty (epoll)"]
+        E[epoll_wait&lt;br/&gt;kernel ready-list] --&gt; L{Event}
+        L -- accept --&gt; A[drain accept den EAGAIN]
+        L -- readable --&gt; R[drain read den EAGAIN]
+        L -- RDHUP --&gt; C[EPOLL_CTL_DEL + close]
+        R --&gt; E
+        A --&gt; E
+        C --&gt; E
+    end
+
+    W[10,000 connections] --&gt; Apache_prefork
+    W --&gt; Nginx_epoll
+</div>
+
+<hr>
+
+<!-- ================= PART 7 ================= -->
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="7-1-nginx">7.1 Nginx — worker model + epoll ET</h3>
+<p>Nginx mỗi worker: 1 thread, 1 epoll loop (thêm eventfd để master signal worker). Connection không blocked: đọc header → state machine → upstream (có thể non-blocking qua another epoll registration) → ghi response. <code>worker_rlimit_nofile</code> phải ≥ connections. Bài học: <strong>số worker = số core</strong>, không = số connection.</p>
+
+<h3 id="7-2-systemd">7.2 systemd — subreaper + sd_notify</h3>
+<p>systemd <code>prctl(PR_SET_CHILD_SUBREAPER)</code> trước khi spawn service tree. Khi intermediate daemon chết, grandchild (worker) reparent về systemd → systemd reap, restart theo policy. Ngoài ra <code>Type=notify</code>: daemon gửi <code>READY=1</code> qua socket (unix socket — fd!) thay vì systemd đoán qua PID. Đây là "PID 1 có trách nhiệm" được cụ thể hóa bằng code.</p>
+
+<h3 id="7-3-jvm-netty">7.3 JVM &amp; Netty — từ thread-per-conn sang epoll</h3>
+<p>Servlet blocking model (Tomcat) → thread pool. <strong>Netty</strong> dùng <code>EPollEventLoopGroup</code> (Linux) hoặc kqueue (macOS): 1 EventLoop = 1 thread epoll, thousands of Channel. <code>ServerSocketChannel</code> non-blocking, <code>OP_ACCEPT/OP_READ</code> tương ứng EPOLLIN. Đây là lý do Netty xử lý Kafka/gRPC volume cao với vài thread.</p>
+
+<h3 id="7-4-docker">7.4 Docker/container — pid namespace + reaping</h3>
+<p>Container PID 1 <strong>phải</strong> reaping: nếu entrypoint là <code>sh -c "app"</code> mà sh không wait, app con chết → zombie <em>trong namespace</em>. Best practice: <code>tini</code> (<code>docker run --init</code>) làm PID 1 nhỏ, chỉ reaping + forwarding signals. Ngoài ra signal propagation — <code>docker stop</code> gửi SIGTERM đến PID 1; nếu PID 1 ignore SIGTERM (nhiều program default Ign vì không quan tâm) → docker kill -9 sau timeout → <strong>graceful shutdown không bao giờ chạy</strong> — đúng failure của câu chuyện mở bài.</p>
+
+<h3 id="7-5-shell-pipeline">7.5 Shell pipeline = dup2 + fork + wait</h3>
+<pre><code class="language-bash">grep ERROR app.log | wc -l</code></pre>
+<p>Shell: <code>pipe()</code> → fd[0], fd[1]; fork grep: <code>dup2(fd[1], 1)</code>; fork wc: <code>dup2(fd[0], 0)</code>; close tất cả ở cả 2; exec. Bằng chứng: <strong>toàn bộ "tính năng shell" được dựng từ fork + dup2 + exec + waitpid</strong> — không primitive nào khác.</p>
+
+<hr>
+
+<!-- ================= PART 8 ================= -->
+<h2 id="part-8">PART 8 — Failure Scenarios (phần quan trọng — "khi nào thì đau")</h2>
+
+<h3 id="fs-1">FS-1 — Zombie storm do script health-check</h3>
+<p><strong>Triệu chứng:</strong> <code>ps aux | grep defunct</code> hàng nghìn dòng; cuối cùng <code>fork: retry: Resource temporarily unavailable</code> (EAGAIN).</p>
+<p><strong>Mechanism:</strong> parent (agent Java) spawn <code>sh -c "curl health"</code> rồi không wait. Exit status không bao giờ lấy → slot không giải phóng.</p>
+<p><strong>Fix:</strong> <code>Process.waitFor()</code> / SIGCHLD handler với <code>WNOHANG</code> loop. <strong>Verify:</strong> <code>ps -o stat= -p PID</code> không có Z.</p>
+
+<h3 id="fs-2">FS-2 — Signal handler reentrancy deadlock</h3>
+<p><strong>Triệu chứng:</strong> service treo ngẫu nhiên sau vài ngày, chỉ khi có traffic cao + SIGTERM/SIGUSR1 (reload).</p>
+<p><strong>Mechanism:</strong> handler gọi <code>logger.info()</code> (malloc + pthread lock) trong khi main thread cũng đang trong <code>logger.info()</code> → lock deadlock; hoặc printf stdio lock.</p>
+<p><strong>Fix:</strong> handler chỉ set <code>volatile sig_atomic_t</code>; main loop poll. Hoặc signalfd: đưa signal vào epoll như 1 fd — <strong>signal cũng là "file"</strong>.</p>
+
+<h3 id="fs-3">FS-3 — Edge-triggered không drain → data kẹt vĩnh viễn</h3>
+<p><strong>Triệu chứng:</strong> connection ESTABLISHED, có data trong kernel buffer, nhưng server không bao giờ xử lý, client treo.</p>
+<p><strong>Mechanism:</strong> EPOLLET báo 1 lần; handler đọc 1 message rồi return; message thứ 2 đến TRƯỚC khi epoll_wait quay lại → edge đã xảy ra, level còn ready nhưng ET không báo nữa.</p>
+<p><strong>Fix:</strong> loop <code>while ((n = read(fd, buf, sz)) &gt; 0) ...;</code> đến <code>EAGAIN</code> (hoặc dùng LT cho đơn giản). Đây là lỗi ET kinh điển khi port code từ poll sang epoll.</p>
+
+<h3 id="fs-4">FS-4 — FD leak qua fork+exec (thiếu CLOEXEC)</h3>
+<p><strong>Triệu chứng:</strong> sau 1000 lần <code>system("something")</code>, server hết file handles (<code>EMFILE: Too many open files</code>), hoặc không nhận được SIGCHLD (fd signal đã rò vào child).</p>
+<p><strong>Mechanism:</strong> listening socket/log fd không có O_CLOEXEC → mỗi <code>system()</code> copy fd vào child; child treo → fd giữ port/lock.</p>
+<p><strong>Fix:</strong> <code>socket(..., SOCK_NONBLOCK|SOCK_CLOEXEC)</code>, <code>open(..., O_CLOEXEC)</code>, <code>fcntl(FD_CLOEXEC)</code> cho fd cũ; <code>dup3</code> khi cần copy có CLOEXEC.</p>
+
+<h3 id="fs-5">FS-5 — SIGPIPE kill server</h3>
+<p><strong>Triệu chứng:</strong> server chết ngay khi client ngắt kết nối giữa chừng, không log gì.</p>
+<p><strong>Mechanism:</strong> <code>write()</code> vào socket đã đóng → kernel gửi SIGPIPE → default <strong>Term</strong>. Process biến mất như bị kill.</p>
+<p><strong>Fix:</strong> <code>signal(SIGPIPE, SIG_IGN)</code> (hoặc <code>send(..., MSG_NOSIGNAL)</code>), rồi kiểm tra <code>EPIPE</code> bằng return value. Node/Java đã ignore sẵn — đây là đặc quyền của runtime.</p>
+
+<h3 id="fs-6">FS-6 — Thread-per-conn → C10K (câu chuyện mở bài)</h3>
+<p><strong>Mechanism chain:</strong> blocking read × 10k thread → memory (stack) + context switch + accept queue tràn → half-open connections chiếm slot vì không keepalive/timeout → "CPU idle, không nhận connection".</p>
+<p><strong>Fix:</strong> epoll/kqueue event loop + non-blocking + read timeout (TCP keepalive / <code>EPOLLRDHUP</code>) + graceful shutdown qua SIGTERM handler.</p>
+
+<h3 id="fs-7">FS-7 — PID 1 trong container không reap</h3>
+<p><strong>Triệu chứng:</strong> container "sạch" nhưng <code>docker exec ps</code> thấy defunct; restart container mới hết (vì namespace bị destroy).</p>
+<p><strong>Fix:</strong> <code>--init</code> / tini / viết entrypoint bằng program có wait loop.</p>
+
+<hr>
+
+<!-- ================= PART 9 ================= -->
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<table>
+<thead>
+<tr><th>Quyết định</th><th>Lựa A</th><th>Lựa B</th><th>Khi nào chọn</th><th>Cái phải trả</th></tr>
+</thead>
+<tbody>
+<tr><td>Tạo process con</td><td>fork + exec (Unix)</td><td>posix_spawn / vfork</td><td>Spawn hàng nghìn lần/giây → spawn (tránh copy page table); cần sửa fd trước exec → fork</td><td>fork linh hoạt từng bước; spawn nhanh nhưng ít bước trung gian</td></tr>
+<tr><td>I/O model</td><td>Blocking thread-per-conn</td><td>Non-blocking epoll event loop</td><td>C10K+, memory tight → epoll; &lt;100 conn, code đơn giản → thread</td><td>ET phải drain đúng (bug khó tìm); thread dễ code hơn</td></tr>
+<tr><td>Trigger mode</td><td>Level-triggered (mặc định)</td><td>Edge-triggered (EPOLLET)</td><td>Ít epoll_wait, control chặt → ET; muốn code "quên được" → LT</td><td>ET sai = data kẹt; LT an toàn hơn khi sai</td></tr>
+<tr><td>Reap child</td><td>SIGCHLD handler + WNOHANG</td><td>waitpid blocking trong vòng lặp</td><td>Server phải tiếp tục serve → handler; script đơn giản 1 child → waitpid</td><td>Handler phải async-signal-safe; waitpid block thì không serve gì</td></tr>
+<tr><td>Signal handling</td><td>Handler truyền thống</td><td>signalfd + epoll</td><td>App đã có epoll loop → signalfd (1 model cho cả signal + I/O)</td><td>signalfd Linux-specific; handler quen thuộc hơn</td></tr>
+<tr><td>Đóng fd khi exec</td><td>FD_CLOEXEC từng fd</td><td>Đóng thủ công trước system()</td><td>Mọi fd mới → CLOEXEC mặc định (đa số ngôn ngữ đã làm)</td><td>Code cũ không CLOEXEC → leak; đóng thủ công có race window</td></tr>
+<tr><td>Daemonize</td><td>Double-fork + setsid</td><td>systemd (Type=notify)</td><td>systemd có mặt → tin cậy systemd reaping/restart; embedded không systemd → double-fork</td><td>systemd lock-in nhẹ; double-fork tự lo mọi thứ nhưng tự viết restart</td></tr>
+<tr><td>Container PID 1</td><td>tini / --init</td><td>Entrypoint tự reap</td><td>Shell script entrypoint → BẮT BUỘC tini; Go program entrypoint → tự wait</td><td>Thêm 1 process nhỏ; quên → zombie trong namespace</td></tr>
+<tr><td>10k conn memory</td><td>Thread stack 1–8MB</td><td>Epoll entry ~vài trăm byte</td><td>Luôn epoll ở quy mô lớn</td><td>Phải học non-blocking state machine</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<!-- ================= PART 10 ================= -->
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-58-1">Lab 58.1 — Mini shell: fork + exec + pipe + zombie-free</h3>
+<p><strong>Mục tiêu:</strong> viết shell 1 dòng lệnh (<code>cmd1 | cmd2</code>) bằng C/Java, không zombie sau 100 lần chạy.</p>
+<p><strong>Bước:</strong></p>
+<ol>
+<li>Parse <code>argv</code> thành 2 command.</li>
+<li><code>pipe()</code> → 2 fd.</li>
+<li><code>fork()</code> child A: <code>dup2(pipefd[1], 1)</code>, close cả 2 fd, <code>execvp(cmd1)</code>.</li>
+<li><code>fork()</code> child B: <code>dup2(pipefd[0], 0)</code>, close, <code>execvp(cmd2)</code>.</li>
+<li>Parent: close 2 fd, <code>waitpid</code> cả 2 (hoặc SIGCHLD + WNOHANG), in exit code.</li>
+<li>Stress: loop 100 lần <code>echo hello | wc -l</code>.</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>echo hello | wc -l</code> in đúng output của shell thật (<code>1</code>).</li>
+<li>Sau 100 lần chạy: không có trạng thái <code>Z</code> trong <code>ps</code> của child (0 zombie).</li>
+<li>fd sau khi fork được close đúng cả 2 phía — verify bằng <code>ls -l /proc/self/fd</code> trong child (tùy chọn: log số fd).</li>
+<li>Nếu <code>cmd1</code> không tồn tại, shell in lỗi rõ ràng, không crash, vẫn reap child B.</li>
+<li>Chạy <code>strace -f -e trace=clone,execve,wait4 ./minishell</code> và chỉ ra đúng 2 clone + 2 execve + wait.</li>
+</ul>
+
+<h3 id="lab-58-2">Lab 58.2 — C10K epoll benchmark: chứng minh &lt; 50MB</h3>
+<p><strong>Mục tiêu:</strong> chạy server epoll (3.5) với 10,000 kết nối đồng thời, đo RSS, so sánh với mô hình thread-per-conn bằng Java.</p>
+<p><strong>Bước:</strong></p>
+<ol>
+<li>Build <code>epoll_echo</code>, chạy với <code>ulimit -n 65535</code>.</li>
+<li>Script bash/Python mở 10,000 socket, mỗi socket gửi <code>ping\n</code>, đọc reply.</li>
+<li>Ghi lại: <code>ps -o rss= -p SERVER_PID</code>, thời gian hoàn tất, số thread (<code>ls /proc/PID/task | wc -l</code>).</li>
+<li>(So sánh) Java <code>ThreadPoolExecutor(10000)</code> với 10,000 socket blocking — đo RSS.</li>
+<li>Test LT vs ET: sửa handler ET không drain (chỉ read 1 lần) → tạo 2 messages, quan sát message 2 bị kẹt (FS-3).</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>10,000/10,000 echo thành công (mỗi client nhận đúng <code>ping</code>).</li>
+<li>RSS epoll server <strong>&lt; 50MB</strong> (thường &lt; 10MB); <code>task/</code> chỉ <strong>1 thread</strong>.</li>
+<li>Java thread-per-conn cùng load: RSS &gt; 500MB (với stack mặc định) — ghi số liệu thật vào báo cáo.</li>
+<li>Demo bug ET: log chứng minh message bị bỏ sót khi không drain, rồi sửa bằng loop-EAGAIN → pass.</li>
+<li><code>strace -c</code> cho thấy số <code>epoll_wait</code> không tăng tuyến tính theo số connection (so với <code>select</code> nếu thêm).</li>
+</ul>
+
+<h3 id="lab-58-3">Lab 58.3 (bonus) — Graceful shutdown bằng signal</h3>
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Server Java/C bắt SIGTERM, in "draining...", đóng listening socket trước, chờ request đang chạy xong tối đa N giây, rồi exit 0.</li>
+<li><code>kill -TERM</code> không để lại zombie con (nếu có spawn subprocess); <code>kill -9</code> được ghi nhận là "không graceful" trong log.</li>
+<li>Trong Docker: <code>docker stop</code> trả về trong &lt; N giây, container exit code 0.</li>
+</ul>
+
+<hr>
+
+<!-- ================= PART 11 ================= -->
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-47-zombie">Case cụ thể: "47 zombie + 18,000 ESTABLISHED" — từ incident P0 đến thay đổi kiến trúc</h3>
+<p><strong>Bối cảnh:</strong> team backend 8 người vận hành Java payment gateway trên Linux. Đúng 03:12, pager fire: health-check báo upstream không trả lời. Dashboard CPU/RAM xanh. Postmortem (theo quy trình blameless của lesson 57) phát hiện 3 lỗi <strong>cùng cấp</strong> — và đây là chỗ Staff Engineer tạo giá trị: biến 3 "bug rời" thành 1 <strong>kiến trúc tránh được</strong>.</p>
+
+<p><strong>Timeline phân tích ở 3 lớp:</strong></p>
+<ol>
+<li><strong>Lớp OS (ai reap?):</strong> health-check là <code>bash -c "curl ..."</code> spawn từ Java qua <code>Runtime.exec()</code> — code chỉ <code>Process.destroy()</code> khi <em>còn sống</em>, không bao giờ <code>waitFor()</code> khi nó đã exit trước. 47 zombie tích lũy qua 3 tuần (curl treo thỉnh thoảng). Đủ để Staff hỏi: <em>"tại sao review không bắt? vì không ai có checklist 'mọi spawn phải waitFor'"</em> → action item: lint rule (Error Prone / SpotBugs custom) chặn <code>Runtime.exec</code> không kèm waitFor trong vòng 50 dòng.</li>
+<li><strong>Lớp I/O (tại sao idle mà không serve?):</strong> thread-per-conn + không TCP keepalive → 18k half-open. Staff quyết định <strong>không</strong> vá bằng "tăng thread pool lên 5000" (band-aid), mà chuyển sang Netty <code>EPollEventLoopGroup</code> — 2 event loop, 16k channels, RSS từ ~6GB xuống ~400MB. Trade-off table PART 9 được dùng để trình bày với team: cost = state machine code khó đọc hơn; benefit = C10K thật sự + không cần "auto-scale thread pool".</li>
+<li><strong>Lớp vận hành (signal):</strong> không có SIGTERM handler → <code>kubectl rollout</code> kill cứng → client retry storm. Thêm shutdown hook: drain accept trước, chờ in-flight, exit 0.</li>
+</ol>
+
+<p><strong>Quyết định Staff (không chỉ code):</strong></p>
+<ul>
+<li>Viết <strong>runbook 1 trang</strong>: "Khi thấy Z trong ps → check spawn site; khi thấy ESTABLISHED idle → check keepalive; khi EMFILE → check CLOEXEC".</li>
+<li>Thêm <strong>SLO đúng như lesson 57</strong>: không phải "CPU &lt; 80%" mà là "accept latency p99 &lt; 50ms" — SLI này <em>bắt</em> được failure mode trước khi user kêu.</li>
+<li><strong>Đào tạo 2 buổi</strong> về process model cho 8 engineer — vì root cause cuối cùng là <em>kiến thức</em>, không phải code.</li>
+</ul>
+
+<div class="callout success"><span class="callout-title">Bài học Staff</span>
+<p>Failure OS-level thường bị "đóng khung" là bug application. Người Staff đọc <code>ps</code>/<code>strace</code>/<code>/proc</code> được, nên <strong>đổi nhãn sự cố từ "code sai" thành "model sai"</strong> — và model sai chỉ sửa bằng thay đổi kiến trúc + checklist + lint, không bằng patch lẻ.</p></div>
+
+<hr>
+
+<!-- ================= PART 12 ================= -->
+<h2 id="part-12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="cau-ngan">Câu hỏi ngắn (5 câu)</h3>
+<p><strong>Câu 1:</strong> <code>fork()</code> trả về 0 ở child, PID ở parent, -1 khi lỗi. Giải thích tại sao thiết kế này hợp lý hơn (ví dụ) việc trả về 1 ID duy nhất cho cả hai, và điều gì xảy ra nếu bạn viết <code>if (fork()) child_code();</code> mà quên nhánh else.</p>
+<p><strong>Câu 2:</strong> Liệt kê 6 hàm trong exec family; phân biệt cái nào search PATH, cái nào truyền environment array. Tại sao <code>execve</code> là syscall duy nhất?</p>
+<p><strong>Câu 3:</strong> SIGCHLD default là Ign. Vậy tại sao kernel vẫn tạo zombie thay vì tự động xóa? Nếu parent không bao giờ wait, hệ quả cụ thể lên hệ thống (pid_max, fork fail) là gì?</p>
+<p><strong>Câu 4:</strong> Phân biệt orphan process và zombie process theo: (a) state trong bảng process, (b) ai có trách nhiệm reap, (c) có tự biến mất được không.</p>
+<p><strong>Câu 5:</strong> <code>dup2</code> dùng để làm gì trong shell <code>cmd &gt; file</code>? Giải thích bằng fd table, tại sao dup2 phải atomic.</p>
+
+<h3 id="cau-tinh-huong">Câu hỏi tình huống (3 câu)</h3>
+<p><strong>Câu 6:</strong> Server Node.js chạy tốt, sau khi deploy bằng <code>sh -c "node server.js"</code> trong Docker, <code>docker stop</code> luôn mất 10s rồi kill -9, client thấy kết nối bị cắt đột ngột. Phân tích signal flow từ PID 1 đến node và đề xuất 2 cách sửa.</p>
+<p><strong>Câu 7:</strong> Bạn port code từ <code>select</code> sang <code>epoll</code> với EPOLLET. Sau khi deploy, khoảng 1% connection treo — client đã gửi data, server không phản hồi, không có error log. Nêu nguyên nhân ET nhiều khả năng nhất và cách sửa + cách viết test regression cho nó.</p>
+<p><strong>Câu 8:</strong> Team viết script spawn 500 <code>ffmpeg</code> song song từ 1 Java service; sau vài ngày service báo <code>Cannot run program "ffmpeg": error=11, Resource temporarily unavailable</code>. Giải thích chuỗi lý luận từ symptom → mechanism → 3 fix (tạm thời, gốc, phòng ngừa).</p>
+
+<h3 id="cau-phan-tich">Câu hỏi phân tích (2 câu)</h3>
+<p><strong>Câu 9:</strong> Phân tích đầy đủ mô hình Apache prefork vs Nginx epoll cho C10K: đếm RAM (stack/conn, task_struct), số syscall per request, behavior khi client half-open. Vì sao Apache 2.4 event MPM "gần hơn" Nginx nhưng vẫn khác biệt?</p>
+<p><strong>Câu 10:</strong> Mối quan hệ giữa 5 khái niệm: fd table, pipe, dup2, epoll, signalfd. Trình bày một sơ đồ lập luận cho câu: "trên Unix, signal, I/O readiness, và IPC đều là fd — đây là lý do 1 event loop xử lý được tất cả".</p>
+
+<h3 id="cau-staff">Câu hỏi Staff (1 câu)</h3>
+<p><strong>Câu 11:</strong> Bạn là Staff, service Java của team đã 3 lần cùng kiểu sự cố (zombie / thread explosion / không graceful shutdown) trong 6 tháng. Thiết kế chương trình 90 ngày: 3 thay đổi kỹ thuật code-level, 2 thay đổi quy trình (review/lint/CI), 2 SLI mới, và 1 "kiến thức OS-level" nào mỗi engineer phải demonstrate trong tech talk — kèm metric chứng minh chương trình thành công.</p>
+
+<hr>
+
+<!-- ================= PART 13 ================= -->
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+<p class="q">Flashcard 1: fork() trả về gì ở parent, child, và lỗi? Vì sao 0 ở child?</p>
+<p class="a">Parent: PID của child. Child: 0. Lỗi: -1 (vd EAGAIN). Child nhận 0 vì nó đã <em>là</em> process đó — không cần "ID mới" để tự nhận diện; parent cần PID thật để wait/kill.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 2: exec nào search PATH, exec nào nhận envp riêng?</p>
+<p class="a">Search PATH: execlp, execvp. Nhận envp: execle, execve. Còn lại (execl, execv) không có 2 tính năng đó. Tất cả quy về 1 syscall execve.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 3: Tại sao SIGCHLD default = Ign nhưng vẫn phải waitpid()?</p>
+<p class="a">Ign chỉ nghĩa là kernel không <em>làm gì</em> với handler; exit status vẫn phải parent đọc. Không wait → zombie chiếm PID table. Ign ≠ auto-reap.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 4: Orphan khác zombie thế nào, ai reap orphan?</p>
+<p class="a">Zombie = đã chết, chưa được reap, giữ bảng process. Orphan = còn sống, mất parent → reparent về PID 1 (hoặc subreaper qua PR_SET_CHILD_SUBREAPER); PID 1 reap khi nó chết. Orphan không tự tồn tại vô hạn như zombie.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 5: FD_CLOEXEC giải quyết vấn đề gì?</p>
+<p class="a">fd rò vào program sau exec (vd listening socket bị shell/con giữ). CLOEXEC = kernel tự close fd khi execve thành công. Bật bằng fcntl hoặc open flag O_CLOEXEC (an toàn hơn vì không có race với exec).</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 6: Level-triggered vs edge-triggered epoll: khác 1 câu, và lỗi kinh điển của ET?</p>
+<p class="a">LT: báo mỗi lần fd còn ready (không cần drain hết). ET: báo 1 lần khi <em>chuyển</em> sang ready → phải loop read/accept đến EAGAIN, nếu không data kẹt không báo lại.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 7: dup2 dùng ở đâu trong lịch sử Unix?</p>
+<p class="a">Redirect <code>&gt;</code> <code>&gt;&gt;</code> <code>&lt;</code> <code>|</code> trong shell, swap stdout ra file/pipe/socket (logger, CGI), và trong socketpair trick. Atomic close+copy của dup2 tránh race mất fd mới.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 8: Vì sao handler signal không được printf/malloc?</p>
+<p class="a">Reentrancy: handler có thể ngắt code đang giữ stdio/heap lock → deadlock; malloc không async-signal-safe. Chỉ dùng write/_exit/sig_atomic_t flag, xử lý chính ở main loop.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 9: EPOLLONESHOT và EPOLLEXCLUSIVE giải quyết gì?</p>
+<p class="a">ONESHOT: fd báo 1 lần rồi "tắt" → mỗi lúc chỉ 1 thread xử lý 1 fd (an toàn với thread pool). EPOLLEXCLUSIVE: khi nhiều thread chờ cùng epoll, chỉ đánh thức 1 thread mỗi event → tránh thundering herd.</p>
+</div>
+
+<div class="flashcard">
+<p class="q">Flashcard 10: Vì sao Nginx 10k conn ~50MB còn Apache prefork ~800MB+?</p>
+<p class="a">Prefork = 1 process/conn (stack + task_struct + page tables nhân bản). Nginx = vài worker epoll, mỗi conn chỉ là 1 entry trong epoll tree của kernel — không stack userspace riêng.</p>
+</div>
+
+<hr>
+
+<!-- ================= PART 14 ================= -->
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 5 ý chính</h3>
+<ol>
+<li><strong>fork nhân bản trạng thái, exec thay thế nội dung</strong> — return value 0/PID/-1 cho 2 process cùng code; COW làm fork rẻ; 6 biến thể exec chỉ là wrapper của 1 syscall execve, khác PATH và env.</li>
+<li><strong>Signal = software interrupt với luật async-signal-safe</strong> — sync (SIGSEGV) vs async (SIGTERM), default actions table, mask/pending, và câu thần chú: handler chỉ set flag, không printf.</li>
+<li><strong>Zombie = biên lai chưa lấy; orphan = con mất cha</strong> — waitpid/WNOHANG/SIGCHLD reaping; PID 1 + PR_SET_CHILD_SUBREAPER; double-fork daemonize; container cần tini.</li>
+<li><strong>Everything is a file: fd table là ngôn ngữ chung</strong> — dup2 = shell redirect, CLOEXEC chống leak, /proc/self/fd soi process, signalfd/epollfd/eventfd đều là fd.</li>
+<li><strong>epoll đảo chiều pull → push</strong> — EPOLL_CTL_ADD/MOD/DEL, LT vs ET (drain đến EAGAIN), ONESHOT/EXCLUSIVE; Nginx/Node/Netty thắng C10K vì không thread-per-conn.</li>
+</ol>
+
+<h3 id="completion-criteria">Completion criteria (đạt bài)</h3>
+<ul class="checklist">
+<li>Viết được C program fork+exec với pipe parent-child, chạy đúng, giải thích từng return value (Lab 58.1).</li>
+<li>Xử lý SIGCHLD không tạo zombie: chứng minh bằng <code>ps</code> state không có <code>Z</code> sau 100 lần spawn.</li>
+<li>Diễn giải được 6 biến thể exec (PATH/env/kiểu args) trong bảng, không tra tài liệu.</li>
+<li>Trace được orphan lifecycle đến PID 1/subreaper và giải thích double-fork daemonize.</li>
+<li>Dùng dup2 chuyển stdout vào file và giải thích fd table qua <code>/proc/self/fd</code>.</li>
+<li>Chạy epoll server 10,000 connections: RSS &lt; 50MB, 1 thread, 100% echo OK (Lab 58.2).</li>
+<li>Chỉ ra bug ET không-drain và sửa bằng loop-EAGAIN; có test regression.</li>
+<li>Giải thích được câu chuyện mở bài: từ blocking I/O + không signal + không reap → incident P0 (PART 2 ↔ PART 8).</li>
+<li>Trả lời được câu 6–8 và câu Staff 11 không cần tài liệu.</li>
+</ul>
+
+<h3 id="noi-bai-sau">Nối sang bài sau</h3>
+<p>Lesson 59 (gRPC and Protobuf) dùng lại <strong>nguyên lý fd/pipe/epoll</strong>: HTTP/2 multiplexing trên 1 connection = 1 socket + event loop; gRPC Java (Netty) đăng ký channel vào epoll/kqueue. Bạn đã có vocabulary OS để hỏi: <em>"mỗi RPC có phải 1 thread không?"</em> — câu trả lời sẽ là không, và lý do nằm đúng ở bài này.</p>
+
+<hr>
+<p><strong>Hết Lesson 58.</strong></p>
+
+<nav class="lesson-nav">
+  <a class="prev" href="../stage-05/lesson_57.html">
+    <span class="label">Bài trước</span>
+    SRE and Incident Management
+  </a>
+  <a class="next" href="../stage-03/lesson_59.html">
+    <span class="label">Bài sau</span>
+    gRPC and Protobuf
+  </a>
+</nav>
+
+<footer>
+  Stage 1 — Computer Science Fundamentals · Lesson 58 · <a href="../../index.html">Trang chủ</a>
+</footer>
+
+</main>
+
+<aside class="toc" id="toc">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</aside>
+</div>
+
+<!-- Prism.js CDN: core + components (c, java, typescript, javascript, bash) — SRI integrity -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js" integrity="sha384-gaD4ncierlmWk42Z3BmTp37/z+Dqt8V4Wf74UjTvFeo+M+SgnEI6Ysd98pWhksQv" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+
+<!-- Mermaid CDN — ES module import (SRI verified via fetch + crypto.subtle, plain-import fallback) -->
+<script type="module">
+  const url = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+  const expected = 'N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP';
+  function initMermaid(mod) {
+    const mermaid = mod.default || mod;
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  }
+  try {
+    const res = await fetch(url);
+    const buf = await res.arrayBuffer();
+    const hashBuf = await crypto.subtle.digest('SHA-384', buf);
+    let bytes = new Uint8Array(hashBuf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin);
+    if (b64 !== expected) {
+      console.error('Mermaid SRI mismatch — possible CDN compromise. Aborting load.');
+    } else {
+      initMermaid(await import(URL.createObjectURL(new Blob([buf], { type: 'application/javascript' }))));
+    }
+  } catch (e) {
+    try {
+      initMermaid(await import(url));
+    } catch (e2) {
+      console.error('Mermaid load failed (offline or blocked):', e2);
+    }
+  }
+</script>
+
+<script>
+// ===== Sticky TOC tự động từ h2/h3 =====
+(function () {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('main h2[id], main h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'toc-h3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Highlight section đang xem
+  var links = tocList.querySelectorAll('a');
+  function onScroll() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+
+// ===== Copy button trên mỗi pre =====
+(function () {
+  document.querySelectorAll('main pre').forEach(function (pre) {
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Đã copy!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Lỗi!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+})();
+
+// ===== Progress checkbox — localStorage key: lesson-58-done =====
+(function () {
+  var KEY = 'lesson-58-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

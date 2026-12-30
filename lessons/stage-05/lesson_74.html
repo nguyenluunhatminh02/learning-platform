@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 74: Progressive Delivery — Feature Flags, Canary, Blue-Green, Argo Rollouts &amp; Flag Hygiene</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Distributed Systems &amp; SaaS <span>|</span> Lesson 74</div>
+    <h1>Progressive Delivery: Feature Flags, Canary, Blue-Green, Argo Rollouts &amp; Flag Hygiene</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1 id="lesson-74--progressive-delivery-feature-flags-canary-blue-green-argo-rollouts--flag-hygiene">Lesson 74 — Progressive Delivery: Feature Flags, Canary, Blue-Green, Argo Rollouts &amp; Flag Hygiene</h1>
+<p><strong>Stage 5 — Delivery &amp; Reliability Engineering | Bài trước: lesson_73 (Performance Engineering) | Bài sau: lesson_75 (Multi-tenancy &amp; SaaS Architecture)</strong></p>
+<blockquote>
+<p><em>"Deploy không phải là Release. Code chạy trong production 100 lần/ngày là bình thường — nhưng 100% users thấy một feature mới trong cùng một phút là một quyết định kinh doanh, không phải một quyết định kỹ thuật."</em></p>
+</blockquote>
+<hr />
+<h2 id="part-1--learning-objectives">PART 1 — Learning Objectives</h2>
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol type="1">
+<li>Phân biệt được 4 chiến lược Progressive Delivery: Feature Flags, Canary Release, Blue-Green Deployment, Rolling Update — theo blast radius, rollback speed, infra cost và khi nào chọn loại nào.</li>
+<li>Triển khai Feature Flag evaluation engine với Java 17: percentage rollout (stable bucketing), attribute targeting, cache TTL 5s, fallback khi flag service down.</li>
+<li>Cấu hình Argo Rollouts để thực hiện Canary release tự động với AnalysisTemplate (Prometheus metrics), và giải thích từng gate: absolute threshold → statistical significance → sample size.</li>
+<li>Thiết kế Blue-Green deployment trên Kubernetes: health check trước switch, traffic switching qua Service selector, verify sau switch, rollback tự động, scale-down environment cũ.</li>
+<li>Xây dựng Flag Hygiene pipeline: detect stale flags (&gt;90 ngày), never-enabled flags, missing governance (owner/ticket/expiry), automate cleanup.</li>
+<li>Đánh giá trade-offs giữa các strategy theo risk tolerance, team size, infrastructure maturity — và lập được roadmap áp dụng theo từng phase.</li>
+</ol>
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 73: Performance Engineering — đã hiểu error budget, SLO/SLA, latency percentiles (đây chính là "gates" của progressive delivery).</li>
+<li>Kubernetes cơ bản: Deployment, Service, selector, <code>kubectl apply/patch</code>.</li>
+<li>Kiến thức xác suất cơ bản: tỷ lệ, khoảng tin cậy, p-value (dùng cho canary analysis).</li>
+</ul>
+<p><strong>Liên hệ bài trước:</strong> Bài 73 đo lường hệ thống bằng metrics (p99, error rate). Bài này dùng đúng những metrics đó làm <strong>điều kiện tự động hóa việc deploy</strong> — observability là điều kiện tiên quyết, không phải optional.</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 75 (Multi-tenancy) sẽ dùng feature flags như một cơ chế phân tầng tính năng (tiered features) cho nhiều tenants trên cùng infrastructure — flag chính là "permission flag" đầu tiên của multi-tenant system.</p>
+<hr />
+<h2 id="part-2--problem-first">PART 2 — Problem First</h2>
+<h3 id="tình-huống-mở-đầu">Tình huống mở đầu</h3>
+<p>E-commerce platform <strong>5M DAU</strong>, team deploy <strong>15 lần/ngày</strong>. Mỗi release có <strong>2% risk</strong> gây incident. Deploy full traffic:</p>
+<pre><code class="language-plaintext">15 deploy/ngày × 2% risk = 0.3 incident/ngày
+Mỗi incident ảnh hưởng 100K users (100% traffic)
+Rollback do database migration không reversible: 45 phút</code></pre>
+<p>Câu hỏi mở bài:</p>
+<blockquote>
+<p><strong>"Làm thế nào để giảm blast radius từ 100% xuống dưới 5% mà vẫn maintain deployment velocity 15 lần/ngày?"</strong></p>
+</blockquote>
+<p>Các câu hỏi cụ thể:</p>
+<ul>
+<li>Bug trong payment flow mới merge — tại sao nó phải chạy cho <strong>cả 100K users checkout cùng lúc</strong> thay vì 1%?</li>
+<li>Code đã deploy nhưng feature chưa ready — tại sao chúng ta phải <strong>ghép deployment với release</strong> bằng cách chờ release schedule?</li>
+<li>Rollback mất 45 phút vì DB migration không reversible — có cách nào rollback bằng <strong>0 giây</strong> không?</li>
+<li>Một incident khiến 100K users mất tiền — blast radius tính thế nào để <strong>chứng minh</strong> 1% traffic an toàn hơn?</li>
+<li>A/B testing 2 variants — traffic split làm bằng nginx rule thủ công, tại sao không có infrastructure cho việc đó?</li>
+</ul>
+<p><strong>Pain points của big-bang deployment:</strong></p>
+<ul>
+<li><strong>Big bang</strong>: 100% traffic → 100% risk khi có bug. Không có khái niệm "thử trước".</li>
+<li><strong>Rollback chậm</strong>: database migration không reversible, rollback mất 45 phút (và data đã ghi thì mất).</li>
+<li><strong>Feature coupling</strong>: code đã merge nhưng chưa ready to release → bị block bởi release schedule → team sợ deploy → deploy to hơn, ít lần hơn, risk mỗi lần cao hơn (vòng xoáy ngược).</li>
+<li><strong>Incident blast radius</strong>: một bug payment flow ảnh hưởng toàn bộ checkout — không cách nào "chỉ sai cho 1% users".</li>
+<li><strong>A/B testing khó</strong>: không có infrastructure split traffic theo user segment → mọi experiment đều là big-bang.</li>
+</ul>
+<p><strong>Motivation:</strong> Progressive Delivery trả lời câu hỏi trên bằng cách <strong>segment traffic thành từng bước có kiểm soát</strong>, mỗi bước có gate tự động. Kết quả đo được (case study PART 11): blast radius 100% → 3%, MTTR 45 phút → 5 phút, deploy frequency 15 → 50 lần/ngày. Đây là lý do Netflix, Google, và mọi fintech scale-up đều đầu tư progressive delivery <strong>trước</strong> khi tăng deployment velocity.</p>
+<hr />
+<h2 id="part-3--runnable-code-first">PART 3 — Runnable Code First</h2>
+<h3 id="overview">Overview</h3>
+<p>Bốn artifacts, tất cả chạy được trên máy bạn (Java 21 single-file, Python 3.12, Node 22+ type-stripping):</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>File</th>
+<th>Ngôn ngữ</th>
+<th>Chạy bằng</th>
+<th>Demo cái gì</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>FeatureFlagEvaluator.java</code></td>
+<td>Java 17</td>
+<td><code>java FeatureFlagEvaluator.java</code></td>
+<td>Percentage rollout, attribute rule, cache, fallback</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>canary_analysis.py</code></td>
+<td>Python 3</td>
+<td><code>python3 canary_analysis.py</code></td>
+<td>4 gates: threshold, latency, significance, sample size</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>canary-rollout.yaml</code></td>
+<td>Kubernetes/Argo</td>
+<td><code>kubectl apply -f canary-rollout.yaml</code></td>
+<td>Canary 5→25→50→100% với Prometheus analysis</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>blueGreenSwitch.ts</code></td>
+<td>TypeScript</td>
+<td><code>node blueGreenSwitch.ts</code></td>
+<td>Health check → switch → verify → rollback → Slack</td>
+</tr>
+</tbody>
+</table>
+<h3 id="code-1--feature-flag-evaluator-java-17">Code 1 — Feature Flag Evaluator (Java 17)</h3>
+<p>File: <code>FeatureFlagEvaluator.java</code></p>
+<pre><code class="language-java">import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * FeatureFlagEvaluator — self-contained evaluator mẫu cho Lesson 74.
+ * Tính năng: percentage rollout (stable bucketing), attribute targeting,
+ * cache TTL 5s, fallback khi flag service &quot;down&quot;.
+ * Chạy: java FeatureFlagEvaluator.java
+ */
+public class FeatureFlagEvaluator {
+
+    // ---------- Flag definition ----------
+    static final class Flag {
+        final String name;
+        final boolean defaultValue;
+        final int rolloutPercent;              // 0..100
+        final Map&lt;String, String&gt; requiredAttrs; // attr -&gt; expected value (AND)
+
+        Flag(String name, boolean defaultValue, int rolloutPercent, Map&lt;String, String&gt; requiredAttrs) {
+            this.name = name;
+            this.defaultValue = defaultValue;
+            this.rolloutPercent = rolloutPercent;
+            this.requiredAttrs = requiredAttrs;
+        }
+    }
+
+    // ---------- Cache entry ----------
+    static final class CacheEntry {
+        final boolean value;
+        final long expiresAtMs;
+        CacheEntry(boolean value, long ttlMs) {
+            this.value = value;
+            this.expiresAtMs = System.currentTimeMillis() + ttlMs;
+        }
+        boolean expired() { return System.currentTimeMillis() &gt; expiresAtMs; }
+    }
+
+    private static final long TTL_MS = 5_000;
+    private static final int BUCKETS = 100;
+
+    private final Map&lt;String, Flag&gt; flagStore = new ConcurrentHashMap&lt;&gt;();
+    private final Map&lt;String, CacheEntry&gt; cache = new ConcurrentHashMap&lt;&gt;();
+    // last-known state dùng khi service down (được ghi mỗi lần evaluate thành công)
+    private final Map&lt;String, CacheEntry&gt; lastKnown = new ConcurrentHashMap&lt;&gt;();
+    private volatile boolean serviceUp = true;   // giả lập flag service health
+    private long cacheHits = 0, cacheMisses = 0, fallbacks = 0;
+
+    // ---------- Registration ----------
+    void register(Flag flag) { flagStore.put(flag.name, flag); }
+
+    // ---------- Stable bucketing: FNV-1a 32-bit ----------
+    static int bucket(String key) {
+        int hash = 0x811c9dc5;
+        for (byte b : key.getBytes(StandardCharsets.UTF_8)) {
+            hash ^= (b &amp; 0xff);
+            hash *= 0x01000193;   // FNV prime 32-bit
+        }
+        return Math.floorMod(hash, BUCKETS);   // 0..99
+    }
+
+    // ---------- Core evaluation ----------
+    boolean evaluate(String flagName, String userId, Map&lt;String, String&gt; userAttrs) {
+        // Cache key PHẢI fingerprint cả attributes — nếu không, user VN sẽ
+        // lấy nhầm kết quả đã cache cho cùng user với attrs US (xem AC2).
+        String cacheKey = flagName + &quot;:&quot; + userId + &quot;:&quot; + attrsKey(userAttrs);
+
+        // 1) Serve từ cache nếu còn hạn (5s TTL)
+        CacheEntry cached = cache.get(cacheKey);
+        if (cached != null &amp;&amp; !cached.expired()) {
+            cacheHits++;
+            return cached.value;
+        }
+        cacheMisses++;
+
+        // 2) Flag service down -&gt; fallback: last-known value (nếu có) hoặc default
+        if (!serviceUp) {
+            fallbacks++;
+            CacheEntry prior = this.lastKnown.get(cacheKey);
+            boolean v = prior != null ? prior.value : defaultOf(flagName);
+            return v;
+        }
+
+        // 3) Evaluate: attribute targeting (AND) trước, rồi percentage rollout
+        Flag flag = flagStore.get(flagName);
+        if (flag == null) return false;
+
+        for (Map.Entry&lt;String, String&gt; req : flag.requiredAttrs.entrySet()) {
+            String actual = userAttrs == null ? null : userAttrs.get(req.getKey());
+            if (!req.getValue().equals(actual)) {
+                putCache(cacheKey, false);
+                return false;   // không match attribute -&gt; false, bỏ qua %
+            }
+        }
+        if (flag.rolloutPercent &gt;= BUCKETS) {
+            putCache(cacheKey, true);
+            return true;
+        }
+        boolean enabled = bucket(userId + &quot;:&quot; + flagName) &lt; flag.rolloutPercent;
+        putCache(cacheKey, enabled);
+        return enabled;
+    }
+
+    /** Fingerprint ổn định của attribute map để làm cache key. */
+    private static String attrsKey(Map&lt;String, String&gt; attrs) {
+        if (attrs == null || attrs.isEmpty()) return &quot;-&quot;;
+        StringBuilder sb = new StringBuilder();
+        new java.util.TreeMap&lt;&gt;(attrs).forEach((k, v) -&gt; sb.append(k).append(&#39;=&#39;).append(v).append(&#39;,&#39;));
+        return sb.toString();
+    }
+
+    private void putCache(String cacheKey, boolean value) {
+        cache.put(cacheKey, new CacheEntry(value, TTL_MS));
+        lastKnown.put(cacheKey, new CacheEntry(value, Long.MAX_VALUE));
+    }
+
+    private boolean defaultOf(String flagName) {
+        Flag f = flagStore.get(flagName);
+        return f != null &amp;&amp; f.defaultValue;
+    }
+
+    void setServiceUp(boolean up) { this.serviceUp = up; }
+    String stats() {
+        return &quot;cacheHits=&quot; + cacheHits + &quot;, cacheMisses=&quot; + cacheMisses + &quot;, fallbacks=&quot; + fallbacks;
+    }
+
+    // ---------- Demo ----------
+    public static void main(String[] args) {
+        FeatureFlagEvaluator eval = new FeatureFlagEvaluator();
+
+        // Flag 1: 10% rollout toàn user
+        eval.register(new Flag(&quot;new-checkout-flow&quot;, false, 10, Map.of()));
+
+        // Flag 2: chỉ bật cho user country=US, 100% trong nhóm đó
+        eval.register(new Flag(&quot;us-only-promo&quot;, false, 100, Map.of(&quot;country&quot;, &quot;US&quot;)));
+
+        // --- AC1: 10% rollout ---
+        int trueCount = 0;
+        Set&lt;String&gt; enabledSample = new HashSet&lt;&gt;();
+        for (int i = 0; i &lt; 1000; i++) {
+            String uid = &quot;user-&quot; + i;
+            if (eval.evaluate(&quot;new-checkout-flow&quot;, uid, Map.of())) {
+                trueCount++;
+                if (enabledSample.size() &lt; 5) enabledSample.add(uid);
+            }
+        }
+        System.out.println(&quot;[AC1] new-checkout-flow 10% rollout: &quot; + trueCount + &quot;/1000 true&quot;);
+        System.out.println(&quot;      sample enabled users: &quot; + enabledSample);
+        System.out.println(&quot;      determinism check: &quot; +
+            (eval.evaluate(&quot;new-checkout-flow&quot;, &quot;user-7&quot;, Map.of()) ==
+             eval.evaluate(&quot;new-checkout-flow&quot;, &quot;user-7&quot;, Map.of())));
+
+        // --- AC2: attribute rule country=US ---
+        int usTrue = 0, nonUsTrue = 0;
+        for (int i = 0; i &lt; 500; i++) {
+            Map&lt;String, String&gt; us = Map.of(&quot;country&quot;, &quot;US&quot;);
+            Map&lt;String, String&gt; vn = Map.of(&quot;country&quot;, &quot;VN&quot;);
+            if (eval.evaluate(&quot;us-only-promo&quot;, &quot;u&quot; + i, us)) usTrue++;
+            if (eval.evaluate(&quot;us-only-promo&quot;, &quot;u&quot; + i, vn)) nonUsTrue++;
+        }
+        System.out.println(&quot;[AC2] us-only-promo: US users true=&quot; + usTrue +
+                           &quot;/500, VN users true=&quot; + nonUsTrue + &quot;/500&quot;);
+
+        // --- AC3: service down -&gt; fallback last-known/default ---
+        String probeUser = &quot;user-51&quot;;   // thuộc 10% rollout (xem AC1)
+        boolean before = eval.evaluate(&quot;new-checkout-flow&quot;, probeUser, Map.of()); // warm cache (true)
+        eval.setServiceUp(false);
+        boolean during1 = eval.evaluate(&quot;new-checkout-flow&quot;, probeUser, Map.of()); // từ last-known
+        boolean during2 = eval.evaluate(&quot;us-only-promo&quot;, probeUser, Map.of(&quot;country&quot;, &quot;US&quot;)); // chưa từng thấy -&gt; default
+        eval.setServiceUp(true);
+        System.out.println(&quot;[AC3] service down: before=&quot; + before +
+                           &quot;, during(fallback)=&quot; + during1 +
+                           &quot;, unseen-flag-fallback=&quot; + during2);
+        System.out.println(&quot;      stats: &quot; + eval.stats());
+
+        // --- Bucket distribution: chứng minh FNV-1a phân phối đều ---
+        int[] hist = new int[10];
+        for (int i = 0; i &lt; 10_000; i++) hist[bucket(&quot;user-&quot; + i + &quot;:new-checkout-flow&quot;) / 10]++;
+        System.out.print(&quot;[dist] bucket decile histogram (10k users): &quot;);
+        for (int h : hist) System.out.print(h + &quot; &quot;);
+        System.out.println();
+    }
+}</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">java FeatureFlagEvaluator.java</code></pre>
+<p><strong>Expected output (đã xác minh trên OpenJDK 21):</strong></p>
+<pre><code class="language-plaintext">[AC1] new-checkout-flow 10% rollout: 100/1000 true
+      sample enabled users: [user-51, user-60, user-31, user-64, user-68]
+      determinism check: true
+[AC2] us-only-promo: US users true=500/500, VN users true=0/500
+[AC3] service down: before=true, during(fallback)=true, unseen-flag-fallback=false
+      stats: cacheHits=4, cacheMisses=2001, fallbacks=1
+[dist] bucket decile histogram (10k users): 1018 981 1056 1014 987 937 1006 1014 994 993</code></pre>
+<p><strong>Giải thích 4 điểm mấu chốt:</strong></p>
+<ol type="1">
+<li><strong>AC1 = 100/1000</strong>: FNV-1a hash phân phối đều — decile histogram mỗi bucket ~1000±60 trên 10K users. Quan trọng hơn: cùng <code>userId</code> → cùng kết quả <strong>mọi lần gọi</strong> (determinism check = true) — user không "nhấp nháy" giữa 2 lần reload. Đây là yêu cầu tối thiểu của mọi production flag system (Unleash, LaunchDarkly, Flagsmith đều hash theo seed cố định).</li>
+<li><strong>AC2</strong>: attribute rule chạy <strong>trước</strong> percentage — không match attribute → false ngay, không cần đụng hash. Bug kinh điển đã được fix trong code: cache key phải fingerprint attributes (<code>attrsKey</code>), nếu không user VN sẽ lấy nhầm kết quả cache của chính user đó với attrs US.</li>
+<li><strong>AC3</strong>: khi service down, evaluator trả <strong>last-known value</strong> (user-51 đã từng evaluate → true) hoặc default (flag chưa từng thấy → false). Không bao giờ throw exception ra request path — đây là contract "fail-open theo default đã define", không phải fail-crash.</li>
+<li><strong>stats</strong>: 2001 cacheMisses vì 1500 attribute evaluations + 1000 rollout evaluations mỗi lượt chạy main — TTL 5s khiến cache chỉ sống trong 1 lần loop, chứng minh cache layer hoạt động thật (cacheHits=4 từ các lần evaluate lặp lại trong AC1/AC3).</li>
+</ol>
+<h3 id="code-2--canary-analysis-gates-python">Code 2 — Canary Analysis Gates (Python)</h3>
+<p>File: <code>canary_analysis.py</code> — mô phỏng đúng logic mà Argo Rollouts AnalysisTemplate thực thi: 4 gates lần lượt, fail ở gate nào thì dừng ở gate đó.</p>
+<pre><code class="language-python">&quot;&quot;&quot;canary_analysis.py — Phân tích metrics cho Argo Rollouts-style canary.
+
+Chạy: python3 canary_analysis.py
+Output: quyết định PROMOTE / ROLLBACK / HOLD cho 4 kịch bản canary.
+&quot;&quot;&quot;
+import math
+from dataclasses import dataclass
+
+
+# ---------- Wilson score interval (95%) ----------
+def wilson_interval(successes: int, n: int, z: float = 1.96) -&gt; tuple[float, float]:
+    &quot;&quot;&quot;Khoảng tin cậy Wilson cho tỷ lệ successes/n — ổn định khi n nhỏ hoặc p≈0.&quot;&quot;&quot;
+    if n == 0:
+        return (0.0, 1.0)
+    p = successes / n
+    denom = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    margin = (z / denom) * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return (max(0.0, center - margin), min(1.0, center + margin))
+
+
+# ---------- Two-proportion z-test ----------
+def two_proportion_ztest(k1: int, n1: int, k2: int, n2: int) -&gt; tuple[float, float]:
+    &quot;&quot;&quot;So sánh tỷ lệ lỗi baseline (k1/n1) vs canary (k2/n2).
+    Trả về (z, p-value một phía — canary tệ hơn baseline).&quot;&quot;&quot;
+    p1, p2 = k1 / n1, k2 / n2
+    pooled = (k1 + k2) / (n1 + n2)
+    se = math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2))
+    if se == 0:
+        return 0.0, 0.5
+    z = (p2 - p1) / se
+    # p-value one-sided: P(Z &gt; z) cho H1: p2 &gt; p1
+    p_value = 0.5 * math.erfc(z / math.sqrt(2))
+    return z, p_value
+
+
+# ---------- AnalysisTemplate (mô phỏng Prometheus query results) ----------
+@dataclass
+class AnalysisResult:
+    name: str
+    baseline_errors: int
+    baseline_requests: int
+    canary_errors: int
+    canary_requests: int
+    # Thresholds từ AnalysisTemplate
+    max_error_rate: float = 0.001      # error_rate &lt; 0.1%
+    max_p99_ms: float = 500.0
+    canary_p99_ms: float = 0.0
+    alpha: float = 0.05                # significance level
+
+
+def decide(r: AnalysisResult) -&gt; str:
+    canary_rate = r.canary_errors / r.canary_requests
+    base_rate = r.baseline_errors / r.baseline_requests
+    z, p = two_proportion_ztest(
+        r.baseline_errors, r.baseline_requests,
+        r.canary_errors, r.canary_requests,
+    )
+    lo, hi = wilson_interval(r.canary_errors, r.canary_requests)
+
+    print(f&quot;\n=== {r.name} ===&quot;)
+    print(f&quot;  baseline error rate : {r.baseline_errors}/{r.baseline_requests} = {base_rate*100:.4f}%&quot;)
+    print(f&quot;  canary    error rate: {r.canary_errors}/{r.canary_requests} = {canary_rate*100:.4f}%&quot;)
+    print(f&quot;  canary 95% Wilson CI: [{lo*100:.4f}%, {hi*100:.4f}%]&quot;)
+    print(f&quot;  z = {z:+.3f}, p(one-sided) = {p:.4g}, alpha = {r.alpha}&quot;)
+    print(f&quot;  threshold: error_rate &lt; {r.max_error_rate*100:.3f}%, p99 &lt; {r.max_p99_ms:.0f}ms&quot;)
+
+    # Gate 1: absolute threshold (Argo AnalysisTemplate condition)
+    if canary_rate &gt;= r.max_error_rate:
+        print(f&quot;  =&gt; ROLLBACK (error rate {canary_rate:.5f} &gt;= {r.max_error_rate})&quot;)
+        return &quot;ROLLBACK&quot;
+
+    # Gate 2: latency
+    if r.canary_p99_ms &gt; r.max_p99_ms:
+        print(f&quot;  =&gt; ROLLBACK (p99 {r.canary_p99_ms}ms &gt; {r.max_p99_ms}ms)&quot;)
+        return &quot;ROLLBACK&quot;
+
+    # Gate 3: statistical significance — canary significantly worse?
+    if p &lt; r.alpha and z &gt; 0:
+        print(f&quot;  =&gt; ROLLBACK (statistically significant degradation, p &lt; {r.alpha})&quot;)
+        return &quot;ROLLBACK&quot;
+
+    # Gate 4: đủ dữ liệu để promote?
+    if r.canary_requests &lt; 1000:
+        print(f&quot;  =&gt; HOLD (chỉ {r.canary_requests} requests, cần &gt;= 1000)&quot;)
+        return &quot;HOLD&quot;
+
+    print(f&quot;  =&gt; PROMOTE (tất cả gates pass)&quot;)
+    return &quot;PROMOTE&quot;
+
+
+if __name__ == &quot;__main__&quot;:
+    scenarios = [
+        # Gate pass hết -&gt; PROMOTE
+        AnalysisResult(&quot;canary healthy (2 lỗi/5000)&quot;,
+                       baseline_errors=10, baseline_requests=10_000,
+                       canary_errors=2, canary_requests=5_000,
+                       canary_p99_ms=210),
+        # Gate 1: absolute threshold -&gt; ROLLBACK
+        AnalysisResult(&quot;canary degraded (250 lỗi/5000 = 5%)&quot;,
+                       baseline_errors=10, baseline_requests=10_000,
+                       canary_errors=250, canary_requests=5_000,
+                       canary_p99_ms=620),
+        # Gate 3: dưới absolute threshold nhưng worse có ý nghĩa thống kê -&gt; ROLLBACK
+        AnalysisResult(&quot;canary subtle-worse (15/5000=0.3% vs baseline 0.01%)&quot;,
+                       baseline_errors=2, baseline_requests=20_000,
+                       canary_errors=15, canary_requests=5_000,
+                       max_error_rate=0.005,   # threshold nới lỏng 0.5%
+                       canary_p99_ms=240),
+        # Gate 4: chưa đủ sample -&gt; HOLD (chờ analysis tiếp)
+        AnalysisResult(&quot;canary too-fresh (0 lỗi, 400 requests)&quot;,
+                       baseline_errors=10, baseline_requests=10_000,
+                       canary_errors=0, canary_requests=400,
+                       canary_p99_ms=190),
+    ]
+
+    results = [decide(s) for s in scenarios]
+    print(&quot;\n=== SUMMARY ===&quot;)
+    for s, d in zip(scenarios, results):
+        print(f&quot;  {s.name:45s} -&gt; {d}&quot;)
+
+    # Sanity checks cho AC
+    assert results[0] == &quot;PROMOTE&quot;, &quot;healthy canary phải PROMOTE&quot;
+    assert results[1] == &quot;ROLLBACK&quot;, &quot;5% error rate phải ROLLBACK&quot;
+    assert results[2] == &quot;ROLLBACK&quot;, &quot;degradation có ý nghĩa thống kê phải ROLLBACK&quot;
+    assert results[3] == &quot;HOLD&quot;, &quot;sample &lt; 1000 phải HOLD&quot;
+    print(&quot;\nAll assertions passed.&quot;)</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">python3 canary_analysis.py</code></pre>
+<p><strong>Expected output (đã xác minh):</strong></p>
+<pre><code class="language-plaintext">=== canary healthy (2 lỗi/5000) ===
+  baseline error rate : 10/10000 = 0.1000%
+  canary    error rate: 2/5000 = 0.0400%
+  canary 95% Wilson CI: [0.0110%, 0.1457%]
+  z = -1.225, p(one-sided) = 0.8898, alpha = 0.05
+  threshold: error_rate &lt; 0.100%, p99 &lt; 500ms
+  =&gt; PROMOTE (tất cả gates pass)
+
+=== canary degraded (250 lỗi/5000 = 5%) ===
+  baseline error rate : 10/10000 = 0.1000%
+  canary    error rate: 250/5000 = 5.0000%
+  canary 95% Wilson CI: [4.4297%, 5.6394%]
+  z = +21.677, p(one-sided) = 1.706e-104, alpha = 0.05
+  threshold: error_rate &lt; 0.100%, p99 &lt; 500ms
+  =&gt; ROLLBACK (error rate 0.05000 &gt;= 0.001)
+
+=== canary subtle-worse (15/5000=0.3% vs baseline 0.01%) ===
+  baseline error rate : 2/20000 = 0.0100%
+  canary    error rate: 15/5000 = 0.3000%
+  canary 95% Wilson CI: [0.1819%, 0.4944%]
+  z = +7.036, p(one-sided) = 9.897e-13, alpha = 0.05
+  threshold: error_rate &lt; 0.500%, p99 &lt; 500ms
+  =&gt; ROLLBACK (statistically significant degradation, p &lt; 0.05)
+
+=== canary too-fresh (0 lỗi, 400 requests) ===
+  baseline error rate : 10/10000 = 0.1000%
+  canary    error rate: 0/400 = 0.0000%
+  canary 95% Wilson CI: [0.0000%, 0.9513%]
+  z = -0.633, p(one-sided) = 0.7366, alpha = 0.05
+  threshold: error_rate &lt; 0.100%, p99 &lt; 500ms
+  =&gt; HOLD (chỉ 400 requests, cần &gt;= 1000)
+
+=== SUMMARY ===
+  canary healthy (2 lỗi/5000)                   -&gt; PROMOTE
+  canary degraded (250 lỗi/5000 = 5%)           -&gt; ROLLBACK
+  canary subtle-worse (15/5000=0.3% vs baseline 0.01%) -&gt; ROLLBACK
+  canary too-fresh (0 lỗi, 400 requests)        -&gt; HOLD
+
+All assertions passed.</code></pre>
+<p><strong>Giải thích 4 gates:</strong></p>
+<ol type="1">
+<li><strong>Gate 1 (absolute threshold)</strong>: error rate canary ≥ 0.1% → ROLLBACK ngay, không cần thống kê. Đây là "safety net" thô — 5% error rate ai cũng thấy, z-test chỉ xác nhận điều hiển nhiên.</li>
+<li><strong>Gate 2 (latency)</strong>: p99 &gt; 500ms → ROLLBACK. Scenario degraded có p99=620ms nhưng đã fail gate 1 trước — minh họa gates chạy tuần tự, fail-fast.</li>
+<li><strong>Gate 3 (statistical significance)</strong>: scenario subtle-worse — 0.3% error rate <strong>dưới</strong> threshold 0.5% nhưng z=+7.0, p≈10⁻¹² → degradation <strong>thật</strong>, không phải noise. Đây là gate cứu bạn khỏi "slow leak": lỗi nhỏ nhưng có ý nghĩa thống kê tích luỹ theo thời gian.</li>
+<li><strong>Gate 4 (sample size)</strong>: 0 lỗi nhưng chỉ 400 requests → HOLD, không PROMOTE. Với n=400, Wilson CI [0%, 0.95%] — bạn <strong>chưa biết gì cả</strong>, 0 lỗi có thể chỉ là may. Canary quá sớm mà promote = đánh bạc.</li>
+</ol>
+<h3 id="code-3--argo-rollouts-canary-manifest">Code 3 — Argo Rollouts Canary Manifest</h3>
+<p>File: <code>canary-rollout.yaml</code></p>
+<pre><code class="language-yaml"># Rollout: canary 5% -&gt; 25% -&gt; 50% -&gt; 100%, mỗi step pause để analysis chạy
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: checkout-service
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: checkout
+  strategy:
+    canary:
+      canaryService: checkout-canary-svc     # service cho pods canary (weight theo step)
+      stableService: checkout-stable-svc     # service cho pods stable
+      trafficRouting:                        # Istio VirtualService điều khiển traffic split
+        istio:
+          virtualService:
+            name: checkout-vs
+      analysis:                             # chạy AnalysisTemplate SAU startingStep
+        templates:
+          - templateName: error-rate-check
+        startingStep: 2                     # bắt đầu analyze từ sau step pause đầu tiên
+        args:
+          - name: service-name
+            value: checkout
+      steps:
+        - setWeight: 5                      # 5% traffic -&gt; canary
+        - pause: { duration: 1m }           # đủ thời gian cho analysis interval 30s × 2
+        - setWeight: 25
+        - pause: { duration: 2m }
+        - setWeight: 50
+        - pause: { duration: 2m }
+        - setWeight: 100                    # promote toàn bộ
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+        - name: checkout
+          image: registry.shop.internal/checkout:1.5.0
+          ports:
+            - containerPort: 8080
+---
+# AnalysisTemplate: Prometheus query + success/failure conditions
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-rate-check
+  namespace: shop
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: error-rate
+      interval: 30s                         # mỗi 30s query 1 lần
+      count: 4                              # tối đa 4 lần trong 1 pause window
+      successCondition: result[0] &lt; 0.001   # error rate &lt; 0.1%
+      failureCondition: result[0] &gt;= 0.001  # &gt;= 0.1% -&gt; fail
+      failureLimit: 3                       # fail 3 lần liên tiếp -&gt; abort rollout, rollback
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring:9090
+          query: |
+            sum(rate(http_requests_total{service=&quot;{{args.service-name}}&quot;,code=~&quot;5..&quot;}[2m]))
+            /
+            sum(rate(http_requests_total{service=&quot;{{args.service-name}}&quot;}[2m]))
+    - name: latency-p99
+      interval: 30s
+      successCondition: result[0] &lt; 500     # p99 &lt; 500ms
+      failureCondition: result[0] &gt;= 500
+      failureLimit: 3
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring:9090
+          query: |
+            histogram_quantile(0.99,
+              sum(rate(http_request_duration_seconds_bucket{service=&quot;{{args.service-name}}&quot;}[2m])) by (le)
+            ) * 1000</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Prereqs: cluster có Argo Rollouts controller + Istio + Prometheus
+kubectl apply -f canary-rollout.yaml
+kubectl argo rollouts get rollout checkout-service -n shop</code></pre>
+<p><strong>Expected output trên cluster thật (mô tả):</strong></p>
+<pre><code class="language-plaintext">STEP  NAME            STATUS      AGE  MESSAGE
+ 1/7   checkout-service  ✔ Healthy   2m   initial
+ 2/7   setWeight:5      ✔ Completed 90s
+ 3/7   pause:60s        ✔ Completed 60s   (analysis: error-rate 0.04% &lt; 0.1% ✔)
+ 4/7   setWeight:25     ✔ Completed 30s
+ 5/7   pause:120s       ✔ Completed 120s  (analysis: p99 210ms &lt; 500ms ✔)
+ 6/7   setWeight:50     ✔ Completed 30s
+ 7/7   setWeight:100    ✔ Completed 30s</code></pre>
+<p>Khi inject 5% lỗi (vd. <code>kubectl exec</code> vào canary pod kill backend): analysis fail 3 lần → <code>failureLimit</code> vượt → Argo tự abort, rollback về stable pods, traffic 100% quay lại version cũ. Đây chính là gate từ Code 2 chạy thật trong cluster.</p>
+<p><strong>Lưu ý về <code>startingStep: 2</code></strong>: analysis không chạy từ đầu (lúc canary mới có 5 pods cold start, metrics nhiễu) — bắt đầu từ sau pause đầu tiên, tức sau 60s warm-up. Đây chính là lý do cần cả <strong>baseline comparison</strong> (code 2) thay vì chỉ absolute threshold.</p>
+<h3 id="code-4--blue-green-switch-controller-typescript">Code 4 — Blue-Green Switch Controller (TypeScript)</h3>
+<p>File: <code>blueGreenSwitch.ts</code></p>
+<pre><code class="language-typescript">/**
+ * blueGreenSwitch.ts — Blue-Green deployment controller (Lesson 74, LAB-74-03).
+ *
+ * Chạy: node blueGreenSwitch.ts   (Node 22+ chạy .ts trực tiếp qua type stripping)
+ *
+ * Mô phỏng Kubernetes API (Service selector, Deployment pods) in-process,
+ * nên demo chạy được không cần cluster. Logic giữ nguyên với kubectl patch thật.
+ */
+
+// ---------- Types ----------
+interface Pod {
+  name: string;
+  healthy: boolean;
+}
+
+interface Deployment {
+  name: string;          // &quot;app-blue&quot; | &quot;app-green&quot;
+  imageTag: string;
+  replicas: number;
+  pods: Pod[];
+}
+
+interface Service {
+  name: string;          // &quot;app-svc&quot; — service chính user truy cập
+  selector: Record&lt;string, string&gt;; // { color: &quot;blue&quot; } -&gt; { color: &quot;green&quot; }
+}
+
+interface SwitchResult {
+  success: boolean;
+  from: string;
+  to: string;
+  trafficBefore: number;
+  trafficAfter: number;
+  message: string;
+}
+
+// ---------- In-memory &quot;cluster&quot; ----------
+const cluster = {
+  deployments: {
+    &quot;app-blue&quot;: {
+      name: &quot;app-blue&quot;, imageTag: &quot;v1.4.2&quot;, replicas: 3,
+      pods: Array.from({ length: 3 }, (_, i) =&gt; ({ name: `blue-${i}`, healthy: true })),
+    } as Deployment,
+    &quot;app-green&quot;: {
+      name: &quot;app-green&quot;, imageTag: &quot;v1.5.0&quot;, replicas: 3,
+      pods: Array.from({ length: 3 }, (_, i) =&gt; ({ name: `green-${i}`, healthy: true })),
+    } as Deployment,
+  },
+  service: {
+    name: &quot;app-svc&quot;,
+    selector: { color: &quot;blue&quot; },
+  } as Service,
+};
+
+// ---------- Health check: GET /health, retry 3x, timeout 5s ----------
+async function checkHealth(deployment: Deployment, retries = 3, timeoutMs = 5000): Promise&lt;boolean&gt; {
+  for (let attempt = 1; attempt &lt;= retries; attempt++) {
+    // Mô phỏng HTTP call tới từng pod (thay bằng fetch thật khi có cluster)
+    const allHealthy = deployment.pods.every((p) =&gt; p.healthy);
+    if (allHealthy) {
+      console.log(`    health check ${deployment.name}: attempt ${attempt}/${retries} -&gt; 200 OK`);
+      return true;
+    }
+    const down = deployment.pods.filter((p) =&gt; !p.healthy).map((p) =&gt; p.name);
+    console.log(`    health check ${deployment.name}: attempt ${attempt}/${retries} -&gt; 503 (down: ${down})`);
+    if (attempt &lt; retries) await sleep(200); // retry với backoff
+  }
+  return false;
+}
+
+function sleep(ms: number): Promise&lt;void&gt; {
+  return new Promise((r) =&gt; setTimeout(r, ms));
+}
+
+// ---------- Traffic counting: đếm pods match selector ----------
+function trafficSplit(): { blue: number; green: number } {
+  const pick = (color: string) =&gt;
+    cluster.deployments[`app-${color}`].pods.filter((p) =&gt; p.healthy).length;
+  return { blue: pick(&quot;blue&quot;), green: pick(&quot;green&quot;) };
+}
+
+function servingColor(): string {
+  return cluster.service.selector.color;
+}
+
+// ---------- Slack notification (stub) ----------
+function notifySlack(text: string): void {
+  // Thay bằng: await fetch(process.env.SLACK_WEBHOOK, { method: &quot;POST&quot;, body: JSON.stringify({ text }) })
+  console.log(`    [slack #deployments] ${text}`);
+}
+
+// ---------- Core: switch với verify + rollback ----------
+async function switchTraffic(target: &quot;blue&quot; | &quot;green&quot;): Promise&lt;SwitchResult&gt; {
+  const source = target === &quot;green&quot; ? &quot;blue&quot; : &quot;green&quot;;
+  const targetDep = cluster.deployments[`app-${target}`];
+  const before = servingColor();
+  const splitBefore = trafficSplit();
+
+  console.log(`\n== Switch ${source} -&gt; ${target} (image ${targetDep.imageTag}) ==`);
+
+  // Step 1: health check TRƯỚC khi switch
+  console.log(`  [1] Pre-flight health check on ${targetDep.name}...`);
+  if (!(await checkHealth(targetDep))) {
+    notifySlack(`:x: Aborted switch to ${target}: pre-flight health check failed`);
+    return { success: false, from: source, to: target,
+             trafficBefore: splitBefore.blue, trafficAfter: splitBefore.blue,
+             message: &quot;pre-flight health check failed&quot; };
+  }
+
+  // Step 2: patch service selector (kubectl patch svc app-svc -p &#39;{&quot;spec&quot;:{&quot;selector&quot;:{&quot;color&quot;:&quot;green&quot;}}}&#39;)
+  console.log(`  [2] Patch Service selector: color=${before} -&gt; color=${target}`);
+  cluster.service.selector = { color: target };
+
+  // Step 3: verify traffic thực sự flow sang target
+  console.log(`  [3] Verify traffic flow...`);
+  const after = servingColor();
+  const splitAfter = trafficSplit();
+  const verifyOk = after === target &amp;&amp; splitAfter[target] &gt; 0;
+
+  if (!verifyOk) {
+    // Step 4a: ROLLBACK — revert selector về source
+    console.log(`  [4] VERIFY FAILED -&gt; rolling back selector to ${source}`);
+    cluster.service.selector = { color: source };
+    notifySlack(`:rotating_light: Rollback! Switch to ${target} failed verification`);
+    return { success: false, from: source, to: target,
+             trafficBefore: splitBefore.blue, trafficAfter: splitBefore.blue,
+             message: &quot;verification failed, rolled back&quot; };
+  }
+
+  // Step 4b: success — scale down pods của source (giữ imageTag, để nhanh khi rollback)
+  console.log(`  [4] Verified: service now routes to ${target}. Scaling ${source} pods -&gt; 0 (giữ ReplicaSet warm).`);
+  cluster.deployments[`app-${source}`].pods = [];
+
+  const ts = new Date().toISOString();
+  notifySlack(`:white_check_mark: Blue-green switch OK at ${ts}: ` +
+              `${source}(${splitBefore.blue} pods) -&gt; ${target}(${splitAfter[target]} pods), ` +
+              `image=${targetDep.imageTag}`);
+  return { success: true, from: source, to: target,
+           trafficBefore: splitBefore.blue, trafficAfter: splitAfter[target],
+           message: &quot;switched and verified&quot; };
+}
+
+// ---------- Demo ----------
+async function main(): Promise&lt;void&gt; {
+  console.log(&quot;Initial state:&quot;, JSON.stringify(cluster.service.selector),
+              &quot;| pods:&quot;, trafficSplit());
+
+  // --- AC1: blue 100% -&gt; controller switch sang green ---
+  const r1 = await switchTraffic(&quot;green&quot;);
+  console.log(&quot;Result AC1:&quot;, r1.success, &quot;| selector =&quot;, servingColor(),
+              &quot;| traffic =&quot;, trafficSplit());
+
+  // --- AC2: green health fail -&gt; rollback về blue ---
+  console.log(&quot;\n[Setup AC2] Tắt 1 pod green...&quot;);
+  cluster.deployments[&quot;app-green&quot;].pods[2].healthy = false;
+  // scale lại blue (mô phỏng: blue đã scale 0 ở AC1 -&gt; recreate để có thể rollback)
+  cluster.deployments[&quot;app-blue&quot;].pods = Array.from({ length: 3 }, (_, i) =&gt; ({ name: `blue-${i}`, healthy: true }));
+  const r2 = await switchTraffic(&quot;blue&quot;);
+  console.log(&quot;Result AC2:&quot;, r2.success, &quot;| selector =&quot;, servingColor());
+
+  // Thử switch SANG green đang down -&gt; pre-flight fail, KHÔNG đổi selector
+  cluster.deployments[&quot;app-green&quot;].pods = Array.from({ length: 3 }, (_, i) =&gt; ({ name: `green-${i}`, healthy: i &lt; 2 }));
+  cluster.service.selector = { color: &quot;blue&quot; };
+  const r3 = await switchTraffic(&quot;green&quot;);
+  console.log(&quot;Result AC2b (pre-flight abort):&quot;, r3.success, &quot;| selector vẫn =&quot;,
+              servingColor(), &quot;|&quot;, r3.message);
+
+  // --- AC3: green healthy trở lại -&gt; switch thành công, blue scaled down ---
+  cluster.deployments[&quot;app-green&quot;].pods = Array.from({ length: 3 }, (_, i) =&gt; ({ name: `green-${i}`, healthy: true }));
+  const r4 = await switchTraffic(&quot;green&quot;);
+  console.log(&quot;Result AC3:&quot;, r4.success, &quot;| blue pods sau switch =&quot;,
+              cluster.deployments[&quot;app-blue&quot;].pods.length, &quot;(mong đợi 0)&quot;);
+}
+
+main().catch((e) =&gt; {
+  console.error(e);
+  process.exit(1);
+});</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">node blueGreenSwitch.ts</code></pre>
+<p><strong>Expected output (đã xác minh trên Node 24):</strong></p>
+<pre><code class="language-plaintext">Initial state: {&quot;color&quot;:&quot;blue&quot;} | pods: { blue: 3, green: 3 }
+
+== Switch blue -&gt; green (image v1.5.0) ==
+  [1] Pre-flight health check on app-green...
+    health check app-green: attempt 1/3 -&gt; 200 OK
+  [2] Patch Service selector: color=blue -&gt; color=green
+  [3] Verify traffic flow...
+  [4] Verified: service now routes to green. Scaling blue pods -&gt; 0 (giữ ReplicaSet warm).
+    [slack #deployments] :white_check_mark: Blue-green switch OK at 2026-12-23T04:36:04.209Z: blue(3 pods) -&gt; green(3 pods), image=v1.5.0
+Result AC1: true | selector = green | traffic = { blue: 0, green: 3 }
+
+[Setup AC2] Tắt 1 pod green...
+
+== Switch green -&gt; blue (image v1.4.2) ==
+  [1] Pre-flight health check on app-blue...
+    health check app-blue: attempt 1/3 -&gt; 200 OK
+  [2] Patch Service selector: color=green -&gt; color=blue
+  [3] Verify traffic flow...
+  [4] Verified: service now routes to blue. Scaling green pods -&gt; 0 (giữ ReplicaSet warm).
+    [slack #deployments] :white_check_mark: Blue-green switch OK at 2026-12-23T04:36:04.209Z: green(3 pods) -&gt; blue(3 pods), image=v1.4.2
+Result AC2: true | selector = blue
+
+== Switch blue -&gt; green (image v1.5.0) ==
+  [1] Pre-flight health check on app-green...
+    health check app-green: attempt 1/3 -&gt; 503 (down: green-2)
+    health check app-green: attempt 2/3 -&gt; 503 (down: green-2)
+    health check app-green: attempt 3/3 -&gt; 503 (down: green-2)
+    [slack #deployments] :x: Aborted switch to green: pre-flight health check failed
+Result AC2b (pre-flight abort): false | selector vẫn = blue | pre-flight health check failed
+
+== Switch blue -&gt; green (image v1.5.0) ==
+  [1] Pre-flight health check on app-green...
+    health check app-green: attempt 1/3 -&gt; 200 OK
+  [2] Patch Service selector: color=blue -&gt; color=green
+  [3] Verify traffic flow...
+  [4] Verified: service now routes to green. Scaling blue pods -&gt; 0 (giữ ReplicaSet warm).
+    [slack #deployments] :white_check_mark: Blue-green switch OK at 2026-12-23T04:36:04.611Z: blue(3 pods) -&gt; green(3 pods), image=v1.5.0
+Result AC3: true | blue pods sau switch = 0 (mong đợi 0)</code></pre>
+<p><strong>Giải thích:</strong> Controller luôn theo đúng trình tự <strong>health check → switch → verify → (rollback | scale-down + notify)</strong>. Điểm then chốt: pre-flight fail thì selector <strong>không bao giờ bị đụng tới</strong> (AC2b: selector vẫn = blue) — bạn không bao giờ route traffic sang environment đang chết. Verify sau switch bắt được trường hợp hiếm: selector đổi đúng nhưng pods target không có traffic (vd. readiness gate fail) → revert trong vài ms. Rollback time của blue-green = thời gian 1 <code>kubectl patch</code>, không cần build lại, không cần pull image.</p>
+<hr />
+<h2 id="part-4--first-principles">PART 4 — First Principles</h2>
+<h3 id="41-blast-radius-reduction">4.1 Blast Radius Reduction</h3>
+<p><strong>Blast Radius</strong> = phạm vi ảnh hưởng khi một failure xảy ra. Công thức mở rộng:</p>
+<pre><code class="language-plaintext">Blast Radius = (Traffic % × Severity) / Detection Time</code></pre>
+<ul>
+<li><strong>Traffic %</strong>: fraction users nhận code mới (100% big-bang, 5% canary, 1% flag).</li>
+<li><strong>Severity</strong>: mức độ hurt mỗi affected user (checkout fail = severe, CSS sai = mild).</li>
+<li><strong>Detection Time</strong>: thời gian từ khi lỗi xuất hiện đến khi con người/máy phát hiện. Gate tự động giảm detection time từ "phút/giờ" xuống "30 giây".</li>
+</ul>
+<p>Big-bang: 100% × severity / 45 phút ≈ <strong>worst case</strong>. Progressive: 5% × severity / 30 giây ≈ <strong>gấp ~1800 lần nhỏ hơn</strong> — và nếu detection fail, blast radius vẫn bị kẹp ở 5% thay vì leo lên 100%.</p>
+<p>Điểm mấu chốt: progressive delivery không <strong>loại bỏ</strong> failure — nó <strong>giới hạn</strong> failure, đồng thời <strong>rút ngắn</strong> thời gian phát hiện. Hai lever này nhân với nhau.</p>
+<h3 id="42-progressive-exposure--thang-bậc-có-gate">4.2 Progressive Exposure — thang bậc có gate</h3>
+<pre><code class="language-plaintext">1% → 5% → 25% → 50% → 100%</code></pre>
+<p>Mỗi step là một <strong>cửa</strong>: chỉ pass khi tất cả gates xanh. Gates chuẩn:</p>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Ngưỡng mẫu</th>
+<th>Nguồn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Synthetic tests</td>
+<td>100% pass</td>
+<td>CI trước cả khi deploy</td>
+</tr>
+<tr>
+<td>Error rate</td>
+<td>&lt; 0.1% (so với baseline)</td>
+<td>Prometheus, code 2</td>
+</tr>
+<tr>
+<td>Latency p99</td>
+<td>&lt; 500ms (hoặc &lt; baseline × 1.2)</td>
+<td>Prometheus histogram</td>
+</tr>
+<tr>
+<td>Business KPI</td>
+<td>conversion/revenue ổn định (±2σ)</td>
+<td>analytics pipeline</td>
+</tr>
+<tr>
+<td>Resource</td>
+<td>CPU/memory không vượt capacity của canary pods</td>
+<td>kubelet metrics</td>
+</tr>
+</tbody>
+</table>
+<p>Quy tắc: <strong>mỗi gate phải đo được, và failure của gate phải tự động rollback</strong>. Gate không tự động = chỉ là dashboard — con người sẽ "nhìn một lúc rồi gật đầu", đó chính là big-bang với chi phí tâm lý cao hơn.</p>
+<h3 id="43-decoupling-deployment-từ-release">4.3 Decoupling Deployment từ Release</h3>
+<pre><code class="language-plaintext">Deployment = code đang chạy trong production   (infrastructure-level)
+Release    = users thấy feature                (business-level)</code></pre>
+<p>Big-bang: 2 khái niệm này <strong>bắt buộc đồng nhất</strong> → release schedule quyết định cả 2 → code merge xong phải chờ "release window" → anxiety → big batch → risk cao.</p>
+<p>Với flag: code deploy 15 lần/ngày (deployment), feature bật cho 0% users (release chưa xảy ra). Product manager bấm nút bật 1% khi data cho thấy ổn. Bật/tắt feature = <strong>không cần deploy lại</strong> — rollback feature = 1 flag flip, 0 giây, không đụng database.</p>
+<p>Đây là lý do industry gọi đây là "trunk-based development with flags": mọi thứ merge vào main, luôn deployable, release được kiểm soát bởi runtime decision.</p>
+<h3 id="44-observability-driven-delivery">4.4 Observability-Driven Delivery</h3>
+<p>Progressive delivery <strong>không thể</strong> tồn tại nếu không có metrics — bạn không thể tự động promote nếu không tự động <strong>đo</strong>. Mối quan hệ:</p>
+<pre><code class="language-plaintext">Observability (metrics/logs/traces) → gates → automated promotion/rollback</code></pre>
+<p>Metrics cần thiết theo thứ tự ưu tiên: (1) error rate — phát hiện "hỏng"; (2) latency percentiles — phát hiện "chậm" (p99, không phải average); (3) business KPIs — phát hiện "sai về business" (conversion drop dù error=0); (4) resource utilization — phát hiện "sắp hết chỗ". Không có (1)-(2) thì đừng automate; không có (3) thì automated promotion có thể promote một feature "không lỗi nhưng làm conversion giảm 10%".</p>
+<hr />
+<h2 id="part-5--deep-technical-exploration">PART 5 — Deep Technical Exploration</h2>
+<h3 id="51-feature-flags-architecture">5.1 Feature Flags Architecture</h3>
+<p><strong>4 loại flag — phân biệt bằng lý do tồn tại, không bằng tên:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Mục đích</th>
+<th>Thời gian sống</th>
+<th>Ví dụ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Release flags</strong></td>
+<td>Giữ code đã merge chưa cho users thấy</td>
+<td>Tạm: xóa sau khi rollout 100% + 2 tuần</td>
+<td><code>new-checkout-flow</code></td>
+</tr>
+<tr>
+<td><strong>Experiment flags</strong></td>
+<td>A/B testing, đo causal effect</td>
+<td>Sống theo experiment (tuần-tháng)</td>
+<td><code>checkout-v2-variant</code></td>
+</tr>
+<tr>
+<td><strong>Ops flags</strong></td>
+<td>Circuit breaker, kill switch</td>
+<td>Vĩnh viễn, ít khi bật</td>
+<td><code>disable-recommendation-engine</code></td>
+</tr>
+<tr>
+<td><strong>Permission flags</strong></td>
+<td>Tiered features theo gói user</td>
+<td>Vĩnh viễn, tied to billing</td>
+<td><code>premium-export</code></td>
+</tr>
+</tbody>
+</table>
+<p>Quy tắc hygiene quan trọng nhất: <strong>release flag phải có expiry date ngay khi tạo</strong>. 90% cờ rác trong mọi công ty là release flags không bao giờ được xóa (xem 5.4).</p>
+<p><strong>Evaluation strategies — 3 nơi tính, trade-off latency vs freshness:</strong></p>
+<ul>
+<li><strong>Server-side (Java SDK)</strong>: app server gọi flag service (hoặc cache local). Mạnh nhất: dùng được mọi context (DB user attributes, request headers), logic phức tạp. Latency: 1 round-trip nếu cache miss, ~0 nếu cache hit (code 1: cache 5s).</li>
+<li><strong>Client-side (browser SDK)</strong>: flag rules được <strong>push</strong> xuống client, evaluate locally. Latency ~0ms cho UI decisions, nhưng rules phải nhỏ, không được chứa secrets, mọi client đều thấy rules (reverse-engineer được).</li>
+<li><strong>Edge (Cloudflare Workers)</strong>: evaluate tại CDN edge, trước khi request vào origin. Latency ~1ms, dùng cho routing/redirect decisions. Giới hạn: chỉ có access tới request attributes, không có server-side context.</li>
+</ul>
+<p><strong>Targeting rules (thứ tự evaluate — sớm nhất thắng):</strong></p>
+<ol type="1">
+<li><strong>Percentage rollout</strong> — stable bucketing (hash userId+flagId % 100 &lt; rollout). Code 1: FNV-1a, decile histogram ~10% mỗi bucket.</li>
+<li><strong>User attributes</strong> — <code>country=US</code>, <code>plan=premium</code>, <code>age&gt;=18</code> (AND/OR groups).</li>
+<li><strong>Time-based activation</strong> — bật lúc 09:00 giờ VN cho flash sale.</li>
+<li><strong>Geographic restrictions</strong> — theo region/country (compliance: feature chỉ bật ở EU).</li>
+</ol>
+<p><strong>Flag lifecycle — state machine với điều kiện transition:</strong></p>
+<pre><code class="language-plaintext">Created → Active → Deprecated → Archived
+            ↑          |
+            └─ reactivate (chỉ khi chưa archived)</code></pre>
+<ul>
+<li><strong>Created</strong>: có metadata nhưng rollout=0.</li>
+<li><strong>Active</strong>: đang serve traffic (rollout &gt; 0 hoặc targeting rule sống).</li>
+<li><strong>Deprecated</strong>: quyết định "sẽ xóa" đã đưa, ticket mở, nhưng code vẫn còn reference → cảnh báo trong PR.</li>
+<li><strong>Archived</strong>: flag service ngừng serve (luôn trả default), code reference bị remove trong cùng sprint. <strong>Auto-transition sau 90 ngày inactive</strong> (5.4).</li>
+</ul>
+<p><strong>Consistency models:</strong></p>
+<ul>
+<li><strong>Eventual (Redis pub/sub)</strong> — Unleash, Flagsmith: admin đổi flag → pub/sub → SDK nhận trong 1-5s. Đủ cho 99% trường hợp (release flag bật trễ 2 giây không ai chết). Code 1 dùng TTL 5s = hình thức eventual qua polling.</li>
+<li><strong>Strong (Zookeeper/etcd)</strong> — chỉ cần khi flag quyết định <strong>security boundary</strong> (vd. "user này có quyền admin không" mà thay đổi phải có hiệu lực ngay tại mọi node). Chi phí: mỗi evaluate có thể phải consult leader — hiếm khi chấp nhận được ở hot path.</li>
+</ul>
+<h3 id="52-canary-release-với-argo-rollouts">5.2 Canary Release với Argo Rollouts</h3>
+<p><strong>Argo Rollouts</strong> là Kubernetes controller quản lý Custom Resource <code>Rollout</code> — thay thế <code>Deployment</code> khi bạn cần strategy nâng cao. Khác biệt cốt lõi với Deployment: Rollout tách <strong>pods</strong> khỏi <strong>traffic</strong> — pods mới có thể lên (ReplicaSet mới) mà traffic chỉ shift dần qua <code>setWeight</code>.</p>
+<p><strong>Phân tích cấu trúc manifest (Code 3):</strong></p>
+<ul>
+<li><code>canaryService</code> + <code>stableService</code>: 2 Service trỏ tới 2 ReplicaSet. Istio VirtualService chia weight theo <code>setWeight</code> — đó là cơ chế "5% traffic".</li>
+<li><code>analysis.templates</code> + <code>startingStep</code>: sau mỗi step pause, controller spawn AnalysisJob chạy Prometheus queries định kỳ (<code>interval: 30s</code>, <code>count: 4</code>).</li>
+<li><code>successCondition</code> / <code>failureCondition</code>: Argo tự convert kết quả query → pass/fail. <code>failureLimit: 3</code>: fail 3 lần liên tiếp = rollout aborted → <strong>tự động rollback</strong> (stable ReplicaSet giữ nguyên, canary pods bị scale về 0, traffic chưa bao giờ chuyển hết).</li>
+<li>Hai metrics song song: <code>error-rate</code> (sức khoẻ) và <code>latency-p99</code> (chất lượng) — cả hai phải xanh.</li>
+</ul>
+<p><strong>Các canary strategy về hình dạng thang:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Schedule</th>
+<th>Ưu</th>
+<th>Nhược</th>
+<th>Khi nào</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Linear</strong></td>
+<td>10% mỗi 5 phút</td>
+<td>Dễ dự đoán, dễ giải thích</td>
+<td>Nhanh: 100% trong 50 phút</td>
+<td>Release thường, risk thấp</td>
+</tr>
+<tr>
+<td><strong>Exponential</strong></td>
+<td>1% → 2% → 4% → 8% → ...</td>
+<td>Rất chậm lúc đầu (risk tối thiểu), nhanh về sau</td>
+<td>Nhiều steps, khó reason</td>
+<td>Service quan trọng, error budget hẹp</td>
+</tr>
+<tr>
+<td><strong>Step-based</strong></td>
+<td>5 → 25 → 50 → 100 với pause dài</td>
+<td>Ít steps, pause đủ dài cho business metrics (conversion cần hàng nghìn samples)</td>
+<td>Chậm hơn linear ở đầu</td>
+<td>E-commerce, cần business gate</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Traffic management options:</strong> Istio (mạnh nhất, weight-based), NGINX Ingress (canary bằng header/cookie), AWS ALB (target group weights). Không có mesh/LB hỗ trợ weight → canary ở tầng deployment không có nghĩa lý gì: bạn cần khả năng <strong>chia packet</strong>, không chỉ chia pod.</p>
+<p><strong>Automated promotion logic:</strong> mọi analysis pass → step tiếp theo; một metric vượt <code>failureLimit</code> → abort + rollback. Manual override: <code>kubectl argo rollouts promote</code> / <code>abort</code> — luôn để cửa sổ cho con người, nhưng <strong>mặc định là máy</strong>.</p>
+<h3 id="53-blue-green-deployment">5.3 Blue-Green Deployment</h3>
+<p><strong>Kiến trúc:</strong> 2 environment full-scale (blue = đang serve, green = version mới), cùng database. User luôn truy cập qua 1 service/URL duy nhất — switching = đổi <code>selector</code> của service đó.</p>
+<p><strong>Traffic switching — 3 cách, khác biệt về thời gian và blast radius:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Thời gian switch</th>
+<th>TTL/DNS caching risk</th>
+<th>Ví dụ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DNS-based</td>
+<td>Phút (TTL 300-3600s)</td>
+<td>Clients cache IP cũ → trộn 2 version</td>
+<td>Route53, Cloudflare</td>
+</tr>
+<tr>
+<td>Load balancer</td>
+<td>Giây</td>
+<td>Không</td>
+<td>ALB target group, <code>kubectl patch svc</code></td>
+</tr>
+<tr>
+<td>Service mesh</td>
+<td>Miligiây, không drop connection</td>
+<td>Không</td>
+<td>Istio VirtualService weight</td>
+</tr>
+</tbody>
+</table>
+<p>Code 4 dùng cơ chế service selector (tương đương LB): <code>kubectl patch</code> 1 lệnh, Kubernetes Endpoint controller cập nhật trong ~100ms-1s.</p>
+<p><strong>Database compatibility — bài toán lớn nhất của blue-green:</strong></p>
+<p>Blue-green chỉ "instant rollback" được nếu <strong>version cũ vẫn chạy được với data hiện tại</strong>. Hai version cùng đọc/ghi 1 schema → schema phải backward-compatible cả 2 chiều:</p>
+<ul>
+<li><strong>Expand-contract pattern</strong> (chi tiết ở PART 8, Failure 3): 3 phase — expand (thêm, không xóa) → migrate (dual-write/dual-read) → contract (xóa, chỉ khi mọi instance đã upgrade).</li>
+<li>Tuyệt đối cấm: rename column, drop column, đổi type trong 1 release — vì rollback về blue sẽ gặp data mà blue không hiểu.</li>
+</ul>
+<p><strong>Rollback:</strong> revert selector → 1 lệnh, ~1 giây, không cần build/pull. Đây là lợi ích #1 so với rolling update (rollback = redeploy image cũ, vài phút) và so với canary (rollback = abort, nhưng phải chờ analysis cycle).</p>
+<p><strong>Cost:</strong> 2× compute cho peak. Optimisation: scale inactive environment về 0-1 replicas (image đã pull, ReplicaSet còn đó) — chỉ allocate đầy đủ khi switch; nhưng lưu ý: scale-to-0 = image pull + cold start 10-60s khi rollback bất ngờ. Trade-off chi phí ↔︎ rollback readiness, chọn cho criticality của service.</p>
+<h3 id="54-flag-hygiene--governance">5.4 Flag Hygiene &amp; Governance</h3>
+<p><strong>Stale flag</strong> = flag không còn lý do tồn tại nhưng vẫn trong codebase. Hậu quả đo được: mỗi flag là 1 branch trong code = cognitive load cho mọi code review, mỗi flag thêm 1 test matrix, mỗi flag thêm 1 cache entry. 500 stale flags = 500 reason để codebase trở thành mê cung.</p>
+<p><strong>4 hạng mục detect (quy tắc cụ thể):</strong></p>
+<ol type="1">
+<li><strong>Stale</strong>: không thay đổi &gt; 90 ngày VẪN còn code reference → candidates để archive.</li>
+<li><strong>Never enabled</strong>: rollout = 0% trong toàn bộ lifetime → either bật hoặc xóa — không có trạng thái "để đó xem".</li>
+<li><strong>Missing governance</strong>: thiếu <strong>owner</strong> (ai chịu trách nhiệm?), <strong>ticket</strong> (liên kết JIRA/PLAT-xxx?), <strong>expiry date</strong> (khi nào xóa?). Unleash/Flagsmith cho set metadata này; enforce qua admission webhook hoặc CI check.</li>
+<li><strong>Conflicts</strong>: 2 flags mutually exclusive cùng bật (vd. <code>checkout-v1</code> + <code>checkout-v2</code> cùng serve) → detect bằng evaluating mọi combination trên user sample; circular dependency giữa flags → detect bằng dependency graph.</li>
+</ol>
+<p><strong>Automated cleanup pipeline:</strong></p>
+<pre><code class="language-plaintext">scan code references (regex/AST)
+  + flag service metadata (owner, last_changed, rollout)
+  → report: stale / never-enabled / missing-governance
+  → weekly GitHub Actions: tạo ticket tự động cho owner
+  → 14 ngày không ai claim → flag auto-archived (luôn trả default)
+  → PR tự động remove dead code branch (cần human approve)</code></pre>
+<p><strong>Governance policies worth enforcing:</strong> flag không có ticket thì CI fail; flag không có expiry thì PR review reject; mọi thay đổi flag ghi audit trail (who/when/what/from-value/to-value/approval) — đặc biệt bắt buộc ở fintech/healthcare (PART 12 essay).</p>
+<p><strong>Audit trail:</strong> flag service phải log mọi mutation với actor + timestamp + giá trị cũ/mới. "Tại sao user này thấy feature X lúc 14:32?" phải trả lời được bằng 1 query — đây là yêu cầu compliance, không phải nice-to-have.</p>
+<hr />
+<h2 id="part-6--visual-explanation-mermaid">PART 6 — Visual Explanation (Mermaid)</h2>
+<h3 id="diagram-1--progressive-delivery-pipeline">Diagram 1 — Progressive Delivery Pipeline</h3>
+<pre class="mermaid"><code>flowchart LR
+    A[Code merge&lt;br/&gt;trunk] --&gt; B[Build +&lt;br/&gt;Unit/E2E tests]
+    B --&gt; C[Deploy to&lt;br/&gt;Canary 5%]
+    C --&gt; D{Analysis:&lt;br/&gt;error, p99,&lt;br/&gt;business KPI}
+    D --&gt;|FAIL x3| RB[Auto-rollback&lt;br/&gt;stable version]
+    D --&gt;|PASS| E[Promote 25%]
+    E --&gt; D
+    D --&gt;|PASS| F[Promote 50%]
+    F --&gt; D
+    D --&gt;|PASS| G[Promote 100%&lt;br/&gt;RELEASE]
+    G --&gt; H[Flag cleanup&lt;br/&gt;sprint sau]
+    RB --&gt; I[Incident review&lt;br/&gt;+ fix]
+    I --&gt; A</code></pre>
+<h3 id="diagram-2--feature-flag-evaluation-flow">Diagram 2 — Feature Flag Evaluation Flow</h3>
+<pre class="mermaid"><code>sequenceDiagram
+    participant U as User Request
+    participant API as API Gateway
+    participant FS as Flag Service (Unleash)
+    participant RC as Redis Cache (TTL 5s)
+    participant APP as App (Java SDK)
+
+    U-&gt;&gt;API: GET /checkout
+    API-&gt;&gt;APP: handle(request)
+    APP-&gt;&gt;RC: GET flag:new-checkout-flow:user-51
+    alt cache HIT (còn hạn)
+        RC--&gt;&gt;APP: true (0ms)
+    else cache MISS hoặc EXPIRED
+        APP-&gt;&gt;FS: evaluate(flag, user-51, attrs)
+        alt service UP
+            FS--&gt;&gt;APP: rules + rollout%
+            APP-&gt;&gt;APP: bucket hash(user:flag) &lt; 10?
+            APP-&gt;&gt;RC: SET với TTL 5s
+        else service DOWN (circuit OPEN)
+            APP-&gt;&gt;APP: fallback: last-known || default
+        end
+        APP--&gt;&gt;API: flag state
+    end
+    API--&gt;&gt;U: response với feature ON/OFF</code></pre>
+<h3 id="diagram-3--blue-green-traffic-switch">Diagram 3 — Blue-Green Traffic Switch</h3>
+<pre class="mermaid"><code>flowchart TB
+    subgraph BEFORE
+        LB1[Service app-svc&lt;br/&gt;selector: color=blue] --&gt; B1[Blue pods v1.4.2&lt;br/&gt;100% traffic]
+        B1 --&gt; DB[(Shared DB&lt;br/&gt;expand-contract schema)]
+        G1[Green pods v1.5.0&lt;br/&gt;0% traffic] --&gt; DB
+    end
+
+    HC{Pre-flight:&lt;br/&gt;Green healthy?}
+    B1 -.-&gt; HC
+    G1 -.-&gt; HC
+
+    HC --&gt;|FAIL| ABORT[Abort&lt;br/&gt;không đụng selector]
+    HC --&gt;|PASS| PATCH[Patch selector&lt;br/&gt;color=green]
+    PATCH --&gt; VERIFY{Verify:&lt;br/&gt;traffic flow green?}
+    VERIFY --&gt;|FAIL| ROLLBACK[Revert selector&lt;br/&gt;color=blue]
+    VERIFY --&gt;|PASS| AFTER
+
+    subgraph AFTER
+        LB2[Service app-svc&lt;br/&gt;selector: color=green] --&gt; G2[Green pods v1.5.0&lt;br/&gt;100% traffic]
+        G2 --&gt; DB2[(Shared DB)]
+        B2[Blue pods → scale 0&lt;br/&gt;giữ ReplicaSet warm] -.-&gt;|instant rollback| LB2
+    end</code></pre>
+<h3 id="diagram-4--flag-lifecycle-state-machine">Diagram 4 — Flag Lifecycle State Machine</h3>
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; Created: tạo flag&lt;br/&gt;+ ticket + owner + expiry
+    Created --&gt; Active: rollout &gt; 0&lt;br/&gt;hoặc rule được bật
+    Active --&gt; Deprecated: hết purpose,&lt;br/&gt;ticket xóa được mở,&lt;br/&gt;code vẫn còn reference
+    Active --&gt; Active: đổi targeting&lt;br/&gt;(audit log)
+    Deprecated --&gt; Active: reactivate&lt;br/&gt;(lý do mới, update expiry)
+    Deprecated --&gt; Archived: 14 ngày&lt;br/&gt;không ai claim
+    Active --&gt; Archived: auto-archive&lt;br/&gt;sau 90 ngày không thay đổi
+    Archived --&gt; [*]: flag service luôn trả default,&lt;br/&gt;dead code gỡ trong sprint</code></pre>
+<p><strong>Cách đọc các diagram:</strong> Diagram 1 — mỗi mũi tên <code>D</code> là 1 analysis cycle; quan trọng nhất là nhánh FAIL quay về <strong>stable version đã sẵn sàng</strong>, không phải "fix rồi redeploy" (thời gian rollback = 0 build). Diagram 2 — điểm quyết định cache HIT/MISS và nhánh service DOWN: evaluator <strong>không bao giờ throw</strong>. Diagram 3 — pre-flight và verify là 2 cửa chặn khác nhau: cửa đầu chặn switch sang nơi chết, cửa sau chặn switch "đúng selector nhưng sai thực tế". Diagram 4 — <code>Deprecated → Archived</code> có 14 ngày grace period để owner kịp reactivate, còn <code>Active → Archived</code> tự động theo 90-day rule — đó là "hygiene tự động" PART 5.4.</p>
+<hr />
+<h2 id="part-7--real-world-engineering">PART 7 — Real-World Engineering</h2>
+<h3 id="71-netflix--feature-flags-cho-mọi-thứ-canary-tự-động">7.1 Netflix — Feature flags cho mọi thứ, canary tự động</h3>
+<p><strong>Practice:</strong> Netflix deploy hàng nghìn lần/ngày trên hàng trăm service. Mọi new feature đi qua feature flag (internal platform, tương tự Unleash); canary release tự động với rollback dựa trên error rate và user-perceived metrics (rebuffering rate, playback errors). Team release không cần chờ team khác "đóng băng" — flag cho phép 2 team cùng deploy, 1 team bật feature khi ready.</p>
+<p><strong>Scale:</strong> 200M+ subscribers, hàng nghìn deployments/ngày, hàng tỷ requests/ngày.</p>
+<p><strong>Lesson:</strong> Flags <strong>decouple deployment từ release</strong> — coordination overhead giữa teams gần như biến mất. "Ship dark" (deploy code, flag tắt) trở thành default; incident review không còn "ai đã release feature X?" mà là "ai đã bật flag X, lúc nào, qua bao nhiêu % traffic?" — audit trail có sẵn.</p>
+<h3 id="72-google--geographic-canary-progressive-qua-regions">7.2 Google — Geographic canary (progressive qua regions)</h3>
+<p><strong>Practice:</strong> Google Cloud rollout theo geographic progression: region đầu tiên (us-central1 — nhỏ nhất, internal dogfood traffic) → vài region US → EU → global. Mỗi region là một canary với metrics riêng; failure ở region nhỏ → dừng rollout toàn cầu, rollback region đó. Feature flags đồng thời cho phép "user segment canary" — internal employees (dogfood) trước, rồi 1% external.</p>
+<p><strong>Scale:</strong> Global infrastructure, hàng triệu requests/giây, hàng chục regions.</p>
+<p><strong>Lesson:</strong> Geographic canary <strong>chia blast radius theo cả không gian lẫn phần trăm traffic</strong> — user ở EU không bị ảnh hưởng khi us-central1 fail, và rollback scope = 1 region thay vì toàn cầu. Yếu tố cần: metrics phải <strong>theo region</strong> (global average che region-specific regression), và database/data residency thường region-scoped — hoàn toàn phù hợp với progressive delivery.</p>
+<h3 id="73-e-commerce-startup-5m-dau--phân-loại-theo-criticality">7.3 E-commerce startup (5M DAU) — phân loại theo criticality</h3>
+<p><strong>Practice:</strong> Đúng scenario PART 2. Họ phân loại: <strong>payment service</strong> → blue-green (zero downtime bắt buộc, rollback phải instant, chấp nhận 2× infra); <strong>product catalog, search UI</strong> → canary qua Argo Rollouts (infra-level, không cần đổi code); <strong>UI experiments, landing page variants</strong> → feature flags với percentage rollout (A/B testing cho conversion). 15 deploys/ngày, SLA 99.99%.</p>
+<p><strong>Scale:</strong> 5M DAU, ~50 microservices, 200 engineers.</p>
+<p><strong>Lesson:</strong> <strong>Không có 1 strategy cho mọi service.</strong> Chọn theo 3 câu hỏi: (1) rollback cần nhanh bao nhiêu? (2) có cần A/B test không? (3) infrastructure team có mesh/LB chưa? Payment cần instant rollback → blue-green. Experiment cần runtime toggle → flag. Service thường xuyên, infra đã có Istio → canary. Đây chính là trade-off table PART 9 vận hành trong thực tế.</p>
+<hr />
+<h2 id="part-8--failure-scenarios">PART 8 — Failure Scenarios</h2>
+<h3 id="failure-1--feature-flag-cascade-flag-service-down--mọi-features-tắt">Failure 1 — Feature Flag Cascade: flag service down → mọi features tắt</h3>
+<p><strong>Symptoms:</strong> Flag service (Unleash server, LaunchDarkly) unreachable → latency spike hàng giây cho mọi request (SDK chờ timeout), hoặc tệ hơn: SDK fail-closed, <strong>tắt hết features</strong> → UI vỡ, users thấy trang "sơ khai".</p>
+<p><strong>Root cause:</strong> Flag service là <strong>single point of failure ẩn</strong> — mọi request đều phụ thuộc nó nhưng không ai coi nó là dependency critical. SDK default có thể là: timeout 1s → exception → handler coi như false → mọi flag false.</p>
+<p><strong>Solution — 3 lớp phòng thủ:</strong></p>
+<ol type="1">
+<li><strong>Local caching với TTL</strong> (code 1: cache 5s) — cache hit = 0 network.</li>
+<li><strong>Fallback values</strong>: cache miss + service down → last-known value, hoặc default đã define rõ. Contract: <code>evaluate()</code> <strong>không bao giờ throw</strong>.</li>
+<li><strong>Circuit breaker</strong> — sau N lần fail liên tiếp, OPEN: mọi calls trả fallback <strong>ngay lập tức</strong> (không chờ timeout mỗi request), half-open thỉnh thoảng thử lại.</li>
+</ol>
+<pre><code class="language-java">import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.function.Supplier;
+
+// Cấu hình: 50% failure trong window 10 calls -&gt; OPEN 10s
+CircuitBreakerConfig config = CircuitBreakerConfig.custom()
+    .failureRateThreshold(50)
+    .slidingWindowSize(10)
+    .waitDurationInOpenState(Duration.ofSeconds(10))
+    .permittedNumberOfCallsInHalfOpenState(3)
+    .build();
+CircuitBreaker flagBreaker = CircuitBreaker.of(&quot;flagService&quot;, config);
+
+boolean evaluateWithFallback(String flag, String userId, Map&lt;String,String&gt; attrs,
+                             Boolean lastKnown, boolean defaultValue) {
+    try {
+        // executeSupplier ném CallNotPermittedException khi breaker OPEN
+        return flagBreaker.executeSupplier(
+            () -&gt; flagServiceClient.evaluate(flag, userId, attrs));
+    } catch (CallNotPermittedException e) {
+        // breaker OPEN: trả last-known ngay, KHÔNG chờ network
+        return lastKnown != null ? lastKnown : defaultValue;
+    } catch (RuntimeException e) {
+        // lỗi khác (timeout, 5xx): last-known hoặc default
+        return lastKnown != null ? lastKnown : defaultValue;
+    }
+}</code></pre>
+<p><strong>Prevention:</strong> SLO cho chính flag service (vd. p99 &lt; 50ms); SDK phải <strong>embedded cache</strong> chứ không phải pass-through; test định kỳ "kill flag service" trong staging — nếu app sập, bạn chưa đủ defense layers.</p>
+<h3 id="failure-2--canary-analysis-false-positive-metrics-nhiễu--code-đúng-nhưng-bị-rollback">Failure 2 — Canary Analysis False Positive: metrics nhiễu → code đúng nhưng bị rollback</h3>
+<p><strong>Symptoms:</strong> Canary fail analysis dù code không có bug. Deployment bị block lặp lại, team mất niềm tin vào automation → tắt analysis → về lại big-bang âm thầm.</p>
+<p><strong>Root cause:</strong> (1) <strong>Cold start</strong>: pods mới load JIT/cache → latency p99 cao bất thường 2 phút đầu; (2) <strong>Small sample</strong>: 30 giây đầu với 100 requests, 1 lỗi = 1% error rate → vượt threshold; (3) <strong>Confounding</strong>: deploy trùng giờ flash sale, traffic mix đổi (nhiều user mobile hơn) → metrics đổi không phải do code; (4) <strong>Seasonality</strong>: so sánh canary 10:00 với baseline đêm khuya.</p>
+<p><strong>Solution:</strong></p>
+<ol type="1">
+<li><strong>Baseline comparison</strong> thay vì absolute-only: so canary vs stable <strong>cùng thời điểm</strong> (Argo chạy cả 2 service song song, query tách theo pod label) — code 2 dùng <code>two_proportion_ztest</code> trên 2 mẫu đồng thời, loại bỏ confounding theo thời gian.</li>
+<li><strong>Warm-up window</strong>: <code>startingStep: 2</code> (Code 3) — analysis bắt đầu sau 60s, bỏ qua cold start.</li>
+<li><strong>Statistical significance + minimum sample</strong>: chỉ rollback khi <code>p &lt; 0.05</code> VÀ <code>n ≥ 1000</code> (gate 3 + gate 4 trong code 2) — 1 lỗi/50 requests = HOLD, không phải ROLLBACK.</li>
+<li><strong>Manual override</strong>: <code>kubectl argo rollouts abort</code> / <code>promote</code> — automation là mặc định, con người là escape hatch. Ghi lý do override vào incident log.</li>
+</ol>
+<pre><code class="language-python"># Áp dụng: chỉ ROLLBACK khi degradation có ý nghĩa thống kê
+def should_rollback(baseline_k, baseline_n, canary_k, canary_n,
+                    alpha=0.05, min_samples=1000):
+    if canary_n &lt; min_samples:
+        return False, &quot;insufficient samples - HOLD&quot;
+    z, p = two_proportion_ztest(baseline_k, baseline_n, canary_k, canary_n)
+    if p &lt; alpha and z &gt; 0:
+        return True, f&quot;significant degradation z={z:.2f} p={p:.4g}&quot;
+    return False, &quot;no significant difference - PROMOTE&quot;</code></pre>
+<p><strong>Prevention:</strong> Dashboards riêng cho canary (cùng scale với stable); alert khi analysis fail 2 lần liên tiếp cho <strong>cùng 1 version</strong> (pattern: có thể là false positive đang block CI); luôn track false-positive rate của analysis pipeline — nó cũng là metric cần SLO.</p>
+<h3 id="failure-3--blue-green-database-incompatibility-rollback-bất-khả-thi">Failure 3 — Blue-Green Database Incompatibility: rollback bất khả thi</h3>
+<p><strong>Symptoms:</strong> Green (v1.5.0) migrate schema: <code>ALTER TABLE orders DROP COLUMN currency</code>. Switch OK, chạy 2 giờ, phát hiện bug → revert selector về blue (v1.4.2) — blue ngay lập tức crash: <code>column "currency" does not exist</code>. <strong>Rollback không còn lựa chọn</strong>, incident kéo dài, giờ phải fix-forward trong áp lực.</p>
+<p><strong>Root cause:</strong> Version coupling với schema theo chiều <strong>phá hủy</strong> (drop/rename/đổi type). Blue-green rollback instant chỉ đúng với <strong>code</strong> — data đã thay đổi thì không "switch back" được.</p>
+<p><strong>Solution — Expand-Contract (3 phase, tách qua nhiều release):</strong></p>
+<pre><code class="language-sql">-- ============================================================
+-- PHASE 1 — EXPAND (release N): thêm mới, KHÔNG xóa, KHÔNG đổi
+-- Cả blue lẫn green đọc/ghi đều hoạt động
+-- ============================================================
+-- Flyway: V42__orders_expand_currency.sql
+ALTER TABLE orders ADD COLUMN currency_v2 VARCHAR(3) NULL;
+UPDATE orders SET currency_v2 = COALESCE(currency, &#39;VND&#39;);  -- backfill
+
+-- ============================================================
+-- PHASE 2 — DUAL-WRITE/DUAL-READ (release N+1): app mới ghi cả 2,
+-- app cũ vẫn chỉ đọc cột cũ. Rollback 2 chiều đều an toàn.
+-- (app code, không phải migration:)
+--   INSERT: ghi currency AND currency_v2
+--   READ:   ưu tiên currency_v2, fallback currency
+-- ============================================================
+
+-- ============================================================
+-- PHASE 3 — CONTRACT (release N+2, CHỈ khi mọi instance đã chạy N+1):
+-- giờ mới xóa thứ cũ. Release này không cần rollback path
+-- vì mọi version cũ đã bị loại bỏ hoàn toàn.
+-- ============================================================
+-- Flyway: V44__orders_contract_currency.sql
+ALTER TABLE orders DROP COLUMN currency;</code></pre>
+<p><strong>Prevention:</strong> Rule bất thành văn — <strong>mọi migration phải backward-compatible với version trước đó tối thiểu 1 release</strong>; CI check: chạy migration mới trên snapshot data, rồi chạy <strong>test suite của version cũ</strong> against kết quả đó. Dual-write có cost (write 2 cột, sync 2 đọc) — chấp nhận được vì chỉ sống 1-2 release.</p>
+<h3 id="failure-4--stale-flag-accumulation-500-cờ-rác">Failure 4 — Stale Flag Accumulation: 500+ cờ rác</h3>
+<p><strong>Symptoms:</strong> Repo có 500+ flag references; mỗi feature mới developers phải hiểu 20 flags liên quan trước khi sửa; test matrix phình to; "tại sao code này chạy nhánh này?" không ai trả lời được; flag conflict hiếm nhưng xảy ra = production bug khó truy vết.</p>
+<p><strong>Root cause:</strong> Không có expiry, không có owner, không có automation. Flag tạo dễ (1 dòng code) nhưng xóa khó (phải chắc chắn không ai còn bật).</p>
+<p><strong>Solution — pipeline tự động (code <code>flag_hygiene.py</code>):</strong></p>
+<pre><code class="language-python">&quot;&quot;&quot;flag_hygiene.py — Quét codebase tìm stale feature flags, generate cleanup report.
+
+Chạy: python3 flag_hygiene.py [root_dir]
+Quy tắc:
+  - STALE: flag reference trong code nhưng &gt; 90 ngày không đổi.
+  - NEVER_ENABLED: rollout luôn = 0%.
+  - MISSING_METADATA: thiếu owner / ticket / expiration (governance).
+&quot;&quot;&quot;
+import json, os, re, sys
+from dataclasses import dataclass, field
+
+FLAG_PATTERN = re.compile(
+    r&quot;&quot;&quot;(?:flagService\.evaluate|\.evaluate|flag\(|isEnabled\(|flags\.get)\s*\(\s*[&#39;&quot;]([a-z0-9\-_]+)[&#39;&quot;]&quot;&quot;&quot;,
+    re.IGNORECASE,
+)
+STALE_DAYS = 90
+
+@dataclass
+class FlagRecord:
+    name: str
+    references: list[str] = field(default_factory=list)
+    owner: str | None = None
+    ticket: str | None = None
+    expires_at: str | None = None
+    rollout_percent: int | None = None
+    last_changed_days: int | None = None
+
+    @property
+    def stale(self) -&gt; bool:
+        return self.last_changed_days is not None and self.last_changed_days &gt; STALE_DAYS
+
+    @property
+    def never_enabled(self) -&gt; bool:
+        return self.rollout_percent == 0
+
+    @property
+    def missing_governance(self) -&gt; bool:
+        return not (self.owner and self.ticket and self.expires_at)
+
+def scan(root: str) -&gt; dict[str, FlagRecord]:
+    flags: dict[str, FlagRecord] = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in {&quot;.git&quot;, &quot;node_modules&quot;, &quot;target&quot;, &quot;__pycache__&quot;}]
+        for fn in filenames:
+            if not fn.endswith((&quot;.java&quot;, &quot;.ts&quot;, &quot;.tsx&quot;, &quot;.js&quot;, &quot;.py&quot;, &quot;.kt&quot;)):
+                continue
+            path = os.path.join(dirpath, fn)
+            try:
+                with open(path, encoding=&quot;utf-8&quot;) as f:
+                    for lineno, line in enumerate(f, 1):
+                        for m in FLAG_PATTERN.finditer(line):
+                            rec = flags.setdefault(m.group(1), FlagRecord(name=m.group(1)))
+                            rec.references.append(f&quot;{os.path.relpath(path, root)}:{lineno}&quot;)
+            except (OSError, UnicodeDecodeError):
+                continue
+    return flags
+
+def hydrate_metadata(flags: dict[str, FlagRecord], flags_json: str) -&gt; None:
+    &quot;&quot;&quot;Nạp metadata governance từ file flags.json (giả lập Unleash admin export).&quot;&quot;&quot;
+    if not os.path.exists(flags_json):
+        return
+    with open(flags_json, encoding=&quot;utf-8&quot;) as f:
+        data = json.load(f)
+    for item in data.get(&quot;flags&quot;, []):
+        rec = flags.get(item[&quot;name&quot;])
+        if rec is None:
+            continue
+        rec.owner = item.get(&quot;owner&quot;)
+        rec.ticket = item.get(&quot;ticket&quot;)
+        rec.expires_at = item.get(&quot;expires_at&quot;)
+        rec.rollout_percent = item.get(&quot;rollout_percent&quot;)
+        rec.last_changed_days = item.get(&quot;last_changed_days&quot;)
+
+def report(flags: dict[str, FlagRecord]) -&gt; str:
+    lines = [&quot;=&quot; * 72, &quot;FLAG HYGIENE REPORT&quot;, &quot;=&quot; * 72]
+    stale, never_on, gov, clean = [], [], [], []
+    for rec in sorted(flags.values(), key=lambda r: r.name):
+        if rec.stale: stale.append(rec)
+        if rec.never_enabled: never_on.append(rec)
+        if rec.missing_governance: gov.append(rec)
+        if not (rec.stale or rec.never_enabled or rec.missing_governance): clean.append(rec)
+
+    def section(title, recs, action):
+        lines.append(f&quot;\n[{title}] ({len(recs)} flags) -&gt; {action}&quot;)
+        for r in recs:
+            detail = []
+            if r.stale: detail.append(f&quot;stale {r.last_changed_days}d&quot;)
+            if r.never_enabled: detail.append(&quot;rollout=0%&quot;)
+            if r.missing_governance:
+                detail.append(f&quot;missing: owner={r.owner or &#39;-&#39;}, ticket={r.ticket or &#39;-&#39;}, expires={r.expires_at or &#39;-&#39;}&quot;)
+            lines.append(f&quot;  - {r.name:30s} refs={len(r.references):2d}  ({&#39;; &#39;.join(detail)})&quot;)
+
+    section(&quot;STALE (&gt;90 ngày không đổi)&quot;, stale, &quot;ARCHIVE + remove dead code&quot;)
+    section(&quot;NEVER_ENABLED (rollout=0%)&quot;, never_on, &quot;verify intentionality, bật hoặc archive&quot;)
+    section(&quot;MISSING_GOVERNANCE&quot;, gov, &quot;bắt buộc owner/ticket/expiry trước khi deploy&quot;)
+    section(&quot;CLEAN&quot;, clean, &quot;giữ nguyên&quot;)
+    lines.append(f&quot;\nTotal: {len(flags)} flags scanned, {len(stale) + len(never_on) + len(gov)} cần action.&quot;)
+    return &quot;\n&quot;.join(lines)
+
+if __name__ == &quot;__main__&quot;:
+    root = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;.&quot;
+    flags = scan(root)
+    # Demo: hydrate metadata giả lập để thấy đủ 3 hạng mục
+    demo_meta = {&quot;flags&quot;: [
+        {&quot;name&quot;: &quot;new-checkout-flow&quot;, &quot;owner&quot;: &quot;minh@corp.vn&quot;, &quot;ticket&quot;: &quot;PLAT-1042&quot;,
+         &quot;expires_at&quot;: &quot;2026-03-01&quot;, &quot;rollout_percent&quot;: 10, &quot;last_changed_days&quot;: 14},
+        {&quot;name&quot;: &quot;old-search-ranking&quot;, &quot;owner&quot;: None, &quot;ticket&quot;: None,
+         &quot;expires_at&quot;: None, &quot;rollout_percent&quot;: 0, &quot;last_changed_days&quot;: 210},
+        {&quot;name&quot;: &quot;us-only-promo&quot;, &quot;owner&quot;: None, &quot;ticket&quot;: None,
+         &quot;expires_at&quot;: None, &quot;rollout_percent&quot;: 100, &quot;last_changed_days&quot;: 5},
+    ]}
+    tmp_meta = &quot;/tmp/l74_flags_demo.json&quot;
+    with open(tmp_meta, &quot;w&quot;, encoding=&quot;utf-8&quot;) as f:
+        json.dump(demo_meta, f)
+    for item in demo_meta[&quot;flags&quot;]:
+        flags.setdefault(item[&quot;name&quot;], FlagRecord(name=item[&quot;name&quot;], references=[&quot;&lt;demo&gt;&quot;]))
+    hydrate_metadata(flags, tmp_meta)
+    print(report(flags))</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">python3 flag_hygiene.py /tmp/l74   # hoặc thư mục repo của bạn</code></pre>
+<p><strong>Expected output (đã xác minh):</strong></p>
+<pre><code class="language-plaintext">========================================================================
+FLAG HYGIENE REPORT
+========================================================================
+
+[STALE (&gt;90 ngày không đổi)] (1 flags) -&gt; ARCHIVE + remove dead code
+  - old-search-ranking             refs= 1  (stale 210d; rollout=0%; missing: owner=-, ticket=-, expires=-)
+
+[NEVER_ENABLED (rollout=0%)] (1 flags) -&gt; verify intentionality, bật hoặc archive
+  - old-search-ranking             refs= 1  (stale 210d; rollout=0%; missing: owner=-, ticket=-, expires=-)
+
+[MISSING_GOVERNANCE] (2 flags) -&gt; bắt buộc owner/ticket/expiry trước khi deploy
+  - old-search-ranking             refs= 1  (stale 210d; rollout=0%; missing: owner=-, ticket=-, expires=-)
+  - us-only-promo                  refs= 3  (missing: owner=-, ticket=-, expires=-)
+
+[CLEAN] (1 flags) -&gt; giữ nguyên
+  - new-checkout-flow              refs= 5  ()
+
+Total: 3 flags scanned, 4 cần action.</code></pre>
+<p><strong>GitHub Actions để chạy hằng tuần (gắn report vào governance):</strong></p>
+<pre><code class="language-yaml">name: flag-hygiene
+on:
+  schedule:
+    - cron: &#39;0 8 * * 1&#39;    # 08:00 thứ Hai hằng tuần
+  workflow_dispatch:
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan stale flags
+        run: python3 scripts/flag_hygiene.py . --json &gt; flag-report.json
+      - name: Create issues cho flags quá hạn
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const report = require(&#39;./flag-report.json&#39;);
+            for (const f of report.stale) {
+              await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo,
+                title: `[flag-hygiene] Archive stale flag: ${f.name}`,
+                labels: [&#39;flag-hygiene&#39;, &#39;tech-debt&#39;],
+                assignees: f.owner ? [f.owner.split(&#39;@&#39;)[0]] : [],
+                body: `Flag ${f.name} stale ${f.last_changed_days}d, ${f.references.length} refs. Expire hoặc archive trong 14 ngày.`
+              });
+            }</code></pre>
+<p><strong>Prevention:</strong> Expiry date là <strong>bắt buộc</strong> khi tạo flag (CI reject PR thiếu); flag tạo với ticket reference; weekly review meeting (product + engineering) duyệt mọi <code>Deprecated</code> — flag hygiene là <strong>process thường xuyên</strong>, không phải project dọn 1 lần rồi quên.</p>
+<hr />
+<h2 id="part-9--engineering-trade-offs-bảng">PART 9 — Engineering Trade-offs (bảng)</h2>
+<h3 id="bảng-1--feature-flags-vs-canary-release">Bảng 1 — Feature Flags vs Canary Release</h3>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Feature Flags</th>
+<th>Canary Release</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Cơ chế</strong></td>
+<td>Runtime branch trong code</td>
+<td>Traffic split ở infra (pods/LB/mesh)</td>
+</tr>
+<tr>
+<td><strong>Cần đổi code?</strong></td>
+<td>Có (insert flag check)</td>
+<td><strong>Không</strong> — infrastructure-level</td>
+</tr>
+<tr>
+<td><strong>Granularity</strong></td>
+<td>Fine-grained: per-user, per-attribute, per-segment</td>
+<td>Coarse: % traffic hoặc region</td>
+</tr>
+<tr>
+<td><strong>Rollback</strong></td>
+<td>1 flag flip, &lt; 1 giây, không cần deploy</td>
+<td>Abort rollout, pods canary scale 0</td>
+</tr>
+<tr>
+<td><strong>A/B testing</strong></td>
+<td><strong>Có</strong> — target theo user attributes, đo conversion</td>
+<td>Hạn chế — chỉ % traffic ngẫu nhiên</td>
+</tr>
+<tr>
+<td><strong>Code complexity</strong></td>
+<td>Tăng: flag branches rải rác trong codebase</td>
+<td>Giữ nguyên code</td>
+</tr>
+<tr>
+<td><strong>Infra requirement</strong></td>
+<td>Flag service (Unleash/LaunchDarkly)</td>
+<td>Mesh/LB hỗ trợ weight + metrics pipeline</td>
+</tr>
+<tr>
+<td><strong>Testing overhead</strong></td>
+<td>Flag ON/OFF = 2 đường code paths cần test</td>
+<td>1 code path, khác nhau ở topology</td>
+</tr>
+<tr>
+<td><strong>Best cho</strong></td>
+<td>Experimentation, gradual rollout theo segment, ops kill switches</td>
+<td>Infrastructure teams, zero-code-change rollouts, deploy-level risk</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bảng-2--blue-green-vs-rolling-update">Bảng 2 — Blue-Green vs Rolling Update</h3>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Blue-Green</th>
+<th>Rolling Update (K8s default)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rollback</strong></td>
+<td><strong>Instant</strong> (patch selector, ~1 giây)</td>
+<td>Chậm (redeploy image cũ: phút; hoặc <code>kubectl rollout undo</code> — vẫn phải pull + start)</td>
+</tr>
+<tr>
+<td><strong>Downtime</strong></td>
+<td>Zero (khi có health check gate)</td>
+<td>Zero (rolling với maxSurge/maxUnavailable)</td>
+</tr>
+<tr>
+<td><strong>Mixed versions</strong></td>
+<td>Không — 1 version tại 1 thời điểm (trừ window switch)</td>
+<td><strong>Có</strong> — pods cũ + mới cùng serve (10-100% thời gian)</td>
+</tr>
+<tr>
+<td><strong>Infra cost</strong></td>
+<td><strong>2×</strong> environment (hoặc 1× khi inactive scale 0, đổi lấy cold-start rollback)</td>
+<td>1× (+ surge tạm thời)</td>
+</tr>
+<tr>
+<td><strong>Database compatibility</strong></td>
+<td><strong>Bắt buộc</strong> backward-compatible cả 2 chiều</td>
+<td>Ít áp lực hơn (rollout dần, nhưng rollback vẫn cần compatible)</td>
+</tr>
+<tr>
+<td><strong>Testing ease</strong></td>
+<td>Test toàn bộ green bằng cách trỏ 1% internal traffic trước khi switch</td>
+<td>Khó test "bản toàn bộ" — mỗi pod 1 version</td>
+</tr>
+<tr>
+<td><strong>Complexity</strong></td>
+<td>Cần controller switch (code 4) + health/verify/rollback logic</td>
+<td>Default của K8s, gần như zero config</td>
+</tr>
+<tr>
+<td><strong>Best cho</strong></td>
+<td>Critical services (payment), zero-downtime + instant rollback, chấp nhận 2× cost</td>
+<td>Stateless services, cost-sensitive, risk chấp nhận được khi rollback vài phút</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bảng-3--self-hosted-vs-saas-flag-service">Bảng 3 — Self-hosted vs SaaS Flag Service</h3>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Self-hosted (Unleash OSS, Flagsmith self-host)</th>
+<th>SaaS (LaunchDarkly, GrowthBook cloud, Unleash Cloud)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Setup</strong></td>
+<td>Operate server + DB + SDK upgrades</td>
+<td>Sign up, 15 phút tích hợp</td>
+</tr>
+<tr>
+<td><strong>Ops overhead</strong></td>
+<td>Bạn chịu: scaling, upgrades, on-call cho flag infra</td>
+<td>Vendor chịu, SLO trong contract</td>
+</tr>
+<tr>
+<td><strong>Data sovereignty</strong></td>
+<td><strong>Toàn bộ</strong> — flag data, user attributes không ra ngoài</td>
+<td>User attributes (PII!) gửi tới vendor — cần DPIA/DPAs cho GDPR/HIPAA</td>
+</tr>
+<tr>
+<td><strong>Vendor lock-in</strong></td>
+<td>SDK abstraction đổi được (tiêu chuẩn OpenFeature)</td>
+<td>Thấp với OpenFeature, nhưng feature đặc thù (analytics, experiments) dễ dính</td>
+</tr>
+<tr>
+<td><strong>Customization</strong></td>
+<td>Không giới hạn: custom providers, sidecars, integrations</td>
+<td>Giới hạn theo roadmap vendor</td>
+</tr>
+<tr>
+<td><strong>Analytics built-in</strong></td>
+<td>Tự dựng (metrics + dashboard)</td>
+<td><strong>Có sẵn</strong>: exposure counts, conversion attribution</td>
+</tr>
+<tr>
+<td><strong>Best cho</strong></td>
+<td>Enterprise, regulated (fintech/healthcare), team platform có capacity</td>
+<td>Startups, non-sensitive attributes, cần ship ngay</td>
+</tr>
+</tbody>
+</table>
+<h3 id="decision-framework--5-câu-hỏi-xếp-theo-thứ-tự">Decision Framework — 5 câu hỏi, xếp theo thứ tự</h3>
+<ol type="1">
+<li><strong>Có cần runtime toggle mà không deploy không?</strong> (A/B test, kill switch, chờ business approval) → <strong>Flag</strong> (độc lập, có thể dùng cùng canary).</li>
+<li><strong>Service có criticality cho instant rollback không?</strong> (payment, auth) → <strong>Blue-green</strong>. Không → xem câu 3.</li>
+<li><strong>Có metrics pipeline + mesh/LB chưa?</strong> (Prometheus + Istio/ALB) → <strong>Canary qua Argo Rollouts</strong>. Chưa có → bắt đầu bằng flag (đầu tư ít nhất) hoặc rolling update + monitoring.</li>
+<li><strong>Team size &amp; maturity?</strong> &lt; 10 engineers, chưa có platform team → flag SaaS + rolling update; &gt; 50 engineers → self-hosted flags + Argo + blue-green cho core.</li>
+<li><strong>Compliance?</strong> Yêu cầu audit trail / data residency → self-hosted, mọi mutation log, flag metadata bắt buộc (ticket/owner/expiry).</li>
+</ol>
+<p><strong>Lộ trình áp dụng theo maturity (case study PART 11):</strong> Phase 1 (tháng 1-6): flags cho mọi feature mới — đầu tư thấp nhất, impact cao nhất. Phase 2 (tháng 7-12): Argo canary cho non-critical services. Phase 3 (năm 2): blue-green cho payment core. Phase 4 (năm 3): hygiene pipeline tự động + governance.</p>
+<hr />
+<h2 id="part-10--hands-on-labs">PART 10 — Hands-on Labs</h2>
+<h3 id="lab-74-01--feature-flag-system-implementation-6090-phút">LAB-74-01 — Feature Flag System Implementation (60–90 phút)</h3>
+<p><strong>Objective:</strong> Xây self-hosted feature flag service với Java 17 + Redis, kèm evaluator có caching và fallback.</p>
+<p><strong>Requirements:</strong> Java 17+, Redis 7+, Maven, Node.js 18+ (cho admin UI).</p>
+<p><strong>Steps:</strong></p>
+<ol type="1">
+<li>Setup Spring Boot 3 project với dependency: <code>spring-boot-starter-data-redis</code>, <code>spring-boot-starter-web</code>, <code>spring-boot-starter-validation</code>.</li>
+<li>Implement <code>Flag</code> entity (JPA + Redis cache): <code>name</code>, <code>description</code>, <code>rolloutPercent</code>, <code>requiredAttrs</code> (JSON), <code>status</code> (CREATED/ACTIVE/DEPRECATED/ARCHIVED), <code>owner</code>, <code>ticket</code>, <code>expiresAt</code>.</li>
+<li>Build evaluation API: <code>POST /api/flags/evaluate</code> body <code>{flagName, userId, attrs}</code> — logic giống <code>FeatureFlagEvaluator.java</code> (PART 3 Code 1).</li>
+<li>Implement targeting rules: percentage rollout (FNV-1a bucketing), attribute AND matching, time-based activation (<code>activateAt</code>/<code>deactivateAt</code>).</li>
+<li>Thêm caching layer: Redis cache 5s TTL, pub/sub channel <code>flag-updated</code> để invalidate ngay khi admin đổi (không chờ TTL).</li>
+<li>Admin UI (React/Vanilla): danh sách flags, form create/edit, evaluation preview panel (nhập userId → thấy kết quả + lý do: "matched attribute country=US" / "bucket 42 &gt;= rollout 10").</li>
+<li>Audit logging: mọi mutation ghi <code>{actor, timestamp, flag, fromValue, toValue}</code> vào Redis Stream.</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ol type="1">
+<li><strong>AC1:</strong> Tạo flag <code>new-checkout-flow</code> rollout 10% → gọi evaluate API 1000 lần với 1000 userId khác nhau → đúng <strong>100±15</strong> requests trả <code>true</code> (phân phối hash), và userId lặp lại luôn trả cùng kết quả.</li>
+<li><strong>AC2:</strong> Flag có rule <code>country=US</code> → evaluate trả <code>true</code> <strong>chỉ</strong> cho users có <code>attrs.country=US</code> (500 US = 500 true, 500 VN = 0 true — như AC2 trong Code 1).</li>
+<li><strong>AC3:</strong> Dừng Redis (hoặc kill flag service) → client SDK vẫn trả được kết quả từ cache/local fallback, <strong>không exception nào</strong> xuất hiện trong app log, latency evaluate không tăng quá 2× so với bình thường.</li>
+<li><strong>AC4:</strong> Admin UI hiển thị evaluation analytics: tổng số evaluate/flag trong 24h, true/false ratio, top 10 users được evaluate nhiều nhất.</li>
+</ol>
+<p><strong>Deliverables:</strong> <code>FeatureFlagService.java</code>, <code>FlagEvaluator.java</code>, <code>admin-ui/</code>, <code>docker-compose.yml</code> (app + Redis), <code>README.md</code> kèm ảnh 4 AC.</p>
+<p><strong>Hint:</strong> FNV-1a hashing giữ trong evaluator — đừng dùng <code>String.hashCode()</code> (JDK không guarantee ổn định giữa các version/implementation). Pub/sub invalidation: subscriber nhận <code>flag-updated:{name}</code> → <code>cache.evict(name)</code> — TTL chỉ là safety net, không phải cơ chế chính.</p>
+<h3 id="lab-74-02--argo-rollouts-canary-deployment-6090-phút">LAB-74-02 — Argo Rollouts Canary Deployment (60–90 phút)</h3>
+<p><strong>Objective:</strong> Deploy ứng dụng với Argo Rollouts, cấu hình canary analysis với Prometheus, quan sát auto-promote và auto-rollback.</p>
+<p><strong>Requirements:</strong> Kubernetes 1.25+, Argo Rollouts controller, Prometheus có scrape app của bạn, sample app Docker image (vd. <code>argoproj/rollouts-demo</code>).</p>
+<p><strong>Steps:</strong></p>
+<ol type="1">
+<li>Install controller: <code>kubectl create namespace argo-rollouts &amp;&amp; kubectl apply -n argo-rollouts -f https://raw.githubusercontent.com/argoproj/argo-rollouts/stable/manifests/install.yaml</code>.</li>
+<li>Tạo Rollout manifest theo Code 3: replicas 3, canary steps <code>5% → 25% → 50% → 100%</code>, mỗi step pause 1-2 phút.</li>
+<li>Define <code>AnalysisTemplate</code>: query Prometheus <code>error_rate</code> và <code>latency_p99</code> với <code>successCondition</code>/<code>failureCondition</code> như Code 3.</li>
+<li>Cấu hình analysis chạy sau mỗi step (<code>startingStep: 2</code>), <code>failureLimit: 3</code>.</li>
+<li>Deploy: <code>kubectl apply -f rollout.yaml</code> → <code>kubectl argo rollouts get rollout checkout-service -w</code> (watch real-time).</li>
+<li>Trigger canary: <code>kubectl argo rollouts set image checkout-service checkout=argoproj/rollouts-demo:9</code> → quan sát step-by-step.</li>
+<li>Simulate failure: <code>kubectl argo rollouts set image</code> sang image lỗi, hoặc kill connections để error rate vượt 0.1% → quan sát <strong>auto-rollback</strong> trong output.</li>
+<li>Xem dashboard: <code>kubectl argo rollouts dashboard</code> → visualization từng step với metrics đính kèm.</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ol type="1">
+<li><strong>AC1:</strong> Canary bắt đầu ở 5% traffic, pause đủ 60s cho analysis (xem <code>kubectl argo rollouts get rollout</code> — step pause có <code>✔ Completed</code> sau đúng 60s, không phải tức thì).</li>
+<li><strong>AC2:</strong> Analysis pass (error_rate &lt; 0.1%) → tự promote sang 25% <strong>không cần can thiệp tay</strong>; log analysis hiện <code>successful: 4/4</code>.</li>
+<li><strong>AC3:</strong> Inject lỗi (image crashloop hoặc <code>kubectl exec</code> kill traffic generator) → error rate vượt threshold, fail 3 lần → rollout <strong>auto-rollback</strong> về stable version, <code>kubectl get pods</code> cho thấy stable ReplicaSet healthy, canary pods scale về 0.</li>
+<li><strong>AC4:</strong> Dashboard/CLI thể hiện được step-by-step progress kèm giá trị metrics từng step (error rate, p99 tại thời điểm phân tích) — screenshot nộp kèm.</li>
+</ol>
+<p><strong>Deliverables:</strong> <code>rollout.yaml</code>, <code>analysis-template.yaml</code>, <code>prometheus-rules.yaml</code> (nếu cần recording rules), <code>README.md</code> (kèm 2 ảnh: happy path promote, failure path rollback).</p>
+<p><strong>Hint:</strong> Nếu chưa có Prometheus, dùng <code>stable/prometheus</code> Helm chart; sample app <code>argoproj/rollouts-demo</code> đã expose metric <code>http_requests_total</code> sẵn. Muốn fail analysis nhanh: <code>kubectl argo rollouts set image checkout-service checkout=argoproj/rollouts-demo:doesnotexist</code> → ImagePullBackOff → không có pods serve → error rate tăng.</p>
+<h3 id="lab-74-03--blue-green-deployment-controller-6090-phút">LAB-74-03 — Blue-Green Deployment Controller (60–90 phút)</h3>
+<p><strong>Objective:</strong> Xây TypeScript controller automate blue-green switching với health checks, verify, rollback, Slack notification — mở rộng từ Code 4 sang cluster thật.</p>
+<p><strong>Requirements:</strong> Node.js 18+, Kubernetes cluster + <code>kubectl</code> configured, webhook Slack (hoặc Echo API để test).</p>
+<p><strong>Steps:</strong></p>
+<ol type="1">
+<li>Tạo 2 Deployments: <code>app-blue</code>, <code>app-green</code> (cùng image, label <code>color=blue|green</code>), 3 replicas mỗi bên.</li>
+<li>Tạo 2 ClusterIP Services: <code>app-blue-svc</code>, <code>app-green-svc</code> (selector theo color).</li>
+<li>Tạo main Service: <code>app-svc</code> với selector <code>{color: blue}</code> ban đầu.</li>
+<li>Viết controller TypeScript (mở rộng Code 4): thay mock bằng <code>@kubernetes/client-node</code> — đọc pods, patch service, scale deployment.</li>
+<li>Health check thật: <code>GET http://{podIP}:8080/health</code> với retry 3×, timeout 5s mỗi attempt, fail nếu ANY pod unhealthy (hoặc configurable: fail nếu &gt; 20% unhealthy).</li>
+<li>Traffic switch: <code>patchNamespacedService(app-svc, {spec:{selector:{color:'green'}}})</code>.</li>
+<li>Verify sau switch: query endpoints của <code>app-svc</code> → phải trỏ đến green pods; gửi 10 probe requests qua service → tất cả 200.</li>
+<li>Rollback: nếu verify fail → patch selector về <code>blue</code> ngay; nếu green fail sau khi đã switch (detect qua post-switch health monitor 30s) → revert + scale green về 0.</li>
+<li>Slack notification qua incoming webhook: timestamp, từ version nào → version nào, image tags, kết quả verify, actor (env <code>USER</code>).</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ol type="1">
+<li><strong>AC1:</strong> Blue đang serve 100% traffic → controller switch sang green hoàn tất trong <strong>&lt; 10 giây</strong> (đo từ lúc start <code>switchTraffic()</code> đến lúc <code>app-svc</code> endpoints trỏ hết green — dùng <code>kubectl get endpoints -w</code> để verify), không có request nào bị 5xx trong window switch.</li>
+<li><strong>AC2:</strong> Green health check fail (kill 1 pod green trước khi switch) → controller <strong>không đổi selector</strong> (pre-flight abort) — hoặc nếu switch đã xảy ra mà post-switch health fail → tự revert về blue <strong>trong &lt; 5 giây</strong>. Selector chứng minh được là <code>{color: blue}</code> sau khi abort.</li>
+<li><strong>AC3:</strong> Switch thành công → blue pods scale về 0 (<code>kubectl get pods</code> chỉ còn green), nhưng blue ReplicaSet <strong>vẫn tồn tại</strong> (không delete) để rollback nhanh.</li>
+<li><strong>AC4:</strong> Slack message được gửi kèm: ISO timestamp, <code>blue -&gt; green</code>, image tag đích, kết quả verify — verify bằng cách check channel hoặc mock server nhận POST.</li>
+</ol>
+<p><strong>Deliverables:</strong> <code>blueGreenController.ts</code>, <code>k8s-manifests/</code> (deployments + services), <code>package.json</code>, <code>README.md</code> (kèm log chứng minh AC1-AC4).</p>
+<p><strong>Hint:</strong> Điểm khác Code 4 (mock): với cluster thật, thêm bước <strong>readiness gate</strong> — sau patch selector, chờ <code>kubectl get endpoints app-svc</code> trả về đúng 3 IPs của green trước khi declare success; endpoints propagation mất 0.5-2s, verify quá sớm = false negative → rollback oan. Scale down blue với <code>scale=0</code> chứ không <code>delete</code> — giữ ReplicaSet để <code>kubectl rollout undo</code> cấp tốc.</p>
+<hr />
+<h2 id="part-11--staff-engineer-perspective">PART 11 — Staff Engineer Perspective</h2>
+<p><strong>Case Study: Scaling Progressive Delivery tại Fintech Unicorn (10M users, $1B/tháng)</strong></p>
+<p>Công ty fintech xử lý $1B giao dịch/tháng với 50 microservices, 200 engineers, deploy 50 lần/ngày. Áp lực kép: engineering muốn deploy nhanh hơn nữa, còn compliance (PCI-DSS, audit nội bộ) yêu cầu mọi thay đổi production phải có audit trail và khả năng rollback — và bài toán thật: mỗi incident ảnh hưởng trung bình 100K users, riêng payment incident có thể vi phạm SLA 99.99% đã ký với đối tác ngân hàng. Staff engineer (tác giả case study) bắt đầu bằng một bài toán đo lường chứ không phải công nghệ: lấy 12 tháng incident data, phân loại blast radius — phát hiện 80% incident đến từ big-bang deploy trong đó rollback chậm hơn detection, tức damage tích luỹ suốt 45 phút đầu. Kết luận chiến lược: attack cả hai lever của công thức blast radius — giảm traffic % qua segmentation, và giảm detection time qua gates tự động — nhưng <strong>không làm cùng lúc cho mọi service</strong>, mà theo lộ trình 4 phase dựa trên risk và độ trưởng thành.</p>
+<p><strong>Phase 1 (tháng 1-6): Feature flags cho mọi feature mới.</strong> Đây là phase có ROI cao nhất vì đầu tư thấp nhất: deploy Unleash self-hosted (lý do self-hosted: user attributes chứa dữ liệu định danh, compliance không cho gửi sang SaaS), tích hợp Java SDK vào 50 services qua wrapper nội bộ <code>FlagEvaluator</code> (giống Code 1 — cache 5s, fallback last-known, không bao giờ throw), và rule bất thành văn: <strong>mọi PR thêm feature mới phải kèm flag, mọi flag phải có ticket + expiry date</strong>. Trong 6 tháng: 300+ flags được tạo, 12 incidents được "đảo ngược" bằng flag flip thay vì rollback deploy (MTTR đo được giảm từ 45 xuống 12 phút chỉ riêng nhờ lever này), và — quan trọng nhất — team mất "release anxiety": deploy trở thành việc nhàm chán, feature release trở thành quyết định business có data.</p>
+<p><strong>Phase 2 (tháng 7-12): Canary qua Argo Rollouts cho non-critical services.</strong> Đúng thứ tự: observability phải có trước (phase 1 đã ép mọi service expose RED metrics qua wrapper), rồi mới automation. Lắp Prometheus + Argo Rollouts, AnalysisTemplate dùng đúng bộ gates đã thử trong lab: error rate &lt; 0.1% so với baseline, p99 &lt; 500ms, <code>failureLimit: 3</code>. Thử nghiệm đầu tiên trên catalog service (risk thấp) trước 4 tuần, tuning: bật <code>startingStep</code> sau warm-up vì false positive do cold start JIT làm team mất niềm tin đúng 2 lần đầu — rồi tăng <code>min sample</code> lên 1000 requests mỗi analysis window. Sau 6 tháng: 30/50 services chạy canary tự động, <strong>zero</strong> big-bang deploy còn lại cho nhóm này, và — con số chứng minh chiến lược — 3 lần canary tự rollback trong 6 tháng, mỗi lần chặn incident sẽ ảnh hưởng 100% traffic của service đó.</p>
+<p><strong>Phase 3 (năm 2): Blue-green cho payment core.</strong> Payment không thể canary theo nghĩa "1% users thanh toán bằng code mới, 99% bằng code cũ" vì business không chấp nhận trải nghiệm thanh toán khác nhau giữa 2 nhóm users trong cùng campaign — và rollback payment phải instant, không thể chờ analysis cycle 2 phút. Blue-green được chọn với 2 customizations: <strong>manual approval gate</strong> (human bấm nút switch sau khi green vượt qua 30 phút soak test — automation prepare, human approve, vì regulated environment yêu cầu có người chịu trách nhiệm trong audit log), và <strong>expand-contract migration rule</strong> bắt buộc: mọi migration payment phải backward-compatible 2 releases, CI tự động chạy test suite version cũ trên snapshot data mới. Chi phí 2× infrastructure cho 3 payment services được chấp nhận: so với 1 incident payment (regulatory penalty + mất niềm tin), 2× compute là insurance rẻ.</p>
+<p><strong>Phase 4 (năm 3): Automated flag hygiene + governance.</strong> Đến lúc này inventory có 800+ flags — đúng cái bẫy mọi công ty rơi vào. Xây pipeline: weekly GitHub Actions quét stale flags (&gt;90 ngày, rollout 0%, missing metadata — giống <code>flag_hygiene.py</code>), tự tạo issue assign cho owner, 14 ngày không claim → auto-archived, thêm admission webhook chặn PR tạo flag không có ticket/expiry. Kết quả sau 12 tháng: 500+ flags archived, codebase complexity giảm ~15% (đo bằng cyclomatic complexity trung bình và số nhánh flag trong hot paths), và weekly flag review meeting (product + engineering, 30 phút) giữ cho inventory ổn định ở ~300 flags sống. Bài học cốt lõi được chốt lại trong post-mortem: <strong>hygiene không phải project dọn dẹp một lần mà là process thường xuyên có automation giữ nhiệt</strong> — giống test coverage, nó không tự duy trì nếu không có gate.</p>
+<p><strong>Outcomes đo được sau 3 năm:</strong> blast radius trung bình 100% → 3% (giảm 97%); deployment frequency 15 → 50 lần/ngày (3.3×) trong khi <strong>incident count giảm</strong>; MTTR 45 → 5 phút (9×, phần lớn nhờ flag flip instant + rollback canary tự động); 500+ stale flags archived, codebase -15% complexity. 5 lessons Staff truyền lại cho team: (1) bắt đầu với feature flags — low infrastructure investment, high impact, mọi thứ khác xây sau trên nền đó; (2) đầu tư observability <strong>trước</strong> progressive delivery — không có metrics thì không thể automate gates, chỉ có big-bang với dashboard đẹp; (3) flag hygiene là continuous process có automation, không phải one-time cleanup; (4) blue-green <strong>chỉ</strong> cho critical services — 2× infra cost là thật, dùng nó như insurance chứ không như default; (5) automate mọi thứ có thể — manual process không scale tới 50 deploys/ngày, nhưng giữ manual gate ở đúng chỗ compliance yêu cầu (payment switch). Quyết định Staff tự hào nhất không phải technology nào được chọn, mà là <strong>thứ tự</strong>: flags → observability → canary → blue-green → hygiene — mỗi phase chứng minh được bằng metric trước khi phase sau bắt đầu.</p>
+<hr />
+<h2 id="part-12--knowledge-assessment-không-đáp-án">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+<h3 id="5-câu-trắc-nghiệm-chọn-1">5 câu trắc nghiệm (chọn 1)</h3>
+<ol type="1">
+<li><p>Chiến lược Progressive Delivery nào PHÙ HỢP NHẤT cho zero-downtime deployment của payment service với SLA nghiêm ngặt?</p>
+<ul>
+<li>A. Feature flags</li>
+<li>B. Canary release</li>
+<li>C. Blue-green deployment</li>
+<li>D. Rolling update</li>
+</ul></li>
+<li><p>MỤC ĐÍCH CHÍNH của flag hygiene trong progressive delivery system là gì?</p>
+<ul>
+<li>A. Cải thiện performance của application khi evaluate flag</li>
+<li>B. Giảm code complexity và maintenance burden</li>
+<li>C. Tăng tốc độ evaluate feature flag</li>
+<li>D. Cho phép A/B testing</li>
+</ul></li>
+<li><p>Trong Argo Rollouts, điều gì kích hoạt automatic rollback trong canary deployment?</p>
+<ul>
+<li>A. Manual approval bị reject</li>
+<li>B. Analysis template failure (metrics vượt ngưỡng / failureLimit)</li>
+<li>C. Timeout chờ pods start</li>
+<li>D. Cluster hết resources</li>
+</ul></li>
+<li><p>Chiến lược evaluate feature flag nào cho LATENCY thấp nhất cho end users?</p>
+<ul>
+<li>A. Server-side evaluation với Redis cache</li>
+<li>B. Client-side evaluation với rules bundle sẵn</li>
+<li>C. Edge evaluation tại CDN</li>
+<li>D. Database query mỗi request</li>
+</ul></li>
+<li><p>Nhược điểm CHÍNH của blue-green deployment so với canary release?</p>
+<ul>
+<li>A. Rollback chậm hơn</li>
+<li>B. Infrastructure cost cao hơn (2× resources)</li>
+<li>C. Không xử lý được database migrations</li>
+<li>D. Bắt buộc có service mesh</li>
+</ul></li>
+</ol>
+<h3 id="3-câu-ngắn-trả-lời-3-5-câu">3 câu ngắn (trả lời 3-5 câu)</h3>
+<ol start="6" type="1">
+<li><p>Giải thích expand-contract pattern cho database migrations trong blue-green deployment. Tại sao pattern này bắt buộc, và điều gì xảy ra nếu bỏ qua nó?</p></li>
+<li><p>Kể 3 kịch bản feature flags PHÙ HỢP HƠN canary release. Cố vấn lý do cho từng lựa chọn.</p></li>
+<li><p>Thiết kế một flag hygiene pipeline để tự động detect và archive stale flags. Bạn dùng metrics nào để quyết định một flag là "stale", và pipeline xử lý thế nào với flag mà owner cho là còn cần?</p></li>
+</ol>
+<h3 id="2-câu-mở-phân-tích">2 câu mở (phân tích)</h3>
+<ol start="9" type="1">
+<li><p>Service của bạn có 3 tiers: (a) payment processing, (b) recommendation engine, (c) internal admin dashboard. Thiết kế progressive delivery strategy cho từng tier — chiến lược nào, gates nào, rollback procedure nào — và giải thích tại sao cùng 1 chiến lược cho cả 3 là sai.</p></li>
+<li><p>Hệ thống healthcare SaaS (1M users, HIPAA compliance, 99.99% SLA) — trong feature flags có thể chứa PHI (Protected Health Information)? Thiết kế audit trail requirements cho mọi thay đổi flag, và procedure rollback cho regulated data. Balance giữa "instant rollback" và "mọi thay đổi phải có approval" như thế nào?</p></li>
+</ol>
+<h3 id="1-câu-luận-essay">1 câu luận (essay)</h3>
+<ol start="11" type="1">
+<li>Thiết kế progressive delivery strategy đầy đủ cho healthcare SaaS platform (1M users, HIPAA, 99.99% SLA), trả lời: (1) chiến lược nào cho từng loại service; (2) cách xử lý PHI trong feature flags; (3) yêu cầu audit trail; (4) rollback procedures cho regulated data; (5) cost optimization. Mỗi quyết định phải kèm trade-off analysis — tại sao lựa chọn thay vì alternative.</li>
+</ol>
+<hr />
+<h2 id="part-13--flashcards-5">PART 13 — Flashcards (≥5)</h2>
+<ol type="1">
+<li><p><strong>Q:</strong> 4 chiến lược Progressive Delivery chính là gì? <strong>A:</strong> (1) Feature Flags — kiểm soát visibility của feature ở runtime; (2) Canary Release — dịch chuyển traffic dần 1% → 100%; (3) Blue-Green Deployment — 2 environment giống nhau, switch instant; (4) Rolling Update — thay pods dần theo batch.</p></li>
+<li><p><strong>Q:</strong> Blast radius là gì? Công thức và mục tiêu? <strong>A:</strong> Phạm vi users/systems bị ảnh hưởng bởi 1 failure. Công thức: <code>Blast Radius = (Traffic % × Severity) / Detection Time</code>. Mục tiêu: giảm từ 100% xuống &lt; 5% — làm được bằng cách giảm Traffic % (segmentation) và Detection Time (automated gates).</p></li>
+<li><p><strong>Q:</strong> Deployment khác Release ở điểm nào? Flag kết nối 2 khái niệm ra sao? <strong>A:</strong> Deployment = code đang chạy trong production (infrastructure-level). Release = users thấy feature (business-level). Flag decouple: deploy nhiều lần/ngày, release controlled bởi flag state — bật/tắt feature không cần deploy lại.</p></li>
+<li><p><strong>Q:</strong> 4 loại feature flags và thời gian sống? <strong>A:</strong> (1) Release flags — tạm, xóa sau khi rollout xong + 2 tuần; (2) Experiment flags — A/B testing, sống theo experiment (tuần-tháng); (3) Ops flags — circuit breaker/kill switch, sống vĩnh viễn; (4) Permission flags — tiered features theo gói user, sống vĩnh viễn tied to billing.</p></li>
+<li><p><strong>Q:</strong> Flag hygiene là gì và tại sao quan trọng? <strong>A:</strong> Quá trình dọn stale/unused flags. Quan trọng vì: (1) giảm code complexity — mỗi flag là 1 branch phải maintain; (2) giảm cognitive load khi review; (3) giảm test matrix; (4) tránh flag conflicts. Quy tắc chuẩn: auto-archive flag inactive &gt; 90 ngày; bắt buộc owner/ticket/expiry.</p></li>
+<li><p><strong>Q:</strong> Expand-contract pattern là gì? Các phase? <strong>A:</strong> Pattern cho zero-downtime migration: <strong>Expand</strong> — thêm schema mới (column/table), cả old/new code đọc được; <strong>Migrate</strong> — dual-write/dual-read, backfill data; <strong>Contract</strong> — xóa schema cũ, chỉ khi mọi instance đã upgrade. Cho phép rollback 2 chiều trong suốt transition.</p></li>
+<li><p><strong>Q:</strong> Khi nào dùng blue-green, khi nào dùng canary? <strong>A:</strong> Blue-green: critical services (payment), cần zero-downtime + instant rollback, chấp nhận 2× infra cost, business không cho phép trộn 2 version. Canary: non-critical, cost-sensitive, có metrics pipeline + mesh/LB, muốn automated rollback theo metrics, chấp nhận gradual exposure.</p></li>
+<li><p><strong>Q:</strong> Thứ tự 4 gates trong canary analysis và tại sao cần cả 4? <strong>A:</strong> (1) Absolute threshold — chặn lỗi hiển nhiên ngay; (2) Latency — chặn regression chất lượng; (3) Statistical significance — chặn "slow leak" nhỏ nhưng thật (p &lt; α); (4) Sample size — chặn promote khi chưa đủ dữ liệu (n = 0 lỗi/400 requests = chưa biết gì). Mỗi gate chặn 1 loại false-negative khác nhau.</p></li>
+</ol>
+<hr />
+<h2 id="part-14--summary--completion-criteria">PART 14 — Summary &amp; Completion Criteria</h2>
+<h3 id="tóm-tắt-30-giây">Tóm tắt 30 giây</h3>
+<p>Progressive delivery giảm blast radius từ 100% xuống &lt; 5% bằng <strong>traffic segmentation có gates tự động</strong>. 4 chiến lược: <strong>Feature flags</strong> (runtime toggle, decouple deploy/release, đầu tư thấp nhất — bắt đầu từ đây); <strong>Canary qua Argo Rollouts</strong> (traffic split 5→25→50→100%, analysis gates: threshold → significance → sample size, auto-promote/auto-rollback); <strong>Blue-green</strong> (2 environment, switch = patch selector ~1 giây, bắt buộc expand-contract cho DB, 2× cost — chỉ cho critical services); <strong>Rolling update</strong> (default K8s, rẻ nhưng rollback chậm). <strong>Flag hygiene</strong> là continuous process: scan stale (&gt;90 ngày), never-enabled, missing governance → auto-ticket → auto-archive. Lộ trình theo maturity: flags → observability → canary → blue-green cho core → hygiene automation. Quy tắc xuyên suốt: mọi gate phải đo được và tự rollback; mọi flag phải có owner/ticket/expiry; deployment ≠ release.</p>
+<h3 id="completion-checklist-localstorage">Completion checklist (localStorage)</h3>
+<ul class="task-list">
+<li><label><input type="checkbox" />Phân biệt được 4 chiến lược theo blast radius, rollback time, infra cost, code complexity (bảng PART 9)</label></li>
+<li><label><input type="checkbox" />Chạy được <code>FeatureFlagEvaluator.java</code>, giải thích được 4 output AC1-AC3 + tại sao cache key phải fingerprint attributes</label></li>
+<li><label><input type="checkbox" />Chạy được <code>canary_analysis.py</code>, gọi tên đúng 4 gates và giải thích từng gate chặn loại false-negative nào</label></li>
+<li><label><input type="checkbox" />Đọc và giải thích được <code>canary-rollout.yaml</code>: setWeight steps, startingStep, failureLimit hoạt động thế nào</label></li>
+<li><label><input type="checkbox" />Chạy được <code>blueGreenSwitch.ts</code>, giải thích tại sao pre-flight và verify là 2 cửa khác nhau</label></li>
+<li><label><input type="checkbox" />Viết được expand-contract migration 3 phase cho 1 schema change mẫu</label></li>
+<li><label><input type="checkbox" />Chạy được <code>flag_hygiene.py</code>, giải thích 3 hạng mục report và cách GitHub Actions automation nối vào</label></li>
+<li><label><input type="checkbox" />Trả lời được 5+3+2+1 câu assessment (tự chấm, không đáp án)</label></li>
+<li><label><input type="checkbox" />Kể lại được case study fintech 4 phase kèm số liệu outcomes (PART 11) mà không nhìn tài liệu</label></li>
+<li><label><input type="checkbox" />Lập được progressive delivery roadmap cho 1 service team cụ thể của bạn theo 5 câu hỏi decision framework</label></li>
+</ul>
+<p><strong>Bài tiếp theo:</strong> Lesson 75 — Multi-tenancy &amp; SaaS Architecture: thiết kế hệ thống phục vụ nhiều customers trên cùng infrastructure, data isolation strategies (database-per-tenant vs shared schema vs row-level security), và resource allocation.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_73.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Performance Engineering</div>
+  </a>
+  <a href="lesson_75.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Multi-tenancy &amp; SaaS Architecture</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Delivery &amp; Reliability Engineering · Lesson 74 · Progressive Delivery: Feature Flags, Canary, Blue-Green, Argo Rollouts &amp; Flag Hygiene</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-74-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-74-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-74-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

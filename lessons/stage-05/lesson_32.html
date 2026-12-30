@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 32: Event-Driven Microservices Communication — Giao tiếp Phi tuyến bằng Event, Message Broker và Saga</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checklist (self-check) */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Microservices <span>|</span> Lesson 32</div>
+    <h1>Event-Driven Microservices Communication</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Bài 32: Event-Driven Microservices Communication — Giao tiếp Phi tuyến bằng Event, Message Broker và Saga</h1>
+
+<div class="callout">
+  <div class="callout-title">Stage 05 — Microservices | Lesson 32</div>
+  <p>Bài trước: <a href="lesson_31.html">Lesson 31 — Service Discovery and API Gateway</a><br>
+  Bài sau: <a href="lesson_33.html">Lesson 33 — Authentication: OAuth 2.0, JWT, OIDC</a></p>
+</div>
+
+<hr>
+
+<h2 id="part1">PART 1 - Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Event-Driven Microservices Communication — Giao tiếp Phi tuyến bằng Event, Message Broker và Saga<br>
+<strong>Module:</strong> Microservices (Stage 05), Lesson 32<br>
+<strong>Thời lượng ước tính:</strong> ~90–120 phút (đọc lý thuyết 40', chạy code 30', làm lab 50')</p>
+
+<h3 id="part1-goals">Learning Objectives — sau bài này bạn có thể:</h3>
+<ol>
+<li>Phân biệt giao tiếp sync (REST/gRPC) với async (event) và <strong>chọn đúng</strong> cho từng tình huống — không mặc định "event là tốt hơn".</li>
+<li>Hiểu 2 mô hình messaging cốt lõi: <strong>point-to-point (queue)</strong> vs <strong>pub/sub (topic)</strong> — mỗi mô hình giải quyết bài toán nào.</li>
+<li>Phân biệt 3 khái niệm hay bị trộn lẫn: <strong>Event-Carried State Transfer</strong>, <strong>Event Sourcing</strong>, <strong>CQRS</strong>.</li>
+<li>Implement producer/consumer bằng <strong>TypeScript</strong> (EventEmitter-based broker mô phỏng) và <strong>Java 17</strong> (records + sealed interface cho event types).</li>
+<li>Xử lý đúng các vấn đề delivery: <strong>idempotency</strong>, <strong>ordering</strong>, <strong>poison pill</strong>, <strong>DLQ</strong>, <strong>retry backoff</strong>.</li>
+<li>Hiểu <strong>eventual consistency</strong> và 2 kiểu <strong>Saga</strong>: choreography vs orchestration.</li>
+<li>Đánh giá <strong>trade-off operational cost</strong> của message broker — khi nào broker là overkill.</li>
+</ol>
+
+<h3 id="part1-prereq">Prerequisites</h3>
+<ul>
+<li>Lesson 31 (Service Discovery &amp; API Gateway) — hiểu edge routing cho sync traffic.</li>
+<li>REST API, queue/pub-sub cơ bản, OOP, async/await (TypeScript).</li>
+</ul>
+
+<h3 id="part1-links">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Bài 31</strong> (<code>stage-05/lesson_31.html</code>) xử lý edge routing cho <strong>sync traffic</strong> — bài này xử lý communication <strong>nội bộ giữa services</strong> khi muốn giảm coupling. Gateway trả lời "request đi đâu", broker trả lời "event đến tay ai".</li>
+<li><strong>Bài 33</strong> (<code>stage-05/lesson_33.html</code>, OAuth 2.0/JWT/OIDC) — bảo mật cho HTTP request và cả <strong>signed events</strong> (ai được phép publish/subscribe topic nào).</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 - Problem First</h2>
+
+<h3 id="part2-problem">Vấn đề mở đầu</h3>
+<p>Bạn đang phụ trách <strong>Order Service</strong> của một sàn thương mại điện tử. Mỗi khi có request đặt hàng, Order Service lại gọi <strong>trực tiếp</strong> 3 service:</p>
+
+<pre><code class="language-bash">POST /orders
+  → InventoryService.reserve()     (sync REST, 120ms)
+  → PaymentService.charge()        (sync REST, 250ms)
+  → ShippingService.schedule()     (sync REST, 90ms)
+  → trả kết quả cho client         (tổng ~460ms + network overhead)</code></pre>
+
+<p>Mọi thứ hoạt động tốt... cho đến <strong>Black Friday</strong>. Khi đó:</p>
+<ol>
+<li><strong>Tight coupling theo endpoint:</strong> Product team muốn thêm <strong>Loyalty Service</strong> (tích điểm) và <strong>Analytics Service</strong> (tracking). Bạn phải sửa code Order Service, redeploy, hy vọng không phá flow cũ. Mỗi service mới = 1 lần sửa Order Service.</li>
+<li><strong>Cascading failure:</strong> Payment Service chậm (gateway của ngân hàng lag). Payment treo 30s → thread pool của Order Service cạn kiệt → toàn bộ luồng đặt hàng sụp, kể cả đơn không cần thanh toán ngay.</li>
+<li><strong>Dual-write problem:</strong> Order đã commit vào DB, rồi call Payment <strong>fail</strong> (network timeout). Giờ DB nói "đơn tồn tại", Payment nói "chưa thu tiền" — ai reconcile? rollback DB? Payment có thể đã charge thành công mà response mất.</li>
+<li><strong>Khó scale independently:</strong> Payment cần 8 replicas giờ cao điểm, nhưng Notification chỉ cần 1. Với sync chain, bạn scale theo <strong>nút chậm nhất</strong>.</li>
+<li><strong>Khó thêm consumer mới:</strong> Muốn gửi email xác nhận, ghi analytics, push notification cho app — mỗi thứ là 1 HTTP call mới được nhét vào request path, làm request chậm thêm.</li>
+</ol>
+
+<h3 id="part2-question">Câu hỏi khơi gợi</h3>
+<div class="callout">
+  <div class="callout-title">Vì sao gọi 3 service đồng bộ trong 1 request là design sai cho e-commerce vào Black Friday?</div>
+  Gợi ý: vì request path giờ <strong>phải biết và chờ đợi</strong> tất cả 3 dependency. Availability của luồng đặt hàng = availability nhân của 3 service. Latency = tổng. Thêm consumer mới = sửa code gốc.
+</div>
+
+<h3 id="part2-models">Hai mô hình đối chiếu</h3>
+<pre><code>SYNC (đang có)                          EVENT-DRIVEN (đề xuất)
+─────────────────                       ─────────────────────
+Order ──REST──► Inventory               Order ──publish──► [broker: order.created]
+Order ──REST──► Payment                 │                    ├─► Inventory (subscribe)
+Order ──REST──► Shipping                │                    ├─► Payment   (subscribe)
+   │ 1 service down =                   │                    ├─► Shipping  (subscribe)
+   │ CẢM LUỒNG SỤP                      │                    ├─► Notification
+   │                                    │                    └─► Analytics
+   ▼                                    ▼
+ client chờ 460ms                      client nhận response sau ~50ms
+                                       (các consumer xử lý nền)</code></pre>
+
+<div class="callout warn">
+  <div class="callout-title">Bài học cốt lõi</div>
+  Event mua decoupling bằng cách trả bằng eventual consistency + operational complexity. Không miễn phí.
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 - Runnable Code First</h2>
+
+<h3 id="part3-code1">Code 1 (TypeScript): In-memory Event Broker + Order Flow</h3>
+<p>Broker mô phỏng bằng <code>EventEmitter</code>, có retry và DLQ giả lập — đủ để thấy <strong>Order không biết có bao nhiêu consumer</strong>.</p>
+
+<pre><code class="language-typescript">// broker.ts — chạy: npx ts-node broker.ts
+import { EventEmitter } from "events";
+
+// ---------- Message envelope ----------
+interface EventEnvelope&lt;T = unknown&gt; {
+  id: string;              // unique event id (dùng cho idempotency)
+  type: string;            // "order.created"
+  source: string;          // "order-service"
+  timestamp: string;       // ISO-8601
+  correlationId: string;   // trace xuyên services
+  payload: T;
+}
+
+type Handler = (e: EventEnvelope&lt;any&gt;) =&gt; Promise&lt;void&gt; | void;
+
+interface Subscription {
+  topic: string;
+  handler: Handler;
+  group: string;           // consumer group
+}
+
+// ---------- Minimal broker (at-least-once, tối đa 3 attempt, DLQ) ----------
+class InMemoryBroker {
+  private ee = new EventEmitter();
+  private maxRetries = 3;
+  private dlq: { envelope: EventEnvelope; error: string; attempts: number }[] = [];
+  private handlerErrors = new Map&lt;string, number&gt;(); // topic+event+handler -&gt; fail count
+
+  publish(topic: string, envelope: EventEnvelope): void {
+    // async dispatch — producer KHÔNG chờ consumer xử lý xong
+    setImmediate(() =&gt; void this.dispatch(topic, envelope));
+  }
+
+  subscribe(topic: string, group: string, handler: Handler): void {
+    const sub: Subscription = { topic, handler, group };
+    this.ee.on(topic, sub.handler as Handler);
+    console.log(`  [broker] group "${group}" subscribed → ${topic}`);
+  }
+
+  private async dispatch(topic: string, e: EventEnvelope): Promise&lt;void&gt; {
+    const listeners = this.ee.listeners(topic) as Handler[];
+    for (const handler of listeners) {
+      await this.attemptHandler(topic, e, 1, handler);
+    }
+  }
+
+  // retry RIÊNG handler đang lỗi — handler đã thành công KHÔNG bị chạy lại
+  private async attemptHandler(topic: string, e: EventEnvelope, attempt: number, handler: Handler): Promise&lt;void&gt; {
+    try {
+      await handler(e);
+      console.log(`  [broker] ✔ ${e.type} handled by ${handler.name || "anon"} (attempt ${attempt})`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const key = `${topic}:${e.id}:${handler.name || "anon"}`;
+      const fails = (this.handlerErrors.get(key) ?? 0) + 1;
+      this.handlerErrors.set(key, fails);
+
+      if (fails &gt;= this.maxRetries) {
+        this.dlq.push({ envelope: e, error: msg, attempts: fails });
+        console.log(`  [broker] ✖ DLQ after ${fails} attempts: ${e.type} (${msg})`);
+      } else {
+        const delay = 2 ** fails * 10; // exponential backoff: 20ms, 40ms...
+        console.log(`  [broker] ↻ retry #${fails} in ${delay}ms: ${msg}`);
+        setTimeout(() =&gt; void this.attemptHandler(topic, e, attempt + 1, handler), delay);
+      }
+    }
+  }
+
+  get deadLetterQueue() { return this.dlq; }
+}
+
+// ---------- Domain events (TypeScript) ----------
+interface OrderCreated {
+  orderId: string;
+  customerId: string;
+  amount: number;
+  items: { sku: string; qty: number }[];
+}
+
+function makeEvent&lt;T&gt;(type: string, source: string, payload: T, correlationId: string): EventEnvelope&lt;T&gt; {
+  return {
+    id: `${type}-${correlationId}-${Math.random().toString(36).slice(2, 8)}`,
+    type, source, timestamp: new Date().toISOString(), correlationId, payload,
+  };
+}
+
+// ---------- Consumers (mỗi service subscribe độc lập) ----------
+const broker = new InMemoryBroker();
+
+function inventoryHandler(e: EventEnvelope&lt;OrderCreated&gt;) {
+  console.log(`    [inventory] reserve stock for ${e.payload.orderId}`);
+}
+function paymentHandler(e: EventEnvelope&lt;OrderCreated&gt;) {
+  console.log(`    [payment] charge ${e.payload.amount} VND for ${e.payload.orderId}`);
+}
+function notificationHandler(e: EventEnvelope&lt;OrderCreated&gt;) {
+  console.log(`    [notification] email sent to ${e.payload.customerId}`);
+}
+
+broker.subscribe("order.created", "inventory-group", inventoryHandler);
+broker.subscribe("order.created", "payment-group", paymentHandler);
+broker.subscribe("order.created", "notification-group", notificationHandler);
+
+// ---------- Producer: Order Service không biết consumer là ai ----------
+const corrId = "corr-001";
+const event = makeEvent&lt;OrderCreated&gt;("order.created", "order-service", {
+  orderId: "ORD-1001",
+  customerId: "CUST-42",
+  amount: 1_250_000,
+  items: [{ sku: "SKU-IPHONE", qty: 1 }],
+}, corrId);
+
+console.log(`[order] publishing ${event.type} (correlationId=${corrId})`);
+broker.publish("order.created", event);
+
+setTimeout(() =&gt; {
+  console.log(`\n[order] response to client: 201 Created (không chờ consumer)`);
+  console.log(`[order] dead letters: ${broker.deadLetterQueue.length}`);
+}, 300);</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">mkdir lab32 &amp;&amp; cd lab32 &amp;&amp; npm init -y
+npm i -D typescript ts-node @types/node
+npx tsc --init
+npx ts-node broker.ts</code></pre>
+
+<p><strong>Kết quả mong đợi (giải thích từng dòng):</strong></p>
+<pre><code>  [broker] group "inventory-group" subscribed → order.created
+  [broker] group "payment-group" subscribed → order.created
+  [broker] group "notification-group" subscribed → order.created
+[order] publishing order.created (correlationId=corr-001)
+    [inventory] reserve stock for ORD-1001
+  [broker] ✔ order.created handled by inventoryHandler (attempt 1)
+    [payment] charge 1250000 VND for ORD-1001
+  [broker] ✔ order.created handled by paymentHandler (attempt 1)
+    [notification] email sent to CUST-42
+  [broker] ✔ order.created handled by notificationHandler (attempt 1)
+
+[order] response to client: 201 Created (không chờ consumer)
+[order] dead letters: 0</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Subscribe:</strong> 3 consumer group đăng ký cùng topic <code>order.created</code> — mỗi group nhận <strong>đủ mọi event</strong> (fan-out).</li>
+<li><strong>Publish:</strong> Order Service tạo envelope (id, type, correlationId, payload) và đẩy vào broker — <strong>không gọi trực tiếp</strong> handler nào.</li>
+<li><strong>Dispatch:</strong> broker <code>setImmediate</code> → async, nên <code>publish()</code> trả về ngay. Producer không biết có 3 hay 10 consumer.</li>
+<li><strong>Handler:</strong> mỗi handler chạy độc lập; lỗi của Payment không chặn Inventory (sẽ thấy ở Lab 2).</li>
+<li><strong>Response:</strong> client nhận <code>201</code> ngay, các việc heavy (charge, email) chạy nền.</li>
+</ol>
+
+<div class="callout success">
+  <div class="callout-title">Cách kiểm tra decoupling</div>
+  Thêm consumer <strong>Email</strong> chỉ bằng <code>broker.subscribe("order.created", "email-group", emailHandler)</code> — <strong>không sửa 1 dòng nào</strong> trong Order Service.
+</div>
+
+<h3 id="part3-code2">Code 2 (Java 17): Sealed Event Types + MessageBroker Interface</h3>
+
+<pre><code class="language-java">// EventDrivenOrder.java — chạy: java EventDrivenOrder.java
+// (JDK 21+; JDK 17–20 cần thêm --enable-preview vì pattern matching for switch)
+import java.time.Instant;
+import java.util.*;
+
+public class EventDrivenOrder {
+
+    // ---------- Sealed interface: exhaustive pattern matching ----------
+    public sealed interface OrderEvent permits OrderCreated, OrderPaid, OrderShipped {
+        String id();
+        String correlationId();
+        Instant occurredAt();
+    }
+
+    public record OrderCreated(String id, String correlationId, Instant occurredAt,
+                               String orderId, String customerId, double amount)
+            implements OrderEvent {}
+
+    public record OrderPaid(String id, String correlationId, Instant occurredAt,
+                            String orderId, String paymentRef) implements OrderEvent {}
+
+    public record OrderShipped(String id, String correlationId, Instant occurredAt,
+                               String orderId, String trackingNo) implements OrderEvent {}
+
+    // ---------- Broker abstraction (để swap InMemory / Kafka / RabbitMQ) ----------
+    interface MessageBroker {
+        void publish(String topic, OrderEvent event);
+        void subscribe(String topic, String group, java.util.function.Consumer&lt;OrderEvent&gt; handler);
+    }
+
+    // ---------- Minimal JSON-ish serializer (mẫu — production dùng Jackson/Gson) ----------
+    static String serialize(OrderEvent e) {
+        return switch (e) {
+            case OrderCreated c -&gt; "{\"type\":\"order.created\",\"id\":\"%s\",\"correlationId\":\"%s\",\"occurredAt\":\"%s\",\"orderId\":\"%s\",\"customerId\":\"%s\",\"amount\":%.2f}"
+                    .formatted(c.id(), c.correlationId(), c.occurredAt(), c.orderId(), c.customerId(), c.amount());
+            case OrderPaid p -&gt; "{\"type\":\"order.paid\",\"id\":\"%s\",\"correlationId\":\"%s\",\"occurredAt\":\"%s\",\"orderId\":\"%s\",\"paymentRef\":\"%s\"}"
+                    .formatted(p.id(), p.correlationId(), p.occurredAt(), p.orderId(), p.paymentRef());
+            case OrderShipped s -&gt; "{\"type\":\"order.shipped\",\"id\":\"%s\",\"correlationId\":\"%s\",\"occurredAt\":\"%s\",\"orderId\":\"%s\",\"trackingNo\":\"%s\"}"
+                    .formatted(s.id(), s.correlationId(), s.occurredAt(), s.orderId(), s.trackingNo());
+        };
+    }
+
+    // ---------- In-memory broker ----------
+    static class InMemoryBroker implements MessageBroker {
+        private final Map&lt;String, List&lt;java.util.function.Consumer&lt;OrderEvent&gt;&gt;&gt; subs = new HashMap&lt;&gt;();
+
+        @Override
+        public void publish(String topic, OrderEvent event) {
+            System.out.printf("[broker] publish → %s%n  payload: %s%n", topic, serialize(event));
+            // async fan-out
+            new Thread(() -&gt; {
+                for (var h : subs.getOrDefault(topic, List.of())) h.accept(event);
+            }).start();
+        }
+
+        @Override
+        public void subscribe(String topic, String group, java.util.function.Consumer&lt;OrderEvent&gt; handler) {
+            subs.computeIfAbsent(topic, k -&gt; new ArrayList&lt;&gt;()).add(handler);
+            System.out.printf("[broker] group \"%s\" subscribed → %s%n", group, topic);
+        }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        MessageBroker broker = new InMemoryBroker();
+
+        broker.subscribe("order.created", "inventory-group",
+                e -&gt; System.out.println("    [inventory] reserve for " + ((OrderCreated) e).orderId()));
+        broker.subscribe("order.created", "payment-group",
+                e -&gt; System.out.println("    [payment] charge " + ((OrderCreated) e).amount()));
+        broker.subscribe("order.created", "notification-group",
+                e -&gt; System.out.println("    [notification] email → " + ((OrderCreated) e).customerId()));
+
+        String corr = "corr-java-001";
+        OrderEvent event = new OrderCreated(
+                UUID.randomUUID().toString(), corr, Instant.now(),
+                "ORD-2001", "CUST-77", 990_000.0);
+
+        System.out.println("[order] publishing order.created");
+        broker.publish("order.created", event);
+
+        // exhaustively handle ALL event types — compiler bắt lỗi nếu thiếu case
+        String label = switch (event) {
+            case OrderCreated c -&gt; "new order " + c.orderId();
+            case OrderPaid p -&gt; "paid " + p.paymentRef();
+            case OrderShipped s -&gt; "shipped " + s.trackingNo();
+        };
+        System.out.println("[order] handled as: " + label);
+
+        Thread.sleep(300);
+        System.out.println("[order] response 201 Created (không chờ consumer)");
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">java EventDrivenOrder.java</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>[broker] group "inventory-group" subscribed → order.created
+[broker] group "payment-group" subscribed → order.created
+[broker] group "notification-group" subscribed → order.created
+[order] publishing order.created
+[broker] publish → order.created
+  payload: {"type":"order.created","id":"...","correlationId":"corr-java-001",...}
+[order] handled as: new order ORD-2001
+    [inventory] reserve for ORD-2001
+    [payment] charge 990000.0
+    [notification] email → CUST-77
+[order] response 201 Created (không chờ consumer)</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong><code>record</code></strong>: event bất biến (immutable), equals/hashCode theo giá trị — tự nhiên làm idempotency key.</li>
+<li><strong><code>sealed interface</code></strong>: <code>switch</code> pattern matching <strong>bắt buộc</strong> cover hết 3 type; thêm <code>OrderCancelled</code> mà quên case → <strong>compile error</strong>, không phải runtime surprise.</li>
+<li><strong><code>MessageBroker</code> interface</strong>: production đổi implementation sang Kafka client mà <strong>không đổi</strong> domain code.</li>
+</ul>
+
+<h3 id="part3-code3">Code 3 (TypeScript): Idempotent Consumer — duplicate bị nuốt</h3>
+
+<pre><code class="language-typescript">// idempotent-consumer.ts — chạy: npx ts-node idempotent-consumer.ts
+interface EventEnvelope&lt;T = unknown&gt; {
+  id: string; type: string; correlationId: string; payload: T;
+}
+
+// Idempotency store: Set đơn giản — production dùng Redis SETNX / DB unique constraint
+class ProcessedEventStore {
+  private seen = new Set&lt;string&gt;();
+  firstTime(eventId: string): boolean {
+    if (this.seen.has(eventId)) return false;
+    this.seen.add(eventId);
+    return true;
+  }
+}
+
+// Giả lập Payment DB
+const charges: { orderId: string; amount: number; eventId: string }[] = [];
+const store = new ProcessedEventStore();
+
+function paymentHandler(e: EventEnvelope&lt;{ orderId: string; amount: number }&gt;): void {
+  // 1) idempotency check TRƯỚC khi có side effect
+  if (!store.firstTime(e.id)) {
+    console.log(`  [payment] ⤫ duplicate ${e.id} ignored — KHÔNG charge lại`);
+    return;
+  }
+  // 2) side effect
+  charges.push({ orderId: e.payload.orderId, amount: e.payload.amount, eventId: e.id });
+  console.log(`  [payment] ✔ charged ${e.payload.amount} VND (event ${e.id})`);
+}
+
+const ev: EventEnvelope&lt;{ orderId: string; amount: number }&gt; = {
+  id: "evt-fixed-001",
+  type: "order.created",
+  correlationId: "corr-1",
+  payload: { orderId: "ORD-1001", amount: 500_000 },
+};
+
+console.log("Publish lần 1 (broker gửi lần đầu):");
+paymentHandler(ev);
+console.log("Publish lần 2 (at-least-once redelivery):");
+paymentHandler(ev);
+console.log(`\nTổng số lần charge: ${charges.length} (mong đợi 1)`);
+console.log(`Amount thực thu: ${charges.reduce((s, c) =&gt; s + c.amount, 0)} VND`);</code></pre>
+
+<p><strong>Cách chạy &amp; expected output:</strong></p>
+<pre><code class="language-bash">npx ts-node idempotent-consumer.ts</code></pre>
+
+<pre><code>Publish lần 1 (broker gửi lần đầu):
+  [payment] ✔ charged 500000 VND (event evt-fixed-001)
+Publish lần 2 (at-least-once redelivery):
+  [payment] ⤫ duplicate evt-fixed-001 ignored — KHÔNG charge lại
+
+Tổng số lần charge: 1 (mong đợi 1)
+Amount thực thu: 500000 VND</code></pre>
+
+<div class="callout">
+  <div class="callout-title">Cách kiểm tra</div>
+  Chạy lại file 2 lần liên tiếp — vì store reset mỗi process nên mỗi lần chạy mới vẫn chỉ charge đúng 1 lần; còn trong <strong>cùng process</strong>, publish cùng <code>eventId</code> bao nhiêu lần cũng chỉ charge 1. Đó chính là <strong>exactly-once effect</strong> = at-least-once (broker) + idempotent consumer (bạn).
+</div>
+
+<hr>
+
+<h2 id="part4">PART 4 - First Principles Explanation</h2>
+
+<h3 id="part4-coupling">Bản chất: coupling là gì?</h3>
+<p><strong>Coupling = "khi X thay đổi thì cái gì phải thay đổi theo, và khi X chết thì cái gì chết theo".</strong></p>
+<p>Sync call tạo <strong>hai loại coupling</strong>:</p>
+<ol>
+<li><strong>Coupling theo thời gian (temporal):</strong> caller <em>phải chờ</em> callee trả lời. Caller blocked = phụ thuộc availability và latency của callee.</li>
+<li><strong>Coupling theo không gian (spatial):</strong> caller <em>phải biết địa chỉ</em> của callee (URL, port, API contract). Thêm instance, đổi endpoint, tách service → caller đổi theo.</li>
+</ol>
+<p>Event <strong>tháo gỡ cả hai</strong>:</p>
+<ul>
+<li>Không chờ → không temporal coupling (fire-and-forget).</li>
+<li>Chỉ biết <strong>topic name</strong> (<code>order.created</code>), không biết URL ai subscribe → spatial coupling giảm còn "contract của event", không phải "danh tính service".</li>
+</ul>
+
+<table>
+<tr><th>Thay đổi</th><th>Sync REST</th><th>Event-driven</th></tr>
+<tr><td>Thêm 1 consumer mới</td><td>sửa producer, redeploy</td><td>chỉ subscribe thêm</td></tr>
+<tr><td>Consumer down</td><td>request fail/timeout</td><td>event giữ trong broker, xử lý khi lên lại</td></tr>
+<tr><td>Đổi endpoint callee</td><td>sửa caller</td><td>giữ nguyên (chỉ đổi consumer)</td></tr>
+<tr><td>Đổi schema event</td><td>—</td><td>cả producer + consumers cần coordinate (schema evolution)</td></tr>
+</table>
+
+<h3 id="part4-envelope">Internals: Message Envelope</h3>
+<p>Mọi broker thực sự (Kafka, RabbitMQ, SNS) đều bọc payload trong <strong>envelope</strong>:</p>
+<pre><code>{
+  "id": "evt-uuid",              // idempotency key
+  "type": "order.created",       // routing + schema lookup
+  "source": "order-service",     // ai phát (audit, ACL)
+  "timestamp": "2026-12-21T...", // ordering tham khảo, TTL
+  "correlationId": "corr-123",   // trace xuyên nhiều event
+  "headers": { "schemaVersion": "2" },
+  "payload": { ... }             // business data (hoặc reference tới nó)
+}</code></pre>
+
+<p><strong>Serialization:</strong> JSON (đọc được, to, schema-less), Avro/Protobuf (nhỏ, cần schema registry, hợp với Kafka). Quyết định này ảnh hưởng trực tiếp tới <strong>schema evolution</strong> (PART 5).</p>
+
+<h3 id="part4-broker">Broker internals: partition, offset, consumer group</h3>
+<pre><code>topic: order.created
+partition 0: [0:evtA] [1:evtB] [2:evtE]     ← append-only; offset PER-PARTITION, bắt đầu từ 0, tăng đơn điệu
+partition 1: [0:evtC] [1:evtD] [2:evtF]
+partition 2: [0:evtG]
+
+consumer-group "payment":
+  consumer-1 → p0, committed offset=3  (next-to-read → đã xử lý hết p0)
+  consumer-2 → p1, committed offset=3  (next-to-read → đã xử lý hết p1)
+  consumer-3 → p2, committed offset=1  (next-to-read → đã xử lý hết p2)
+consumer-group "analytics":
+  có offset riêng — đọc lại từ đầu vẫn được (replay!)</code></pre>
+
+<ul>
+<li><strong>Partition</strong> = đơn vị song song + đơn vị <strong>ordering guarantee</strong> (order chỉ chắc chắn <em>trong</em> partition).</li>
+<li><strong>Offset</strong> = cursor; broker không "xóa khi đọc" như queue — <strong>retention theo time/size</strong> nên replay được.</li>
+<li><strong>Consumer group</strong> = mỗi nhóm độc lập, 1 topic phục vụ nhiều mục đích xử lý khác nhau.</li>
+</ul>
+
+<h3 id="part4-lifecycle">Lifecycle của 1 event</h3>
+<pre><code>produce → serialize → persist (append-only log) → replicate (ISR/quorum)
+       → dispatch (theo offset) → deserialize → handler → commit offset/ack</code></pre>
+
+<p>Failure ở <strong>mỗi bước</strong> sinh ra một bài toán riêng: persist fail → producer retry (duplicate!); handler chạy xong mà commit offset fail → redelivery (lại duplicate!) → <strong>idempotency là bắt buộc</strong>.</p>
+
+<h3 id="part4-dualwrite">Data flow &amp; consistency: Dual-write problem</h3>
+<pre><code>CÁI SAI (rất phổ biến):                  CÁI ĐÚNG (Transactional Outbox):
+1. BEGIN; INSERT orders; COMMIT          1. BEGIN; INSERT orders;
+2. broker.publish(order.created)  ←       INSERT INTO outbox(...); COMMIT  ← 1 transaction
+   nếu 2 fail → DB có đơn, broker không  2. CDC/poller đọc outbox → publish
+   nếu 2 succeed mà crash giữa →         3. DELETE outbox rows đã publish
+   event mất/cũ                              (không bao giờ mất, không bao giờ 2 DB 1 transaction)</code></pre>
+
+<p>Không có distributed transaction tự động giữa DB và broker → <strong>outbox pattern</strong> (Chris Richardson, <em>Microservices Patterns</em>; Martin Fowler, "What do you mean by Event-Driven?" — transaction log tapping).</p>
+
+<h3 id="part4-memory">Memory &amp; performance</h3>
+<ul>
+<li><strong>Batching:</strong> producer gộp nhiều record 1 request (linger.ms) → tăng throughput, tăng latency mỗi message.</li>
+<li><strong>Compression:</strong> gzip/lz4/zstd trên batch — CPU đổi lấy bandwidth.</li>
+<li><strong>Retention vs compaction:</strong> retention theo thời gian/kích thước (replay lịch sử); <strong>log compaction</strong> giữ bản mới nhất theo key (state topic — "chỉ cần giá trị hiện tại").</li>
+<li><strong>Delivery semantics:</strong>
+<ul>
+<li><em>at-most-once:</em> commit trước khi xử lý → có thể <strong>mất</strong> message. Phí thấp nhất.</li>
+<li><em>at-least-once:</em> xử lý rồi mới commit → có thể <strong>trùng</strong>. <strong>Mặc định của mọi hệ thống production.</strong></li>
+<li><em>exactly-once (broker):</em> transactional producer+consumer trong broker — <strong>chỉ</strong> bảo đảm trong broker. Business effect vẫn cần idempotent consumer (xem Code 3).</li>
+</ul>
+</li>
+</ul>
+
+<h3 id="part4-assumptions">Giả định phải thừa nhận</h3>
+<ol>
+<li>Event là <strong>fact bất biến</strong> — không "sửa event", chỉ phát event mới (<code>order.corrected</code>).</li>
+<li>Schema evolution phải <strong>backward/forward compatible</strong> — nếu không, consumer cũ chết khi producer upgrade.</li>
+<li>Consumer <strong>tự chịu idempotency</strong> — broker không cứu bạn khỏi duplicate.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 - Deep Technical Exploration</h2>
+
+<h3 id="part5-architecture">Architecture: broker vs brokerless</h3>
+<table>
+<tr><th></th><th>Broker-based (Kafka, RabbitMQ, SNS/SQS, EventBridge)</th><th>Brokerless (ZeroMQ, NATS)</th></tr>
+<tr><td>Điểm mạnh</td><td>durable, replay, backpressure, observability</td><td>latency thấp, ít component</td></tr>
+<tr><td>Điểm yếu</td><td>thêm 1 thành phần phải vận hành</td><td>tự lo durability, ordering, fan-out</td></tr>
+<tr><td>Dùng khi</td><td>business events, data pipeline</td><td>service mesh internal, high-freq telemetry</td></tr>
+</table>
+
+<p><strong>Topology:</strong></p>
+<ul>
+<li><strong>Pub/sub fan-out:</strong> 1 event → N group xử lý độc lập (analytics, search index, notification).</li>
+<li><strong>Competing consumers:</strong> N consumer cùng group chia việc trên 1 queue/topic → <strong>scale throughput</strong>.</li>
+<li><strong>Fan-out + competing =</strong> Kafka consumer group chính là sự kết hợp này.</li>
+</ul>
+
+<h3 id="part5-algorithms">Algorithms &amp; data structures</h3>
+<ul>
+<li><strong>Append-only log + offset:</strong> mảng chỉ tăng, O(1) append, seek bằng offset O(1) (index sparse). Cấu trúc dữ liệu nền của Kafka = <strong>segment files</strong> trên đĩa.</li>
+<li><strong>Ring buffer partition:</strong> mỗi partition là dãy segment; xóa theo retention = truncate đầu file.</li>
+<li><strong>Partition key (hash key % n):</strong> <code>hash(orderId) % partitionCount</code> → mọi event cùng order về cùng partition → <strong>order theo aggregate được bảo đảm</strong>. Consistent hashing chỉ dùng khi <strong>đổi số partition</strong> (mà Kafka không cho đổi trực tiếp — phải tạo topic mới → migration).</li>
+</ul>
+
+<h3 id="part5-concurrency">Concurrency</h3>
+<ul>
+<li><strong>1 partition = 1 consumer tại một thời điểm trong 1 group</strong> (nguyên tắc của Kafka) → order trong partition được giữ, đổi lại: số consumer ≤ số partition. <strong>Đây là trade-off cơ bản: ordering vs throughput.</strong></li>
+<li><strong>max.in.flight.requests:</strong> &gt;1 có thể reorder khi retry → đặt =1 nếu cần order tuyệt đối với idempotent producer (Kafka có <code>enable.idempotence=true</code>).</li>
+<li><strong>Rebalance protocol:</strong> consumer chết → group reassign partition. Trigger: session.timeout.ms. Rebalance gây <strong>stop-the-world ngắn</strong> — cooperative sticky rebalance giảm ảnh hưởng.</li>
+<li><strong>Backpressure:</strong> RabbitMQ <code>prefetch</code>/QoS, Kafka <code>max.poll.records</code> — consumer chậm làm <strong>lag tăng</strong> thay vì OOM (nếu cấu hình đúng).</li>
+</ul>
+
+<h3 id="part5-failure">Failure handling</h3>
+<p><strong>Poison pill:</strong> 1 message làm handler crash <strong>mỗi lần</strong> (JSON hỏng, payload thiếu field). Vì offset chỉ advance khi xử lý xong → <strong>cùng message bị retry mãi, block cả partition</strong>, các message sau không được xử lý.</p>
+
+<pre><code>Giải pháp: max delivery attempts (ví dụ 5) → nack → DLQ topic → alert.
+Consumer code phải phân biệt "retryable error" (timeout) vs "permanent error" (malformed → DLQ ngay).</code></pre>
+
+<ul>
+<li><strong>Exponential backoff + jitter:</strong> 200ms, 400ms, 800ms... + random ±20% — tránh <strong>thundering herd</strong> khi broker hồi phục.</li>
+<li><strong>Broker failover:</strong> Kafka leader per partition; follower (ISR) thay khi leader chết. <strong>Unclean leader election</strong> (cho phép follower không đồng bộ lên làm leader) = đổi availability lấy <strong>mất data</strong> — bật hay không tùy tolerance mất event.</li>
+<li><strong>Delivery count:</strong> RabbitMQ có header <code>x-delivery-count</code>; Kafka không có sẵn → đếm trong app/DLQ policy.</li>
+</ul>
+
+<h3 id="part5-scalability">Scalability</h3>
+<ul>
+<li><strong>Partition scaling:</strong> tăng partition = tăng parallelism, nhưng <strong>không thể</strong> migrate data cũ sang cấu trúc mới một cách trong suốt. Chọn partition count từ đầu theo throughput mục tiêu: <code>partitions ≥ peak_msg_per_sec / (throughput_per_consumer)</code>.</li>
+<li><strong>Hot partition:</strong> 1 key quá nóng (celebrity user, 1 SKU flash sale) → 1 partition đầy, phần còn rảnh. <strong>Giải pháp:</strong> thêm salt vào key (mất order per-aggregate) hoặc tách flow nóng ra topic riêng.</li>
+<li><strong>Geo-replication:</strong> MirrorMaker 2 / Confluent Cluster Link — event đi xuyên region, chịu latency replication.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 - Visual Explanation</h2>
+
+<h3 id="part6-mermaid1">Mermaid 1 — Sync call chain vs Event-driven</h3>
+<pre class="mermaid">flowchart TB
+  subgraph SYNC["SYNC — Cascading failure"]
+    C1[Client] --> O1[Order Service]
+    O1 -->|REST 120ms| I1[Inventory]
+    O1 -->|REST 250ms| P1[Payment]
+    O1 -->|REST 90ms| S1[Shipping]
+    P1 -.->|DOWN| O1
+    O1 -.->|503 / timeout / pool exhausted| C1
+  end
+  subgraph ASYNC["EVENT-DRIVEN — Decoupled"]
+    C2[Client] --> O2[Order Service]
+    O2 -->|publish 5ms| B[(Message Broker)]
+    B --> I2[Inventory]
+    B --> P2[Payment]
+    B --> S2[Shipping]
+    B --> N2[Notification]
+    B --> A2[Analytics]
+    P2 -.->|DOWN — event chờ trong broker| B
+  end</pre>
+
+<div class="callout">
+  <div class="callout-title">Đọc sơ đồ</div>
+  Bên trái, 1 nút chết → sụp cả chain (availability nhân). Bên phải, Payment chết → event nằm chờ trong broker, Order vẫn trả 201, Payment xử lý khi hồi phục — <strong>theo sau</strong> (lag tăng, không mất).
+</div>
+
+<h3 id="part6-mermaid2">Mermaid 2 — Pub/Sub với consumer group trên Kafka-style topic</h3>
+<pre class="mermaid">flowchart LR
+  PR[Producer<br/>order-service] -->|key=orderId| T[Topic: order.created<br/>3 partitions]
+  T --> P0[p0]
+  T --> P1[p1]
+  T --> P2[p2]
+  subgraph GA["Consumer Group: fulfillment"]
+    C1[c-1 ← p0 offset 4]
+    C2[c-2 ← p1 offset 5]
+    C3[c-3 ← p2 offset 6]
+  end
+  subgraph GB["Consumer Group: analytics"]
+    A1[a-1 ← p0-2 offset 6<br/>offset RIÊNG — replay được]
+  end
+  P0 --> C1
+  P1 --> C2
+  P2 --> C3
+  P0 --> A1
+  P1 --> A1
+  P2 --> A1</pre>
+
+<div class="callout">
+  <div class="callout-title">Đọc sơ đồ</div>
+  Cùng 1 topic, <strong>2 consumer group độc lập</strong> — group fulfillment scale ngang bằng số partition; group analytics (1 consumer) đọc chậm hơn vẫn không ảnh hưởng group kia. Mỗi group có offset riêng → analytics có thể <strong>replay từ offset 0</strong> để rebuild dashboard.
+</div>
+
+<h3 id="part6-mermaid3">Mermaid 3 — Transactional Outbox + CDC</h3>
+<pre class="mermaid">sequenceDiagram
+  participant App as Order Service
+  participant DB as PostgreSQL
+  participant CDC as Debezium / CDC Poller
+  participant BK as Kafka
+  participant CU as Consumers
+
+  App->>DB: BEGIN
+  App->>DB: INSERT orders (id=1001, status=NEW)
+  App->>DB: INSERT outbox (aggregate_id=1001,<br/>event_type=order.created, payload=...)
+  DB-->>App: COMMIT (1 transaction duy nhất)
+  Note over App,DB: Không có distributed transaction —<br/>2 bản ghi nguyên tử (atomic) trong CÙNG DB
+  CDC->>DB: đọc transaction log / poll outbox
+  CDC->>BK: publish order.created
+  CDC->>DB: DELETE / mark outbox row published
+  BK-->>CU: fan-out tới inventory, payment, notification...</pre>
+
+<div class="callout">
+  <div class="callout-title">Đọc sequence</div>
+  Commit DB chứa <strong>cả</strong> business row lẫn event row → không có "khoảng trống" dual-write. CDC (change data capture) tách event ra broker <strong>sau</strong> commit — nếu process chết trước khi publish, CDC đọc lại rows chưa publish sau restart → <strong>0 event mất</strong>.
+</div>
+
+<h3 id="part6-mermaid4">Mermaid 4 — Saga Choreography vs Orchestration</h3>
+<pre class="mermaid">flowchart LR
+  subgraph CH["Choreography — ai liên quan tự lắng nghe"]
+    O[Order] -->|order.created| INV[Inventory]
+    INV -->|stock.reserved| PAY[Payment]
+    INV -->|stock.reserve_failed| O
+    PAY -->|payment.charged| SHIP[Shipping]
+    PAY -->|payment.failed| INV
+    SHIP -->|shipped| O
+  end</pre>
+
+<pre class="mermaid">flowchart TB
+  subgraph ORC["Orchestration — 1 coordinator điều phối"]
+    S[Order Saga Orchestrator] -->|1. reserve stock| INV2[Inventory]
+    S -->|2. charge payment| PAY2[Payment]
+    S -->|3. schedule ship| SHIP2[Shipping]
+    PAY2 -.->|failed| S
+    S -->|compensation: release stock| INV2
+  end</pre>
+
+<div class="callout">
+  <div class="callout-title">Đọc</div>
+  Choreography — không ai "chủ trì", mỗi service phản ứng event tiếp theo → decouple cao nhưng <strong>khó thấy luồng đang ở đâu</strong>. Orchestration — 1 orchestrator biết toàn bộ state machine → dễ trace, dễ compensation, nhưng thành <strong>điểm tập trung coupling logic</strong>.
+</div>
+
+<h3 id="part6-mermaid5">Mermaid 5 — At-least-once + Idempotency + DLQ</h3>
+<pre class="mermaid">sequenceDiagram
+  participant B as Broker
+  participant C as Payment Consumer
+  participant S as Idempotency Store
+  participant D as DLQ
+
+  B->>C: evt-1 (attempt 1)
+  C->>S: seen(evt-1)? → chưa
+  C->>C: charge() → FAIL (timeout)
+  C-->>B: NACK
+  B->>C: evt-1 (attempt 2, backoff 400ms)
+  C->>S: seen(evt-1)? → chưa
+  C->>C: charge() → OK
+  C->>S: mark evt-1 processed
+  C-->>B: ACK
+  Note over B,C: Broker redeliver evt-1 (crash trước ACK)
+  B->>C: evt-1 (duplicate)
+  C->>S: seen(evt-1)? → CÓ
+  C-->>B: ACK (bỏ qua — không charge lần 2)
+
+  B->>C: evt-P (payload hỏng — poison)
+  C-->>B: NACK ×5
+  B->>D: chuyển evt-P sang dead-letter topic
+  Note over D: Alert → operator sửa data → reprocess</pre>
+
+<div class="callout">
+  <div class="callout-title">Đọc</div>
+  At-least-once <strong>chấp nhận</strong> duplicate; idempotency filter nuốt duplicate → business effect = 1 lần; poison pill bị tách khỏi partition chính bằng DLQ.
+</div>
+
+<h3 id="part6-latency">HTML/CSS — Timeline so sánh latency</h3>
+<div style="font-family: monospace; background:#0f172a; color:#e2e8f0; padding:16px; border-radius:8px">
+  <div style="margin-bottom:12px"><b>SYNC (tổng 3×RTT + xử lý):</b></div>
+  <div style="background:#7f1d1d; display:flex; flex-wrap:wrap">
+    <div style="padding:6px 10px">RTT Inventory 120ms</div>
+    <div style="padding:6px 10px">RTT Payment 250ms</div>
+    <div style="padding:6px 10px">RTT Shipping 90ms</div>
+    <div style="padding:6px 10px; background:#166534">response 201</div>
+  </div>
+  <div style="margin-top:16px"><b>ASYNC (fire-and-forget 1 RTT):</b></div>
+  <div style="background:#1e3a8a; display:flex; flex-wrap:wrap">
+    <div style="padding:6px 10px">publish → broker 5ms</div>
+    <div style="padding:6px 10px; background:#166534">response 201 (~50ms)</div>
+  </div>
+  <div style="margin-top:8px; color:#94a3b8">
+    nền: Inventory 120ms · Payment 250ms · Shipping 90ms — chạy song song, KHÔNG tính vào latency client
+  </div>
+</div>
+
+<hr>
+
+<h2 id="part7">PART 7 - Real-World Engineering</h2>
+
+<h3 id="part7-scenario1">Tình huống 1 — Flash sale 10.000 đơn/phút (payment/e-commerce)</h3>
+<p><strong>Bối cảnh:</strong> Flash sale, peak 10k orders/phút (~167 req/s, burst cao hơn). Với sync chain 460ms/request, Order Service cần ít nhất <code>167 × 0.46 ≈ 77</code> concurrent threads chỉ để phục vụ luồng đặt hàng — chưa kể thread pool của từng downstream.</p>
+
+<p><strong>Thiết kế:</strong></p>
+<pre><code>Order Service:
+  1. Validate + ghi DB (orders, status=PENDING) + outbox row  [1 transaction]
+  2. Trả 201 {orderId, status: PENDING} cho client ngay (~30ms)
+  3. CDC → topic "order.created" (key = orderId)
+
+5 consumers, scale INDEPENDENT:
+  - inventory-group: 6 instances  (reserve — nặng, CPU-bound)
+  - payment-group:   8 instances  (gọi PSP — IO-bound, latency cao)
+  - shipping-group:  3 instances
+  - notification-group: 2 instances (email/SMS — rate-limit riêng)
+  - analytics-group:  1 instance  (batch ghi warehouse, chấp nhận lag được)</code></pre>
+
+<p><strong>Vì sao sync khiến Payment chậm lại và chặn cả luồng:</strong> trong sync, latency request = <code>inventory + payment + shipping</code>. Payment gặp sự cố ngân hàng (+2s) → 100% request +2s → client timeout → user retry → <strong>amplification</strong>.</p>
+
+<p><strong>Với event</strong>, Payment lag chỉ làm <strong>payment-group lag tăng</strong>; Notification và Analytics vẫn chạy; Order vẫn trả 201. SRE chỉ cần alert theo <code>consumer_lag</code> của payment-group.</p>
+
+<p><strong>Scale từng consumer:</strong> tăng replicas payment-group — broker tự rebalance partition. Không đụng Order Service, không đụng consumer khác.</p>
+
+<h3 id="part7-scenario2">Tình huống 2 — Dual-write failure giữa PostgreSQL và Kafka</h3>
+<p><strong>Sự cố thực tế:</strong> Order Service ghi DB OK rồi <code>kafkaProducer.send()</code> — Kafka cluster đang leader election, send fail/timeout. Kết quả: hàng nghìn đơn trong DB <strong>không có event</strong> → Payment không bao giờ charge, Inventory không reserve. Phát hiện khi khách khiếu nại "đã trừ tiền/đã đặt mà không thấy".</p>
+
+<p><strong>Fix — Transactional Outbox (mô phỏng):</strong></p>
+
+<pre><code class="language-typescript">// outbox.ts — nguyên tắc: DB là nguồn sự thật duy nhất của "sự đã xảy ra"
+async function placeOrder(db: Db, broker: Broker, order: OrderInput) {
+  return db.transaction(async (tx) =&gt; {
+    const { rows } = await tx.query(
+      "INSERT INTO orders (id, customer_id, amount, status) VALUES ($1,$2,$3,'NEW') RETURNING id",
+      [order.id, order.customerId, order.amount]
+    );
+    // CÙNG transaction — atomic với business row
+    await tx.query(
+      "INSERT INTO outbox (id, aggregate_type, aggregate_id, event_type, payload, published) VALUES ($1,'order',$2,'order.created',$3,false)",
+      [crypto.randomUUID(), order.id, JSON.stringify({ orderId: order.id, amount: order.amount })]
+    );
+    return rows[0]; // commit = order + event tồn tại cùng nhau, hoặc cùng không tồn tại
+  });
+}
+
+// Poller (giản lược Debezium): sau commit, đẩy ra broker rồi đánh dấu published
+async function drainOutbox(db: Db, broker: Broker) {
+  const { rows } = await db.query(
+    "SELECT * FROM outbox WHERE published = false ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED"
+  );
+  for (const row of rows) {
+    await broker.publish(row.event_type, { id: row.id, payload: row.payload });
+    await db.query("UPDATE outbox SET published = true WHERE id = $1", [row.id]);
+  }
+}</code></pre>
+
+<div class="callout success">
+  <div class="callout-title">Điểm mấu chốt</div>
+  <code>FOR UPDATE SKIP LOCKED</code> cho phép nhiều poller chạy song song không đụng nhau. Crash giữa <code>publish</code> và <code>UPDATE published</code> → lần poll sau <strong>publish lại</strong> → duplicate → <strong>idempotent consumer nuốt</strong> (Code 3). Đây là at-least-once end-to-end.
+</div>
+
+<h3 id="part7-scenario3">Tình huống 3 — Observability: correlationId &amp; consumer lag</h3>
+<p><strong>CorrelationId propagation:</strong> khi Order tạo event với <code>correlationId = corr-123</code>, mọi consumer <strong>giữ nguyên</strong> correlationId khi phát event con (<code>stock.reserved</code> → <code>payment.charged</code> cùng corr-123). Structured log:</p>
+
+<pre><code class="language-json">{"level":"info","service":"payment","correlationId":"corr-123","eventId":"evt-9","msg":"charged"}</code></pre>
+
+<p>Grep <code>corr-123</code> (hoặc query OpenTelemetry trace) = <strong>toàn bộ hành trình</strong> đặt hàng qua 5 services — bất kể bao nhiêu hops qua broker.</p>
+
+<p><strong>Consumer lag làm early-warning:</strong></p>
+<pre><code>lag = (newest_offset_in_partition) - (committed_offset_of_consumer_group)</code></pre>
+
+<ul>
+<li>Lag = 0: realtime.</li>
+<li>Lag tăng đều 10k/5 phút mà DLQ rỗng → <strong>consumer chậm hoặc chết</strong> (không phải poison — poison thì offset đứng yên cố định, không tăng đều).</li>
+<li>Lag spike rồi về 0 → burst traffic, capacity đủ.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">Alert rule mẫu</div>
+  <code>consumer_lag(payment-group) &gt; 50_000 trong 5 phút</code> → page on-call. Đây là <strong>cảnh báo trước</strong> khi khách khiếu nại.
+</div>
+
+<hr>
+
+<h2 id="part8">PART 8 - Failure Scenarios</h2>
+
+<table>
+<tr><th>#</th><th>Lỗi</th><th>Nguyên nhân</th><th>Phát hiện</th><th>Xử lý (runbook)</th></tr>
+<tr><td>1</td><td><strong>Duplicate → double charge</strong></td><td>at-least-once + crash trước ACK; retry producer; rebalance redelivery</td><td>metric <code>duplicate_events_detected</code>; audit <code>charges</code> theo eventId</td><td>Idempotency key (eventId) + unique constraint DB <code>(event_id)</code>; producer dùng idempotent producer (Kafka <code>enable.idempotence=true</code>)</td></tr>
+<tr><td>2</td><td><strong>Ordering violation</strong></td><td>retry đưa message sau lên trước; nhiều producer ghi cùng partition</td><td>audit sequence theo aggregate; test replay</td><td>Retry <strong>cùng partition</strong> (Kafka giữ), hoặc sequence number per-aggregate + buffer thứ tự; xử lý bất kỳ theo <code>occurredAt</code> với business rules idempotent</td></tr>
+<tr><td>3</td><td><strong>Poison pill block partition</strong></td><td>payload hỏng, schema đổi sai, null required field</td><td>offset <strong>không advance</strong>; cùng stack trace lặp; retry count/message tăng</td><td>max attempts (3–5) → DLQ + alert; fix data → reprocess DLQ; consumer validate schema trước handler</td></tr>
+<tr><td>4</td><td><strong>Dual-write inconsistency</strong></td><td>commit DB rồi publish fail (hoặc ngược lại)</td><td>đối chiếu DB count vs broker count; outbox <code>published=false</code> quá cũ</td><td>Transactional outbox + CDC/poller; monitor <code>outbox_oldest_unpublished_age</code></td></tr>
+<tr><td>5</td><td><strong>Schema change phá consumer cũ</strong></td><td>producer thêm/bỏ field bắt buộc; đổi kiểu field</td><td>consumer deserialize errors spike; DLQ đầy</td><td>Schema Registry + compatibility mode (BACKWARD); consumer tolerate unknown fields; deploy consumer trước producer với thay đổi backward-compatible — breaking change cần schema version mới</td></tr>
+<tr><td>6</td><td><strong>Consumer lag / broker OOM / disk full</strong></td><td>consumer chậm, retention quá lớn, partition lệch</td><td><code>consumer_lag</code>, <code>disk_used</code>, broker GC pause</td><td>tăng consumers/partitions; giảm retention; tách hot key; alert ngưỡng</td></tr>
+<tr><td>7</td><td><strong>Security: PII log full, thiếu authn</strong></td><td>log toàn payload; anonymous producer ghi topic</td><td>audit log; scan log cho PII</td><td>encrypt payload (field-level); ACL topic (principal → action); signed events (Lesson 33); mask PII khi log</td></tr>
+</table>
+
+<div class="callout warn">
+  <div class="callout-title">Phân biệt nhanh 2 incident hay nhầm</div>
+  <strong>Poison pill:</strong> offset đứng yên, cùng 1 message, stack trace giống hệt → DLQ.<br>
+  <strong>Slow consumer:</strong> offset vẫn tăng nhưng lag tăng đều → scale/replay nhanh hơn, không cần DLQ.
+</div>
+
+<hr>
+
+<h2 id="part9">PART 9 - Engineering Trade-offs</h2>
+
+<h3 id="part9-main">Bảng chính</h3>
+<table>
+<tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+<tr><td><strong>Sync REST/gRPC</strong></td><td>đơn giản, trả kết quả ngay, debug dễ (1 request-1 response)</td><td>tight coupling, cascading failure, latency cộng dồn, khó scale riêng</td><td>Thấp</td><td>Chậm với chain dài; blocking</td><td>Thấp (không cần broker)</td><td>Query cần dữ liệu tươi, client cần kết quả ngay (login, checkout response), CRUD đơn giản</td></tr>
+<tr><td><strong>Async pub/sub (Kafka/RabbitMQ)</strong></td><td>decouple, fan-out, scale độc lập, replay, backpressure</td><td>eventual consistency, khó trace, cần monitor lag</td><td>Trung bình–cao</td><td>Throughput cao, latency nền</td><td>Trung bình–cao (cluster, monitoring, on-call)</td><td>Business events, nhiều consumer, peak burst lớn</td></tr>
+<tr><td><strong>Event-driven + Transactional Outbox</strong></td><td>chống dual-write, 0 event mất, transaction với DB</td><td>thêm bảng outbox + poller/CDC, tăng latency publish</td><td>Cao</td><td>Publish = commit DB + CDC delay (ms–s)</td><td>Cao (Debezium/Kafka Connect)</td><td>Mọi luồng "DB phải nhất quán với event" — chuẩn production</td></tr>
+<tr><td><strong>Saga Choreography</strong></td><td>không điểm tập trung, services decouple cao</td><td>khó trace luồng, "event spaghetti", compensation phân tán</td><td>Trung bình</td><td>—</td><td>Thấp hơn orchestration (không cần coordinator riêng)</td><td>Luồng ngắn (3–5 step), ít service, team tin cậy contract</td></tr>
+<tr><td><strong>Saga Orchestration</strong></td><td>central visibility, state machine rõ, compensation tập trung</td><td>orchestrator = điểm coupling mới, bottleneck logic</td><td>Cao</td><td>—</td><td>Trung bình (deploy + maintain orchestrator)</td><td>Luồng dài, nhiều step, cần audit "đang ở bước nào", nhiều team</td></tr>
+<tr><td><strong>Polling DB (DB-as-queue)</strong></td><td>không thêm infra, transaction sẵn với business data</td><td>latency theo poll interval, DB bị hammer, khó fan-out, khó backpressure</td><td>Thấp</td><td>Thấp (poll interval)</td><td>Thấp nhất (dùng DB có sẵn)</td><td>Internal jobs nhẹ, prototype; KHÔNG cho high-throughput</td></tr>
+</table>
+
+<h3 id="part9-delivery">Bảng phụ 1 — Delivery semantics</h3>
+<table>
+<tr><th></th><th>At-most-once</th><th>At-least-once</th><th>Exactly-once (end-to-end)</th></tr>
+<tr><td><strong>Cơ chế</strong></td><td>commit trước xử lý</td><td>xử lý rồi commit</td><td>at-least-once + idempotent effect (hoặc transaction consume-transform-produce)</td></tr>
+<tr><td><strong>Rủi ro</strong></td><td>mất message</td><td>trùng message</td><td>không rủi ro (nếu consumer đúng)</td></tr>
+<tr><td><strong>Chi phí</strong></td><td>thấp nhất</td><td>trung bình</td><td>cao nhất — idempotency store, transaction với offset</td></tr>
+<tr><td><strong>Dùng khi</strong></td><td>telemetry có thể mất, metric</td><td><strong>mặc định production</strong></td><td>payment, trừ điểm, ghi ledger</td></tr>
+</table>
+
+<h3 id="part9-queue">Bảng phụ 2 — Kafka-style log vs Traditional queue</h3>
+<table>
+<tr><th>Tiêu chí</th><th>Kafka-style log</th><th>RabbitMQ-style queue</th></tr>
+<tr><td><strong>Khi đã đọc</strong></td><td>vẫn giữ (retention time/bytes)</td><td>xóa khi ack</td></tr>
+<tr><td><strong>Replay</strong></td><td>offset → đọc lại từ bất kỳ đâu</td><td>khó (cần shovel/redelivery)</td></tr>
+<tr><td><strong>Ordering</strong></td><td>per-partition, per-key</td><td>per-queue (mất khi retry tùy ack mode)</td></tr>
+<tr><td><strong>Fan-out</strong></td><td>consumer group tự nhiên</td><td>cần exchange + bind queues</td></tr>
+<tr><td><strong>Throughput</strong></td><td>rất cao (sequential I/O, batching)</td><td>trung bình, tốt cho message nhỏ</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>event stream, CDC, rebuild search index</td><td>command/task queue, RPC async, job</td></tr>
+</table>
+
+<div class="callout">
+  <div class="callout-title">Kết luận</div>
+  Không có phương án "tốt nhất". Chọn theo: (1) bạn cần <strong>strong consistency ngay hay eventual được</strong>; (2) team có <strong>ops maturity</strong> vận hành cluster không; (3) <strong>chi phí infra</strong> (managed MSK/Confluent đắt hơn self-host Kafka về tiền nhưng rẻ hơn về on-call). Event-driven là <strong>trade-off có chủ đích</strong>, không phải mặc định tiến bộ.
+</div>
+
+<hr>
+
+<h2 id="part10">PART 10 - Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1 — Xây Event Broker tối giản + Order Flow (~45')</h3>
+<p><strong>Problem statement:</strong> Xây in-memory broker với at-least-once + retry (tối đa 3 attempt) + DLQ, chạy luồng Order → 3 handler độc lập.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><code>InMemoryBroker</code> có <code>publish(topic, event)</code>, <code>subscribe(topic, group, handler)</code></li>
+<li>Retry exponential backoff, tối đa 3 attempt, quá → DLQ</li>
+<li>3 handlers: Inventory, Payment, Notification</li>
+<li><strong>0 sync call</strong> từ Order xuống downstream</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// lab1.ts
+import { EventEmitter } from "events";
+
+interface EventEnvelope&lt;T = unknown&gt; {
+  id: string; type: string; correlationId: string; payload: T;
+}
+
+class InMemoryBroker {
+  private ee = new EventEmitter();
+  private dlq: { event: EventEnvelope; error: string }[] = [];
+  // TODO: publish với async dispatch + retry (tối đa 3 attempt) + backoff
+  // TODO: subscribe(topic, group, handler)
+  get deadLetterQueue() { return this.dlq; }
+}
+
+// TODO: đăng ký inventory/payment/notification handlers
+// TODO: publish order.created với 1 order hợp lệ
+// TODO: demo 1 handler cố tình throw 3 lần → rơi DLQ</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Hoàn thiện <code>publish</code>/<code>subscribe</code> (dựa trên Code 1 PART 3).</li>
+<li>Thêm retry: <code>2^attempt * 10ms</code>, tối đa 3 attempt → DLQ.</li>
+<li>Demo output: 3 handler chạy; 1 handler lỗi → retry → DLQ.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<table>
+<tr><th>#</th><th>Input</th><th>Expected</th></tr>
+<tr><td>1</td><td>publish 1 event, 3 handler OK</td><td>cả 3 handler chạy đúng 1 lần</td></tr>
+<tr><td>2</td><td>handler A luôn throw</td><td>A fail sau 3 attempt → DLQ; B, C vẫn OK</td></tr>
+<tr><td>3</td><td>thêm handler Email mới</td><td>chạy mà <strong>không sửa</strong> code producer</td></tr>
+</table>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Order Service không import hay gọi trực tiếp handler nào.</li>
+<li>Publish 1 event → đúng 3 handler chạy.</li>
+<li>Handler lỗi → 3 attempt → DLQ, log rõ attempts.</li>
+<li>Thêm consumer Email không sửa code Order.</li>
+</ul>
+
+<p><strong>Extension:</strong> thêm group "email" gửi xác nhận; đo latency <code>publish()</code> &lt; 1ms với 1000 events.</p>
+
+<h3 id="part10-lab2">Lab 2 — Idempotent Payment Consumer + DLQ (~60')</h3>
+<p><strong>Problem statement:</strong> Payment consumer xử lý duplicate an toàn, tách poison pill sang DLQ, có metrics.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><code>IdempotencyStore</code> interface: <code>firstTime(eventId): boolean</code> (impl bằng Set hoặc Redis)</li>
+<li>Consumer nuốt duplicate (không charge lần 2)</li>
+<li>Poison message (payload thiếu <code>amount</code>) → retry N lần → DLQ</li>
+<li>Counter: <code>processed</code>, <code>duplicatesIgnored</code>, <code>dlqCount</code></li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// lab2.ts
+interface IdempotencyStore {
+  firstTime(eventId: string): boolean;
+}
+
+class PaymentConsumer {
+  constructor(
+    private store: IdempotencyStore,
+    private dlq: { event: unknown; reason: string }[],
+    private metrics = { processed: 0, duplicatesIgnored: 0, dlqCount: 0 }
+  ) {}
+  // TODO: handle(event) — validate → idempotency check → charge → metrics
+}
+
+// TODO: test 1: cùng eventId 2 lần → charge 1 lần
+// TODO: test 2: payload thiếu amount → sau 3 attempt → DLQ, metrics.dlqCount = 1</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement validate (<code>amount</code> phải là số &gt; 0) — lỗi validate = <strong>permanent error</strong> → DLQ ngay attempt 1 (không retry).</li>
+<li>Idempotency check trước side effect.</li>
+<li>Chạy test suite.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<table>
+<tr><th>#</th><th>Scenarios</th><th>Expected</th></tr>
+<tr><td>1</td><td>publish cùng <code>eventId</code> 2 lần</td><td><code>charges.length === 1</code>, <code>duplicatesIgnored === 1</code></td></tr>
+<tr><td>2</td><td>payload <code>{amount: "abc"}</code></td><td>vào DLQ ngay, <code>dlqCount === 1</code>, <strong>không</strong> retry 3 lần</td></tr>
+<tr><td>3</td><td>payload hợp lệ + crash giả lập sau charge trước khi ack</td><td>redelivery → bị idempotency nuốt</td></tr>
+</table>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Duplicate chỉ charge đúng 1 lần (kiểm tra bằng assertion trong test).</li>
+<li>Permanent error vào DLQ ngay; transient error retry với backoff.</li>
+<li>Metrics đúng sau mỗi test.</li>
+</ul>
+
+<p><strong>Extension:</strong> endpoint <code>POST /dlq/:eventId/reprocess</code> — đọc từ DLQ, validate lại, publish lại vào main topic.</p>
+
+<h3 id="part10-lab3">Lab 3 — Transactional Outbox chống dual-write (~60')</h3>
+<p><strong>Problem statement:</strong> <code>placeOrder</code> phải atomic — order và event <strong>cùng tồn tại hoặc cùng không</strong>; crash giữa chừng không được mất event.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>SQLite/Postgres: bảng <code>orders</code> + <code>outbox</code> cùng transaction</li>
+<li><code>placeOrder()</code> atomic</li>
+<li><code>drainOutbox()</code> poller với cursor + <code>FOR UPDATE SKIP LOCKED</code> (hoặc <code>published</code> flag)</li>
+<li>Crash simulation: kill sau commit trước publish → restart → event vẫn gửi</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// lab3.ts
+// TODO: placeOrder(db, order) — transaction: INSERT orders + INSERT outbox (published=false)
+// TODO: drainOutbox(db, broker) — đọc unpublished, publish, đánh dấu published
+// TODO: crash test: placeOrder xong, KHÔNG drain, "crash" (mất bộ nhớ poller),
+//       restart → drain → broker nhận đúng 1 event</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết <code>placeOrder</code> với transaction thật (không 2 lệnh riêng lẻ).</li>
+<li>Poller với batch 100, đánh dấu <code>published</code> <strong>sau khi</strong> publish thành công.</li>
+<li>Crash test: mô phỏng mất tiến trình giữa commit và publish.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<table>
+<tr><th>#</th><th>Scenario</th><th>Expected</th></tr>
+<tr><td>1</td><td>placeOrder thành công</td><td>đúng 1 row orders + 1 row outbox</td></tr>
+<tr><td>2</td><td>crash sau commit, trước publish, restart + drain</td><td>broker nhận <strong>đúng 1</strong> event (hoặc 2 lần → idempotent consumer filter còn 1)</td></tr>
+<tr><td>3</td><td>2 poller chạy song song (SKIP LOCKED)</td><td>mỗi row chỉ publish 1 lần</td></tr>
+<tr><td>4</td><td>drain 2 lần liên tiếp</td><td>lần 2 không publish gì (<code>published=false</code> count = 0)</td></tr>
+</table>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>0 event lost qua mọi test.</li>
+<li>Exactly-once <strong>effect</strong> nhờ idempotent consumer (Lab 2) dù broker at-least-once.</li>
+<li><code>outbox_oldest_unpublished</code> có thể query để monitor.</li>
+</ul>
+
+<p><strong>Extension:</strong> viết đoạn so sánh poller (đơn giản, delay ms–s) vs Debezium CDC (đọc WAL, real-time, thêm operational dependency) — 1 đoạn ADR ngắn.</p>
+
+<hr>
+
+<h2 id="part11">PART 11 - Staff Engineer Perspective</h2>
+
+<h3 id="part11-senior">Senior cần gì?</h3>
+<p>Senior phải <strong>implement đúng</strong>: producer/consumer chạy được, idempotency có mặt ở mọi handler có side effect, DLQ đặt cho mọi topic nghiệp vụ, correlationId truyền xuyên event.</p>
+
+<p>Quan trọng không kém: biết <strong>khi nào KHÔNG dùng event</strong> — client cần kết quả ngay (checkout response phải biết thanh toán thành công hay không), query cần dữ liệu tươi (kiểm tồn kho real-time trước khi hiển thị), hoặc hệ thống quá nhỏ (2 service, 10 req/s — ops cost của broker không xứng; modular monolith vẫn khỏe).</p>
+
+<h3 id="part11-staff">Staff cần sâu hơn gì?</h3>
+<ul>
+<li><strong>Partition key &amp; ordering guarantee:</strong> quyết định key = quyết định guarantee. <code>orderId</code> → order per-order được giữ; random key → throughput cao nhưng không order; hot key → cần tách flow.</li>
+<li><strong>Schema evolution là bài toán tổ chức, không chỉ kỹ thuật:</strong> Avro + Schema Registry, compatibility modes (BACKWARD: schema mới vẫn đọc được data do schema cũ ghi — nên deploy <strong>consumer trước</strong>, rồi producer mới gửi field mới; FORWARD thì ngược lại). Event schema là <strong>public API liên-team</strong> — breaking change trong event cũng nghiêm trọng như breaking REST API.</li>
+<li><strong>Sizing:</strong> <code>partitions ≥ peak_throughput / per_consumer_throughput</code>, thêm margin. Quá nhiều partition = rebalance lâu; quá ít = không scale được.</li>
+<li><strong>Outbox là quyết định kiến trúc lan tỏa:</strong> một khi áp dụng, mọi luồng ghi DB kèm event đều phải qua outbox — cần team standard, không phải "mỗi service tự nghĩ".</li>
+<li><strong>Runbook cho consumer lag incident:</strong> phân biệt poison (offset đứng) vs slow (lag tăng đều) vs burst (lag tăng rồi tự về 0) — Senior xử lý theo runbook, Staff viết runbook.</li>
+<li><strong>Contract review như API review:</strong> event schema change cần review giữa producer team và consumer teams.</li>
+</ul>
+
+<h3 id="part11-principal">Principal quan tâm chiến lược gì?</h3>
+<ul>
+<li><strong>Standardized event taxonomy:</strong> <code>entity.past-tense.vN</code> — <code>order.created</code>, <code>payment.charged.v2</code>. Chuẩn naming tập trung giúp tooling, catalog, ACL, và onboarding service mới.</li>
+<li><strong>Centralized schema registry governance:</strong> ai được phép tạo major version? compatibility check chạy ở CI ở đâu? Registry là <strong>public utility</strong> của tổ chức.</li>
+<li><strong>Build-vs-manage broker:</strong> self-host Kafka (kiểm soát, rẻ tiền, cần team SRE mạnh) vs Confluent/MSK/EventBridge (managed, đắt hơn, ít on-call). Đây là quyết định <strong>ops cost vs lock-in</strong> — Principal cân bằng cả hai với chi phí cơ hội của team.</li>
+<li><strong>Compliance:</strong> retention policy (event giữ bao lâu — GDPR yêu cầu xóa?), PII trong payload (encrypt hoặc reference thay vì embed), audit trail (event log chính là audit log — lợi thế lớn nếu quản trị đúng).</li>
+<li><strong>Trade-off tổ chức:</strong> event-driven không có "caller", dễ thành <strong>event chaos</strong> — không ai biết ai subscribe gì. Cần: event catalog, ownership rõ (mỗi topic 1 team owner), contract review.</li>
+<li><strong>Migration path sync→event:</strong> strangler pattern — chuyển từng luồng (notification trước, payment sau), giữ song song 2 đường trong thời gian observe, không big-bang.</li>
+<li><strong>Khi nào event-driven overkill:</strong> luồng nội bộ 2-3 service, không fan-out, team &lt; 5 người, chưa có on-call cho broker — <strong>modular monolith</strong> với domain events in-process là lựa chọn chính đáng, và microservices-evolvable sau.</li>
+</ul>
+
+<h3 id="part11-case">Case study đa-team: Chuẩn hóa event infrastructure tại LogiTrack</h3>
+<p><strong>Scenario:</strong> LogiTrack — logistics SaaS Series C, 120 kỹ sư, 5 team. Sau 4 năm phát triển, mỗi team tự xây event flow riêng: Tracking dùng Kafka self-host, Warehouse dùng RabbitMQ, Last-mile dùng SNS/SQS (AWS), Analytics dùng self-host Kafka (cluster riêng), Finance dùng Redis Streams cho audit. Incident quý vừa rồi: <strong>4 lần mất tracking event</strong> khi Warehouse publish nhưng Tracking không nhận (schema mismatch), <strong>2 lần settlement tính sai</strong> do event ordering bị đảo trên Kafka vì partition key sai. VP Engineering đặt câu hỏi cho Principal: <em>"Chuẩn hóa event platform hay để mỗi team tự chạy?"</em> — câu hỏi thuộc về Principal vì ràng buộc ít nhất 4 team với deadline, budget và risk tolerance khác nhau.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead><tr><th>Team</th><th>Quy mô</th><th>Broker hiện tại</th><th>Quan tâm chính</th><th>Vị trí ban đầu</th></tr></thead>
+<tbody>
+<tr><td><strong>Tracking</strong></td><td>14 eng</td><td>Kafka self-host</td><td>Ordering guarantee, throughput 50k evt/s</td><td>"Kafka là đủ, đừng đụng"</td></tr>
+<tr><td><strong>Warehouse</strong></td><td>9 eng</td><td>RabbitMQ</td><td>Simple queue, low latency</td><td>"RabbitMQ ổn, không biết Kafka"</td></tr>
+<tr><td><strong>Last-mile</strong></td><td>11 eng</td><td>SNS/SQS (AWS)</td><td>Push notification, at-least-once</td><td>"AWS managed, đừng bắt self-host"</td></tr>
+<tr><td><strong>Analytics</strong></td><td>7 eng</td><td>Kafka self-host (cluster riêng)</td><td>Replay 90 ngày, retention dài</td><td>"Cần control retention, cloud không đủ"</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>—</td><td>Chi phí, audit trail</td><td>"Không approve chi phí mới nếu không chứng minh ROI"</td></tr>
+</tbody>
+</table>
+
+<p><strong>4 deadlock cụ thể:</strong></p>
+<table>
+<thead><tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr></thead>
+<tbody>
+<tr><td>Broker nào?</td><td>Tracking: Kafka everywhere</td><td>Last-mile: AWS managed</td><td>Khác cost center: Tracking trả opex self-host, Last-mile charge về AWS bill</td></tr>
+<tr><td>Schema ownership</td><td>Tracking: "schema của tôi, tôi quyết"</td><td>Analytics: "tôi là consumer, tôi cần vote"</td><td>Chưa có contract review process</td></tr>
+<tr><td>Retention</td><td>Analytics: 90 ngày</td><td>Platform: 7 ngày (tiết kiệm disk)</td><td>Analytics dùng cluster riêng nên không thấy cost</td></tr>
+<tr><td>Timeline</td><td>Tracking: migrate Warehouse ngay (incident quá nhiều)</td><td>Warehouse: "cho tôi 2 quý học Kafka"</td><td>Urgency khác nhau: Tracking chịu pain, Warehouse chưa</td></tr>
+</tbody>
+</table>
+
+<p><strong>6 bước Principal resolve:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team + có incident đang xảy ra → RFC bắt buộc, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"chọn broker nào"</em> thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Event taxonomy + schema governance</strong> — reversible, chốt 2 tuần.</li>
+<li>(b) <strong>Migration path</strong> — one-way door, plan theo quarter, team nào chịu pain trước đi trước.</li>
+<li>(c) <strong>Managed vs self-host</strong> — quyết định tài chính, cần TCO 3 năm.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Warehouse phải học Kafka, Analytics mất cluster riêng) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Ops burden 25% · TCO 3 năm 25% · Reliability/ordering 25% · Team velocity 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + TCO</strong> (bảng dưới) — thay thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Standard mới: <strong>Kafka protocol trên Confluent Cloud</strong> (managed) — Tracking giữ ordering, Platform giảm ops.</li>
+<li>Migration: Warehouse migrate Q1 (có 2 tuần training); Analytics giữ cluster riêng nhưng expose qua Kafka Connect; Last-mile giữ SQS có ADR ghi rõ "không migrate, đây là quyết định".</li>
+<li>Revisit date: 6 tháng. Kill criteria: chi phí &gt; $14K/tháng HOẶC incident ordering &gt; 1/quý → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead><tr><th>Tiêu chí</th><th>Trọng số</th><th>Kafka self-host unified</th><th>Confluent Cloud (chọn)</th><th>Status quo 4 stack</th></tr></thead>
+<tbody>
+<tr><td>Ops burden</td><td>25%</td><td>2/5</td><td>5/5</td><td>1/5</td></tr>
+<tr><td>TCO 3 năm</td><td>25%</td><td>3/5</td><td>4/5</td><td>1/5</td></tr>
+<tr><td>Reliability / ordering</td><td>25%</td><td>4/5</td><td>5/5</td><td>2/5</td></tr>
+<tr><td>Team velocity</td><td>15%</td><td>3/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td>Exit cost</td><td>10%</td><td>4/5</td><td>3/5</td><td>5/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>3.05</strong></td><td><strong>4.45</strong></td><td><strong>1.80</strong></td></tr>
+</tbody>
+</table>
+
+<div class="mermaid">
+flowchart TD
+    A["Phát hiện: 4 team cần<br/>event infrastructure"] --> B{Classify:<br/>one-way door<br/>multi-team?}
+    B -- "Yes" --> C["Principal viết<br/>RFC 1 trang"]
+    C --> D["Consultation:<br/>affected teams +<br/>team sẽ MẤT lợi ích"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 3 năm<br/>+ sensitivity"]
+    F --> G["RFC review 5 ngày<br/>silence = dissent"]
+    G --> H["ADR-027 Accepted<br/>+ revisit + kill criteria"]
+    H --> I["Measure 4 metrics<br/>→ Revisit hoặc Supersede"]
+    B -- "No" --> J["Lightweight:<br/>ADR nửa trang,<br/>Tech Lead approve"]
+</div>
+
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+<ul>
+<li>4 messaging stack → <strong>2</strong> (Confluent Cloud + SQS — giữ có chủ đích, có ADR ghi lý do).</li>
+<li>Platform team chi cho messaging ops: <strong>0.6 FTE → 0.15 FTE (−75%)</strong>.</li>
+<li>Incident schema mismatch: <strong>4/quý → 0/quý</strong>.</li>
+<li>Chi phí thực tế $9.2K/tháng — trong dự toán; <strong>tránh hiring 1 SRE = tiết kiệm $165K/năm</strong> fully-loaded.</li>
+<li>Schema change lead time: <strong>14 ngày → 3 ngày</strong> (nhờ contract review process).</li>
+</ul>
+
+<h3 id="part11-tco">Phân tích tài chính: TCO 3 năm + Sensitivity</h3>
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+
+<p><strong>TCO 3 năm</strong> (giả định: SRE fully-loaded $165K/năm, eng-month $15K, discount rate bỏ qua vì &lt; 3 năm):</p>
+<table>
+<thead><tr><th>Hạng mục (3 năm)</th><th>A: Kafka self-host unified</th><th>B: Confluent Cloud (chọn)</th><th>C: Status quo 4 stack</th></tr></thead>
+<tbody>
+<tr><td>Infra / license</td><td>$115,200 ($3.2K/tháng)</td><td>$324,000 ($9K/tháng)</td><td>$180,000 ($5K/tháng trung bình)</td></tr>
+<tr><td>Nhân sự vận hành</td><td>$495,000 (1.0 FTE SRE)</td><td>$99,000 (0.2 FTE)</td><td>$330,000 (0.5 FTE × 2 cluster + RabbitMQ admin)</td></tr>
+<tr><td>Migration / training</td><td>$30,000</td><td>$120,000 (8 eng-months)</td><td>—</td></tr>
+<tr><td>Incident cost (mất event, ordering)</td><td>$45,000 (ước giảm 70%)</td><td>$15,000</td><td>$270,000 (6 incident/quý × 4 năm)</td></tr>
+<tr><td>Chi phí ẩn <em>(ước lượng, confidence thấp)</em></td><td>—</td><td>$40,000 (exit provision)</td><td>$480,000 (tooling trùng + mất velocity)</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$685,200</strong></td><td><strong>$598,000</strong></td><td><strong>$1,260,000</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead><tr><th>Kịch bản sai lệch</th><th>A: Self-host</th><th>B: Confluent</th><th>Winner đổi?</th></tr></thead>
+<tbody>
+<tr><td>Base case</td><td>$685K</td><td>$598K</td><td>B (+$87K)</td></tr>
+<tr><td>License +40% ($12.6K/tháng)</td><td>$685K</td><td>$734K</td><td><strong>A thắng</strong> — break-even ~$10.8K/tháng</td></tr>
+<tr><td>SRE cần 1.5 FTE thay vì 1.0</td><td>$932K</td><td>$598K</td><td>B (+$334K)</td></tr>
+<tr><td>Migration overrun ×2 (16 eng-months)</td><td>$685K</td><td>$718K</td><td>A (gần hòa)</td></tr>
+<tr><td>License +40% <strong>VÀ</strong> migration ×2</td><td>$685K</td><td>$854K</td><td><strong>A thắng rõ</strong> — điểm break của quyết định</td></tr>
+</tbody>
+</table>
+
+<p><strong>Break-even point:</strong> B chỉ thắng khi license &lt; <strong>$10.8K/tháng</strong> — cushion <strong>+20%</strong> so với $9K dự kiến. Kết luận đưa vào ADR: <em>"Phương án B robust với sai lệch đơn lẻ; chỉ thua khi CẢ hai biến số xấu cùng lúc — xác suất đó chấp nhận được, revisit date 6 tháng sẽ bắt."</em></p>
+
+<h3 id="part11-governance">Org governance metrics: đo gì để biết quyết định đang hoạt động</h3>
+<p>Sau khi chọn broker, Principal cần <strong>metrics đo sức khỏe event platform</strong> — không phải chỉ "broker chạy không", mà "tổ chức dùng event có hiệu quả không". 4 chỉ số đề xuất cho LogiTrack (và mọi org chạy event-driven):</p>
+<table>
+<thead><tr><th>Metric</th><th>Cách đo</th><th>Ngưỡng khỏe</th><th>Ngưỡng báo động</th></tr></thead>
+<tbody>
+<tr><td><strong>Schema change lead time</strong></td><td>Thời gian từ "producer propose field mới" đến "field có trong production schema registry"</td><td>&lt; 3 ngày</td><td>&gt; 10 ngày (consumer teams không review)</td></tr>
+<tr><td><strong>Cross-team event incident rate</strong></td><td>Số incident/quý do schema mismatch, ordering, hoặc lost event giữa 2 team</td><td>&lt; 1/quý</td><td>&gt; 3/quý → cần xem lại governance</td></tr>
+<tr><td><strong>Consumer lag p95</strong></td><td>95th percentile consumer lag trên mọi consumer group</td><td>&lt; 1000 messages</td><td>&gt; 10,000 messages trong &gt; 5 phút</td></tr>
+<tr><td><strong>Event catalog coverage</strong></td><td>% topic có owner rõ ràng + schema documented trong catalog</td><td>&gt; 95%</td><td>&lt; 80% → "event chaos" đang hình thành</td></tr>
+</tbody>
+</table>
+
+<p>4 chỉ số này <strong>không cần tool mới</strong> — lấy từ schema registry API, broker metrics, và catalog repo. Principal review chúng mỗi quý cùng với RFC status; bất kỳ chỉ số nào đỏ → nhảy thẳng vào mục "revisit ADR".</p>
+
+<h3 id="part11-template">Template: RFC 1 trang cho event schema change đa-team</h3>
+<p>Mọi schema change có blast radius &gt;1 team phải đi qua RFC này. Template cụ thể — mỗi mục có chỗ điền, reviewer biết chính xác đang thiếu gì:</p>
+<pre><code class="language-markdown"># RFC: [Event schema change] — [Topic name]
+**Author**: [Tên] · **Status**: Draft / In-review / Approved
+**Date**: YYYY-MM-DD · **Review deadline**: YYYY-MM-DD (5 ngày)
+**Affected teams**: [Producer team, Consumer team A, Consumer team B]
+**Blast radius**: [1–5]
+
+## 1. Change description (3 dòng)
+Field nào thêm/bớt/đổi? Schema version cũ → mới?
+Ví dụ: "Thêm field `warehouseId: string` vào `order.created.v3` (hiện tại v2)."
+
+## 2. Compatibility mode
+[ ] BACKWARD (consumer cũ đọc được schema mới — deploy consumer TRƯỚC)
+[ ] FORWARD (producer cũ vẫn chạy với schema mới — deploy producer TRƯỚC)
+[ ] FULL (cả hai)
+[ ] BREAKING (major version, cần coordination)
+
+## 3. Affected consumers (liệt kê TÊN)
+| Consumer team | Current schema version | Cần thay đổi gì? | Deadline |
+|---|---|---|---|
+| Analytics | v2 | Ignore field mới, OK | — |
+| Settlement | v2 | Phải đọc warehouseId | 2 tuần sau deploy |
+
+## 4. Rollout plan
+- Tuần 1: deploy consumer update (đọc field mới nhưng không dùng)
+- Tuần 2: deploy producer gửi field mới
+- Tuần 3: consumer bắt đầu dùng field mới
+- Tuần 4: remove old schema version (nếu BREAKING)
+
+## 5. Rollback
+Nếu producer mới gây lỗi consumer cũ: revert producer về v2 trong &lt; 15 phút.
+Consumer mới vẫn chạy được với v2 (BACKWARD guarantee).
+
+## 6. Decision log (điền SAU khi approve)
+- Quyết định: [approve/reject]
+- Lý do: [1 dòng]
+- Ngày: YYYY-MM-DD</code></pre>
+
+<div class="callout">
+  <div class="callout-title">Bài học Principal từ case LogiTrack</div>
+  <p>Principal không thắng bằng quyền lực ("tôi quyết broker nào") mà bằng <strong>artifact</strong>: RFC 1 trang buộc mọi team định lượng, TCO buộc trade-off thành số, 4 metrics buộc org phải đo thay vì "cảm giác broker ổn". Khi 4 team cãi nhau, câu "hãy nhìn TCO và 4 metrics" chấm dứt tranh luận nhanh hơn mọi cuộc họp alignment. Artifact thay thế authority — đây là cách Principal scale ảnh hưởng mà không thành bottleneck.</p>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 - Knowledge Assessment</h2>
+
+<div class="callout warn">
+  <div class="callout-title">Lưu ý</div>
+  Phần này <strong>KHÔNG có đáp án</strong>. Tự trả lời rồi mới đối chiếu với PART 4–9.
+</div>
+
+<h3 id="part12-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Phân biệt <strong>point-to-point (queue)</strong> và <strong>pub/sub (topic)</strong> — mỗi mô hình phù hợp với ví dụ nghiệp vụ nào? Nếu muốn 1 message đến tay đúng 1 consumer trong nhóm nhưng 3 nhóm khác nhau cùng nhận, bố trí thế nào?</li>
+<li><strong>Dual-write problem</strong> vì sao không giải quyết được bằng try-catch "publish fail thì rollback DB"? Mô tả chính xác khoảng trống (window) giữa 2 bước ghi.</li>
+<li>At-least-once yêu cầu gì ở consumer để tránh xử lý trùng? Idempotency key nên lấy từ đâu, vì sao <strong>không nên</strong> lấy timestamp?</li>
+<li><strong>Poison pill</strong> là gì? Vì sao 1 message lỗi có thể block cả partition hàng nghìn message sau nó, và DLQ giải quyết điều đó như thế nào?</li>
+<li>Event-driven và request-response khác nhau thế nào về <strong>consistency model</strong>? "Đơn hàng đã tạo nhưng inventory chưa reserve" — hiện tượng này hợp lệ trong mô hình nào, là bug trong mô hình nào?</li>
+</ol>
+
+<h3 id="part12-b">B. Phân tích tình huống (3)</h3>
+<ol>
+<li><strong>Double charge:</strong> <code>OrderCreated</code> bị Payment xử lý 2 lần sau một đợt rebalance → khách bị charge 2 lần. Lỗ hổng nằm ở layer nào (producer / broker / consumer)? Đề xuất fix <strong>từng lớp</strong> (producer key, broker dedup, consumer idempotency) và lớp nào là defense-in-depth cuối cùng?</li>
+<li><strong>Consumer lag:</strong> <code>payment-group</code> lag +10.000 messages trong 5 phút, DLQ <strong>rỗng</strong>. Liệt kê 3 nguyên nhân có thể nhất và <strong>bước kiểm chứng</strong> để phân biệt từng nguyên nhân (chỉ dùng metrics/log có sẵn: lag, offset rate, CPU, exception log).</li>
+<li><strong>Sync REST cho inventory check ở 10k rpm:</strong> hệ quả cụ thể (latency, error rate, scaling cost)? Thiết kế lại bằng event <strong>không phá API hiện hữu</strong> — đề xuất cơ chế (ví dụ: sync check nhanh từ cache local + async reconcile qua event) và giải thích tại sao không chuyển 100% sang async được.</li>
+</ol>
+
+<h3 id="part12-c">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li><strong>Thiết kế luồng đặt hàng e-commerce</strong> dùng event-driven + outbox + saga cho thanh toán/đặt kho. Trả lời: những event nào cần thiết (đặt tên theo taxonomy), partition key cho từng topic, guarantee nào được chọn (at-least-once + idempotency?), và <strong>compensation cụ thể</strong> khi Payment fail sau khi Inventory đã reserve thành công (kịch bản "đặt kho rồi không trả được tiền").</li>
+<li><strong>Hệ thống ingest 100k events/giây</strong> từ 20 service vào analytics pipeline. Thiết kế: topology broker (cluster sizing, partition strategy), schema registry với compatibility policy, monitoring (lag, throughput, DLQ), và <strong>ước tính chi phí vận hành</strong> (managed vs self-host — yếu tố nào quyết định).</li>
+</ol>
+
+<h3 id="part12-d">D. Bài tổng hợp (1)</h3>
+<ol>
+<li><strong>Viết ADR 1 trang:</strong> "Có nên chuyển notification hiện tại (gọi thẳng từ Order Service) sang event-driven không?" — gồm <strong>Context</strong> (hiện trạng, pain points), <strong>Decision</strong> (nên/không nên, phương án thay thế đã cân nhắc), <strong>Consequences</strong> (tích cực, tiêu cực, rủi ro), và <strong>tiêu chí đo để rút lại quyết định</strong> (nếu 3 tháng nữa lag notification p95 &gt; X hay chi phí broker &gt; Y thì xem lại).</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 - Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">Card 1 — Event vs Message?</div>
+  <div class="a">Message là đơn vị truyền tải (có thể nhắm đích cụ thể — queue). Event là sự kiện <strong>đã xảy ra</strong> (facts, immutable, thường nhiều subscriber qua topic).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 2 — Vì sao dual-write không giải bằng try-catch rollback?</div>
+  <div class="a">Không có distributed transaction tự động giữa DB và broker — khoảng trống failure giữa 2 bước ghi vẫn tồn tại (crash, timeout, network partition giữa commit và publish).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 3 — Idempotency key lấy từ đâu?</div>
+  <div class="a">Business identity: <code>orderId + eventType</code>, hoặc <code>eventId</code> do producer sinh (UUID). <strong>Không dùng timestamp</strong> — timestamp dễ trùng trên nhiều producer và không gắn với business fact.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 4 — Kafka giữ message theo gì?</div>
+  <div class="a">Cả <strong>time-based retention</strong> (<code>retention.ms</code>) và <strong>size</strong> (<code>retention.bytes</code>). <strong>Log compaction</strong> giữ bản mới nhất theo key — chọn retention để replay lịch sử, compaction để làm state store.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 5 — Vì sao exactly-once ở broker không đủ cho exactly-once business effect?</div>
+  <div class="a">Consumer side (ghi DB, gọi PSP) phải idempotent, hoặc transaction consume-transform-produce (offset commit chung với business write). Broker chỉ thấy "đã đọc", không thấy "đã charge".</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 6 — Choreography vs Orchestration — khi nào chọn?</div>
+  <div class="a">Choreography: luồng đơn giản ít service, decouple cao, chấp nhận khó trace. Orchestration: cần central visibility, compensation phức tạp, luồng nhiều step dài, nhiều team cùng tham gia.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 7 — Consumer group để làm gì?</div>
+  <div class="a">Nhiều nhóm consumer <strong>độc lập</strong> cùng đọc 1 topic — mỗi nhóm có offset riêng. 1 topic phục vụ nhiều view xử lý khác nhau (fulfillment, analytics, search-index) mà không can thiệp nhau.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 8 — Dấu hiệu poison pill?</div>
+  <div class="a">Cùng message retry tăng đều, <strong>offset không advance</strong>, DLQ depth tăng, exception lặp cùng stack trace. Khác slow consumer (offset vẫn advance, lag tăng đều).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Card 9 — Khi nào KHÔNG dùng event-driven?</div>
+  <div class="a">Client cần kết quả đồng bộ ngay (checkout response), cần strong consistency ngay, hệ thống quá nhỏ (ops cost broker không xứng), hoặc luồng không có fan-out — modular monolith / sync đơn giản vẫn đúng.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 - Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-recap">Core concepts đã đi qua</h3>
+<ul>
+<li><strong>Decoupling theo thời gian</strong> (không chờ) và <strong>không gian</strong> (chỉ biết topic, không biết địa chỉ service).</li>
+<li><strong>Pub/sub vs queue</strong> — fan-out vs competing consumers; consumer group cho nhiều view độc lập.</li>
+<li><strong>Message envelope</strong> — id, type, source, correlationId, payload; serialization và schema evolution.</li>
+<li><strong>Idempotency</strong> — defense-in-depth cuối cùng của consumer.</li>
+<li><strong>At-least-once + idempotent consumer = exactly-once effect</strong> (công thức cốt lõi của bài).</li>
+<li><strong>Transactional Outbox</strong> — chống dual-write bằng cách ghi event cùng transaction với business data.</li>
+<li><strong>DLQ + retry backoff</strong> — tách poison pill khỏi luồng chính.</li>
+<li><strong>Saga</strong> — choreography vs orchestration cho eventual consistency xuyên services.</li>
+<li><strong>Eventual consistency</strong> là cái giá phải trả cho decoupling — không phải bug.</li>
+</ul>
+
+<h3 id="part14-takeaways">Takeaways</h3>
+<ol>
+<li><strong>Event mua decouple nhưng trả bằng eventual consistency + ops complexity</strong> — là trade-off có chủ đích, không mặc định "hiện đại hơn".</li>
+<li><strong>Consumer tự chịu idempotency</strong> — broker không cứu bạn khỏi duplicate; crash trước ACK luôn có thể xảy ra.</li>
+<li><strong>Schema của event là API liên-team</strong> — cần versioning, compatibility mode, contract review như REST API.</li>
+<li><strong>Outbox chống dual-write</strong> — không bao giờ commit DB rồi "hy vọng" publish thành công.</li>
+<li><strong>Chọn event-driven sau khi đặt câu hỏi:</strong> consistency cần mức nào? Ai vận hành broker? Chi phí bao nhiêu? Nếu câu trả lời là "strong consistency ngay" hoặc "chưa có on-call" → đừng vội.</li>
+</ol>
+
+<h3 id="part14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Trả lời được 10 câu <strong>What / Why / Problem / How / Internals / Trade-offs / Failure / Verification / Application / Architecture</strong> về event-driven communication.</li>
+<li>Chạy được <strong>3 lab</strong> (broker + idempotent consumer + outbox), mỗi lab pass acceptance criteria.</li>
+<li>Vẽ được <strong>5 Mermaid</strong> (sync vs async, consumer group, outbox+CDC, saga, at-least-once + DLQ) từ trí nhớ.</li>
+<li>Giải thích <strong>dual-write problem</strong> với ví dụ code trước/sau (try-catch vs outbox).</li>
+<li>Chỉ ra <strong>3 lỗi production</strong> (duplicate, poison pill, lag) + cách phát hiện bằng metric + cách xử lý.</li>
+<li>Viết được <strong>ADR</strong> khi nào nên / không nên chuyển sang event-driven, kèm tiêu chí revoke.</li>
+</ul>
+
+<h3 id="part14-links">Navigation</h3>
+<ul>
+<li><strong>Bài trước:</strong> <a href="lesson_31.html">Lesson 31 — Service Discovery and API Gateway</a> — edge routing cho sync traffic.</li>
+<li><strong>Bài sau:</strong> <a href="lesson_33.html">Lesson 33 — Authentication: OAuth 2.0, JWT, OIDC</a> — bảo mật HTTP request và signed events.</li>
+</ul>
+
+<div class="callout">
+  <div class="callout-title">References (nguồn chính thức)</div>
+  <ul style="margin:0;">
+    <li>Chris Richardson, <em>Microservices Patterns</em> — Transactional Outbox pattern, Saga pattern, Event-driven microservices.</li>
+    <li>Martin Fowler — <a href="https://martinfowler.com/articles/201701-event-driven.html" target="_blank" rel="noopener">What do you mean by "Event-Driven"?</a> (bao gồm transaction log tapping / outbox).</li>
+    <li>Apache Kafka Documentation — <a href="https://kafka.apache.org/documentation/#consumerconfigs" target="_blank" rel="noopener">Consumer Groups and Topics</a>, <a href="https://kafka.apache.org/documentation/#producerconfigs_enable.idempotence" target="_blank" rel="noopener">idempotent producer</a>, retention &amp; log compaction configs.</li>
+    <li>RabbitMQ Docs — <a href="https://www.rabbitmq.com/dlx.html" target="_blank" rel="noopener">Dead Letter Exchanges</a>, <a href="https://www.rabbitmq.com/consumer-prefetch.html" target="_blank" rel="noopener">consumer prefetch/QoS</a>.</li>
+    <li>Google SRE Book — <a href="https://sre.google/sre-book/handling-overload/" target="_blank" rel="noopener">Chapter 6: Handling Overload / backpressure</a>.</li>
+    <li>Debezium Documentation — <a href="https://debezium.io/documentation/reference/transformations/outbox-event-router.html" target="_blank" rel="noopener">Outbox Event Router (transactional outbox)</a>.</li>
+  </ul>
+</div>
+
+<p><em>Bài viết là nội dung giáo dục; các con số latency/throughput trong ví dụ là minh họa, không phải benchmark.</em></p>
+
+<nav class="lesson-nav">
+  <a href="lesson_31.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Service Discovery and API Gateway</strong></div>
+  </a>
+  <a class="next" href="lesson_33.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Authentication: OAuth 2.0, JWT, OIDC</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Microservices · Lesson 32 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+
+<!-- Mermaid -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-32-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 60: TCP/TLS/DNS Internals — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Distributed Systems</span>
+      <span class="badge">Lesson 60</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson60done">
+        <input type="checkbox" id="lesson60done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 60 — TCP/TLS/DNS Internals: Bắt tay Ba Lần, Kiểm Soát Động Thắt, Chuỗi Chứng Chỉ và Cuộc Hành Trình Của Một Tên Miền</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Distributed Systems · Bài 60</strong><br>
+TCP/TLS/DNS Internals: Handshake, Congestion Control, Certificate Chain, TTL, DNSSEC<br>
+Thời gian ước tính: 4–5 giờ<br>
+Bài trước: <a href="../stage-03/lesson_59.html">gRPC and Protobuf</a> ·
+Bài sau: <a href="../stage-06/lesson_61.html">Testing Strategies</a></p>
+</blockquote>
+
+<blockquote class="socratic">
+<p>"Khi một request 'chậm', lỗi nằm ở DNS, TCP, TLS hay application? Bạn chứng minh bằng bằng chứng nào — không phải bằng cảm giác?"</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> TCP/TLS/DNS Internals</p>
+<p><strong>Module:</strong> Distributed Systems (Stage 4)</p>
+<p><strong>Thời gian ước tính:</strong> 4–5 giờ</p>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Giải thích 3-way handshake (SYN → SYN-ACK → ACK), TIME_WAIT, và tại sao cần 2×MSL.</li>
+<li>Mô tả TCP congestion control: Slow Start, Congestion Avoidance, Fast Retransmit/Fast Recovery, và các thuật toán hiện đại (CUBIC, BBR) — kèm số liệu tính toán cwnd.</li>
+<li>Đọc và verify một certificate chain (leaf → intermediate → root), phân biệt RPKI/CAA, mô hình X.509 và ASN.1/DER.</li>
+<li>Truy vết một truy vấn DNS qua hệ thống phân cấp (stub → recursive → root → TLD → authoritative), giải thích TTL, cache poisoning, và ký DNSSEC (RRSIG, DS, DNSKEY).</li>
+<li>Liên hệ TCP+TLS+DNS với các bài trước: gRPC (Lesson 59) chạy trên HTTP/2 → TLS → TCP; hiểu tầng nào chịu trách nhiệm gì khi request "chậm".</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 59 (gRPC and Protobuf) — bạn đã dùng gRPC mà không cần biết bên dưới TCP/TLS xử lý thế nào; bài này mở nắp máy.</li>
+<li>Kiến thức network cơ bản: IP, port, packet, client/server.</li>
+<li>Đã chạy được <code>curl</code>, <code>openssl</code>, <code>dig</code> ở mức basic.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 59 kết thúc với câu hỏi "vì sao 1 packet loss làm chậm nhiều gRPC stream?" — câu trả lời nằm ở TCP head-of-line blocking + HTTP/2 multiplexing, chủ đề chính của PART 5 và PART 7.</p>
+
+<p><strong>Liên hệ bài sau:</strong> Bài 61 (Testing Strategies) sẽ dùng chính công cụ phân biệt lỗi theo tầng này để viết integration test: mỗi tầng (DNS, TCP, TLS, app) cần fault-injection test riêng.</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3>Tình huống mở đầu</h3>
+
+<p>Bạn là Backend Engineer của một API gateway. Một service trả response <code>502 Bad Gateway</code> <strong>đúng 30 giây</strong> (timeout mặc định của gateway). Khi debug:</p>
+
+<ul>
+<li><code>curl -v</code> cho thấy <strong>TCP kết nối OK</strong> (3-way handshake hoàn tất trong vài ms), <strong>TLS handshake OK</strong> (<code>SSL connection using TLS_AES_256_GCM_SHA384</code>), nhưng HTTP response delay <strong>29.8s</strong>.</li>
+<li>Logs DNS chỉ mất <strong>4ms</strong>. Vậy packets đi đâu?</li>
+</ul>
+
+<p>Cảm giác đầu tiên của nhiều engineer là "restart service" hoặc "tăng timeout". Đó là phản ứng không có bằng chứng. Bạn reproduce bằng cách gửi request tới một server cố tình drop ACK lần thứ 3 (mô phỏng bằng <code>tc netem</code>), và quan sát cwnd cùng timeout trên client.</p>
+
+<h3>Câu hỏi mở bài</h3>
+
+<blockquote class="socratic">
+<p><strong>"Khi một request 'chậm', lỗi nằm ở DNS, TCP, TLS hay application? Bạn chứng minh bằng bằng chứng nào — không phải bằng cảm giác?"</strong></p>
+</blockquote>
+
+<h3>Bài này trang bị gì</h3>
+
+<p>"Công cụ phân biệt lỗi theo tầng" — mỗi tầng có <strong>tín hiệu thất bại riêng</strong>:</p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Tầng</th><th>Tín hiệu thất bại</th><th>Công cụ đọc</th></tr></thead>
+<tbody>
+<tr><td>DNS</td><td>SERVFAIL, NXDOMAIN, query timeout</td><td><code>dig</code>, <code>delv</code></td></tr>
+<tr><td>TCP</td><td>retransmits, zero-window, handshake chậm</td><td><code>ss -ti</code>, <code>tcpdump</code></td></tr>
+<tr><td>TLS</td><td>handshake alerts (<code>certificate_expired</code>...)</td><td><code>openssl s_client -time</code></td></tr>
+<tr><td>Application</td><td>business timeout, 5xx</td><td>application logs, tracing</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Không tầng nào thay thế tầng khác. Kỹ sư đọc đúng bằng chứng ở đúng tầng thì sửa đúng chỗ; đọc sai tầng thì "fix" cả tháng không hết.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3>Code 1 — Bắt tay TCP quan sát được (Linux/macOS)</h3>
+
+<pre><code class="language-bash"># Terminal A: server
+nc -l 9999
+
+# Terminal B: client với packet capture (cần quyền root cho tcpdump)
+sudo tcpdump -i lo -nn 'port 9999' -c 6
+
+# Terminal B (sau khi tcpdump đang chạy): kết nối
+nc 127.0.0.1 9999</code></pre>
+
+<p><strong>Output mong đợi (3-way handshake):</strong></p>
+
+<pre><code class="language-text">12:00:01.100  127.0.0.1.54321 > 127.0.0.1.9999: Flags [S], seq 1000, win 65535
+12:00:01.100  127.0.0.1.9999 > 127.0.0.1.54321: Flags [S.], seq 500, ack 1001, win 65535
+12:00:01.100  127.0.0.1.54321 > 127.0.0.1.9999: Flags [.], ack 1, win 65535</code></pre>
+
+<p>Giải thích: packet 1 client báo ISN=1000 (<code>seq 1000</code>); packet 2 server báo ISN=500 và xác nhận <code>ack 1001</code> (=1000+1); packet 3 client xác nhận <code>ack 501</code> (=500+1, hiển thị relative). Hai chiều đã đồng bộ sequence number — TCP sẵn sàng truyền dữ liệu.</p>
+
+<h3>Code 2 — Đọc certificate chain bằng OpenSSL</h3>
+
+<pre><code class="language-bash">echo | openssl s_client -connect example.com:443 -servername example.com 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates</code></pre>
+
+<p><strong>Output (ví dụ):</strong></p>
+
+<pre><code class="language-text">subject=C = US, O = Internet Corporation for Assigned Names and Numbers, CN = example.com
+issuer=C = US, O = Let's Encrypt, CN = R3
+notBefore=Nov 17 11:14:04 2025 GMT
+notAfter=Feb 15 11:14:03 2026 GMT</code></pre>
+
+<p>Xem full chain (leaf → intermediate; root không gửi — client tự verify bằng CA store):</p>
+
+<pre><code class="language-bash">echo | openssl s_client -connect example.com:443 -servername example.com -showcerts 2>/dev/null</code></pre>
+
+<h3>Code 3 — DNS trace với TTL thực tế</h3>
+
+<pre><code class="language-bash">dig +trace example.com A        # đi root → .com → example.com
+dig example.com A +noall +answer  # thấy record A + ttl (ví dụ ttl 3600)
+# Chạy 2 lần trong 5s: lần 2 dùng cache, TTL giảm dần (ví dụ ttl 3595)</code></pre>
+
+<p><strong>Output mẫu (lần 1):</strong></p>
+
+<pre><code class="language-text">example.com.    3600    IN    A    93.184.216.34</code></pre>
+
+<p><strong>Output mẫu (lần 2, 5 giây sau):</strong></p>
+
+<pre><code class="language-text">example.com.    3595    IN    A    93.184.216.34</code></pre>
+
+<p>TTL countdown bằng chứng cache đang sống; khi TTL về 0, resolver phải query lại authoritative.</p>
+
+<h3>Code 4 — Python mô phỏng congestion control (pure, không cần root)</h3>
+
+<pre><code class="language-python"># tcp_cc_sim.py — mô phỏng cwnd qua Slow Start + Congestion Avoidance
+# Chạy: python3 tcp_cc_sim.py  (không cần socket thật, không cần root)
+
+MSS = 1460  # bytes — giá trị tiêu chuẩn trên Ethernet (RFC 9293)
+
+def simulate(rtt_list, ssthresh=64, initial_cwnd=10, loss_at_rtt=None):
+    """
+    In bảng cwnd ĐẦU mỗi RTT (giá trị trước khi tăng), mô hình RFC 5681 đơn giản hoá:
+    - Slow Start: cwnd x2 mỗi RTT, chặn tại ssthresh
+    - Congestion Avoidance: +1 MSS mỗi RTT
+    - loss_at_rtt: mô phỏng 3 dup ACK -&gt; ssthresh = cwnd/2, cwnd = ssthresh (Fast Recovery)
+    """
+    cwnd = initial_cwnd  # IW=10 theo RFC 6928
+    print(f"{'RTT':&gt;4} {'cwnd (pkt)':&gt;12} {'phase':&gt;20} {'event':&gt;16}")
+    print("-" * 56)
+    for rtt in rtt_list:
+        if rtt == loss_at_rtt:
+            # 3 dup ACK -&gt; Fast Recovery: cwnd = ssthresh = cwnd/2 (RFC 5681/6582)
+            phase, event = "Fast Recovery", "3 dup ACK"
+            print(f"{rtt:&gt;4} {cwnd:&gt;12} {phase:&gt;20} {event:&gt;16}")
+            ssthresh = max(cwnd // 2, 2)
+            cwnd = ssthresh
+            print(f"     -&gt; sau Fast Recovery: ssthresh={ssthresh}, cwnd={cwnd}")
+        elif cwnd &lt; ssthresh:
+            phase = "Slow Start"            # cwnd x2 mỗi RTT
+            print(f"{rtt:&gt;4} {cwnd:&gt;12} {phase:&gt;20}")
+            cwnd = min(cwnd * 2, ssthresh)  # chặn tại ssthresh
+        else:
+            phase = "Congestion Avoidance"  # +1 MSS/RTT
+            print(f"{rtt:&gt;4} {cwnd:&gt;12} {phase:&gt;20}")
+            cwnd += 1
+    print(f"\nKết luận: throughput ~ cwnd/RTT. "
+          f"Ví dụ cwnd=32 pkt, RTT=50ms -&gt; 32*1460*8/0.05 ≈ 7.5 Mbit/s")
+
+if __name__ == "__main__":
+    simulate(rtt_list=range(1, 13), ssthresh=64, initial_cwnd=10, loss_at_rtt=8)</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python3 tcp_cc_sim.py</code></p>
+
+<p><strong>Expected output (chạy thật, khớp bảng ở PART 5.3):</strong></p>
+
+<pre><code class="language-text"> RTT   cwnd (pkt)                phase            event
+--------------------------------------------------------
+   1           10           Slow Start
+   2           20           Slow Start
+   3           40           Slow Start
+   4           64 Congestion Avoidance
+   5           65 Congestion Avoidance
+   6           66 Congestion Avoidance
+   7           67 Congestion Avoidance
+   8           68        Fast Recovery        3 dup ACK
+     -&gt; sau Fast Recovery: ssthresh=34, cwnd=34
+   9           34 Congestion Avoidance
+  10           35 Congestion Avoidance
+  11           36 Congestion Avoidance
+  12           37 Congestion Avoidance
+
+Kết luận: throughput ~ cwnd/RTT. Ví dụ cwnd=32 pkt, RTT=50ms -&gt; 32*1460*8/0.05 ≈ 7.5 Mbit/s</code></pre>
+
+<p><em>(Mô phỏng minh hoạ theo RFC 5681 — không phải đo thực. RTT 1 in giá trị <em>đầu</em> RTT = IW=10; hàng loss in giá trị trước loss (68) rồi ghi chú kết quả Fast Recovery (34).)</em></p>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles</h2>
+
+<ol>
+<li><strong>TCP cần tin cậy trên nền không tin cậy.</strong> IP không đảm bảo thứ tự hay giao; TCP thêm sequence number, ACK, retransmit — chi phí là <strong>state hai phía</strong> (connection table, TIME_WAIT, congestion state). Đây là trade-off nền tảng: reliability không miễn phí.</li>
+<li><strong>Congestion = cung vượt cầu của nút mạng.</strong> Trung tâm thiết kế của TCP là <em>"không làm sập mạng chung"</em> — nên phản ứng với mất packet như <strong>tín hiệu mất tải</strong>, không chỉ như lỗi truyền. Đó là lý do CUBIC (loss-based) và BBR (model-based) khác nhau ở cách diễn giải cùng một tín hiệu.</li>
+<li><strong>TLS tách kênh xác thực khỏi truyền tải.</strong> TCP chứng minh "đang nói chuyện với ai" <strong>không được</strong> — một attacker ở giữa có thể giả IP. TLS thêm identity (certificate) + confidentiality + integrity (AEAD), và key exchange (X25519/ECDHE) <strong>tách khỏi</strong> certificate: forward secrecy ngay cả khi private key của server bị lộ.</li>
+<li><strong>DNS là hệ thống phân cấp cache cuối cùng.</strong> Tên miền → IP là một hàm distributed có <strong>mục đích thay đổi được</strong> (load balance, migration, failover), nên cần TTL: <strong>độ tươi dữ liệu đổi lấy tải hạ tầng</strong>. TTL cao = ít query lên authoritative nhưng đổi IP chậm; TTL thấp thì ngược lại.</li>
+<li><strong>Mỗi tầng một cơ chế chống thất bại.</strong> TCP chống mất gói (retransmit), TLS chống giả mạo (signature), DNSSEC chống poisoning (ký zone). Không tầng nào thay thế tầng khác — và failure mode của tầng này không được tầng kia bù trừ.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part-5-1">5.1 TCP handshake &amp; state machine</h3>
+
+<p><strong>3-way handshake (RFC 793, cập nhật RFC 9293):</strong></p>
+<ol>
+<li><strong>SYN:</strong> client chọn <strong>ISN ngẫu nhiên</strong> — tại sao ngẫu nhiên? Tránh <em>sequence prediction attack</em>: attacker đoán được sequence number kế tiếp thì có thể inject packet vào connection đã thiết lập. ISN ngẫu nhiên khiến dự đoán gần như không khả thi.</li>
+<li><strong>SYN-ACK:</strong> server xác nhận <code>ack = ISN_client + 1</code>, đồng thời gửi ISN của mình.</li>
+<li><strong>ACK:</strong> client xác nhận <code>ack = ISN_server + 1</code>.</li>
+</ol>
+
+<p>Tại sao cần 3 packet thay vì 2? Vì TCP là <strong>full-duplex</strong>: mỗi bên phải xác nhận ability nhận <em>và</em> gửi. SYN-SYN chỉ xác nhận một chiều. Đồng thời 3-way tránh <em>old duplicate connection</em>: SYN cũ đến muộn không tự dựng lại connection (server phản hồi SYN-ACK, client đã quên → RST).</p>
+
+<p><strong>SYN queue &amp; SYN cookies:</strong> khi SYNs đến nhanh hơn server accept(), SYN queue đầy → client thật bị drop. <strong>SYN cookies</strong> (RFC 4987) encode state trong ISN của SYN-ACK (timestamp + MSS option + cookie cryptographic) — server không giữ state cho đến khi ACK cuối về. Trade-off: mất một số TCP option ban đầu.</p>
+
+<p><strong>TIME_WAIT (2×MSL):</strong> sau FIN exchange, bên chủ động close giữ socket ở TIME_WAIT trong <strong>2 × MSL</strong> (Maximum Segment Lifetime, thường 60s Linux → 120s). Hai lý do:</p>
+<ul>
+<li><strong>ACK cuối đến muộn không làm RST phá connection mới.</strong> Nếu server gửi data/FIN cuối và client đã đóng, client trả RST — RST đó có thể tới đúng port vừa được connection <em>mới</em> tái sử dụng → connection mới bị reset oan.</li>
+<li><strong>Socket cũ không tái sử dụng port gây dữ liệu lẫn.</strong> Segment "chết" còn sống trong mạng (delay vài giây) đến sau khi connection mới mở trên cùng 4-tuple sẽ bị nhầm là dữ liệu của connection mới.</li>
+</ul>
+
+<p>Đây là lý do PART 9 nói "TIME_WAIT là bình thường, không phải leak".</p>
+
+<h3 id="part-5-2">5.2 TLS 1.3: 1-RTT full, 0-RTT resumption</h3>
+
+<ul>
+<li><strong>TLS 1.2:</strong> ClientHello → ServerHello + Cert + ServerHelloDone → ClientKeyExchange + CCS + Finished → CCS + Finished = <strong>2 RTT</strong> (RFC 8446 thay RFC 5246).</li>
+<li><strong>TLS 1.3 (RFC 8446):</strong> key share <strong>trong ClientHello</strong> → server trả ServerHello + EncryptedExtensions + Certificate + CertificateVerify + Finished → client Finished = <strong>1 RTT</strong>. Từ zero connection: TCP 1-RTT + TLS 1-RTT = <strong>2 RTT</strong> (so với 3 RTT TLS 1.2).</li>
+<li><strong>0-RTT resumption:</strong> client gửi early data ngay trong ClientHello cùng session ticket. <strong>Replay risk:</strong> early data không được bảo vệ chống replay — attacker capture ClientHello 0-RTT rồi replay. An toàn với <strong>idempotent</strong> request (GET, HEAD), <strong>không an toàn</strong> với POST tạo đơn, trừ khi server chống replay bằng single-use token (RFC 8446 §8).</li>
+</ul>
+
+<p>SNI: ClientHello gửi tên server (SNI) <strong>trước khi mã hoá</strong> — đó là privacy leak, và lý do ECH (Encrypted Client Hello) đang được triển khai.</p>
+
+<h3 id="part-5-3">5.3 Congestion control chi tiết (RFC 5681, 6582)</h3>
+
+<p><strong>Khái niệm:</strong></p>
+<ul>
+<li><strong>cwnd</strong> (congestion window): sender chỉ gửi không vượt <code>min(cwnd, rwnd)</code> — rwnd do receiver báo qua window field.</li>
+<li><strong>ssthresh</strong> (slow start threshold): ngưỡng chuyển Slow Start → Congestion Avoidance.</li>
+<li><strong>MSS</strong> = 1460 bytes (Ethernet), <strong>IW</strong> = 10 MSS (RFC 6928, trước đây 1–4 MSS).</li>
+</ul>
+
+<p><strong>Các pha:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Pha</th><th>Quy tắc</th><th>Mục đích</th></tr></thead>
+<tbody>
+<tr><td>Slow Start</td><td>cwnd ×2 mỗi RTT (tăng 1 MSS cho mỗi ACK)</td><td>Khám phá bandwidth nhanh từ 0</td></tr>
+<tr><td>Congestion Avoidance</td><td>cwnd +1 MSS mỗi RTT (tăng tuyến tính)</td><td>Đội gần bandwidth khả dụng mà không overshoot</td></tr>
+<tr><td>Fast Retransmit</td><td>3 duplicate ACK → retransmit ngay, không chờ RTO</td><td>Recovery nhanh hơn RTO (RTO tối thiểu 1s)</td></tr>
+<tr><td>Fast Recovery</td><td>cwnd = ssthresh (không về 1 MSS)</td><td>3 dup ACK chứng minh đường vẫn truyền được</td></tr>
+<tr><td>Timeout (RTO)</td><td>cwnd = 1 MSS, ssthresh = cwnd/2</td><td>Mất nặng — không có bằng chứng đường còn sống</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Bảng số liệu mẫu (MSS=1460, IW=10, ssthresh=64):</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>RTT</th><th>cwnd (pkt)</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>10</td><td>IW=10 (RFC 6928)</td></tr>
+<tr><td>2</td><td>20</td><td>Slow Start: ×2</td></tr>
+<tr><td>3</td><td>40</td><td>Slow Start: ×2</td></tr>
+<tr><td>4</td><td>64</td><td>chạm ssthresh=64 (bị chặn) → chuyển CA</td></tr>
+<tr><td>5</td><td>65</td><td>CA: +1/RTT</td></tr>
+<tr><td>6</td><td>66</td><td>CA</td></tr>
+<tr><td>7</td><td>67</td><td>CA</td></tr>
+<tr><td>8</td><td>68 → 34</td><td>mất gói ở cwnd=68 → ssthresh=68/2=34, Fast Recovery: cwnd=34</td></tr>
+<tr><td>9</td><td>34</td><td>CA tăng lại từ ssthresh</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Sau loss đầu: <strong>cwnd = ssthresh = 34</strong> (half của 68), rồi tăng tuyến tính trở lại.</p>
+
+<p><strong>RTO (Retransmission Timeout):</strong> <code>RTO = SRTT + 4 × RTTVAR</code> — theo Jacobson/Karn algorithm. Karn: retransmit không dùng sample RTT (không rõ ACK thuộc segment nào). RTO quá nhỏ → spurious retransmit (retransmit không cần thiết, phình cwnd sai); quá lớn → recovery chậm (phải chờ 1s+ mỗi lần).</p>
+
+<h3 id="part-5-4">5.4 Thuật toán hiện đại</h3>
+
+<ul>
+<li><strong>CUBIC (Linux default):</strong> hàm cubic theo <strong>thời gian</strong> (không theo RTT), điểm tăng chậm lại rồi tăng nhanh lại khi chạm "cwnd tối đa trước đó" (W_max). Tốt cho <strong>đường dài, mất gói cao</strong> (satellite, intercontinental) vì không phụ thuộc RTT nhiều. Vẫn <strong>loss-based</strong>.</li>
+<li><strong>BBR (Google, 2016):</strong> mô hình bottleneck: ước <strong>bottleneck bandwidth</strong> (BtlBw) và <strong>min RTT</strong> (RTprop) từ mẫu packet; đặt cwnd ≈ BtlBw × RTprop. <strong>Không phản ứng theo mất gói</strong> — mất gói do link error không làm BBR giảm. Chống <strong>bufferbloat</strong> (buffer router lớn làm RTT phình). Đã deploy ở Google, Cloudflare; BBRv2/v3 cải thiện fairness với loss-based và coexistence.</li>
+<li><strong>Chọn cái nào:</strong> xem bảng trade-off PART 9.</li>
+</ul>
+
+<h3 id="part-5-5">5.5 Certificate chain (X.509)</h3>
+
+<p><strong>Cấu trúc:</strong> mỗi cert X.509 được encode bằng <strong>ASN.1/DER</strong> (binary, deterministic — cần deterministic để signature match). Trong cert chứa: subject, issuer, validity (notBefore/notAfter), public key, <strong>SAN (Subject Alternative Name)</strong>, extensions (Basic Constraints CA:true/false, Key Usage, CRLDP, AIA).</p>
+
+<p><strong>Chain verify:</strong></p>
+
+<pre><code class="language-text">leaf (CN=example.com, SAN=example.com)
+  ↑ ký bởi private key của
+intermediate (C=US, O=Let's Encrypt, CN=R3, BasicConstraints CA:true)
+  ↑ ký bởi
+root (ISRG Root X1) — nằm trong trust store của OS/browser, root tự ký (self-signed)</code></pre>
+
+<p><strong>Tại sao cần intermediate?</strong> Root key phải <strong>air-gapped</strong> (không online) để giảm rủi ro bị đánh cắp. Intermediate ký online, có thể revoke; root sống lâu, tự ký. Khi intermediate bị compromise → revoke ảnh hưởng hàng triệu site (DigiNotar 2011 — xem PART 7).</p>
+
+<p><strong>Hostname validation:</strong> ngày nay dùng <strong>SAN</strong>, không phải CN (CN bị deprecated cho hostname validation theo RFC 2818/6125). SAN chứa DNS:example.com hoặc IP:203.0.113.1.</p>
+
+<p><strong>Revocation:</strong> <strong>CRL</strong> (danh sách certificate bị thu hồi, tải theo lịch — chậm) và <strong>OCSP</strong> (query real-time — nhưng leak privacy: CA biết bạn đang check cert nào; OCSP stapling cho server tự trả lời). <strong>Certificate Transparency (CT):</strong> log public append-only; Chrome/ Safari <strong>require SCT</strong> (Signed Certificate Timestamp) — phát hiện cert rogue được cấp cho tên miền của bạn mà bạn không biết.</p>
+
+<div class="callout tip">
+<p><strong>RPKI vs CAA (khác certificate chain — bổ sung cho outline):</strong></p>
+<ul>
+<li><strong>CAA (RFC 8659):</strong> DNS record <code>CAA 0 issue "letsencrypt.org"</code> — chỉ định CA nào được phép cấp cert cho domain. CAA <strong>không ngăn được</strong> CA giả mạo nhưng là policy signal.</li>
+<li><strong>RPKI (Resource Public Key Infrastructure):</strong> bảo vệ <strong>BGP routing</strong> (ASN/IP prefix origin), không phải web cert. Liên quan ở chỗ: Facebook 2021 mất route BGP → DNS chết theo (PART 7). Đừng nhầm RPKI = web PKI.</li>
+</ul>
+</div>
+
+<h3 id="part-5-6">5.6 DNS chi tiết (RFC 1035, 2308, 4033, 8482)</h3>
+
+<p><strong>Quy trình phân giải:</strong></p>
+<ol>
+<li><strong>Stub resolver</strong> (OS/library: <code>getaddrinfo</code>) — query localhost hoặc configured resolver.</li>
+<li><strong>Recursive resolver</strong> (8.8.8.8, 1.1.1.1, ISP) — đi tìm câu trả lời thay cho client, <strong>cache</strong> kết quả theo TTL.</li>
+<li><strong>Root servers</strong> (13 cụm a–m.root-servers.net) — trả lời: "hỏi .com".</li>
+<li><strong>TLD servers</strong> (.com) — trả lời: "hỏi authoritative của example.com".</li>
+<li><strong>Authoritative server</strong> (của zone) — trả lời: "A = 93.184.216.34, TTL 3600".</li>
+</ol>
+
+<p><strong>Iterative vs recursive:</strong> stub → recursive là recursive query (recursive flag); giữa các cấp là iterative (server chỉ trả lời referral, không đi tiếp thay bạn).</p>
+
+<p><strong>Transport:</strong> mặc định <strong>UDP/53</strong>, response ≤ 512 bytes (hoặc ≤ 4096 với <strong>EDNS0</strong> — OPT record mang UDP payload size + DNSSEC OK bit). Response lớn hơn → <strong>TCP fallback</strong> (truncated flag TC=1 → client retry qua TCP). DNSSEC cũng kích hoạt TCP fallback (ký làm response to).</p>
+
+<p><strong>Record types:</strong> A (IPv4), AAAA (IPv6), CNAME (alias — không được dùng cùng owner với A), NS, MX, TXT, SOA (Start Of Authority: serial zone, retry, expire — zone transfer AXFR/IXFR dùng SOA serial so sánh).</p>
+
+<p><strong>Negative caching (RFC 2308):</strong> NXDOMAIN được cache theo TTL của SOA <code>minimum</code> field — resolver trả lời NXDOMAIN nhanh mà không cần query lại. Sai lầm kinh điển: developer đổi record nhưng quên negative cache → "sửa rồi mà vẫn không thấy".</p>
+
+<p><strong>Cache poisoning &amp; Kaminsky attack (2008):</strong> attacker đoán <strong>transaction ID (16-bit)</strong> + <strong>source port</strong> của query rồi gửi fake response trước server thật. Fake response chứa A record cho <code>random.attacker.com → IP attacker</code> với TTL cao; mỗi lần guess thành công, poison mở rộng wildcard cho cả zone. <strong>Mitigation:</strong> source port randomization (2008), <strong>0x20 randomization</strong> (query name mixed case, response phải lặp lại đúng — RFC 5452), DNSSEC (ký — không đoán được).</p>
+
+<p><strong>DNSSEC (RFC 4033–4035):</strong></p>
+<ul>
+<li><strong>RRSIG:</strong> ký cả <strong>RRset</strong> (tất cả record cùng tên+type) tại authoritative zone. Client verify bằng <strong>DNSKEY</strong> của zone.</li>
+<li><strong>DS (Delegation Signer):</strong> record ở <strong>parent zone</strong> trỏ tới DNSKEY của child zone → chain niềm tin từ root xuống zone.</li>
+<li><strong>DNSKEY:</strong> public key ký RRSIG; phân KSK (key signing, ký DS) và ZSK (zone signing, ký RRSIG).</li>
+<li><strong>NSEC/NSEC3:</strong> chứng minh "record này KHÔNG tồn tại" (chống forgery của NXDOMAIN). NSEC3 hash tên để chống zone walking (vẫn leak timing — NSEC5 đang nghiên cứu).</li>
+</ul>
+
+<p><strong>Adoption thực tế:</strong> theo các báo cáo ICANN/Cloudflare, khoảng <strong>~30% domains</strong> ký DNSSEC (số liệu minh hoạ, thay đổi theo thời điểm) — phần lớn web traffic không dùng DNSSEC; DoH/DoT là hướng thay thế thực dụng hơn cho privacy.</p>
+
+<h3 id="part-5-7">5.7 mDNS / DoH / DoT</h3>
+
+<ul>
+<li><strong>mDNS (5353):</strong> multicast trong LAN, <code>hostname.local</code> — không đi Internet.</li>
+<li><strong>DoT (DNS over TLS, port 853):</strong> mã hoá DNS, giữ framing DNS gốc → <strong>vẫn debuggable</strong> (decrypt bằng key).</li>
+<li><strong>DoH (DNS over HTTPS, port 443):</strong> chạy như HTTPS bình thường → privacy tốt, <strong>bypass captive portal</strong> và DNS hijack của ISP; trade-off: traffic lẫn với web, khó inspect bằng tool network truyền thống (Wireshark thấy TLS chung), harder to block/allow per-domain bằng firewall.</li>
+</ul>
+
+<h3 id="part-5-8">5.8 SACK (Selective ACK) — cơ chế block &amp; scoreboard (RFC 2018, 6675)</h3>
+
+<p><strong>Vấn đề của cumulative ACK thuần:</strong> ACK chỉ báo "đã nhận liên tục tới byte X". Giả sử sender gửi seq 1000–5000, segment 3000–3999 bị loss nhưng 4000–4999 đã đến nơi: receiver vẫn trả <code>ACK = 3000</code> (chỉ xác nhận tới trước hole) — sender <strong>không biết</strong> 4000–4999 đã nằm trong buffer receiver, nên retransmit cả dải sau hole (NewReno) hoặc chờ RTO.</p>
+
+<p><strong>SACK option:</strong> receiver đính kèm vào ACK danh sách các block <code>[left, right)</code> — dải byte đã nhận <strong>không liên tục</strong> với cumulative ACK:</p>
+
+<pre><code class="language-text">Gửi: seq 1000–5000 (5 segment), mất segment 3000–3999
+Receiver đã nhận 1000–2999 và 4000–4999:
+  ACK = 3000            (cumulative — chỉ tới trước hole)
+  SACK blocks: [4000, 5000)
+Sender suy ra: chỉ thiếu 3000–3999 → retransmit đúng 1 segment</code></pre>
+
+<p><strong>Scoreboard (RFC 6675):</strong> sender duy trì bảng các range đã được SACK, và:</p>
+<ul>
+<li><strong>3 duplicate ACK kèm SACK info</strong> → retransmit <strong>ngay segment đầu tiên bị thiếu</strong>, không phải cả dải.</li>
+<li>Trong Fast Recovery, sender theo dõi <strong><code>pipe</code></strong> (ước tính byte còn in-flight) thay vì cwnd tuyệt đối — cwnd phình theo byte đã SACK, thu về khi recovery xong.</li>
+<li>Số block tối đa mỗi ACK: <strong>thường 3–4 block</strong> (TCP option giới hạn 40 bytes, mỗi block 8 bytes; trừ khi có timestamp option chiếm chỗ).</li>
+<li><strong>DSACK (RFC 2883):</strong> receiver báo block nhận trùng (retransmit thừa) → sender phát hiện <strong>spurious retransmit</strong>, không giảm ssthresh oan.</li>
+</ul>
+
+<p><strong>Quan sát thực tế:</strong></p>
+<ul>
+<li><code>tcpdump -nn 'tcp[tcpflags] &amp; tcp-sack != 0'</code> hoặc Wireshark filter <code>tcp.options.sack</code>.</li>
+<li><code>ss -ti</code> → field <code>sacked:N</code> (byte xác nhận qua SACK) cùng <code>retrans:</code>.</li>
+<li>Linux hiện đại dùng <strong>RACK (RFC 8985)</strong> + TLP để phát hiện mất gói theo timestamp, nhưng vẫn cần <strong>SACK scoreboard</strong> làm input — SACK là dữ liệu, RACK là policy.</li>
+</ul>
+
+<p><strong>Liên hệ PART 5.3:</strong> không có SACK, một loss giữa chừng khiến recovery kéo dài (mỗi RTT chỉ bù được một phần); với SACK, 1 hole = 1 retransmit. Đây là lý do <code>tcp_sack=1</code> là mặc định Linux và vì sao "3 dup ACK → fast retransmit" trên thực tế đi kèm SACK blocks.</p>
+
+<h3 id="part-5-9">5.9 QUIC vs TCP+TLS: handshake, migration, 0-RTT, HOL (RFC 9000, 9001, 9002)</h3>
+
+<p><strong>QUIC là gì:</strong> transport mới chạy trên <strong>UDP</strong>, tích hợp <strong>TLS 1.3 bắt buộc</strong> (không có chế độ plaintext) — crypto handshake gộp vào chính transport handshake. Dùng cho <strong>HTTP/3</strong>.</p>
+
+<p><strong>So sánh handshake (sequence):</strong></p>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Client
+    participant S as Server
+    Note over C,S: Đường 1 — TCP + TLS 1.3 (cold: 2 RTT)
+    C->>S: SYN
+    S->>C: SYN-ACK
+    C->>S: ACK — TCP established (1 RTT)
+    C->>S: ClientHello (key_share)
+    S->>C: ServerHello + Certificate + Finished
+    C->>S: Finished — TLS ready (tổng 2 RTT)
+    Note over C,S: Đường 2 — QUIC + TLS 1.3 (cold: 1 RTT)
+    C->>S: QUIC Initial: ClientHello (mã hoá)
+    S->>C: Initial + Handshake: ServerHello, Cert, Finished
+    C->>S: Handshake Finished — ready (1 RTT)
+    Note over C,S: Resumption QUIC: 0-RTT early data; đổi IP: connection migration bằng CID</code></pre>
+
+<p><strong>Bảng so sánh:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th></th><th>TCP + TLS 1.3</th><th>QUIC</th></tr></thead>
+<tbody>
+<tr><td>Cold handshake</td><td>1 RTT TCP + 1 RTT TLS = <strong>2 RTT</strong></td><td><strong>1 RTT</strong> (Initial packet mang ClientHello)</td></tr>
+<tr><td>Resumption</td><td>TCP 1 RTT + TLS 0-RTT = 1 RTT</td><td><strong>0-RTT</strong> early data (cùng replay risk như TLS 0-RTT)</td></tr>
+<tr><td>Connection nhận diện bằng</td><td><strong>4-tuple</strong> (srcIP, srcPort, dstIP, dstPort)</td><td><strong>Connection ID (CID)</strong> — độc lập với IP/port</td></tr>
+<tr><td>Đổi mạng (WiFi→4G)</td><td>4-tuple đổi → connection chết → <strong>re-handshake</strong></td><td>CID giữ nguyên → <strong>connection migration</strong>, không handshake lại</td></tr>
+<tr><td>Head-of-line blocking</td><td>TCP là byte-stream: 1 packet loss → <strong>mọi stream bị chặn</strong> (kể cả HTTP/2)</td><td><strong>Per-stream</strong>: loss stream A không chặn stream B (chỉ stream A chờ)</td></tr>
+<tr><td>Quan sát</td><td><code>ss -ti</code>, tcpdump TCP header rõ</td><td>phần lớn header <strong>mã hoá</strong> → khó inspect, tooling ít hơn</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>0-RTT trade-off (giống PART 8 #7):</strong> QUIC 0-RTT early data cũng <strong>replayable</strong> — chỉ an toàn cho idempotent request (GET/HEAD); policy: cấm 0-RTT cho mutating API.</p>
+
+<p><strong>Head-of-line blocking chi tiết:</strong></p>
+<ul>
+<li><strong>TCP-level HOL:</strong> TCP guarantee byte-stream in-order → packet loss trì hoãn mọi byte đến sau, kể cả byte thuộc stream khác. HTTP/2 multiplex nhiều stream nhưng vẫn chung 1 TCP → 1 loss block tất cả (đúng triệu chứng Lesson 59).</li>
+<li><strong>QUIC-level:</strong> mỗi stream có frame riêng, loss recovery per-packet, receiver vẫn deliver byte stream B cho app khi stream A còn thiếu. HOL chỉ còn <strong>trong cùng stream</strong> (bắt buộc — app cần in-order trong stream).</li>
+</ul>
+
+<p><strong>Khi nào chọn QUIC:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Chọn QUIC/HTTP-3 khi</th><th>Giữ TCP+TLS khi</th></tr></thead>
+<tbody>
+<tr><td>User mobile/roaming (migration cứu connection)</td><td>Corporate middlebox/firewall <strong>chặn UDP/443</strong></td></tr>
+<tr><td>Page nhiều request song song (1 loss không nên block tất cả)</td><td>Internal service đơn giản, loss thấp, đã tune BBR/SACK</td></tr>
+<tr><td>Lossy link (satellite, mobile) — HOL + recovery nghiêm trọng</td><td>Cần debug bằng tool TCP truyền thống (<code>ss -ti</code>, tcpdump)</td></tr>
+<tr><td>Bị middlebox TCP interference (PART 7 Case 4)</td><td>Chưa có telemetry QUIC (packet-type counters, metric sẵn)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Chi phí QUIC:</strong> chạy ở <strong>userspace</strong> (kernel TCP offload không áp dụng) → CPU cao hơn ở throughput ngang nhau; UDP có thể bị QoS throttle; deployment phức tạp hơn (0-RTT replay, key update).</p>
+
+<hr>
+
+<h3 id="part-5-10">5.10 Post-quantum TLS readiness: hybrid X25519Kyber768 (ML-KEM) &amp; vì sao phải migrate sớm</h3>
+
+<p><strong>Vấn đề:</strong> máy tính lượng tử chạy đủ lớn (thuật toán Shor) sẽ phá vỡ <strong>ECDH/ECDSA/RSA</strong> — nền tảng của mọi key exchange và chữ ký trong TLS 1.3 hiện tại. Khi đó, attacker <strong>không cần giải session ngay</strong>: họ ghi (harvest) traffic mã hoá hôm nay và giải nó <strong>sau này</strong> khi có máy tính lượng tử — gọi là <strong>"harvest-now-decrypt-later" (HNDL)</strong>. Hệ quả: dữ liệu có vòng đời bảo mật dài hơn thời gian đến ngày "quantum-ready" (bí mật thương mại, hồ sơ y tế, dữ liệu quốc gia) <strong>đã bị lộ từ hôm ghi</strong>, kể cả khi TLS đang "xanh" ở thời điểm ghi.</p>
+
+<p><strong>Giải pháp hiện tại — hybrid key exchange:</strong></p>
+<ul>
+<li><strong>X25519Kyber768</strong> (IETF draft, nay là <strong>ML-KEM-768</strong> theo FIPS 203): mỗi bên gửi <strong>hai key share</strong> — classical X25519 <em>và</em> Kyber/ML-KEM — session key lấy từ <strong>cả hai</strong>. Attacker phải phá cả hai, không chỉ một → an toàn ngay cả khi một trong hai bị phá sau này.</li>
+<li>Đây là <strong>hybrid</strong> (không phải pure PQ): nếu Kyber có lỗ hổng không ngờ, lớp X25519 vẫn bảo vệ; ngược lại Shor không đụng được ML-KEM.</li>
+<li>Wire format: mở rộng <code>key_share</code> trong ClientHello/ServerHello; kích thước handshake lớn hơn nhiều (Kyber public key ~1.2 KB so với 32 B của X25519) → ảnh hưởng nhỏ tới kích thước handshake, không đổi RTT.</li>
+</ul>
+
+<p><strong>Timeline dự kiến (tham chiếu, có thể trôi):</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Mốc</th><th>Diễn biến</th></tr></thead>
+<tbody>
+<tr><td>2024</td><td>Chrome/BoringSSL thử nghiệm X25519Kyber768; Cloudflare, AWS ghi nhận hybrid PQ trong thực nghiệm</td></tr>
+<tr><td>2024–2025</td><td>FIPS 203/204/205 chuẩn hoá ML-KEM/ML-DSA/SLH-DSA (NIST); IETF TLS hybrid key exchange tiến triển</td></tr>
+<tr><td>2025–2030 (ước tính)</td><td>Hỗ trợ PQ rộng rãi ở browser, CDN, LB; một số khu vực/ứng dụng bắt buộc cho dữ liệu nhạy cảm</td></tr>
+<tr><td>Chưa có mốc chắc</td><td>Máy tính lượng tử đủ lớn phá 2048-bit RSA/ECDH — ước tính 10–20+ năm nữa, nhưng HNDL không chờ mốc đó</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Khi nào doanh nghiệp cần quan tâm:</strong></p>
+<ul>
+<li><strong>Ngay bây giờ nếu:</strong> dữ liệu phải bí mật &gt;10–15 năm (y tế, pháp lý, quốc phòng, M&amp;A), hoặc tuân thủ yêu cầu chuẩn hoá PQ sắp tới, hoặc hệ thống ký số/timestamp dài hạn (chữ ký ký hôm nay phải còn tin được sau này — PQ breaks <em>signing</em> lẫn <em>key exchange</em>).</li>
+<li><strong>Có thể theo dõi rồi migrate khi:</strong> CDN/LB nhà cung cấp bật hybrid PQ làm mặc định (đa số chỉ cần bật flag), traffic nội bộ ngắn hạn, không có nghĩa vụ lưu trữ lâu dài.</li>
+<li><strong>Đầu tư cần làm sớm:</strong> inventories (dữ liệu nào sống lâu), crypto agility (dễ đổi thuật toán mà không sửa toàn bộ code — abstract layer cho TLS config), nâng cấp TLS library/OpenSSL ≥3.x để sẵn sàng hybrid groups.</li>
+</ul>
+
+<p><strong>Liên hệ PART 5.2 / 5.5:</strong> PQ không đổi mô hình cert chain hay1-RTT handshake — chỉ thay <em>thuật toán</em> dưới key_share; readiness là bài toán <strong>lifecycle + inventory</strong>, giống cert 90-day (PART 7 Case 2): chủ động trước sự cố.</p>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part-6-1">6.1 Sequence diagram — TCP 3-way handshake + TLS 1.3</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Client
+    participant S as Server
+    C-&gt;&gt;S: SYN (seq=x)
+    S-&gt;&gt;C: SYN-ACK (seq=y, ack=x+1)
+    C-&gt;&gt;S: ACK (ack=y+1)
+    Note over C,S: TCP established (1 RTT)
+    C-&gt;&gt;S: ClientHello (key_share, ciphersuites)
+    S-&gt;&gt;C: ServerHello + EncryptedExtensions + Certificate + CertificateVerify + Finished
+    C-&gt;&gt;S: Finished
+    Note over C,S: TLS 1.3 ready (1 RTT, total 2 RTT từ zero)</code></pre>
+
+<h3 id="part-6-2">6.2 State diagram — TCP congestion</h3>
+
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; SlowStart: cwnd=IW(10)
+    SlowStart --&gt; CongestionAvoidance: cwnd &gt;= ssthresh
+    SlowStart --&gt; FastRecovery: 3 dup ACK
+    CongestionAvoidance --&gt; FastRecovery: 3 dup ACK
+    FastRecovery --&gt; CongestionAvoidance: cwnd = ssthresh
+    CongestionAvoidance --&gt; Timeout: RTO
+    Timeout --&gt; SlowStart: cwnd=1, ssthresh=cwnd/2</code></pre>
+
+<h3 id="part-6-3">6.3 Flowchart — Certificate chain verify</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    L[Leaf cert example.com] --&gt; I[Intermediate: R3 Let's Encrypt]
+    I --&gt; R[Root: ISRG Root X1&lt;br/&gt;trusted store]
+    R --&gt; OK[Verify OK]
+    L -.SAN mismatch.-&gt; ERR1[hostname mismatch]
+    I -.OCSP revoked.-&gt; ERR2[certificate revoked]
+    R -.not in store.-&gt; ERR3[self-signed / untrusted]</code></pre>
+
+<h3 id="part-6-4">6.4 Flowchart — DNS resolution journey + TTL</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    U[Stub resolver] --&gt; C[Recursive resolver&lt;br/&gt;cache?]
+    C --&gt;|miss| RT[Root NS .]
+    RT --&gt; TLD[.com NS]
+    TLD --&gt; AU[example.com authoritative]
+    AU --&gt;|A + TTL=3600| C
+    C --&gt;|hit: TTL countdown| U
+    C -.DNSSEC: verify RRSIG/DS.-&gt; V[DNSKEY chain OK]</code></pre>
+
+<h3 id="part-6-5">6.5 Chart — cwnd theo RTT</h3>
+
+<pre class="mermaid"><code>xychart-beta
+    title "cwnd theo RTT (mô phỏng minh hoạ: IW=10, ssthresh=64, loss ở RTT=8)"
+    x-axis "RTT" [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    y-axis "cwnd (packet)" 0 --&gt; 70
+    bar [10, 20, 40, 64, 65, 66, 67, 68, 34, 35, 36, 37]</code></pre>
+
+<p><em>(Giá trị minh hoạ theo mô hình RFC 5681; loss ở RTT=8: cwnd 68 → 34 = ssthresh sau Fast Recovery — khớp bảng ở PART 5.3 và output Code 4.)</em></p>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part-7-1">Case 1 — Cloudflare &amp; BBR</h3>
+
+<p>Cloudflare deploy <strong>BBR</strong> thay CUBIC trên nhiều PoP → throughput cải thiện đáng kể trên đường truyền xa/lossy (ví dụ: Africa, Nam Mỹ, satellite). <strong>Lesson:</strong> mất gói không phải lúc nào cũng = congestion. Với CUBIC, một link 2% loss do nhiễu làm throughput sụt mạnh; BBR vẫn ước đúng bottleneck bandwidth và giữ throughput. Đây là lý do PART 4 nhấn mạnh "phản ứng với mất gói như tín hiệu mất tải" — nhưng tín hiệu đó <strong>có thể sai</strong> khi loss do link error.</p>
+
+<h3 id="part-7-2">Case 2 — Let's Encrypt &amp; 90-day cert</h3>
+
+<p>LE cấp cert <strong>90 ngày</strong> + automation (<strong>ACME</strong>, certbot, cert-manager) thay cho cert 1–2 năm thủ công. <strong>Trade-off:</strong> luân chuyển key <strong>giảm window private key leak</strong> (key bị đánh cắp chỉ còn giá trị vài tháng thay vì vài năm) và ép automation — nhưng <strong>mọi thứ phải auto-renew trước 30% lifetime</strong>, không thì tự hại mình.</p>
+
+<div class="callout warn">
+<p><strong>Incident mẫu:</strong> Stack Exchange 2010, 2012 — <strong>cert hết hạn</strong> → toàn bộ site down hàng giờ. Đây là failure mode "renewal hỏng" (xem Lab/Assessment câu 9): monitoring expiry 14/7/1 ngày là bắt buộc.</p>
+</div>
+
+<h3 id="part-7-3">Case 3 — DNS incidents</h3>
+
+<ul>
+<li><strong>Facebook/Oct 2021:</strong> BGP route bị withdraw (do config sai) → DNS servers không trả lời được → <strong>~6 giờ down</strong> toàn bộ Facebook, Instagram, WhatsApp. Lesson: DNS sống nhờ BGP (RPKI) — correlated failure giữa tầng routing và tầng name resolution.</li>
+<li><strong>Kaminsky 2008:</strong> cache poisoning toàn cục → cảnh báo toàn ngành về source port randomization.</li>
+<li><strong>DNSSEC adoption thấp</strong> (~30% domains) → phần lớn Internet vẫn tin recursive resolver + UDP không ký. DoH/DoT là mitigation thực dụng cho privacy, không thay thế authenticity của DNSSEC.</li>
+</ul>
+
+<h3 id="part-7-4">Case 4 — TCP middlebox &amp; gRPC (liên kết Lesson 59)</h3>
+
+<p>gRPC chạy HTTP/2 trên TLS trên TCP: <strong>multiplexing nhiều stream trên 1 TCP connection</strong> → <strong>1 packet loss = head-of-line blocking cả request stream</strong> — TCP phải retransmit trước khi HTTP/2 biết byte nào mất; trong khi đó stream không bị loss cũng bị "chặn" chờ. Bài 59 đã thấy triệu chứng; bài này giải thích nguyên nhân tầng.</p>
+
+<p><strong>Giải pháp:</strong> <strong>HTTP/3 (QUIC)</strong> — loss của stream A không chặn stream B (QUIC có per-stream flow control + retransmit ở tầng stream). Đây là preview cho "network-aware design": chọn transport theo failure mode, không theo trend.</p>
+
+<h3 id="part-7-5">Case 5 — TIME_WAIT exhaust</h3>
+
+<p>Server mở <strong>nghìn connection/ngày</strong> (client-initiated short connections) → TIME_WAIT đầy ephemeral ports (Linux ~28k port/IP) → không mở connection mới được (<code>cannot assign requested address</code>). <strong>Mitigation:</strong> (a) HTTP <strong>keep-alive / connection reuse</strong> (giảm connection mới — giải pháp đúng về bản chất); (b) <code>SO_REUSEADDR</code> (Linux) cho phép bind port nhanh hơn nhưng <strong>không xóa lý do tồn tại TIME_WAIT</strong>; (c) client không reconnect ngay cùng 4-tuple. TIME_WAIT là <strong>bình thường</strong>, đếm nó rồi kết luận "leak" là đọc sai tầng.</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<ol>
+<li><strong>SYN flood:</strong> attacker gửi SYN hàng loạt không bao giờ ACK → SYN queue đầy → <strong>client thật không kết nối được</strong> (dịch vụ có vẻ "up" nhưng không nhận connection). <strong>Mitigation:</strong> SYN cookies (<code>net.ipv4.tcp_syncookies=1</code> — bật mặc định Linux), tăng syn backlog, SYN proxy ở edge.</li>
+<li><strong>TCP timeout giả định sai:</strong> RTO = SRTT + 4×RTTVAR (Karn, Jacobson). RTO quá nhỏ → <strong>spurious retransmit</strong> (gửi lại không cần thiết, làm mất bandwidth, confuse receiver); RTO quá lớn → recovery chậm (mỗi timeout mất ≥1s). Trên đường RTT biến động mạnh (mobile), RTO ban đầu thường 1s, backoff nhân 2 mỗi lần fail.</li>
+<li><strong>TLS: clock skew + expired cert:</strong> client từ chối với <code>SSL_CERT_EXPIRED</code> / <code>certificate has expired</code>; <strong>SAN mismatch</strong> khi truy cập bằng IP thay hostname (cert cấp cho <code>example.com</code>, không có <code>IP:...</code>) — lỗi kinh điển khi gọi internal service bằng IP. Clock skew: server tin lệch giờ khiến notBefore/notAfter tính sai.</li>
+<li><strong>Intermediate CA bị compromise (DigiNotar 2011):</strong> attacker cấp cert rogue cho <code>*.google.com</code> → MITM Gmail tại Iran. Browser phải <strong>remove DigiNotar khỏi trust store</strong> — ảnh hưởng hàng triệu site dùng chain của họ. Lesson cấu trúc: short-lived cert + đa dạng CA + CT monitoring giảm blast radius, không patch "sửa DigiNotar".</li>
+<li><strong>DNS TTL quá dài khi migrate:</strong> đổi IP server mới nhưng cache cũ sống 24h → <strong>nửa traffic đi server cũ</strong> (nếu server cũ tắt → fail; nếu còn → split-brain). <strong>Pre-lowering:</strong> hạ TTL zone xuống 60–300s <strong>trước migration 24–48h</strong> (bằng TTL cũ), đợi hết cache cũ, rồi đổi IP. Quên bước này là incident kinh điển của mọi team infra.</li>
+<li><strong>DNS cache poisoning / Kaminsky:</strong> attacker đoán transaction ID + source port, trả fake response trước server thật → cache của recursive resolver chứa IP attacker cho mọi subdomain của victim zone. <strong>Mitigation:</strong> 0x20, port randomization, <strong>DNSSEC</strong> (không ký được = không tin).</li>
+<li><strong>0-RTT TLS replay:</strong> attacker capture ClientHello 0-RTT rồi replay → thực hiện lại request. <strong>GET/HEAD idempotent ok; POST tạo đơn, transfer tiền — KHÔNG.</strong> Policy: chỉ 0-RTT cho safe methods; server có thể dùng anti-replay cache nhưng phức tạp — nhiều team <strong>cấm 0-RTT cho mutating API</strong>.</li>
+<li><strong>Bufferbloat:</strong> router buffer lớn + CUBIC (luôn cố lấp buffer) → <strong>RTT phình</strong> (ping 500ms dù bandwidth đầy). Biểu hiện: tải file lớn trong khi call video → video giật. <strong>Mitigation:</strong> BBR (không lấp buffer), fq/codel qdisc, AQM. Đây là lý do "bandwidth đầy nhưng ping cao" — đọc sai tầng (cho là app) thì không fix được.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Khi nào chọn</th></tr></thead>
+<tbody>
+<tr><td>Congestion control</td><td>CUBIC (mặc định Linux)</td><td>BBR</td><td>BBR: đường xa, mất gói không do over-load; CUBIC: tương thích, đơn giản, loss-based truyền thống</td></tr>
+<tr><td>TLS handshake</td><td>TLS 1.2 (2-RTT)</td><td>TLS 1.3 (1-RTT, 0-RTT resumption)</td><td>0-RTT chỉ cho idempotent request; TLS 1.3 là mặc định mới</td></tr>
+<tr><td>Cert lifetime</td><td>1 năm+</td><td>90 ngày (LE) + automation</td><td>Luôn 90d khi có automation; key leak window ngắn</td></tr>
+<tr><td>DNS TTL</td><td>TTL cao (24h)</td><td>TTL thấp (60s)</td><td>TTL thấp: đổi IP nhanh, giảm stale; cao: giảm query load khi ổn định</td></tr>
+<tr><td>DNS transport</td><td>UDP/53</td><td>DoH (HTTPS)</td><td>DoH: privacy, bypass captive portal; UDP: debuggable, nhẹ</td></tr>
+<tr><td>Trust anchor</td><td>Web PKI (browser/OS store)</td><td>Private PKI (mTLS internal)</td><td>Internal service-to-service: private CA + mTLS (liên kết lesson mTLS)</td></tr>
+<tr><td>Connection reuse</td><td>1 conn/request</td><td>HTTP keep-alive / multiplex</td><td>Multiplex (HTTP/2) cần cân nhắc head-of-line blocking → HTTP/3</td></tr>
+<tr><td>TIME_WAIT</td><td>Giữ 2×MSL</td><td>SO_REUSEADDR skip</td><td>Giữ mặc định; skip chỉ khi client-initiated &amp; đã xác minh không nhiễu</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Bóc gói &amp; phân tích handshake + certificate chain (30–40 phút)</h3>
+
+<p><strong>Dụng cụ:</strong> <code>tcpdump</code>/<code>tshark</code>, <code>openssl s_client</code>, <code>dig</code>. Lưu ý: <code>tcpdump</code> cần <strong>quyền root</strong> (<code>sudo</code>); nếu không có quyền, dùng <code>tshark</code> với Wireshark UI hoặc bỏ qua bước capture và làm phần openssl/dig.</p>
+
+<p><strong>Bước:</strong></p>
+<ol>
+<li>Capture 3-way handshake của <code>curl https://example.com</code>:
+<pre><code class="language-bash">sudo tcpdump -i any -nn 'port 443' -c 10 -w /tmp/tls.pcap
+# terminal khác:
+curl -v https://example.com
+# đọc pcap:
+sudo tcpdump -r /tmp/tls.pcap -nn</code></pre>
+</li>
+<li>Trích certificate chain:
+<pre><code class="language-bash">echo | openssl s_client -connect example.com:443 -servername example.com -showcerts 2>/dev/null &gt; /tmp/chain.pem
+# tách leaf, verify:
+openssl x509 -in /tmp/chain.pem -noout -subject -issuer -dates
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt &lt;(awk '/BEGIN CERTIFICATE/,/END CERTIFICATE/{print; if(++n==1) exit}' /tmp/chain.pem)</code></pre>
+</li>
+<li>Đo số RTT handshake: tcpdump timestamps (packet SYN → packet Finished của client).</li>
+<li>Truy vết DNS: <code>dig +trace example.com A</code> — vẽ timeline query.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>(a) Chỉ ra đúng <strong>3 packets SYN / SYN-ACK / ACK</strong> với seq/ack khớp nhau (ack = seq+1).</li>
+<li>(b) Liệt kê đúng <strong>leaf + ≥1 intermediate</strong>, giải thích ai ký ai (intermediate ký leaf, root ký intermediate, root nằm ở trust store).</li>
+<li>(c) Báo được <strong>TLS version + cipher suite</strong> (từ <code>openssl s_client</code> output: <code>Protocol : TLSv1.3</code>, <code>Cipher : TLS_AES_256_GCM_SHA384</code>).</li>
+<li>(d) Truy vết DNS tối thiểu <strong>3 cấp</strong> (root → TLD → authoritative).</li>
+</ul>
+
+<h3 id="lab-2">Lab 2 — Mô phỏng &amp; quan sát TCP Congestion Control (40–50 phút)</h3>
+
+<p><strong>Dụng cụ:</strong> Python (mô phỏng — <strong>không cần root</strong>); và nếu có quyền root: <code>tc netem</code> + <code>iperf3</code> hoặc <code>ss -ti</code>.</p>
+
+<p><strong>Starter code:</strong> <code>tcp_cc_sim.py</code> ở PART 3 (chạy <code>python3 tcp_cc_sim.py</code>).</p>
+
+<p><strong>Bước:</strong></p>
+<ol>
+<li>Chạy <code>tcp_cc_sim.py</code>, in bảng cwnd/RTT.</li>
+<li>Giải thích epoch: Slow Start (exponential) → CA (linear) → loss → halving → CA lại.</li>
+<li><strong>(Bonus, cần root):</strong> tạo loss giả lập rồi đo:
+<pre><code class="language-bash">sudo tc qdisc add dev lo root netem loss 5%
+iperf3 -s   # terminal A
+iperf3 -c localhost -t 10   # terminal B
+# quan sát:
+ss -ti dst 127.0.0.1 | head   # retrans, cwnd, rtt
+# so sánh loss 0% (qdisc del) vs 5% vs 10%
+sudo tc qdisc del dev lo root   # dọn dẹp sau khi thử</code></pre>
+</li>
+<li>So sánh throughput 3 kịch bản loss.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>(a) Bảng cwnd đúng mô hình <strong>exponential-then-linear</strong>; ssthresh sau loss = <strong>half</strong> cwnd trước loss.</li>
+<li>(b) Dự đoán được throughput tối đa ≈ <strong>cwnd/RTT</strong> (ví dụ tính Mbit/s từ cwnd packet × MSS × 8 / RTT).</li>
+<li>(c) <strong>(Bonus)</strong> Ghi được số throughput 3 kịch bản loss và giải thích tại sao loss cao làm CUBIC sụt giảm mạnh hơn BBR (ý niệm: loss-based vs model-based).</li>
+</ul>
+
+<h3 id="lab-3">Lab 3 (tuỳ chọn, 20 phút) — DNS TTL &amp; migration drill</h3>
+
+<p><strong>Bước:</strong> hạ TTL zone xuống 60s (hoặc dùng zone bạn kiểm soát / mock bằng local resolver), đổi IP (hoặc mock record), đo thời gian cache hết hạn bằng <code>dig</code> lặp lại mỗi 10s; ghi lại <strong>TTL countdown</strong> (3600 → 3590 → ... → 0 → record mới).</p>
+
+<p><strong>Acceptance:</strong> ghi được dòng thời gian cache hết hạn; giải thích tại sao phải hạ TTL <strong>trước</strong> migration 24–48h (không phải sau).</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="part-11-1">Senior Engineer — làm đúng tầng, đọc đúng bằng chứng</h3>
+
+<p>Khi một endpoint chậm, Senior <strong>không "thử restart"</strong> mà thu thập bằng chứng theo tầng, theo đúng thứ tự từ ngoài vào trong: <code>dig</code> cho DNS latency, <code>tcpdump -ttt</code> cho handshake RTT, <code>openssl s_client -time</code> cho TLS handshake time, <code>ss -ti</code> cho retrans/cwnd/rtt, application logs cho business latency. Senior biết <strong>TIME_WAIT là bình thường</strong> (không phải leak — hiểu 2×MSL ở PART 5), biết certificate phải <strong>verify SAN chứ không chỉ issuer</strong> (issuer đúng vẫn có thể hostname mismatch), và trước khi "tune congestion control" phải <strong>xác nhận mất gói là do queue (congestion) hay do link lỗi</strong> — chọn CUBIC hay BBR là quyết định có bằng chứng (tcpdump + loss pattern), không phải trend. Senior cũng là người đầu tiên <strong>hạ TTL trước migration</strong> và <strong>bật SYN cookies</strong> trên edge. Kỹ năng cốt lõi: mỗi câu trả lời kèm "tôi đo bằng gì".</p>
+
+<h3 id="part-11-2">Staff Engineer — thiết kế hệ thống chịu lỗi cross-layer</h3>
+
+<p>Staff nhìn ra bài toán <strong>vượt một connection</strong>: ví dụ gRPC (Lesson 59) multiplex trên 1 TCP → 1 packet loss block nhiều RPC. Staff chủ động chọn giữa <strong>retry budget + hedging</strong> (không retry blind — retry budget chặn thundering herd), đặt <strong>deadline nhỏ hơn client timeout</strong> (để server fail fast thay vì gateway timeout trước), và cân nhắc chuyển workload nhạy latency sang <strong>QUIC/HTTP-3</strong> hoặc tách connection pool theo <strong>failure domain</strong>. Staff định nghĩa <strong>SLO theo tầng</strong> — ví dụ: DNS p99 &lt; 10ms, TLS handshake &lt; 100ms, handshake failure rate &lt; 0.01% — để incident được <strong>phân loại tự động</strong> thay vì 30 phút tranh luận "lỗi DNS hay lỗi app" (đúng bài toán PART 2). Staff cũng chuẩn hoá <strong>certificate lifecycle</strong>: auto-renew trước 30% lifetime, monitoring expiry 14/7/1 ngày, và bắt buộc <strong>Certificate Transparency monitoring</strong> để phát hiện cert rogue được cấp cho tên miền của mình — đây là lớp phòng vệ mà DigiNotar (PART 7) cho thấy không có CT thì không phát hiện được.</p>
+
+<h3 id="part-11-3">Principal Engineer — định hình chiến lược hạ tầng &amp; rủi ro hệ thống</h3>
+
+<p>Principal đặt câu hỏi ở <strong>cấp tổ chức</strong>, không cấp ticket: <em>"Chúng ta tự làm PKI hay dùng public Web PKI?"</em> — private PKI cho internal mTLS kiểm soát được nhưng tự chịu trách nhiệm root key air-gap, rotation, incident response; Web PKI ủy thác cho hàng chục CA. <em>"Risk của 0-RTT TLS với non-idempotent API là gì — chấp nhận hay cấm?"</em> — Principal biến câu hỏi thành <strong>policy</strong> (cấm 0-RTT cho mutating API trong toàn công ty) thay vì để từng team tự quyết. <em>"DNSSEC có đáng đầu tư khi adoption thấp, hay chọn DoH + DNS monitoring?"</em> — Principal cân bằng chi phí vận hành DNSSEC (signing infrastructure, key ceremony, break DNS khi sai) với rủi ro cache poisoning thực tế.</p>
+
+<p>Principal <strong>quantifies rủi ro bằng con số</strong>: DigiNotar cho thấy một intermediate CA compromise ảnh hưởng toàn bộ trust chain → nên <strong>đa dạng hoá CA và short-lived cert</strong> làm <strong>mitigation cấu trúc</strong>, không phải patch từng incident. Principal cũng quyết định <strong>policy congestion control toàn fleet</strong> (BBR ở edge gateway phục vụ user cuối, CUBIC nội bộ datacenter vì loss-based đã đủ và tránh surprise), cân nhắc <strong>bufferbloat</strong> ảnh hưởng UX toàn cầu (video call nội bộ giật do tải file — cần AQM/fq-codel ở switch edge), và viết <strong>design review checklist</strong>: mọi proposal distributed system phải nêu rõ <strong>failure mode ở từng tầng TCP/TLS/DNS</strong>, <strong>cơ chế detect</strong> (metric/log nào), và <strong>blast radius</strong> nếu từng tầng fail đồng thời (<strong>correlated failure</strong> — Facebook 2021 là BGP+DNS, không phải hai incident riêng). Nguyên tắc xuyên suốt: Senior đo tầng của mình, Staff thiết kế cross-layer, Principal định hình chiến lược &amp; policy toàn tổ chức.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="part-12-1">5 câu trắc nghiệm (chọn 1)</h3>
+
+<ol>
+<li>TCP 3-way handshake dùng mục đích chính nào?<br>
+A. Trao đổi window size duy nhất<br>
+B. Đồng bộ sequence number hai chiều + tránh kết nối cũ gửi dữ liệu thừa<br>
+C. Mã hoá kênh truyền<br>
+D. Phân giải tên miền</li>
+<li>Sau Fast Retransmit (3 duplicate ACK), cwnd được đặt gần bằng:<br>
+A. 1 MSS<br>
+B. ssthresh (½ giá trị trước loss)<br>
+C. IW ban đầu<br>
+D. 0</li>
+<li>Khi verify certificate chain, SAN (Subject Alternative Name) được dùng để:<br>
+A. Xác định CA cấp chứng chỉ<br>
+B. Đảm bảo hostname khớp với chứng chỉ<br>
+C. Tính thời hạn hết hạn<br>
+D. Mã hoá session key</li>
+<li>TTL của record DNS càng lớn thì:<br>
+A. Client luôn query authoritative mỗi lần<br>
+B. Dữ liệu cache sống lâu hơn, khả năng dùng IP cũ sau khi đổi cao hơn<br>
+C. DNSSEC tự động bật<br>
+D. Response luôn đi qua TCP</li>
+<li>DNSSEC RRSIG ký ở đâu?<br>
+A. Ký từng gói UDP khi gửi<br>
+B. Ký cả RRset tại authoritative zone, client verify bằng DNSKEY/DS chain<br>
+C. Ký bởi recursive resolver<br>
+D. Ký bằng TLS session key</li>
+</ol>
+
+<h3 id="part-12-2">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<ol start="6">
+<li>Vì sao TIME_WAIT tồn tại 2×MSL thay vì đóng ngay khi FIN exchange xong?</li>
+<li>Phân biệt sự mất gói do congestion (cần giảm cwnd) và do link error (BBR không phản ứng mạnh) — hệ quả gì khi chọn thuật toán CC?</li>
+<li>Khi migrate service sang IP mới, tại sao phải hạ TTL trước 24–48h và hạ bao nhiêu là hợp lý?</li>
+</ol>
+
+<h3 id="part-12-3">2 câu mở (phân tích)</h3>
+
+<ol start="9">
+<li>Thiết kế kế hoạch rotate certificate 90-day cho hệ thống có 200 service internal: ai làm renewal, ai verify, fail khi renewal hỏng xử lý thế nào, và liên hệ mTLS trust anchor?</li>
+<li>Một hệ thống có symptoms: <code>dig</code> 5ms nhưng curl timeout 30s, <code>ss -ti</code> thấy <code>retrans 12 rtt 50ms</code> và cwnd=4. Phân tích theo tầng, giả thuyết root cause, và 3 bằng chứng bạn sẽ thu thập tiếp theo để xác nhận.</li>
+</ol>
+
+<h3 id="part-12-4">2 câu về Post-quantum TLS (PART 5.10)</h3>
+
+<ol start="11">
+<li>Vì sao hybrid key exchange X25519Kyber768 (ML-KEM) an toàn hơn pure ML-KEM khi một trong hai lớp bị phát hiện lỗ hổng — và "harvest-now-decrypt-later" đe doạ loại dữ liệu nào?</li>
+<li>Một ngân hàng có dữ liệu giao dịch phải bí mật 20 năm. Theo PART 5.10, họ cần hành động gì <em>ngay bây giờ</em> thay vì chờ máy tính lượng tử xuất hiện?</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+<p class="q">1. 3-way handshake gồm 3 packet nào và mỗi packet đồng bộ gì?</p>
+<div class="a">SYN (client ISN), SYN-ACK (server ISN + ack client), ACK (ack server) — đồng bộ ISN hai chiều.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">2. Slow Start kết thúc khi nào?</p>
+<div class="a">cwnd ≥ ssthresh, hoặc chạm timeout/duplicate ACK.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">3. Fast Recovery được kích hoạt bởi tín hiệu gì?</p>
+<div class="a">3 duplicate ACK (mất gói nhưng ACK vẫn về → không cần chờ RTO).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">4. Leaf cert signed bởi ai, root cert lấy từ đâu?</p>
+<div class="a">Intermediate CA ký leaf; root nằm trong trust store của client (OS/browser), root tự ký (self-signed).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">5. Kaminsky attack khai thác lỗ hổng nào của DNS?</p>
+<div class="a">Dự đoán transaction ID/source port của query → inject fake response vào cache (mitigate: 0x20, port randomization, DNSSEC).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">6. TLS 1.3 khác TLS 1.2 ở số RTT handshake?</p>
+<div class="a">TLS 1.3: 1-RTT full handshake (0-RTT resumption); TLS 1.2: 2-RTT.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">7. Tại sao 0-RTT TLS có replay risk?</p>
+<div class="a">Early data không bị bảo vệ chống replay — chỉ an toàn với idempotent request.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<p class="q">8. CUBIC và BBR khác nhau ở tín hiệu nào để tăng cwnd?</p>
+<div class="a">CUBIC phản ứng theo mất gói (loss-based); BBR ước bandwidth/RTT của bottleneck (model-based).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part-14-1">Tóm tắt 30 giây</h3>
+
+<p><strong>TCP</strong> cung cấp tin cậy + kiểm soát nghẽn (SYN handshake, cwnd, CUBIC/BBR); <strong>TLS</strong> cung cấp identity + bảo mật (certificate chain X.509, handshake 1-RTT TLS1.3); <strong>DNS</strong> phân giải tên miền có phân cấp + cache TTL + DNSSEC chống poisoning. Ba tầng cùng trả lời: <strong>"gói đi đâu, nói chuyện với ai, tên gọi trỏ tới đâu"</strong> — mỗi tầng có tín hiệu thất bại riêng mà kỹ sư phải đọc được.</p>
+
+<h3 id="part-14-2">Completion checklist (đánh dấu localStorage)</h3>
+
+<ul class="checklist">
+<li>Mô tả được 3-way handshake với seq/ack chính xác</li>
+<li>Tính được cwnd sau 1 epoch Slow Start và sau 1 loss</li>
+<li>Truy vết được certificate chain và verify SAN</li>
+<li>Giải thích được TTL, khi nào hạ TTL trước migration</li>
+<li>Phân biệt được CUBIC vs BBR và chọn được cái nào cho scenario cụ thể</li>
+<li>Hoàn thành Lab 1 và Lab 2 với acceptance criteria</li>
+<li>Trả lời được 5+3+2 câu assessment (tự chấm, không đáp án)</li>
+<li>Đọc thuộc ≥5 flashcard</li>
+</ul>
+
+<h3 id="part-14-3">Mermaid sơ đồ tổng kết</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    App[gRPC/HTTP app&lt;br/&gt;Lesson 59] --&gt; TLS[TLS 1.3&lt;br/&gt;identity + confidentiality&lt;br/&gt;cert chain verify]
+    TLS --&gt; TCP[TCP&lt;br/&gt;reliability + congestion control&lt;br/&gt;cwnd, CUBIC/BBR]
+    TCP --&gt; IP[IP / physical]
+    App -.name resolution.-&gt; DNS[DNS&lt;br/&gt;hierarchical cache, TTL, DNSSEC]
+    DNS -.A/AAAA record.-&gt; TCP</code></pre>
+
+<h3 id="part-14-4">Ghi chú kỹ thuật &amp; nguồn</h3>
+
+<ul>
+<li>Prism.js khi làm HTML: <code>bash</code>, <code>python</code>, <code>mermaid</code> (CDN <code>mermaid@10</code>); output <code>openssl</code> là plain text.</li>
+<li>Mọi lệnh chạy được trên Linux/macOS; <code>sudo tcpdump</code>/<code>tc netem</code> cần quyền root — alternative không root: Lab mô phỏng Python (PART 3 Code 4).</li>
+<li>Số liệu congestion (IW=10, MSS=1460, ssthresh) là giá trị <strong>minh hoạ tiêu chuẩn RFC 6928 (IW), RFC 5681 (CA algorithms), RFC 6582 (NewReno fast recovery)</strong> — ghi rõ "mô phỏng minh hoạ" nếu không đo thực.</li>
+<li><strong>Nguồn RFC trích trong bài:</strong> RFC 793 / 9293 (TCP), RFC 5681 (congestion control), RFC 6582 (fast recovery), RFC 6928 (IW=10), RFC 4987 (SYN cookies), RFC 8446 (TLS 1.3), RFC 6066 (SNI), RFC 1035 (DNS), RFC 2308 (negative caching), RFC 4033–4035 (DNSSEC), RFC 5452 (0x20), RFC 8482 (minimal responses), RFC 8659 (CAA), RFC 5246 (TLS 1.2, lịch sử).</li>
+</ul>
+
+<h3 id="part-14-5">Liên hệ bài trước &amp; bài sau</h3>
+
+<ul>
+<li><strong>Bài 59 (gRPC and Protobuf):</strong> gRPC = business logic + serialization, chạy trên HTTP/2 → TLS → TCP. Bài này giải thích 3 tầng dưới: vì sao handshake tốn 2 RTT, vì sao 1 packet loss chặn nhiều stream, vì sao cert sai làm gRPC <code>UNAVAILABLE</code>.</li>
+<li><strong>Bài 61 (Testing Strategies):</strong> các tín hiệu lỗi theo tầng (PART 2) trở thành mục tiêu fault-injection test: test DNS timeout riêng, test TLS expired cert riêng, test TCP retransmit dưới netem riêng — mỗi tầng một test, đúng như mỗi tầng một cơ chế chống thất bại (First Principles #5).</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài trước:</strong> <a href="../stage-03/lesson_59.html">gRPC and Protobuf</a> · <strong>Bài sau:</strong> <a href="../stage-06/lesson_61.html">Testing Strategies</a></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="../stage-03/lesson_59.html">
+    <span class="dir">← Bài trước</span>
+    gRPC and Protobuf
+  </a>
+  <a class="next" href="../stage-06/lesson_61.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Testing Strategies
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash, yaml, c) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js" integrity="sha384-gaD4ncierlmWk42Z3BmTp37/z+Dqt8V4Wf74UjTvFeo+M+SgnEI6Ysd98pWhksQv" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-60-done ===== */
+  var KEY = "lesson-60-done";
+  var cb = document.getElementById("lesson60done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

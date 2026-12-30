@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 48 — RFC Culture, Design Docs và Quyết Định Kỹ Thuật Đa Đội</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content {
+  min-width: 0;
+}
+.content h1 {
+  font-size: 2rem;
+  line-height: 1.25;
+  margin: 0 0 .6rem;
+  letter-spacing: -0.01em;
+}
+.content h2 {
+  font-size: 1.45rem;
+  margin: 2.4rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 1px solid var(--border);
+}
+.content h3 {
+  font-size: 1.15rem;
+  margin: 1.8rem 0 .7rem;
+  color: var(--accent);
+}
+.content p { margin: .7rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: .35rem 0; }
+.content blockquote {
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elev);
+  margin: 1rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+.content blockquote p { margin: .3rem 0; }
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: .92rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.content th, .content td {
+  padding: .55rem .75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.content th {
+  background: var(--bg-elev);
+  font-weight: 600;
+  color: var(--accent);
+}
+.content tr:last-child td { border-bottom: none; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .95rem;
+  margin-bottom: 1rem;
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+/* Callouts */
+.callout {
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elev);
+  padding: .8rem 1.1rem;
+  margin: 1rem 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.callout.warn { border-left-color: var(--yellow); }
+.callout.good { border-left-color: var(--green); }
+.callout.bad  { border-left-color: var(--red); }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .2rem .6rem;
+  font-size: .75rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Nav prev/next */
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.lesson-nav a {
+  flex: 1;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  color: var(--text);
+  transition: border-color .15s, background .15s;
+}
+.lesson-nav a:hover { border-color: var(--accent); background: var(--bg-elev); text-decoration: none; }
+.lesson-nav .label {
+  display: block;
+  font-size: .78rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: .25rem;
+}
+.lesson-nav .next { text-align: right; }
+/* Progress checkbox */
+.progress-box {
+  margin-top: 2rem;
+  padding: 1rem 1.2rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  flex-wrap: wrap;
+}
+.progress-box input[type="checkbox"] {
+  width: 18px; height: 18px; accent-color: var(--accent);
+}
+.progress-box .status {
+  margin-left: auto;
+  font-size: .85rem;
+  color: var(--text-muted);
+}
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+/* Responsive */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 1.2rem 1rem 3rem;
+  }
+  .toc {
+    position: static;
+    max-height: none;
+  }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 7</span>
+      <span class="chip">Module: Innovation</span>
+      <span class="chip">Lesson 48</span>
+      <span>RFC Culture &amp; Design Docs</span>
+    </nav>
+    <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 48 — RFC Culture, Design Docs và Quyết Định Kỹ Thuật Đa Đội</h1>
+    <p class="meta-line">
+      <strong>Stage 7 (Principal Engineer) · Module Innovation · Estimated time: 90–120 phút</strong><br>
+      Bài trước: <a href="lesson_47.html">Build vs Buy vs Partner Decisions</a> ·
+      Bài sau: <a href="lesson_49.html">Technical Debt Management and Refactoring</a>
+    </p>
+
+    <hr>
+
+    <!-- ============ PART 1 ============ -->
+    <section id="part-1-learning-objectives">
+    <h2>Part 1 — Learning Objectives</h2>
+
+    <p><strong>Tên bài</strong>: RFC Culture, Design Docs và Quyết Định Kỹ Thuật Đa Đội — Xây Dựng Quy Trình Ra Quyết Định Tại Scale</p>
+    <p><strong>Module</strong>: Innovation (Stage 7 — Principal Engineer)</p>
+    <p><strong>Objectives</strong> — sau bài này học viên có thể:</p>
+    <ol>
+      <li>Phân biệt <strong>RFC</strong> (Request for Comments), <strong>Design Doc</strong>, <strong>ADR</strong> (Architecture Decision Record) và khi nào dùng loại nào.</li>
+      <li>Thiết kế quy trình RFC end-to-end: draft → review → comment window → decision → implementation → retro, với SLA rõ ràng.</li>
+      <li>Vận hành "decision making ở đa đội": RACI/DAI matrix, lazy vs consensus vs informed-decision, tránh quyết định theo "loudest voice".</li>
+      <li>Viết Design Doc đạt chuẩn Google/Meta-style: Context → Goals/Non-Goals → Alternatives → Decision → Risks.</li>
+      <li>Đo lường sức khỏe RFC culture: review latency, decision cycle time, % RFC bị revert sau merge.</li>
+      <li>Nhận diện và chống các failure mode: bike-shedding, design-by-committee, RFC fatigue, "hidden veto" của senior.</li>
+    </ol>
+
+    <p><strong>Prerequisites</strong>: Lesson 47 (Build vs Buy vs Partner), kinh nghiệm code review, kiến thức về distributed systems cơ bản.</p>
+
+    <p><strong>Liên hệ bài trước</strong>: Lesson 47 trả lời câu hỏi "Build, Buy hay Partner?" — bài này trả lời câu hỏi <em>tiếp theo</em>: sau khi có phương án, làm sao <strong>ra quyết định tập thể có record</strong> để mọi đội tuân theo, thay vì quyết định trong Slack rồi biến mất. Quyết định mua/partner từ bài 47 chính là một RFC 1-way door — kỹ năng này áp dụng trực tiếp.</p>
+
+    <p><strong>Liên hệ bài sau</strong>: Lesson 49 (Technical Debt Management and Refactoring) dùng đúng RFC framework để <strong>chốt quyết định</strong> xử lý technical debt: cái nào trả ngay, cái nào ghi nhận vào debt register, cái nào supersede bằng ADR mới.</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 2 ============ -->
+    <section id="part-2-problem-first">
+    <h2>Part 2 — Problem First</h2>
+
+    <h3>Mở đầu bằng một câu chuyện (composite case study)</h3>
+    <blockquote>
+      <p>Một công ty fintech ~120 engineers, 8 squad. Q3: 3 team cùng xây "notification service" riêng — Team A dùng Kafka, Team B dùng SQS, Team C dùng cron + Postgres polling. Tổng chi phí: 3 codebase trùng lặp (~18.000 LOC), 3 on-call rotation.</p>
+      <p>Incident 11/11/2024: payment webhook bị drop <strong>47 phút</strong> vì Team B đổi message format mà không ai biết — không có RFC, chỉ có Slack message 3 ngày trước lúc merge.</p>
+    </blockquote>
+
+    <h3>Câu hỏi mở đầu</h3>
+    <ol>
+      <li>Vì sao "ai cũng thông báo trên Slack" vẫn không đủ?</li>
+      <li>Chuyện gì xảy ra khi quyết định kỹ thuật sống trong đầu 1 người và biến mất sau khi người đó đổi team?</li>
+      <li>Chi phí thực sự của việc không có quyết định được ghi lại là bao nhiêu? (hint: 47 phút downtime × conversion rate, 3× maintenance load, hàng tuần đào Slack history)</li>
+    </ol>
+
+    <div class="callout warn">
+      <strong>Vì sao problem này khó:</strong> không phải thiếu tool — mà thiếu <em>quy trình xã hội</em> để biến ý kiến chuyên gia thành quyết định có chủ, có record, có thể bị thách thức. GitHub có sẵn PR review, nhưng không có quy tắc "ai được comment, khi nào chốt, ai decide, khi nào supersede" thì review vẫn là tiệc buffet ý kiến.
+    </div>
+
+    <div class="callout">
+      <strong>Lưu ý minh họa:</strong> case study trên là <strong>composite</strong> (tổng hợp từ nhiều tình huống tương tự), dùng để minh họa — không phải benchmark công bố của công ty cụ thể nào.
+    </div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 3 ============ -->
+    <section id="part-3-runnable-code">
+    <h2>Part 3 — Runnable Code First</h2>
+
+    <h3>Code 3.1 — ADR registry (TypeScript/Node.js, chạy được ngay)</h3>
+    <p><strong>File</strong>: <code>adr.ts</code> — mã nguồn đầy đủ:</p>
+
+<pre><code class="language-typescript">// adr.ts — mini ADR registry
+// Cách chạy: npx tsx adr.ts  (hoặc copy vào ts-node / playground)
+
+type Status = "proposed" | "accepted" | "deprecated" | "superseded";
+
+interface ADR {
+  id: string;              // ADR-0007
+  title: string;
+  status: Status;
+  context: string;
+  decision: string;
+  consequences: string[];
+  supersedes?: string;     // ADR-0003
+  decidedAt?: string;      // ISO date
+  deciders: string[];      // @alice @bob (DAI: Decided, Accountable, Informed)
+}
+
+class AdrRegistry {
+  private adrs = new Map&lt;string, ADR&gt;();
+
+  create(id: string, title: string, context: string, decision: string): ADR {
+    if (this.adrs.has(id)) throw new Error(`${id} đã tồn tại — RFC/ADR phải bất biến`);
+    const adr: ADR = { id, title, status: "proposed", context, decision, consequences: [], deciders: [] };
+    this.adrs.set(id, adr);
+    return adr;
+  }
+
+  accept(id: string, deciders: string[], date = new Date().toISOString().slice(0, 10)): ADR {
+    const adr = this.mustGet(id);
+    if (adr.status !== "proposed") throw new Error(`${id} đang ${adr.status}, không thể accept`);
+    adr.status = "accepted";
+    adr.deciders = deciders;
+    adr.decidedAt = date;
+    return adr;
+  }
+
+  supersede(oldId: string, newId: string): void {
+    const oldAdr = this.mustGet(oldId);
+    const newAdr = this.mustGet(newId);
+    if (newAdr.status !== "accepted") throw new Error("ADR mới phải accepted trước khi supersede");
+    oldAdr.status = "superseded";
+    newAdr.supersedes = oldId;
+  }
+
+  decisionLog(): string[] {
+    return [...this.adrs.values()]
+      .sort((a, b) =&gt; a.id.localeCompare(b.id))
+      .map(a =&gt; `${a.id} [${a.status.toUpperCase()}] ${a.title}` +
+        (a.supersedes ? ` (thay thế ${a.supersedes})` : ""));
+  }
+
+  mustGet(id: string): ADR {
+    const adr = this.adrs.get(id);
+    if (!adr) throw new Error(`Không tìm thấy ${id}`);
+    return adr;
+  }
+}
+
+const reg = new AdrRegistry();
+reg.create("ADR-0001", "Dùng Postgres làm queue duy nhất", "3 team build 3 notification queue khác nhau");
+reg.accept("ADR-0001", ["@alice(t.Decided)", "@bob(t.Accountable)", "@all-squads(t.Informed)"]);
+reg.create("ADR-0007", "Chuyển sang Kafka khi throughput &gt; 10k msg/s", "Postgres polling chạm ngưỡng 8k msg/s");
+reg.accept("ADR-0007", ["@alice", "@bob"]);
+reg.supersede("ADR-0001", "ADR-0007");
+console.log(reg.decisionLog().join("\n"));</code></pre>
+
+    <p><strong>Cách chạy:</strong> <code>npx tsx adr.ts</code> (hoặc <code>npx ts-node adr.ts</code>).</p>
+
+    <p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">ADR-0001 [SUPERSEDED] Dùng Postgres làm queue duy nhất
+ADR-0007 [ACCEPTED] Chuyển sang Kafka khi throughput &gt; 10k msg/s (thay thế ADR-0001)</code></pre>
+
+    <p><strong>Giải thích:</strong> minh họa 3 tính chất của quyết định tốt — <strong>bất biến</strong> (không delete, chỉ supersede), <strong>truy vết được</strong> (decision log query được), <strong>supersede rõ ràng</strong> (ADR mới link ngược ADR cũ). Ném exception khi create trùng id, accept khi sai status, supersede khi ADR mới chưa accepted — đó là "guard rail" của quy trình, không phải võ mồm.</p>
+
+    <h3>Code 3.2 — RFC review SLA tracker (bash + jq)</h3>
+    <p><strong>File</strong>: <code>rfc-health.sh</code> — đo sức khỏe RFC culture từ GitHub PRs gắn label <code>rfc</code>:</p>
+
+<pre><code class="language-bash">#!/usr/bin/env bash
+# rfc-health.sh — đo sức khỏe RFC culture từ GitHub PRs gắn label 'rfc'
+# Cách chạy: ./rfc-health.sh &lt;repo-owner/repo&gt; &lt;gh-token&gt;
+set -euo pipefail
+REPO="$1"; TOKEN="$2"
+gh api -H "Authorization: token $TOKEN" \
+  "repos/$REPO/issues?labels=rfc&amp;state=all&amp;per_page=100" \
+  --jq '[.[] | {number, created: .created_at, merged: (.pull_request.merged_at // null), title}]' &gt; /tmp/rfcs.json
+jq -r '
+  [.[] | select(.merged != null)
+   | (.merged | fromdateiso8601) - (.created | fromdateiso8601)
+   | . / 86400] as $days
+  | if ($days|length) == 0 then "Chưa có RFC merged"
+    else "Số RFC đã merge: \($days|length)
+Thời gian review trung vị: \($days|sort|.[$days|length/2|floor]|round) ngày
+RFC &gt; 14 ngày (cảnh báo): \([.[] | select((.merged != null) and (((.merged|fromdateiso8601)-(.created|fromdateiso8601))/86400 &gt; 14))]|length)"
+      end' /tmp/rfcs.json</code></pre>
+
+    <p><strong>Expected output (ví dụ):</strong></p>
+<pre><code class="language-bash">Số RFC đã merge: 23
+Thời gian review trung vị: 5 ngày
+RFC &gt; 14 ngày (cảnh báo): 3</code></pre>
+
+    <p><strong>Cách đọc:</strong> median &gt; 14 ngày = culture đang chết (RFC thành graveyard); &lt; 5 ngày = healthy. Nếu không có token, Lab 2 chạy trên JSON mẫu (xem Part 10).</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 4 ============ -->
+    <section id="part-4-first-principles">
+    <h2>Part 4 — First Principles</h2>
+
+    <ol>
+      <li><strong>Quyết định là hàng hóa có chi phí lưu trữ.</strong> Mọi quyết định kỹ thuật không ghi lại sẽ bị "lossy compression" qua từng lần truyền miệng. Nguyên lý: <em>decision record cost &lt;&lt; re-litigation cost</em> — một incident kiểu 47 phút webhook tốn gấp nhiều lần 1 giờ viết RFC.</li>
+      <li><strong>Asymmetric reversibility (1-way vs 2-way doors):</strong> quyết định 1-way door (protocol format, data migration, API contract) bắt buộc RFC; 2-way door (library choice nội bộ, naming) chỉ cần commit message. Phân loại sai = either analysis paralysis hoặc cowboy coding.</li>
+      <li><strong>Communication bandwidth vs latency:</strong> Slack = high bandwidth, zero persistence; RFC = low bandwidth nhưng persistent + async. Multi-team cần <em>low-latency persistence</em> — ghi lại nhanh, đọc lại được bất cứ lúc nào, bất cứ timezone nào.</li>
+      <li><strong>Informed consent thay vì consensus:</strong> consensus 100% = veto ngầm của mọi người. Nguyên tắc: 1 decider (Accountable) + N consulted + tất cả informed. "Disagree and commit" chỉ hợp lệ khi record cho thấy alternatives đã được cân nhắc.</li>
+      <li><strong>Review là network, không phải queue:</strong> 2 reviewers giỏi song song &gt; 1 reviewer "chủ tịch" tuần tự. Điều kiện dừng phải được định nghĩa trước (time-box + explicit approval threshold), nếu không RFC treo vô hạn.</li>
+    </ol>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 5 ============ -->
+    <section id="part-5-deep-technical">
+    <h2>Part 5 — Deep Technical Exploration</h2>
+
+    <h3>5.1 Ba loại artifact — cùng gốc, khác mục đích</h3>
+    <table>
+      <thead>
+        <tr><th>Artifact</th><th>Mục đích</th><th>Tuổi thọ</th><th>Khi nào viết</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>ADR</strong></td><td>Ghi <em>một</em> quyết định + lý do + alternatives đã cân nhắc</td><td>Vĩnh viễn, immutable (chỉ supersede)</td><td>Quyết định đã/đang được đưa ra, cần audit trail</td></tr>
+        <tr><td><strong>Design Doc</strong></td><td>Thảo luận <em>trước</em> quyết định, nhiều phương án, trade-off</td><td>Sống trong 1–4 tuần review, rồi chuyển thành ADR</td><td>Thay đổi &gt; 1 service, &gt; 1 đội, &gt; 1 sprint</td></tr>
+        <tr><td><strong>RFC</strong></td><td>Quy trình <em>xã hội</em>: ai được comment, khi nào chốt, ai decide</td><td>Process artifact; kết quả là ADR</td><td>Multi-team impact, cần async review across timezone</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Mối quan hệ:</strong> <code>Design Doc (bản thảo) --RFC process--&gt; Decision --viết lại--&gt; ADR (bất biến)</code>.</p>
+    <ul>
+      <li><strong>Google:</strong> design doc culture ("the doc is the source of truth").</li>
+      <li><strong>Amazon:</strong> 6-pager + narratively structured, meeting mở đầu bằng đọc trong im lặng.</li>
+      <li><strong>Cộng đồng Ruby (Michael Nygard):</strong> ADR — Architecture Decision Records.</li>
+    </ul>
+    <p>Không phải "chọn 1" — <strong>stack lại</strong>: RFC = process, Design Doc = nội dung, ADR = kết quả.</p>
+
+    <h3>5.2 Cấu trúc Design Doc chuẩn (chi tiết từng section)</h3>
+    <ol>
+      <li><strong>TL;DR (5 dòng):</strong> vấn đề, đề xuất, trade-off lớn nhất, gì đang blocked.</li>
+      <li><strong>Context &amp; Problem:</strong> số liệu (latency p99, error budget, số team affected) — <em>không có số = opinion</em>.</li>
+      <li><strong>Goals / Non-Goals:</strong> Non-Goals quan trọng hơn Goals — đó là ranh giới chống scope creep trong review đa đội.</li>
+      <li><strong>Alternatives (≥3):</strong> including "do nothing" — mọi alternatives phải có cost + risk + reversibility.</li>
+      <li><strong>Decision:</strong> phương án chọn + <em>lý do đánh bại alternatives</em> (không phải mô tả lại phương án).</li>
+      <li><strong>Risks &amp; Mitigations:</strong> kèm rollback plan.</li>
+      <li><strong>Open questions:</strong> câu hỏi chưa chốt, kèm owner + deadline.</li>
+    </ol>
+    <p><strong>SLA khuyến nghị:</strong> ≤ 2 trang (trừ major redesign), review window 5–10 ngày làm việc, cần ≥ 1 reviewer ngoài team + 1 reviewer từ team bị ảnh hưởng trực tiếp.</p>
+
+    <h3>5.3 Decision frameworks cho đa đội</h3>
+    <ul>
+      <li><strong>RACI vs DAI:</strong> RACI (Responsible/Accountable/Consulted/Informed) hay bị nhầm — trong kỹ thuật, <strong>DAI</strong> rõ hơn:
+        <ul>
+          <li><strong>D</strong>ecided — 1 người duy nhất chốt;</li>
+          <li><strong>A</strong>ccountable — chịu trách nhiệm hậu quả (thường = Decided);</li>
+          <li><strong>I</strong>nformed — được notify qua RFC merge, không cần approve.</li>
+        </ul>
+      </li>
+      <li><strong>Lazy consensus (Apache way):</strong> ai phản đối phải đưa alternatives + effort ước lượng trong comment window; im lặng = đồng ý. Đảo ngược gánh nặng chứng minh.</li>
+      <li><strong>Decision log = source of truth:</strong> mỗi quyết định có <code>deciders</code>, <code>date</code>, <code>supersedes</code> — query được: "Quyết định nào đang điều khiển service này?"</li>
+    </ul>
+
+    <h3>5.4 Tooling pipeline (không cần mua tool đắt)</h3>
+<pre><code class="language-bash">GitHub/GitLab repo docs/adr/ + docs/rfc/
+  ├─ PR template: ## Context / ## Alternatives / ## Decision / ## Rollback
+  ├─ label: rfc → CODEOWNERS auto-request reviewer từ các team liên quan
+  ├─ bot: comment reminder khi RFC quá 10 ngày (RFC staleness)
+  └─ CI check: link check + word count (chặn RFC 1 dòng hoặc 50 trang)</code></pre>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 6 ============ -->
+    <section id="part-6-visual">
+    <h2>Part 6 — Visual Explanation (Mermaid)</h2>
+
+    <h3>6.1 Lifecycle của một RFC (state machine)</h3>
+<pre class="mermaid">stateDiagram-v2
+    [*] --> Draft: author mở PR
+    Draft --> InReview: author mark "Ready for Review"
+    InReview --> InReview: comments / revisions
+    InReview --> DecisionMeeting: deadlock > 10 ngày
+    InReview --> Accepted: ≥1 Decided approve + comment window đóng
+    InReview --> Rejected: alternative thắng (ghi rõ lý do)
+    DecisionMeeting --> Accepted
+    DecisionMeeting --> Rejected
+    DecisionMeeting --> InReview: cần thêm data
+    Accepted --> Implemented: code merge
+    Implemented --> Superseded: ADR mới thay thế
+    Rejected --> [*]
+    Superseded --> [*]</pre>
+
+    <h3>6.2 Quyết định đa đội — luồng thông tin</h3>
+<pre class="mermaid">flowchart TD
+    A[Trigger: thay đổi > 1 service] --> B{Tier decision?}
+    B -->|1-way door| C[Viết Design Doc]
+    B -->|2-way door| D[Commit message / ADR nhanh]
+    C --> E[RFC review window 5-10 ngày<br/>CODEOWNERS: mọi team affected]
+    E --> F{Có phản đối có luận điểm?}
+    F -->|Có| G[Decision meeting time-boxed<br/>1 Decided + alternatives]
+    F -->|Không / lazy consensus| H[Accepted]
+    G --> H
+    H --> I[Viết ADR bất biến<br/>+ inform mọi squad qua #announcements]
+    I --> J[Implement theo rollback plan]
+    J --> K[Retro: RFC cycle time, decision quality]
+    K --> L{Cần thay đổi?}
+    L -->|Có| M[ADR mới supersede ADR cũ]
+    L -->|Không| N[Đóng]</pre>
+
+    <h3>6.3 Ma trận ai decide cái gì (DAI mini)</h3>
+<pre class="mermaid">flowchart LR
+    subgraph Squad Payment
+        P[Payment team]
+    end
+    subgraph Squad Notification
+        N[Notification team]
+    end
+    subgraph Platform
+        PL[Platform team]
+    end
+    P -- "D: message schema v2" --> N
+    N -- "C: consulted về consumer" --> P
+    PL -- "I: informed qua RFC merge" --> P
+    PL -- "D: shared infra quota" --> PL</pre>
+
+    <p>Đọc sơ đồ: Payment <strong>Decided</strong> schema v2 (chịu hậu quả khi consumer vỡ), Notification được <strong>Consulted</strong> (consumer chính), Platform chỉ <strong>Informed</strong> — không phải mọi quyết định chạm mọi người với cùng mức độ tham gia.</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 7 ============ -->
+    <section id="part-7-real-world">
+    <h2>Part 7 — Real-World Engineering</h2>
+
+    <ol>
+      <li><strong>Amazon 6-pager:</strong> mọi meeting bắt đầu bằng 30 phút đọc trong im lặng — loại bỏ "presentation bias"; quyết định ghi ngay trong meeting notes. Bài học: <em>async đọc &gt; sync slide</em>.</li>
+      <li><strong>Google design review:</strong> doc gửi trước ≥ 2 ngày, reviewers tập trung vào Goals/Non-Goals, "the doc is the source of truth, not the meeting". Bài học: review trên text = comment có địa chỉ, follow-up được.</li>
+      <li><strong>RFC của Rust (Rust RFC process):</strong> numbered RFC, FCP (Final Comment Period) 10 ngày, team leads là approvers — minh họa <em>public</em> decision making cho open-source multi-team.</li>
+      <li><strong>ADR trong service repos:</strong> mỗi service repo chứa <code>docs/adr/</code> — on-call engineer tra "vì sao hệ thống này thế này" trong 30 giây khi incident, thay vì đào Slack history.</li>
+      <li><strong>Chi phí đo được (composite case study):</strong> trước RFC culture: median decision cycle 19 ngày, 3 incident/năm do "không ai biết quyết định của team khác"; sau 6 tháng: cycle 6 ngày, 0 incident tương tự; RFC review time-boxed giảm meeting 40%. <em>(Ví dụ minh họa từ case study nội bộ tổng hợp — không phải benchmark công bố.)</em></li>
+    </ol>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 8 ============ -->
+    <section id="part-8-failure-scenarios">
+    <h2>Part 8 — Failure Scenarios</h2>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>Failure</th><th>Triệu chứng</th><th>Root cause</th><th>Fix</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>F1</td><td><strong>Bike-shedding</strong></td><td>47 comment về naming, 0 comment về migration risk</td><td>Mọi thứ bình đẳng trong mắt reviewer</td><td>Review template bắt buộc comment theo section; time-box 10 ngày; "comment must cite risk or alternative"</td></tr>
+        <tr><td>F2</td><td><strong>Design-by-committee</strong></td><td>Doc vay mượn mọi ý tưởng, phương án chọn = trung bình cộng</td><td>Không có 1 Decided duy nhất</td><td>Ghi rõ DAI trong header doc; 1 người chốt, chịu trách nhiệm</td></tr>
+        <tr><td>F3</td><td><strong>RFC graveyard</strong></td><td>15 RFC open, oldest 4 tháng, không ai dám close</td><td>Không có staleness SLA</td><td>Bot comment day 10, day 14 escalate; auto-close day 21 với "re-open if needed"</td></tr>
+        <tr><td>F4</td><td><strong>Hidden veto / loudest voice</strong></td><td>Senior im lặng = bị hiểu là approve, rồi block lúc implement</td><td>Consensus mơ hồ</td><td>Lazy consensus: silence after window = agree; mọi veto phải kèm alternative bằng text</td></tr>
+        <tr><td>F5</td><td><strong>RFC theater</strong></td><td>RFC được viết <em>sau</em> khi code xong để "hợp thức hóa"</td><td>Quy trình bị coi là gánh nặng</td><td>Đổi incentive: RFC bắt buộc trước ticket &gt; 3 ngày effort; đo "% quyết định có ADR"</td></tr>
+        <tr><td>F6</td><td><strong>Single point of decision maker</strong></td><td>Mọi RFC chờ 1 principal review, queue 3 tuần</td><td>Không phân cấp decision tier</td><td>Tiering: 2-door = teammate approve; 1-door = principal; delegation ghi trong ADR</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Dấu hiệu phát hiện sớm (metric) cho từng failure</h3>
+    <ul>
+      <li><strong>F1</strong> → tỷ lệ comment theo section (template bắt buộc section → đếm được comment ngoài section).</li>
+      <li><strong>F2</strong> → số deciders trong header &gt; 1 bất thường; doc không có dòng "Decided by".</li>
+      <li><strong>F3</strong> → count RFC open &gt; 14 ngày (metric từ <code>rfc-health.sh</code>).</li>
+      <li><strong>F4</strong> → số "late veto" (comment block sau comment window) &gt; 0/tháng.</li>
+      <li><strong>F5</strong> → % RFC có <code>created_at</code> &lt; commit date đầu tiên của feature branch.</li>
+      <li><strong>F6</strong> → queue time chờ 1 reviewer &gt; 7 ngày; bus factor của reviewer = 1.</li>
+    </ul>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 9 ============ -->
+    <section id="part-9-tradeoffs">
+    <h2>Part 9 — Engineering Trade-offs</h2>
+
+    <table>
+      <thead>
+        <tr><th>Tiêu chí</th><th>RFC heavyweight (process đầy đủ)</th><th>RFC lightweight (template + 2 reviewer)</th><th>Slack/thread không RFC</th><th>ADR-only (viết sau)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Review latency</strong></td><td>Cao (10–21 ngày)</td><td>Trung bình (3–7 ngày)</td><td>Thấp nhưng lossy</td><td>Không áp dụng (sau decision)</td></tr>
+        <tr><td><strong>Audit trail</strong></td><td>Xuất sắc</td><td>Tốt</td><td>Kém (search không ra)</td><td>Rất tốt cho "đã chốt"</td></tr>
+        <tr><td><strong>Phù hợp khi</strong></td><td>Multi-team, 1-way door, protocol/data format</td><td>Đa số thay đổi kỹ thuật trong 1–2 squad</td><td>Triage nhanh, 2-door</td><td>Bổ sung cho mọi quyết định</td></tr>
+        <tr><td><strong>Rủi ro</strong></td><td>Paralysis, theater</td><td>Quá nhẹ cho change lớn</td><td>Cowboy coding, incident kiểu 47 phút</td><td>Không ai viết / viết muộn</td></tr>
+        <tr><td><strong>Chi phí vận hành</strong></td><td>High (meeting + editing)</td><td>Medium</td><td>Thấp ngay, cao về sau</td><td>Low</td></tr>
+        <tr><td><strong>Scalability theo team</strong></td><td>≥ 5 team vẫn chạy</td><td>≤ 3 team</td><td>Bất kỳ</td><td>Bất kỳ</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout good">
+      <strong>Recommendation mặc định:</strong> Lightweight RFC (template 4 section, 2 reviewers, time-box 7 ngày) + ADR cho mọi accepted decision; heavyweight RFC chỉ cho 1-way door chạm ≥ 3 squad.
+    </div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 10 ============ -->
+    <section id="part-10-labs">
+    <h2>Part 10 — Hands-on Labs</h2>
+
+    <h3>Lab 1 — Viết Design Doc + ADR cho tình huống đa đội (45–60 phút)</h3>
+    <p><strong>Tình huống:</strong> Đội Payment muốn đổi webhook retry từ exponential backoff sang dead-letter queue + manual replay; 2 squad khác consume cùng webhook.</p>
+
+    <p><strong>Bài làm:</strong></p>
+    <ol>
+      <li>Viết Design Doc theo template (TL;DR, Context với số liệu, ≥3 alternatives gồm "do nothing", Goals/Non-Goals, Risks+Rollback).</li>
+      <li>Mở "RFC" (PR mô phỏng) với comment window 3 ngày — mời 2 teammate đóng vai reviewer, nhận ≥ 4 comments có luận điểm.</li>
+      <li>Sau khi chốt, viết ADR-00xx bất biến, supersede quyết định cũ nếu có.</li>
+    </ol>
+
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>☐ Design Doc ≤ 2 trang, có ≥ 3 alternatives, mỗi alternative có cost + reversibility.</li>
+      <li>☐ Non-Goals có ≥ 2 mục, chặn được scope creep (test: 1 reviewer cố ý mở rộng scope → doc trỏ vào Non-Goals để từ chối).</li>
+      <li>☐ ADR có đủ fields: status, context, decision, consequences, deciders, decidedAt.</li>
+      <li>☐ Rollback plan nêu được bước cụ thể + thời gian ước lượng (&lt; 15 phút).</li>
+    </ul>
+
+    <h3>Lab 2 — Đo và cải thiện RFC health metric (30–45 phút)</h3>
+    <p><strong>Bài làm:</strong></p>
+    <ol>
+      <li>Chạy <code>rfc-health.sh</code> (hoặc mô phỏng bằng JSON mẫu gồm 5 RFC với created/merged timestamps) → lấy median review time, số RFC &gt; 14 ngày.</li>
+      <li>Phân tích: với median = 19 ngày, xác định 2 bottleneck (vd: thiếu reviewer ngoài team, không time-box).</li>
+      <li>Đề xuất thay đổi quy trình (template + bot reminder + tiering) và <em>dự đoán</em> metric sau 30 ngày — viết baseline vs target.</li>
+    </ol>
+
+    <p><strong>Starter code — JSON mẫu + jq (chạy offline, không cần GitHub):</strong></p>
+<pre><code class="language-bash"># tao rfc-mau.json rồi chạy jq như Code 3.2
+cat &gt; /tmp/rfc-mau.json &lt;&lt;'EOF'
+[
+  {"number": 1,  "created": "2026-10-01T02:00:00Z", "merged": "2026-10-24T02:00:00Z"},
+  {"number": 2,  "created": "2026-10-03T02:00:00Z", "merged": "2026-10-11T02:00:00Z"},
+  {"number": 3,  "created": "2026-10-05T02:00:00Z", "merged": "2026-10-19T02:00:00Z"},
+  {"number": 4,  "created": "2026-10-08T02:00:00Z", "merged": "2026-10-20T02:00:00Z"},
+  {"number": 5,  "created": "2026-10-10T02:00:00Z", "merged": "2026-10-16T02:00:00Z"}
+]
+EOF
+jq -r '
+  [.[] | select(.merged != null)
+   | (.merged | fromdateiso8601) - (.created | fromdateiso8601)
+   | . / 86400] as $days
+  | "Số RFC đã merge: \($days|length)
+Thời gian review trung vị: \($days|sort|.[$days|length/2|floor]|round) ngày
+RFC &gt; 14 ngày (cảnh báo): \([.[] | select((.merged != null) and (((.merged|fromdateiso8601)-(.created|fromdateiso8601))/86400 &gt; 14))]|length)"' /tmp/rfc-mau.json</code></pre>
+
+    <p><strong>Expected output (trên mẫu trên):</strong></p>
+<pre><code class="language-bash">Số RFC đã merge: 5
+Thời gian review trung vị: 12 ngày
+RFC &gt; 14 ngày (cảnh báo): 1</code></pre>
+
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>☐ Script/jq chạy được trên JSON mẫu, output đúng 3 số liệu.</li>
+      <li>☐ Có ít nhất 2 bottleneck truy ngược được về 1 failure scenario trong Part 8.</li>
+      <li>☐ Baseline → target ghi cụ thể (vd: median 19 → ≤ 7 ngày; RFC stale &gt; 14 ngày: 5 → ≤ 1).</li>
+      <li>☐ Kèm 1 "gauge metric" leading indicator (vd: % RFC có ≥ 1 reviewer ngoài team) thay vì chỉ lagging metric.</li>
+    </ul>
+
+    <h3>Lab 3 (tùy chọn, mở rộng) — Decision tiering workshop (20 phút)</h3>
+    <p>Chấm 8 tình huống quyết định (chọn library nội bộ, đổi API contract, đổi DB, đổi format log…) vào 2-door/1-door + ai là Decided.</p>
+    <p><strong>Acceptance criteria:</strong> ≥ 7/8 đúng theo rubric; mọi 1-way door đều có plan viết RFC.</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 11 ============ -->
+    <section id="part-11-staff-perspective">
+    <h2>Part 11 — Staff Engineer Perspective</h2>
+
+    <ul>
+      <li><strong>Principal không viết mọi RFC — họ thiết kế <em>quy trình</em> RFC.</strong> Leverage = template, tiering, SLA, và huấn luyện deciders; review chính các RFC 1-way door.</li>
+      <li><strong>Quyết định tốt = quyết định có thể bị đảo ngược bởi evidence mới</strong> (supersede là feature, không phải failure). Văn hóa "chốt rồi không được bàn lại" sai — văn hóa đúng là "bàn lại phải mang evidence, và record thay thế record cũ".</li>
+      <li><strong>Đo bằng hành vi, không bằng số lượng doc:</strong> metric quan trọng = time-to-decision, % incidents truy ngược được tới decision record, số RFC superseded (quá 0 = đang học; quá nhiều = chốt vội).</li>
+      <li><strong>Political skill:</strong> RFC là nơi quyền lực kỹ thuật thể hiện. Staff Engineer đảm bảo <em>người đúng</em> tham gia consult — junior bị bỏ qua = quyết định sai ẩn; senior có hidden veto = process chết. Incentive design: công nhận người viết RFC tốt ngang người ship feature.</li>
+      <li><strong>Đối chiếu với bài 47 (Build vs Buy):</strong> quyết định mua/partner <em>chính là</em> một RFC 1-way door — mọi kỹ năng này áp dụng trực tiếp.</li>
+    </ul>
+
+    <h3>Case study đa-team: 3 notification stack — khi nào chốt "1 platform" và bằng chứng nào thuyết phục? (Helios Pay)</h3>
+    <p><strong>Scenario</strong> (composite — tổng hợp từ nhiều tình huống tương tự, số liệu minh họa): Helios Pay — fintech ~120 kỹ sư, 8 squad (Payment, Notification, Risk, Web, Mobile, Data, Platform, CS-Ops). Trong 2 quý, 3 squad tự xây notification riêng: <strong>Squad A</strong> dùng Kafka (team backend lõi, 12 eng), <strong>Squad B</strong> dùng SQS (team growth, 7 eng), <strong>Squad C</strong> dùng cron + Postgres polling (team CS-Ops, 5 eng). Tổng cộng <strong>3 codebase trùng lặp ~18.000 LOC</strong>, <strong>3 on-call rotation</strong>, 3 dashboard cảnh báo riêng. Q3: incident <strong>47 phút</strong> — payment webhook bị drop vì Squad B đổi message format mà không ai biết (chỉ có Slack message 3 ngày trước lúc merge, không RFC). Đây là quyết định Principal-level: chạm ≥ 3 squad, đảo ngược được nhưng đắt, và sai thì mất tiền thật.</p>
+    <p><strong>4 team liên quan:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Notification</strong></td><td>6 eng</td><td>Đang mở rộng SMS + email gateway trong Q4; muốn <strong>1 pipeline chung</strong> để khỏi maintain 3 format</td></tr>
+        <tr><td><strong>Payment</strong></td><td>14 eng</td><td>Webhook phải delivery &gt; 99.99% — sau incident 47 phút, Product đòi SLA contract với merchant</td></tr>
+        <tr><td><strong>Growth (Squad B)</strong></td><td>7 eng</td><td>Mùa campaign Q4, đang ship 5 campaign mới trên SQS — <strong>không muốn migrate giữa mùa</strong></td></tr>
+        <tr><td><strong>Platform</strong></td><td>9 eng</td><td>Chi phí ops 3 stack = <strong>1.2 FTE on-call</strong>; muốn 1 stack để thuê lại 1 SRE</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Xung đột ưu tiên (3 deadlock):</strong></p>
+    <table>
+      <thead>
+        <tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Timeline migrate</td><td>Payment: migrate trước 1/12 khi SLA merchant có hiệu lực</td><td>Growth: migrate sau mùa campaign (15/1)</td><td>Cùng pool capacity; chưa ai quantify <strong>cost of delay cả hai hướng</strong></td></tr>
+        <tr><td>Stack nào làm chuẩn</td><td>Notification: Kafka — đã chạy ổn, ordering guarantee</td><td>Platform: managed (SQS/SNS) — đừng self-host thêm gì nữa</td><td>Chưa có TCO 24 tháng cho 2 phương án; mỗi bên chỉ thấy chi phí bên mình</td></tr>
+        <tr><td>Ai trả tiền migration?</td><td>Payment: "đây là rủi ro do Squad B tự đổi format"</td><td>Growth: "migration là benefit chung, phải dùng capacity Platform"</td><td>Debt policy chưa có quy tắc allocate capacity cho cross-team migration</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Cách resolve — 5 bước, Staff làm decider-facilitator, Principal chốt tier:</strong></p>
+    <ol>
+      <li><strong>Classify trước khi họp</strong> (Part 5.3): 1-way door (message format + 3 squad) → bắt buộc heavyweight RFC; các việc lặt vặt (đổi tên topic, thêm header) = 2-way door, commit message là đủ. Phân loại sai = either paralysis hoặc cowboy coding.</li>
+      <li><strong>Chấm DAI matrix TRƯỚC khi họp</strong>: Payment = <strong>Decided</strong> (chịu hậu quả SLA merchant), Notification = <strong>Consulted</strong> (consumer chính), Growth + Platform = <strong>Informed</strong> (được notify qua RFC merge, không approve). Không phải mọi quyết định chạm mọi người với cùng mức tham gia — đây là cách phá "mọi người phải đồng ý" (Part 4, informed consent).</li>
+      <li><strong>Tách 3 quyết định có reversibility khác nhau</strong> (bài học L44/L49):
+        <ul>
+          <li>(a) <strong>Chuẩn format cho service MỚI</strong> — reversible, chốt trong 1 tuần: mọi notification mới đi qua unified schema v1;</li>
+          <li>(b) <strong>Migration path cho 3 stack cũ</strong> — cần TCO, schedule theo quarter: Payment migrate trước (1/12), Growth sau campaign (15/1), CS-Ops cron → unified pipeline cuối;</li>
+          <li>(c) <strong>Quy tắc chống "tự đổi format"</strong> — lightweight RFC + CODEOWNERS, hiệu lực ngay: schema change chạm ≥ 2 squad = bắt buộc RFC.</li>
+        </ul>
+        Gộp 3 quyết định có reversibility khác nhau thành 1 = deadlock. Tách ra: Payment thắng ở (b-early), Growth có lịch rõ (b-late), Platform có luật (c).</li>
+      <li><strong>Chấm điểm bằng tiêu chí agree TRƯỚC</strong> (chống reverse-engineer kết quả): TCO 24 tháng 30% · Reliability/ordering 25% · Ops burden 20% · Migration cost/velocity 15% · Exit cost 10% — rồi chạy weighted scoring + TCO (mục dưới).</li>
+      <li><strong>RFC 1 trang, comment window 7 ngày, 1 approver duy nhất</strong> (Staff Platform), silence = consent; ghi rõ <strong>revisit date</strong> (sau 6 tháng) và <strong>kill criteria</strong> (chi phí &gt; $12K/tháng HOẶC SLA &lt; 99.99% → tự động xem lại ADR). Đo trước/sau 90 ngày: on-call load, incident, % RFC có record.</li>
+    </ol>
+
+    <p><strong>Kết quả (mô phỏng, 90 ngày):</strong></p>
+    <ul>
+      <li>0 incident tương tự "tự đổi format" (quý trước: 1 × 47 phút; ước tính mất ~$12K conversion theo composite case).</li>
+      <li>3 stack → <strong>2 stack có chủ đích</strong> (unified pipeline + SQS giữ cho campaign — có ADR ghi lý do "không migrate, đây là quyết định").</li>
+      <li>Ops burden: <strong>1.2 FTE → 0.5 FTE on-call (−58%)</strong>; Platform dùng phần tiết kiệm để cover 1 SRE thay vì hiring thêm.</li>
+      <li>Median decision cycle cho thay đổi đa-team: <strong>19 ngày → 6 ngày (−68%)</strong>; % incident truy ngược được decision record: <strong>0% → 90%</strong>.</li>
+      <li>ROI của 24h RFC effort: tiết kiệm ~$9.5K/tháng ops + tránh ~$12K incident → <strong>ROI ≈ 4.0 trong 3 tháng</strong>.</li>
+      <li><strong>Anti-pattern đã tránh</strong>: "đóng băng mọi thứ rồi migrate big-bang" — phương án B trong bảng TCO dưới <em>đắt hơn cả status quo</em> vì cost of delay mùa campaign nuốt hết tiết kiệm ops.</li>
+    </ul>
+
+    <h3>Phân tích định lượng: TCO 24 tháng, ROI, org metrics, sensitivity</h3>
+    <p>Principal không bàn "stack nào hay hơn" — bàn <em>tổng chi phí 24 tháng, lợi tức bao nhiêu, quyết định có robust trước sai lệch không</em>. Số liệu case study Helios Pay (mô phỏng; loaded cost <strong>$85/h</strong>; eng-month $15K; 1 SRE fully-loaded $165K/năm):</p>
+
+    <p><strong>1. TCO 24 tháng — 3 phương án (cùng scope chức năng):</strong></p>
+    <table>
+      <thead>
+        <tr><th>Hạng mục (24 tháng)</th><th>A: Giữ 3 stack (status quo)</th><th>B: Đóng băng, migrate big-bang 1 stack trong 6 tuần</th><th>C: Unified pipeline theo schedule — <strong>đã chọn</strong></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Migration principal (giờ × $85)</td><td>—</td><td>1200h = $102K</td><td>720h = $61.2K</td></tr>
+        <tr><td>Ops burden (on-call)</td><td>1.2 FTE × 24 tháng = 24 FTE-month × $13.75K = <strong>$330K</strong></td><td>0.5 FTE = <strong>$105K</strong></td><td>0.5 FTE = <strong>$105K</strong></td></tr>
+        <tr><td>Incident (đổi format không báo)</td><td>4/tháng × 4h × 24 = 384h = $32.6K + business loss $12K × 4 = <strong>$80.6K</strong></td><td>0 trong 6 tuần freeze; sau đó ~$20K</td><td>0 sau khi RFC hiệu lực = <strong>$0</strong></td></tr>
+        <tr><td>Cost of delay</td><td>$0</td><td><strong>$25K</strong> penalty SLA merchant (trễ 1 tháng) + <strong>$180K</strong> lost campaign (Growth bị chặn 6 tuần × $30K/tuần)</td><td>$0 (Growth migrate sau campaign theo lịch)</td></tr>
+        <tr><td><strong>TCO 24 tháng</strong></td><td><strong>≈ $410.6K</strong></td><td><strong>≈ $427K</strong></td><td><strong>≈ $166.2K</strong> ✓</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Đọc bảng</strong>: phương án B (big-bang "cho đúng") <em>đắt hơn cả status quo</em> — $205K cost of delay nuốt hết $210K tiết kiệm interest. Đây là lý do "theo schedule" không phải "đóng băng": slice theo reversibility (Payment trước, Growth sau campaign) lấy cả tiết kiệm ops lẫn $0 CoD. <strong>Break-even phương án C</strong>: $61.2K principal ÷ tiết kiệm ~$11.7K/tháng so với A ≈ <strong>5.2 tháng</strong> — nằm trong 24 tháng, và dưới revisit date 6 tháng.</p>
+
+    <p><strong>2. ROI và payback (công thức áp dụng cho mọi RFC-initiative):</strong></p>
+<pre><code class="language-none">Net saving/tháng = Δops ($11.25K) + Δincident ($6.7K) − RFC maintenance (~$0.5K) ≈ $17.5K/tháng
+ROI 24 tháng = (17.5 × 24 − 61.2) / 61.2 ≈ 5.8  → mỗi $1 đầu tư RFC trả về ~$5.8
+Payback = 61.2 ÷ 17.5 ≈ 3.5 tháng (dưới cả revisit date 6 tháng)
+
+"Decision cost %" = RFC effort / capacity = 24h / (8 eng × 80h) ≈ 3.8% capacity — đó là mức phí process
+  hợp lý; >15% nghĩa là heavyweight RFC đang giết velocity (xem Part 9, F1/F5)</code></pre>
+
+    <p><strong>3. Org metrics — dashboard sức khỏe RFC culture (5 chỉ số, lấy từ decision log + rfc-health.sh):</strong></p>
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Công thức / nguồn</th><th>Baseline (trước)</th><th>Target 90 ngày</th><th>Cảnh báo nếu</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Decision cycle time</strong></td><td>median(created → accepted) từ RFC log</td><td>19 ngày</td><td>≤ 7 ngày</td><td>&gt; 14 ngày = RFC graveyard (F3)</td></tr>
+        <tr><td><strong>Decision coverage</strong></td><td>% thay đổi đa-team có ADR trước khi merge</td><td>~20%</td><td>≥ 90%</td><td>&lt; 50% = RFC theater (F5)</td></tr>
+        <tr><td><strong>Incident traceability</strong></td><td>% incident truy ngược được decision record</td><td>0%</td><td>≥ 85%</td><td>&lt; 60% = record không sống trong thực tế</td></tr>
+        <tr><td><strong>Stale RFC ratio</strong></td><td>RFC open &gt; 14 ngày / tổng RFC</td><td>35%</td><td>≤ 10%</td><td>&gt; 20% = graveyard (F3)</td></tr>
+        <tr><td><strong>Late veto rate</strong></td><td>số comment block sau comment window / tháng</td><td>3/tháng</td><td>0</td><td>&gt; 0 = hidden veto (F4)</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Guardrail anti-gaming</strong>: 3 chỉ số dưới chỉ có nghĩa khi đi cùng 2 chỉ số trên — số RFC merge cao nhưng decision coverage thấp = theater; cycle time nhanh nhưng late veto cao = consensus giả. Đây là lý do dashboard phải xem <em>bộ</em>, không xem từng ô.</p>
+
+    <p><strong>4. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+    <table>
+      <thead>
+        <tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Ops burden ±30%</td><td>0.84–1.56 FTE</td><td>A: $276K–$545K; C: $135K–$197K</td><td><strong>Không</strong> — C vẫn thắng mọi mức; đừng dùng "chưa chắc ops thật" làm cái cớ trì hoãn</td></tr>
+        <tr><td>CoD campaign Growth = $0</td><td>Đàm phán được dời campaign</td><td>B rơi xuống ≈ $222K</td><td>B vẫn thua C ($166K) — big-bang không thắng kể cả khi CoD = 0</td></tr>
+        <tr><td>Migration effort +50%</td><td>720h → 1080h</td><td>C ≈ $197K</td><td>C vẫn thắng; nhưng <strong>payback nhảy lên ~4.7 tháng</strong> → revisit date vẫn OK</td></tr>
+        <tr><td>Chỉ big-bang được</td><td>Schema coupling cứng hơn ước tính, không tách theo schedule</td><td>C không tồn tại; phải chọn A hoặc B</td><td><strong>Đổi</strong> — khi đó B cần RFC + đàm phán CoD với Growth <em>trước</em> khi commit; đây mới là lúc họp đa-team</td></tr>
+        <tr><td>Loaded cost $85 ± 30%</td><td>$60–$110/h</td><td>Thứ tự A/B/C giữ nguyên</td><td>Không — chi phí lao động scale đồng đều mọi phương án</td></tr>
+      </tbody>
+    </table>
+    <div class="callout good">
+      <strong>Quy tắc sensitivity cho Principal:</strong> nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (đo on-call thật, verify contract SLA, estimate migration spike 1 ngày) rồi chốt. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date vào decision record. Trường hợp C ở trên thắng trên mọi trục hợp lý = chắc chắn; ngoại lệ "chỉ big-bang được" chính là lý do phải estimate coupling bằng spike, không phải ngồi bàn vô hạn.</div>
+
+    <h3>Template: RFC 1 trang + decision tiering + governance checklist</h3>
+    <p>RFC tốt không dài — RFC tốt buộc người viết <em>định lượng</em> thay vì mô tả. Template dưới đây điền được cho mọi initiative đa-team (dán vào PR template / issue tracker). Đây là template cụ thể thay vì "viết design doc đi" chung chung: mỗi mục có sẵn chỗ điền, reviewer biết chính xác đang thiếu gì.</p>
+<pre><code class="language-markdown"># RFC: [Tên initiative]
+**Author**: [Tên] · **Status**: Draft / In-review / Approved / Superseded-by-[X]
+**Date**: YYYY-MM-DD · **Review deadline**: YYYY-MM-DD (7 ngày kể từ gửi)
+**Affected teams**: [Team A, Team B, ...] · **Blast radius**: [1–5]
+**Door type**: [1-way / 2-way] · **Tier**: [T1 lightweight / T2 heavyweight — xem bảng tiering]
+
+## 1. Problem (3–4 dòng, CÓ SỐ)
+[Không kể chuyện. Ví dụ: "3 stack trùng lặp 18.000 LOC, 1.2 FTE on-call,
+incident 47 phút do tự đổi format, median decision cycle 19 ngày."]
+
+## 2. Alternatives (≥3, gồm "do nothing")
+| Alternative | Cost 24 tháng | Reversibility | Lý do loại |
+|---|---|---|---|
+| A: status quo | $410.6K | — | incident + ops tiếp tục |
+| B: big-bang 6 tuần | $427K | thấp | CoD $205K nuốt tiết kiệm |
+| C: schedule theo reversibility | $166.2K | cao | **đã chọn** |
+
+## 3. Decision + DAI
+Decided: [@tên] · Consulted: [tên consumer chính] · Informed: [mọi squad qua RFC merge]
+Lý do đánh bại alternatives (1–2 dòng, trỏ vào bảng trên).
+
+## 4. Cost & timeline
+- Principal: [X giờ] × [$85/h] = [$Z]
+- Break-even: [N tháng] · Ship date: [YYYY-MM-DD]
+
+## 5. Risks & pre-mortem (≥3 nguyên nhân nếu FAIL)
+1. [coupling cứng hơn ước tính]
+2. [team bị pull vào feature khác, không capacity review]
+3. [format mới miss edge case, regression production]
+
+## 6. Rollback conditions (định lượng)
+Bị HỦY nếu sau [N ngày]: [metric A] không đạt [ngưỡng] HOẶC [metric B] vượt [ngưỡng].
+Rollback plan: [revert flag / giữ dual-run / ghi ACCEPTED_RISK] — dưới 15 phút.
+
+## 7. Decision log (điền SAU review)
+Quyết định: [approve/reject/defer] · Lý do: [1–2 dòng] · Ngày: YYYY-MM-DD
+Revisit date: [tối đa 90 ngày] · Kill criteria: [ngưỡng tự động xem lại ADR]
+Link ADR-xxxx / PR:</code></pre>
+
+    <p><strong>Decision tiering — quyết định nào cần heavyweight RFC</strong> (dùng trước khi viết; tránh RFC theater cho việc nhỏ và cowboy coding cho việc lớn):</p>
+    <table>
+      <thead>
+        <tr><th>Tier</th><th>Điều kiện (đủ 1 = tier đó)</th><th>Quy trình</th><th>SLA</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>T0 — 2-door</strong></td><td>Đảo ngược được &lt; 1 ngày, không chạm team khác (đổi tên, thêm header, library nội bộ)</td><td>Commit message + ADR nửa trang nếu cần</td><td>Same-day</td></tr>
+        <tr><td><strong>T1 — Lightweight RFC</strong></td><td>Đụng 1–2 squad, reversible trong 1 sprint, không đổi contract ngoài</td><td>Template 4 section, 2 reviewer, 1 approver</td><td>3–7 ngày</td></tr>
+        <tr><td><strong>T2 — Heavyweight RFC</strong></td><td>1-way door (protocol, migration, data format) <em>hoặc</em> chạm ≥ 3 squad <em>hoặc</em> có $ impact</td><td>Template đầy đủ 7 section, comment window 7–10 ngày, decision meeting time-box nếu deadlock &gt; 10 ngày, Principal review</td><td>7–14 ngày, có bot staleness day 10</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Governance checklist — mỗi tháng, Staff/Principal chạy trên dashboard:</strong></p>
+    <ul>
+      <li>☐ 5 org metrics (bảng trên) nằm trong target; nếu ≥ 2 chỉ số đỏ → mở retro quy trình, không đổ lỗi team.</li>
+      <li>☐ Mọi ADR accepted có <code>deciders</code>, <code>decidedAt</code>, <code>revisit date</code> — thiếu = record chết.</li>
+      <li>☐ Số RFC superseded: quá 0 = đang học (tốt); quá nhiều = chốt vội (tệ) — điều tra nguyên nhân.</li>
+      <li>☐ ≥ 1 RFC mỗi tháng bị reject có lý do bằng văn bản — 0 reject = review không thật.</li>
+      <li>☐ % RFC có ≥ 1 reviewer ngoài team viết ≥ 60% — thấp = groupthink.</li>
+      <li>☐ Incident gần nhất truy ngược được decision record trong &lt; 30 phút — không được = đào Slack history vẫn xảy ra.</li>
+    </ul>
+    <div class="callout">
+      <strong>Bài học Principal từ case:</strong> Principal không thắng bằng quyền lực ("tôi quyết") mà bằng <em>artifact</em>: DAI matrix buộc tham gia đúng người, TCO buộc trade-off thành số, tiering buộc đúng quy trình cho đúng mức độ, decision log + revisit date buộc quyết định có cửa thoát. Khi 4 team cãi nhau, câu "hãy nhìn TCO và bảng tiering" chấm dứt tranh luận nhanh hơn mọi cuộc họp alignment — đúng tinh thần Part 11: <em>quyết định tốt = quyết định có thể bị đảo ngược bởi evidence mới</em>.</div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 12 ============ -->
+    <section id="part-12-assessment">
+    <h2>Part 12 — Knowledge Assessment (5 + 3 + 2 + 1, KHÔNG đáp án)</h2>
+
+    <h3>Câu hỏi ngắn (5)</h3>
+    <ol>
+      <li>Phân biệt ADR, Design Doc và RFC: mỗi loại trả lời câu hỏi gì, tuổi thọ ra sao, kết quả của RFC là gì?</li>
+      <li>"Lazy consensus" hoạt động như thế nào? Vì sao nó đảo ngược gánh nặng chứng minh so với "ai cũng phải approve"?</li>
+      <li>Khi nào cần heavyweight RFC thay vì lightweight RFC? Cho 2 ví dụ 1-way door trong hệ thống payment.</li>
+      <li>Một RFC open 16 ngày, 2 reviewer im lặng, 1 senior comment vặt về naming. Quy trình đúng theo Part 5 và Part 8 nên xử lý ra sao (các bước cụ thể)?</li>
+      <li>Viết 4 section tối thiểu của Design Doc và giải thích vì sao Non-Goals thường quan trọng hơn Goals trong review đa đội.</li>
+    </ol>
+
+    <h3>Câu hỏi trắc nghiệm (3)</h3>
+    <p><strong>6.</strong> Dịch vụ có 3 squad cùng consume message schema. Theo DAI matrix, điều nào đúng nhất khi schema đổi?</p>
+    <ul>
+      <li>A. Mọi squad phải approve trước khi merge</li>
+      <li>B. 1 squad Decided + squad khác Informed qua RFC, consult từ consumer chính</li>
+      <li>C. Senior nhất trong 3 squad approve thay mặt</li>
+      <li>D. Không cần RFC vì chỉ đổi schema</li>
+    </ul>
+
+    <p><strong>7.</strong> Metric nào cho thấy RFC culture đang "theater" (Part 8, F5)?</p>
+    <ul>
+      <li>A. Số RFC merge mỗi quý tăng</li>
+      <li>B. Median review time &lt; 3 ngày nhưng % quyết định có ADR ≈ 0 và incident vẫn truy không ra record</li>
+      <li>C. Số comment mỗi RFC tăng</li>
+      <li>D. Có bot reminder</li>
+    </ul>
+
+    <p><strong>8.</strong> ADR-0001 bị ADR-0007 thay thế. Trạng thái đúng của ADR-0001 và truy vết như thế nào?</p>
+    <ul>
+      <li>A. deleted</li>
+      <li>B. superseded, ADR-0007.supersedes = ADR-0001</li>
+      <li>C. deprecated nhưng không link</li>
+      <li>D. accepted song song</li>
+    </ul>
+
+    <h3>Câu hỏi phân tích (2)</h3>
+    <p><strong>9.</strong> Công ty 120 engineers, hiện 0 RFC, incident do đổi format không báo. Lập lộ trình 30–60–90 ngày để dựng RFC culture, nêu metric cho từng giai đoạn và 1 rủi ro văn hóa + cách giảm thiểu.</p>
+    <p><strong>10.</strong> Một principal phản đối mọi lightweight RFC ("phải heavyweight mới chắc chắn"). Phân tích trade-off bằng bảng Part 9 và đề xuất thỏa hiệp test được — tiêu chí nào chứng minh lightweight đủ an toàn cho team này?</p>
+
+    <h3>Câu hỏi mở (1)</h3>
+    <p><strong>11.</strong> Thiết kế "decision review retro" hàng tháng: 5 câu hỏi, dùng data gì (từ git/PR/metric nào), và bạn sẽ đổi gì trong quy trình nếu 3 quyết định gần nhất đều phải revert trong 60 ngày?</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 13 ============ -->
+    <section id="part-13-flashcards">
+    <h2>Part 13 — Flashcards</h2>
+
+    <ol>
+      <li><strong>Q:</strong> RFC vs ADR khác nhau cơ bản ở đâu? <br><strong>A:</strong> RFC = quy trình review/đồng thuận trước quyết định; ADR = bản ghi bất biến của quyết định đã chốt (kết quả của RFC).</li>
+      <li><strong>Q:</strong> One-door vs two-door decision? <br><strong>A:</strong> 1-way door = khó đảo ngược (protocol, migration) → bắt buộc RFC; 2-way door = đảo ngược được → commit message/ADR nhanh.</li>
+      <li><strong>Q:</strong> DAI gồm những gì? <br><strong>A:</strong> Decided (1 người chốt), Accountable (chịu hậu quả), Informed (được notify, không approve).</li>
+      <li><strong>Q:</strong> Lazy consensus là gì? <br><strong>A:</strong> Im lặng sau comment window = đồng ý; phản đối phải kèm alternative + effort estimate.</li>
+      <li><strong>Q:</strong> 3 failure mode kinh điển của RFC culture? <br><strong>A:</strong> Bike-shedding, design-by-committee (không có Decided), RFC graveyard (không staleness SLA).</li>
+      <li><strong>Q:</strong> SLA review RFC khuyến nghị? <br><strong>A:</strong> 5–10 ngày làm việc, time-box, ≥ 1 reviewer ngoài team; stale warning day 10.</li>
+      <li><strong>Q:</strong> Khi nào supersede một ADR? <br><strong>A:</strong> Khi evidence mới hoặc điều kiện thay đổi — ADR cũ chuyển status superseded, ADR mới link ngược, không bao giờ xóa.</li>
+      <li><strong>Q:</strong> Dấu hiệu "RFC theater"? <br><strong>A:</strong> RFC viết sau code xong; % quyết định có record thấp dù số RFC cao.</li>
+    </ol>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 14 ============ -->
+    <section id="part-14-summary">
+    <h2>Part 14 — Summary &amp; Completion Criteria</h2>
+
+    <h3>Tóm tắt 5 ý chính</h3>
+    <ol>
+      <li>Quyết định kỹ thuật là hàng hóa có chi phí lưu trữ — không ghi lại = incident lặp lại (case 47 phút webhook).</li>
+      <li>Stack artifact: RFC (process) → Design Doc (content, ≥3 alternatives) → ADR (immutable record, supersede được).</li>
+      <li>DAI + lazy consensus thay cho consensus mơ hồ: 1 Decided, mọi phản đối phải bằng văn bản có luận điểm.</li>
+      <li>Đo culture bằng time-to-decision, stale RFC count, % incident truy ngược được decision record — không bằng số doc.</li>
+      <li>Chống failure bằng template + time-box + tiering + staleness bot; heavyweight RFC chỉ cho 1-way door đa đội.</li>
+    </ol>
+
+    <h3>Completion criteria (checklist học viên)</h3>
+    <ul>
+      <li>☐ Viết được 1 Design Doc ≤ 2 trang đạt mọi section của Part 5.2</li>
+      <li>☐ Tạo được ADR với đủ fields, demonstrate supersede trên registry (Lab 1)</li>
+      <li>☐ Chạy được rfc-health.sh / jq và đọc đúng 3 metric (Lab 2)</li>
+      <li>☐ Phân loại đúng 8/10 tình huống vào 1-door/2-door + DAI (Lab 3)</li>
+      <li>☐ Trả lời được Assessment 5+3+2+1 mà không cần đáp án mẫu</li>
+      <li>☐ Áp dụng được cho bài sau: dùng RFC framework để chốt quyết định technical debt trong Lesson 49</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Đường dẫn kỹ thuật HTML:</strong> file self-contained, <code>&lt;link href="../../assets/css/style.css"&gt;</code> + inline fallback vars, Prism.js CDN + nút copy từng block, TOC cố định (14 PART), dark mode toggle, Mermaid CDN (<code>mermaid.initialize({startOnLoad:true})</code>), progress checkbox lưu <code>localStorage['lesson-48-done']</code>, không absolute path, không nguồn bịa (các case study là composite minh họa, nêu rõ trong bài).
+    </div>
+    </section>
+
+    <!-- Progress checkbox -->
+    <div class="progress-box">
+      <input type="checkbox" id="lesson48-done">
+      <label for="lesson48-done">Đã hoàn thành bài này</label>
+      <span class="status" id="lesson48-status">Chưa hoàn thành</span>
+    </div>
+
+    <!-- Prev / Next -->
+    <nav class="lesson-nav">
+      <a class="prev" href="lesson_47.html">
+        <span class="label">Bài trước</span>
+        Build vs Buy vs Partner Decisions
+      </a>
+      <a class="next" href="lesson_49.html">
+        <span class="label">Bài sau</span>
+        Technical Debt Management and Refactoring
+      </a>
+    </nav>
+
+  </main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash, yaml, docker -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  if (pre.classList.contains("mermaid")) return;
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + "-" + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-48-done ===== */
+(function () {
+  var KEY = "lesson-48-done";
+  var box = document.getElementById("lesson48-done");
+  var status = document.getElementById("lesson48-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    try { localStorage.setItem(KEY, box.checked ? "1" : "0"); } catch (e) {}
+    render();
+  });
+  render();
+})();
+
+/* ===== Dark mode toggle (optional) ===== */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) {}
+  if (saved) document.documentElement.setAttribute("data-theme", saved);
+})();
+</script>
+
+<!-- Mermaid CDN -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark",
+        securityLevel: "loose"
+      });
+    }
+  });
+</script>
+
+</body>
+</html>

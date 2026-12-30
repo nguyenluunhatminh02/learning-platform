@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 11: RESTful API Design Principles and Best Practices — Thiết kế API chuẩn Production — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text); scroll-margin-top:80px}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 3</span>
+      <span class="badge module">Module: API Design</span>
+      <span class="badge">Lesson 11</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson11done">
+        <input type="checkbox" id="lesson11done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>RESTful API Design Principles and Best Practices: Thiết kế API chuẩn Production</h1>
+
+<blockquote>
+<p><strong>Stage 03 | API Design | Bài 11</strong><br>
+<strong>Bài trước</strong>: <code>stage-02/lesson_10.html</code> — TypeScript Decorators and Metadata Reflection (dùng decorators để annotate routes/validation)<br>
+<strong>Bài sau</strong>: <code>stage-03/lesson_12.html</code> — GraphQL vs REST: Architecture Trade-offs<br>
+<strong>Ngôn ngữ code</strong>: <strong>TypeScript (Node.js/Express)</strong>, bản song song <strong>Java 17 (Spring Boot)</strong></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> "RESTful API Design Principles and Best Practices — Thiết kế API chuẩn production từ resource modeling đến caching, versioning, idempotency"</p>
+
+<p><strong>Module:</strong> API Design (Stage 3 – API Design)</p>
+
+<p><strong>Objectives</strong> — sau bài này bạn có thể:</p>
+
+<ol>
+<li>Hiểu bản chất REST (Roy Fielding, 2000) là <strong>architectural style với 6 constraints</strong>, không phải "HTTP + JSON".</li>
+<li>Model resource + URI naming convention chuẩn (collection/document/sub-resource, plural nouns, no verbs).</li>
+<li>Sử dụng đúng HTTP semantics: method (GET/POST/PUT/PATCH/DELETE), safe/idempotent/cacheable, status codes theo category.</li>
+<li>Áp dụng HATEOAS có cân nhắc (khi nào worth overhead).</li>
+<li>Thiết kế versioning, pagination (offset vs cursor), filtering, sorting, field selection.</li>
+<li>Chuẩn hóa error response (RFC 9457 Problem Details) và idempotency cho payment-like APIs.</li>
+<li>Implement caching (ETag/If-None-Match, Cache-Control), rate limiting (headers + algorithms), security best practices.</li>
+<li>Document API bằng OpenAPI 3.0 (spec, Swagger UI, contract testing, mock server).</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+<ul>
+<li>HTTP protocol fundamentals: methods, headers, status codes, caching headers.</li>
+<li>TypeScript/Node.js (Express) hoặc Java 17 (Spring Boot) cơ bản — <strong>liên hệ bài 10</strong>: decorators/metadata reflection để annotate route &amp; validation.</li>
+<li>JSON, async/await, middleware concept.</li>
+<li>Hiểu basic web architecture: client-server, reverse proxy/CDN.</li>
+</ul>
+
+<p><strong>Estimated time:</strong> 90–120 phút (đọc + chạy lab).</p>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước/sau</h3>
+<p>Bài trước (stage-02/lesson_10) xây dựng decorators cho metadata → bài này áp dụng vào route registration &amp; validation. Bài sau (stage-03/lesson_12) so sánh GraphQL vs REST → cần hiểu REST trước để đánh giá trade-offs một cách trung thực, không phải "GraphQL hiện đại hơn REST" một cách cảm tính.</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="tinh-huong-production">Tình huống production</h3>
+
+<p>Một fintech company có ~50 microservices. Mỗi team tự thiết kế API một kiểu:</p>
+
+<ul>
+<li>Team A: <code>POST /getUsers</code></li>
+<li>Team B: <code>GET /fetch_all_users</code></li>
+<li>Team C: <code>PUT /update-user/{id}</code></li>
+</ul>
+
+<p>Frontend phải maintain <strong>3 format lỗi khác nhau</strong>; developer mới mất 2 tuần chỉ để học conventions của từng team.</p>
+
+<div class="callout danger">
+<p><strong>Một incident thực tế (đắt giá):</strong> payment API không đảm bảo idempotency → network timeout xảy ra giữa chừng, client tự retry, server đã ghi transaction nhưng response mất trên đường về → <strong>customer bị charge 2 lần</strong>. Support refund thủ công, mất niềm tin, báo chí gọi là "double-charge bug".</p>
+</div>
+
+<h3 id="cau-hoi-mo">Câu hỏi mở (Socratic)</h3>
+
+<blockquote class="socratic">
+<ul>
+<li>Tại sao <strong>"HTTP + JSON" không tự động là REST</strong>?</li>
+<li>Tại sao <strong>POST retry gây double-charge</strong> còn <strong>PUT retry thì không</strong>?</li>
+<li>Làm sao để 50 team thiết kế API nhất quán mà không bottleneck bằng một central review board?</li>
+<li>Khi client hardcode URL thì <strong>breaking change cost</strong> là bao nhiêu?</li>
+</ul>
+</blockquote>
+
+<p><strong>Kết quả học được:</strong> bạn sẽ tự nêu ra được câu trả lời bằng cách học 6 REST constraints + resource model + HTTP semantics, rồi build một Order/Payment API hoàn chỉnh chạy được ở PART 3.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="demo-ecommerce">Demo: E-commerce Order &amp; Payment API hoàn chỉnh (TypeScript + Express)</h3>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">mkdir rest-demo && cd rest-demo
+npm init -y
+npm i express@4 ioredis zod
+npm i -D typescript @types/express@4 @types/node
+npx tsc --init --target ES2022 --module commonjs --strict --outDir dist
+# viết các file bên dưới vào src/
+npx tsc
+node dist/server.js</code></pre>
+
+<h4 id="file-errors">File <code>src/errors.ts</code> — RFC 9457 Problem Details</h4>
+
+<pre><code class="language-typescript">// src/errors.ts
+import { Response } from "express";
+
+export type ProblemDetail = {
+  type: string;          // URI machine-readable, vd "https://api.shop/problems/validation-error"
+  title: string;         // summary cố định, KHÔNG đổi theo instance
+  status: number;
+  detail?: string;       // explanation cụ thể cho request này
+  instance?: string;     // request path
+  request_id?: string;
+  errors?: Array&lt;{ field: string; message: string }&gt;;  // validation details
+};
+
+export function sendProblem(
+  res: Response,
+  status: number,
+  type: string,
+  title: string,
+  detail?: string,
+  errors?: ProblemDetail["errors"],
+  requestId?: string
+): void {
+  const body: ProblemDetail = {
+    type: `https://api.shop/problems/${type}`,
+    title,
+    status,
+    detail,
+    instance: res.req.originalUrl,
+    request_id: requestId,
+    errors,
+  };
+  res.status(status).type("application/problem+json").json(body);
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public type: string,
+    public title: string,
+    public detail?: string,
+    public errors?: ProblemDetail["errors"]
+  ) {
+    super(title);
+  }
+}</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích từng bước:</strong> <code>type</code> là URI để client map sang handling code (theo RFC 9457); <code>title</code> cố định để monitor đếm theo category; <code>detail</code> mô tả từng instance; <code>request_id</code> để correlate với log/distributed tracing (liên hệ W3C traceparent). Content-Type <code>application/problem+json</code> báo cho client biết format lỗi, tách biệt với body thành công.</p>
+</div>
+
+<h4 id="file-idempotency">File <code>src/middleware/idempotency.ts</code> — Idempotency-Key + Redis</h4>
+
+<pre><code class="language-typescript">// src/middleware/idempotency.ts
+import { Request, Response, NextFunction } from "express";
+import Redis from "ioredis";
+
+const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379");
+
+const KEY_TTL_SECONDS = 24 * 60 * 60; // 24h
+
+export async function idempotency(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise&lt;void&gt; {
+  const key = req.header("Idempotency-Key");
+  if (!key) {
+    res.status(400).type("application/problem+json").json({
+      type: "https://api.shop/problems/missing-idempotency-key",
+      title: "Idempotency-Key header is required",
+      status: 400,
+      detail: "POST /payments requires an Idempotency-Key header.",
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  const scopedKey = `idem:${req.method}:${req.path}:${key}`;
+
+  // SETNX atomic: chỉ 1 process được "claim" key này
+  const claimed = await redis.set(scopedKey, "IN_PROGRESS", "EX", KEY_TTL_SECONDS, "NX");
+
+  if (claimed === null) {
+    // Key đã tồn tại → replay response đã lưu, KHÔNG chạy handler lần nữa
+    const stored = await redis.get(scopedKey);
+    if (stored === "IN_PROGRESS") {
+      // request trước vẫn đang xử lý → client retry quá sớm
+      res.status(409).type("application/problem+json").json({
+        type: "https://api.shop/problems/idempotency-in-progress",
+        title: "Request with this Idempotency-Key is still in progress",
+        status: 409,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+    if (stored === null) {
+      // key hết hạn giữa claim và GET → coi như chưa có, cho retry claim lại
+      res.status(409).type("application/problem+json").json({
+        type: "https://api.shop/problems/idempotency-key-expired",
+        title: "Idempotency-Key expired, please retry",
+        status: 409,
+        instance: req.originalUrl,
+      });
+      return;
+    }
+    const parsed = JSON.parse(stored); // { status, body }
+    res.status(parsed.status)
+       .header("Idempotency-Replayed", "true")
+       .json(parsed.body);
+    return;
+  }
+
+  // Claim thành công → chạy handler, bắt response để lưu
+  const originalJson = res.json.bind(res);
+  res.json = (body: unknown) =&gt; {
+    if (res.statusCode &gt;= 200 && res.statusCode &lt; 300) {
+      // fire-and-forget: lưu response để replay
+      void redis.set(scopedKey, JSON.stringify({ status: res.statusCode, body }), "EX", KEY_TTL_SECONDS);
+    } else {
+      // lỗi → xóa key để client có thể retry với cùng key
+      void redis.del(scopedKey);
+    }
+    return originalJson(body);
+  };
+
+  next();
+}</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích từng bước:</strong> <code>SET NX EX</code> là <strong>atomic check-and-store</strong> — hai request đồng thời cùng key thì đúng một cái claim được, cái kia đi nhánh replay. <code>IN_PROGRESS</code> marker phân biệt "đang xử lý" với "đã xóa key do lỗi". Response lỗi <strong>không lưu</strong> (xóa key) vì retry hợp lý; response 2xx lưu nguyên vẹn status + body để replay.</p>
+</div>
+
+<h4 id="file-cache">File <code>src/middleware/cache.ts</code> — ETag conditional GET</h4>
+
+<pre><code class="language-typescript">// src/middleware/cache.ts
+import { Request, Response, NextFunction } from "express";
+import { createHash } from "crypto";
+
+export function etag(req: Request, res: Response, next: NextFunction): void {
+  const originalJson = res.json.bind(res);
+  res.json = (body: unknown) =&gt; {
+    if (req.method === "GET" && res.statusCode === 200) {
+      const hash = createHash("sha1").update(JSON.stringify(body)).digest("hex");
+      const etag = `"${hash}"`;
+      res.setHeader("ETag", etag);
+      res.setHeader("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+
+      if (req.header("If-None-Match") === etag) {
+        res.status(304).end();  // không đổi → 304, không body
+        return res;
+      }
+    }
+    return originalJson(body);
+  };
+  next();
+}</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> ETag sinh từ nội dung body → client gửi lại <code>If-None-Match</code> ở request sau; nếu hash khớp, server trả <strong>304 Not Modified</strong> (rỗng) → tiết kiệm bandwidth. <code>stale-while-revalidate</code> cho phép client dùng bản cũ trong lúc revalidate — chống cache stampede một phần.</p>
+</div>
+
+<h4 id="file-hateoas">File <code>src/hateoas.ts</code> — links theo state machine</h4>
+
+<pre><code class="language-typescript">// src/hateoas.ts
+export type OrderLinks = Record&lt;string, { href: string; method: string }&gt;;
+
+export function buildOrderLinks(order: { id: string; status: string }): OrderLinks {
+  const base = `/api/orders/${order.id}`;
+  const links: OrderLinks = {
+    self: { href: base, method: "GET" },
+    items: { href: `${base}/items`, method: "GET" },
+  };
+  switch (order.status) {
+    case "created":
+      links.pay = { href: `${base}/pay`, method: "POST" };
+      links.cancel = { href: `${base}/cancel`, method: "POST" };
+      break;
+    case "paid":
+      links.ship = { href: `${base}/ship`, method: "POST" };
+      links.refund = { href: `${base}/refund`, method: "POST" };
+      links.cancel = { href: `${base}/cancel`, method: "POST" };
+      break;
+    case "shipped":
+      links.deliver = { href: `${base}/deliver`, method: "POST" };
+      links.track = { href: `${base}/tracking`, method: "GET" };
+      break;
+    case "delivered":
+      links.review = { href: `${base}/reviews`, method: "POST" };
+      break;
+    case "cancelled":
+      break; // terminal — không affordance nào
+  }
+  return links;
+}</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> response chứa <strong>affordances</strong> (hành động hợp lệ tại state hiện tại) → client không hardcode "POST /pay cho mọi order". Order <code>cancelled</code> không có link nào → client tự biết không thể pay/cancel lại.</p>
+</div>
+
+<h4 id="file-orders">File <code>src/routes/orders.ts</code> — resource routes đầy đủ</h4>
+
+<pre><code class="language-typescript">// src/routes/orders.ts
+import { Router, Request, Response } from "express";
+import { z } from "zod";
+import { ApiError, sendProblem } from "../errors";
+import { idempotency } from "../middleware/idempotency";
+import { buildOrderLinks } from "../hateoas";
+
+export const ordersRouter = Router();
+
+type Order = {
+  id: string;
+  status: "created" | "paid" | "shipped" | "delivered" | "cancelled";
+  total: number;
+  customer_id: string;
+  created_at: string;
+};
+
+const orders = new Map&lt;string, Order&gt;();
+let seq = 0;
+
+const CreateOrderSchema = z.object({
+  customer_id: z.string().min(1),
+  total: z.number().positive().max(1_000_000_000),
+});
+
+// GET /api/orders — list + filter + cursor pagination
+ordersRouter.get("/", (req: Request, res: Response) =&gt; {
+  const { status, sort = "-created_at", cursor, limit = "20" } = req.query as Record&lt;string, string&gt;;
+  let list = [...orders.values()];
+  if (status) list = list.filter(o =&gt; o.status === status);
+
+  // sort: prefix "-" = desc
+  const desc = sort.startsWith("-");
+  const field = desc ? sort.slice(1) : sort;
+  list.sort((a, b) =&gt; {
+    const av = (a as never)[field as never], bv = (b as never)[field as never];
+    return (av &lt; bv ? -1 : av &gt; bv ? 1 : 0) * (desc ? -1 : 1);
+  });
+
+  // cursor pagination: token opaque = id của item cuối
+  const afterIdx = cursor ? list.findIndex(o =&gt; o.id === cursor) : -1;
+  const page = list.slice(afterIdx + 1, afterIdx + 1 + Number(limit));
+
+  res.json({
+    data: page.map(o =&gt; ({ ...o, links: buildOrderLinks(o) })),
+    page: {
+      next_cursor: page.length === Number(limit) ? page[page.length - 1].id : null,
+      has_more: page.length === Number(limit),
+    },
+  });
+});
+
+// GET /api/orders/:id
+ordersRouter.get("/:id", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) {
+    sendProblem(res, 404, "order-not-found", "Order Not Found",
+      `No order with id ${req.params.id}`, undefined, req.header("X-Request-Id"));
+    return;
+  }
+  res.json({ ...order, links: buildOrderLinks(order) });
+});
+
+// POST /api/orders — tạo resource → 201 + Location
+ordersRouter.post("/", idempotency, (req: Request, res: Response) =&gt; {
+  const parsed = CreateOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    sendProblem(res, 422, "validation-error", "Validation Failed",
+      "Request body failed validation.",
+      parsed.error.issues.map(i =&gt; ({ field: i.path.join("."), message: i.message })),
+      req.header("X-Request-Id"));
+    return;
+  }
+  const id = `ord_${++seq}`;
+  const order: Order = {
+    id,
+    status: "created",
+    total: parsed.data.total,
+    customer_id: parsed.data.customer_id,
+    created_at: new Date().toISOString(),
+  };
+  orders.set(id, order);
+  res.location(`/api/orders/${id}`)
+     .status(201)
+     .json({ ...order, links: buildOrderLinks(order) });
+});
+
+// PUT /api/orders/:id — full replace, idempotent
+ordersRouter.put("/:id", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) return sendProblem(res, 404, "order-not-found", "Order Not Found",
+    `No order with id ${req.params.id}`);
+  const parsed = CreateOrderSchema.safeParse(req.body);
+  if (!parsed.success) return sendProblem(res, 422, "validation-error", "Validation Failed",
+    "Request body failed validation.",
+    parsed.error.issues.map(i =&gt; ({ field: i.path.join("."), message: i.message })));
+  // full replace: mọi field mutable được ghi đè
+  order.customer_id = parsed.data.customer_id;
+  order.total = parsed.data.total;
+  res.json({ ...order, links: buildOrderLinks(order) });
+});
+
+// PATCH /api/orders/:id — partial update
+ordersRouter.patch("/:id", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) return sendProblem(res, 404, "order-not-found", "Order Not Found",
+    `No order with id ${req.params.id}`);
+  const PatchSchema = z.object({
+    customer_id: z.string().min(1).optional(),
+    total: z.number().positive().optional(),
+  }).strict();  // reject field lạ → chống mass assignment
+  const parsed = PatchSchema.safeParse(req.body);
+  if (!parsed.success) return sendProblem(res, 422, "validation-error", "Validation Failed",
+    "Request body failed validation.",
+    parsed.error.issues.map(i =&gt; ({ field: i.path.join("."), message: i.message })));
+  Object.assign(order, parsed.data);
+  res.json({ ...order, links: buildOrderLinks(order) });
+});
+
+// DELETE /api/orders/:id — 204 No Content
+ordersRouter.delete("/:id", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) return sendProblem(res, 404, "order-not-found", "Order Not Found",
+    `No order with id ${req.params.id}`);
+  if (order.status === "shipped" || order.status === "delivered") {
+    return sendProblem(res, 409, "order-not-cancellable",
+      "Order Cannot Be Deleted",
+      `Order in status '${order.status}' cannot be deleted.`);
+  }
+  orders.delete(req.params.id);
+  res.status(204).end();
+});
+
+// POST /api/orders/:id/cancel — state transition → 409 nếu sai state
+ordersRouter.post("/:id/cancel", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) return sendProblem(res, 404, "order-not-found", "Order Not Found",
+    `No order with id ${req.params.id}`);
+  if (order.status !== "created" && order.status !== "paid") {
+    return sendProblem(res, 409, "invalid-state-transition", "Conflict",
+      `Cannot cancel order in status '${order.status}'.`);
+  }
+  order.status = "cancelled";
+  res.json({ ...order, links: buildOrderLinks(order) });
+});
+
+// GET /api/orders/:id/items — sub-resource
+ordersRouter.get("/:id/items", (req: Request, res: Response) =&gt; {
+  const order = orders.get(req.params.id);
+  if (!order) return sendProblem(res, 404, "order-not-found", "Order Not Found",
+    `No order with id ${req.params.id}`);
+  res.json({
+    data: [
+      { order_id: order.id, sku: "SKU-001", qty: 2, price: 199000 },
+    ],
+  });
+});</code></pre>
+
+<h4 id="file-server">File <code>src/server.ts</code> — middleware chain</h4>
+
+<pre><code class="language-typescript">// src/server.ts
+import express, { NextFunction, Request, Response } from "express";
+import { randomUUID } from "crypto";
+import { ordersRouter } from "./routes/orders";
+import { etag } from "./middleware/cache";
+
+const app = express();
+app.use(express.json());
+
+// 1) requestId → correlation
+app.use((req: Request, res: Response, next: NextFunction) =&gt; {
+  res.setHeader("X-Request-Id", req.header("X-Request-Id") ?? randomUUID());
+  next();
+});
+
+// 2) rate limit (demo: fixed window in-memory)
+const windowStart = new Map&lt;string, { count: number; start: number }&gt;();
+const LIMIT = 100, WINDOW_MS = 60_000;
+app.use((req: Request, res: Response, next: NextFunction) =&gt; {
+  const bucketKey = req.ip ?? "unknown";
+  const now = Date.now();
+  const rec = windowStart.get(bucketKey);
+  const resetSec = Math.ceil((rec ? rec.start + WINDOW_MS : now + WINDOW_MS) / 1000);
+  if (!rec || now - rec.start &gt; WINDOW_MS) {
+    windowStart.set(bucketKey, { count: 1, start: now });
+    res.setHeader("X-RateLimit-Limit", String(LIMIT));
+    res.setHeader("X-RateLimit-Remaining", String(LIMIT - 1));
+    res.setHeader("X-RateLimit-Reset", String(Math.ceil((now + WINDOW_MS) / 1000)));
+    return next();
+  }
+  rec.count++;
+  res.setHeader("X-RateLimit-Limit", String(LIMIT));
+  res.setHeader("X-RateLimit-Remaining", String(Math.max(0, LIMIT - rec.count)));
+  res.setHeader("X-RateLimit-Reset", String(resetSec));
+  if (rec.count &gt; LIMIT) {
+    const retryAfter = Math.ceil((rec.start + WINDOW_MS - now) / 1000);
+    res.setHeader("Retry-After", String(retryAfter));
+    return res.status(429).type("application/problem+json").json({
+      type: "https://api.shop/problems/rate-limit-exceeded",
+      title: "Too Many Requests",
+      status: 429,
+      detail: `Rate limit ${LIMIT}/min exceeded. Retry after ${retryAfter}s.`,
+      instance: req.originalUrl,
+    });
+  }
+  next();
+});
+
+// 3) etag cache
+app.use(etag);
+
+// 4) routes
+app.use("/api/orders", ordersRouter);
+
+// 5) error handler tập trung — không leak stack trace
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) =&gt; {
+  console.error(`[${res.getHeader("X-Request-Id")}]`, err);  // log server-side
+  res.status(500).type("application/problem+json").json({
+    type: "https://api.shop/problems/internal-error",
+    title: "Internal Server Error",
+    status: 500,
+    detail: "An unexpected error occurred.",   // KHÔNG chứa err.message/stack
+    instance: req.originalUrl,
+    request_id: res.getHeader("X-Request-Id"),
+  });
+});
+
+app.listen(3000, () =&gt; console.log("API on http://localhost:3000"));</code></pre>
+
+<div class="callout tip">
+<p><strong>Middleware chain giải thích:</strong> <code>requestId → rate-limit → etag → routes → error handler</code>. Thứ tự quan trọng: requestId trước tiên (mọi log sau có correlation); rate-limit trước routes (chặn sớm); error handler cuối cùng (catch mọi lỗi throw).</p>
+</div>
+
+<h3 id="cach-chay-curl">Cách chạy &amp; kiểm tra (curl)</h3>
+
+<pre><code class="language-bash"># 1) Tạo order → 201 + Location
+curl -i -X POST http://localhost:3000/api/orders \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: key-abc-123" \
+  -d '{"customer_id":"cus_1","total":398000}'
+# Expected: HTTP/1.1 201 Created, header: Location: /api/orders/ord_1
+
+# 2) Retry CÙNG key → replay, KHÔNG tạo order mới
+curl -i -X POST http://localhost:3000/api/orders \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: key-abc-123" \
+  -d '{"customer_id":"cus_1","total":398000}'
+# Expected: 201 (replay status đã lưu), header: Idempotency-Replayed: true, id vẫn ord_1
+
+# 3) GET với ETag → 304
+ETAG=$(curl -sD - -o /dev/null http://localhost:3000/api/orders/ord_1 | grep -i etag | cut -d' ' -f2 | tr -d '\r')
+curl -i http://localhost:3000/api/orders/ord_1 -H "If-None-Match: $ETAG"
+# Expected: HTTP/1.1 304 Not Modified (rỗng body)
+
+# 4) Cancel sai state → 409
+curl -i -X POST http://localhost:3000/api/orders/ord_1/cancel   # created → cancelled OK
+curl -i -X POST http://localhost:3000/api/orders/ord_1/cancel   # cancelled → 409 Conflict
+
+# 5) Validation fail → 422 + problem+json
+curl -i -X POST http://localhost:3000/api/orders \
+  -H "Content-Type: application/json" -H "Idempotency-Key: k2" \
+  -d '{"customer_id":"","total":-5}'
+# Expected: 422, Content-Type: application/problem+json, errors[] 2 phần tử
+
+# 6) Thiếu Idempotency-Key → 400
+curl -i -X POST http://localhost:3000/api/orders \
+  -H "Content-Type: application/json" -d '{"customer_id":"c","total":1000}'
+# Expected: 400 missing-idempotency-key
+
+# 7) Rate limit: chạy 101 lần → lần 101: 429 + Retry-After
+for i in $(seq 1 101); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/orders; done | tail -1
+# Expected: 429</code></pre>
+
+<h3 id="java-spring">Bản song song Java 17 / Spring annotations (kết nối bài 10 — decorators)</h3>
+
+<pre><code class="language-java">// OrderController.java — annotation chính là decorator + metadata reflection (bài 10)
+@RestController
+@RequestMapping("/api/orders")
+@Validated
+public class OrderController {
+
+    @GetMapping                       // GET safe + idempotent + cacheable
+    public ResponseEntity&lt;Page&lt;Order&gt;&gt; list(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) String cursor) {
+        return ResponseEntity.ok(orderService.list(status, limit, cursor));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity&lt;OrderDto&gt; get(@PathVariable String id) {
+        return ResponseEntity.ok(orderService.getWithLinks(id));  // ETag filter tự sinh
+    }
+
+    @PostMapping                      // POST: cần Idempotency-Key
+    @ResponseStatus(HttpStatus.CREATED)   // 201 + Location (header tự set)
+    public ResponseEntity&lt;OrderDto&gt; create(
+            @Valid @RequestBody CreateOrderRequest req,
+            @RequestHeader("Idempotency-Key") String idemKey) {
+        OrderDto dto = orderService.create(req, idemKey);
+        return ResponseEntity.created(URI.create("/api/orders/" + dto.id())).body(dto);
+    }
+
+    @PutMapping("/{id}")              // full replace, idempotent
+    public OrderDto replace(@PathVariable String id,
+                            @Valid @RequestBody CreateOrderRequest req) {
+        return orderService.replace(id, req);
+    }
+
+    @PatchMapping("/{id}")            // partial update
+    public OrderDto patch(@PathVariable String id,
+                          @RequestBody Map&lt;String, Object&gt; patch) {  // allowlist bên trong
+        return orderService.patch(id, patch);
+    }
+
+    @DeleteMapping("/{id}")           // 204, idempotent
+    public ResponseEntity&lt;Void&gt; delete(@PathVariable String id) {
+        orderService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/cancel")      // state transition → 409 nếu sai state
+    public OrderDto cancel(@PathVariable String id) {
+        return orderService.cancel(id);  // ném InvalidStateTransitionException → 409
+    }
+}</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> <code>@RestController</code>, <code>@GetMapping</code> chính là <strong>decorator + reflect metadata</strong> như bạn đã làm ở bài 10 — framework đọc annotation khi startup, đăng ký route. Spring Boot mặc định trả <code>400</code> cho <code>@Valid</code> fail, nhưng theo RFC 9457 nên custom <code>ProblemDetail</code> handler trả <code>422</code> (validation semantic) với body <code>application/problem+json</code>.</p>
+</div>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="rest-la-gi">Bản chất: REST là gì?</h3>
+
+<p><strong>REST (REpresentational State Transfer)</strong> do Roy Fielding định nghĩa trong PhD dissertation năm 2000 (<em>"Architectural Styles and the Design of Network-based Software Architectures"</em>). REST là <strong>architectural style</strong> — một tập hợp constraints mô tả cách các thành phần giao tiếp qua mạng. <strong>RESTful</strong> = system nào tuân thủ các constraints đó.</p>
+
+<p>Quan trọng: <strong>REST không phải protocol, không phải JSON, không phải "HTTP với CRUD"</strong>. HTTP chỉ là <em>một</em> mapping phổ biến của REST. Một hệ thống dùng HTTP + JSON nhưng vi phạm stateless/caching/uniform interface thì chỉ là "HTTP API", không phải RESTful.</p>
+
+<h3 id="6-constraints">6 constraints và vai trò</h3>
+
+<div class="table-scroll">
+<table>
+<tr><th>#</th><th>Constraint</th><th>Vai trò với scalability/evolvability</th></tr>
+<tr><td>1</td><td><strong>Client-Server</strong></td><td>Tách biệt quan tâm: UI và BE evolve độc lập, deploy độc lập, replace được client mà không đụng server</td></tr>
+<tr><td>2</td><td><strong>Stateless</strong></td><td>Mỗi request tự chứa đủ thông tin (auth token, context) → server không giữ session → <strong>horizontal scale</strong> bất kỳ node nào; trade-off: lặp lại dữ liệu (token) mỗi request, tăng bandwidth</td></tr>
+<tr><td>3</td><td><strong>Cacheable</strong></td><td>Response tự khai báo cache/no-cache → giảm latency + load origin; trade-off: risk stale data nếu sai header</td></tr>
+<tr><td>4</td><td><strong>Uniform Interface</strong> (4 sub-constraints)</td><td>Xem dưới — đây là "linh hồn" của REST</td></tr>
+<tr><td>5</td><td><strong>Layered system</strong></td><td>Client không biết đang nói chuyện với origin, proxy hay CDN → thêm tầng proxy/CDN/gateway mà không sửa client; tăng scalability + security (TLS termination ở edge)</td></tr>
+<tr><td>6</td><td><strong>Code on Demand</strong> (optional)</td><td>Server gửi script cho client → flexibility; <strong>rủi ro security</strong> nên hầu như ít dùng</td></tr>
+</table>
+</div>
+
+<p><strong>Uniform Interface gồm 4 sub-constraints:</strong></p>
+<ol>
+<li><strong>Identification of resources</strong> — mọi resource có URI duy nhất.</li>
+<li><strong>Manipulation through representations</strong> — client thao tác resource thông qua representation (JSON, XML…) của nó tại thời điểm đó.</li>
+<li><strong>Self-descriptive messages</strong> — mỗi message mang đủ metadata (method, headers, media type) để server hiểu; không cần session server-side.</li>
+<li><strong>HATEOAS</strong> — response chứa affordances (links) để client discover state machine.</li>
+</ol>
+
+<h3 id="resource-modeling">Resource modeling</h3>
+<ul>
+<li><strong>Resource</strong> = thứ có <strong>URI</strong> (logical identity). <code>/orders/ord_1</code> là resource; "đơn hàng trong DB" là entity — hai khái niệm liên quan nhưng không trùng.</li>
+<li><strong>Representation</strong> = JSON/XML của resource <strong>tại 1 thời điểm</strong> (snapshot). Cùng URI, representation đổi theo thời gian.</li>
+<li><strong>State transfer</strong> = client gửi representation (hoặc tham chiếu) để server cập nhật state — <strong>không</strong> phải server giữ session cho client.</li>
+</ul>
+
+<h3 id="http-semantics">HTTP semantics (bảng method × thuộc tính)</h3>
+
+<div class="table-scroll">
+<table>
+<tr><th>Method</th><th>Safe</th><th>Idempotent</th><th>Cacheable</th><th>Vai trò</th><th>Status thường dùng</th></tr>
+<tr><td>GET</td><td>✅</td><td>✅</td><td>✅</td><td>Đọc representation</td><td>200, 204, 304, 404</td></tr>
+<tr><td>POST</td><td>❌</td><td>❌</td><td>❌ (trừ explicit)</td><td>Tạo sub-resource, trigger action</td><td>201 + Location, 202, 400, 422</td></tr>
+<tr><td>PUT</td><td>❌</td><td>✅</td><td>❌ (trừ explicit)</td><td>Full replace</td><td>200, 201, 204, 404, 422</td></tr>
+<tr><td>PATCH</td><td>❌</td><td>✅*</td><td>❌</td><td>Partial update</td><td>200, 204, 422, 409</td></tr>
+<tr><td>DELETE</td><td>❌</td><td>✅</td><td>❌</td><td>Xóa</td><td>204, 404, 409</td></tr>
+</table>
+</div>
+
+<p>*PATCH idempotent nếu patch operations của bạn idempotent (JSON Merge Patch với giá trị cuối thường là idempotent; JSON Patch RFC 6902 tùy operation).</p>
+
+<p><strong>Ví dụ double-charge — tại sao POST retry không an toàn, PUT retry an toàn:</strong></p>
+<ul>
+<li><code>POST /payments {amount: 100000}</code> — mỗi lần gọi <strong>tạo resource mới</strong>. Timeout → retry → <strong>2 payments</strong>.</li>
+<li><code>PUT /orders/ord_1 {status: "paid"}</code> — mỗi lần gọi <strong>đưa resource về cùng state</strong>. Timeout → retry → state vẫn <code>paid</code>, <strong>1 lần</strong>.</li>
+</ul>
+<p>Đây là lý do payment endpoint (POST) <strong>bắt buộc</strong> Idempotency-Key, còn PUT/DELETE đã idempotent sẵn.</p>
+
+<h3 id="status-codes">Status code categories &amp; nguyên tắc</h3>
+<ul>
+<li><strong>2xx</strong>: <code>200</code> OK (đọc/ghi thành công), <code>201</code> Created (tạo xong → kèm <code>Location</code>), <code>202</code> Accepted (đã nhận, xử lý async), <code>204</code> No Content (ghi thành công, không body — DELETE).</li>
+<li><strong>3xx</strong>: <code>301</code> Moved (resource đổi vĩnh viễn), <code>304</code> Not Modified (conditional GET).</li>
+<li><strong>4xx</strong> (client lỗi):
+  <ul>
+    <li><code>400</code> Bad Request — syntax hỏng, không parse được.</li>
+    <li><code>401</code> Unauthorized — <strong>chưa xác thực</strong> (thiếu/hết token) → gửi lại credential.</li>
+    <li><code>403</code> Forbidden — <strong>đã xác thực nhưng không có quyền</strong> → không gửi lại credential vô ích.</li>
+    <li><code>404</code> Not Found — resource không tồn tại (hoặc không muốn tiết lộ tồn tại).</li>
+    <li><code>405</code> Method Not Allowed — resource tồn tại nhưng method không hỗ trợ (kèm <code>Allow</code> header).</li>
+    <li><code>409</code> Conflict — <strong>xung đột với state hiện tại của resource</strong> (cancel order đã shipped).</li>
+    <li><code>410</code> Gone — resource đã bị xóa vĩnh viễn (khác 404: biết chắc không quay lại).</li>
+    <li><code>422</code> Unprocessable Entity — body parse được nhưng <strong>validation/semantic fail</strong> (field sai type, business rule).</li>
+    <li><code>429</code> Too Many Requests — rate limit (kèm <code>Retry-After</code>).</li>
+  </ul>
+</li>
+<li><strong>5xx</strong>: <code>500</code> Internal Server Error, <code>502</code> Bad Gateway (upstream hỏng), <code>503</code> Service Unavailable (overload/maintenance, kèm <code>Retry-After</code>), <code>504</code> Gateway Timeout.</li>
+</ul>
+
+<p><strong>409 vs 422:</strong> 409 = dữ liệu hợp lệ nhưng <strong>state của resource</strong> không cho phép thao tác; 422 = <strong>dữ liệu gửi lên</strong> không hợp lệ về semantic.</p>
+
+<h3 id="hateoas">HATEOAS</h3>
+<p><strong>Hypermedia as the Engine of Application State</strong>: response không chỉ trả data mà trả cả <strong>links</strong> — "bạn có thể làm gì tiếp theo từ đây". Client không hardcode state machine; server điều khiển affordances.</p>
+<p>Ví dụ order:</p>
+<ul>
+<li><code>status=paid</code> → links: <code>ship</code>, <code>refund</code></li>
+<li><code>status=shipped</code> → links: <code>deliver</code>, <code>track</code></li>
+<li><code>status=cancelled</code> → chỉ <code>self</code> (terminal)</li>
+</ul>
+
+<p><strong>Giả định của REST</strong> (nếu không thỏa thì model bị phá): Internet-scale; cache proxies tồn tại; client tôn trọng media types (<code>application/json</code>, <code>application/problem+json</code>); HTTP semantics được dùng đúng (không <code>GET</code> để xóa).</p>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="uri-design">URI design</h3>
+<p><strong>Patterns:</strong></p>
+<ul>
+<li>Collection: <code>/orders</code> — danh sách resource cùng loại.</li>
+<li>Document: <code>/orders/:id</code> — một resource.</li>
+<li>Sub-collection: <code>/orders/:id/items</code> — items thuộc order đó.</li>
+<li>Action/controller: <code>POST /orders/:id/cancel</code> — <strong>chỉ dùng khi không model được state transition như một sub-resource</strong>; cảnh báo anti-pattern nếu lạm dụng (<code>POST /orders/:id/change-status-to-shipped</code>).</li>
+</ul>
+<p><strong>Conventions:</strong> plural nouns (<code>/users</code> không <code>/user</code>); lowercase, kebab-case (<code>/order-items</code>); tối đa <strong>2 levels</strong> nesting (<code>/users/:id/orders</code> OK, <code>/users/:id/orders/:oid/items/:iid</code> quá sâu → query param); version segment <code>/api/v1/</code>; <strong>query cho filtering, không cho verb</strong> (<code>/orders?status=pending</code> chứ không <code>/getOrders</code>).</p>
+
+<h3 id="versioning">Versioning strategies</h3>
+
+<div class="table-scroll">
+<table>
+<tr><th>Chiến lược</th><th>Ví dụ</th><th>Trade-off</th></tr>
+<tr><td>URI path</td><td><code>/v1/users</code></td><td>Rõ ràng, debug được, cache được; URI đổi → tăng surface area</td></tr>
+<tr><td>Media type header</td><td><code>Accept: application/vnd.api.v1+json</code></td><td>URI sạch, flexible; khó debug (phải inspect header), cache phức tạp (cần <code>Vary: Accept</code>)</td></tr>
+<tr><td>Query param</td><td><code>/users?version=1</code></td><td>Dễ thêm; dễ quên, cache key nhân rộng</td></tr>
+<tr><td>Custom header</td><td><code>X-API-Version: 1</code></td><td>Giống media type; không chuẩn hóa bằng Accept</td></tr>
+</table>
+</div>
+
+<p><strong>Policy:</strong> additive changes (thêm field optional) <strong>không cần version</strong>; breaking change → version mới + <code>Sunset</code>/<code>Deprecation</code> headers + migration guide (RFC 8594). Stripe dùng <strong>date-based version</strong> pin theo account.</p>
+
+<h3 id="pagination">Pagination, filtering, sorting, field selection</h3>
+<ul>
+<li><strong>Offset</strong>: <code>?offset=20&amp;limit=10</code> — dễ hiểu, cho random access; <strong>O(n)</strong> với offset lớn (database phải scan bỏ qua), và <strong>skip/duplicate</strong> khi data insert/delete giữa chừng (row đổi vị trí tương đối).</li>
+<li><strong>Cursor</strong>: <code>?cursor=opaque_token&amp;limit=10</code> — token trỏ đến vị trí ổn định (thường encode <code>created_at,id</code> hoặc id); <strong>consistent snapshot-ish, O(1)</strong> với index; <strong>không random access</strong> (không nhảy về trang 7 tùy ý). Cursor phải <strong>opaque</strong> — client không parse, server đổi format tự do.</li>
+<li><strong>Filtering</strong>: <code>?status=pending&amp;total_min=100</code>, operator syntax <code>?price[gte]=1000</code>.</li>
+<li><strong>Sorting</strong>: <code>?sort=-created_at,name</code> (prefix <code>-</code> = desc).</li>
+<li><strong>Field selection</strong>: <code>?fields=id,name,total</code> — giảm payload (tối ưu mobile/bandwidth); cần allowlist tránh leak field nhạy cảm.</li>
+</ul>
+
+<h3 id="error-handling">Error handling (RFC 9457)</h3>
+<p>Format Problem Details:</p>
+
+<pre><code class="language-json">{
+  "type": "https://api.shop/problems/validation-error",
+  "title": "Validation Failed",
+  "status": 422,
+  "detail": "Request body failed validation.",
+  "instance": "/api/orders",
+  "request_id": "req_9f3a...",
+  "errors": [
+    { "field": "customer_id", "message": "String too short" },
+    { "field": "total", "message": "Number must be positive" }
+  ]
+}</code></pre>
+
+<p>Content-Type: <code>application/problem+json</code>. <code>type</code> là URI machine-readable (client switch được); <code>title</code> cố định cho monitoring; <strong>không leak stack trace / SQL / internal message</strong> vào <code>detail</code>. <code>request_id</code> correlate với log và W3C traceparent khi gọi cross-service.</p>
+
+<h3 id="idempotency">Idempotency</h3>
+<ul>
+<li>Client gửi <code>Idempotency-Key</code> (UUID) trên POST quan trọng (payment, order).</li>
+<li>Server: <code>SET key NX EX 86400</code> — atomic claim. Request thứ 2 cùng key → <strong>replay response đã lưu</strong> (status + body nguyên vẹn).</li>
+<li>Race condition: 2 request đồng thời → Redis đảm bảo chỉ 1 claim được; request kia thấy <code>IN_PROGRESS</code> → trả 409 (retry sau) hoặc chờ.</li>
+<li>Response lỗi (4xx/5xx validation) → <strong>xóa key</strong> để client được retry hợp lệ.</li>
+<li>TTL 24h → memory bounded. Replay phải <strong>nguyên vẹn</strong> — client không phân biệt được "response cũ" với "response mới" (ngoại trừ header <code>Idempotency-Replayed</code> cho debug).</li>
+</ul>
+
+<h3 id="caching">Caching</h3>
+<ul>
+<li><strong>Strong ETag</strong> — byte-identical; <strong>weak ETag</strong> (<code>W/"..."</code>) — semantic equivalent (dùng khi gzip/brotli làm byte khác nhau giữa các node). Conditional GET: <code>If-None-Match</code> khớp → <code>304</code>.</li>
+<li><strong>Cache-Control</strong>: <code>private</code> (browser only), <code>public</code> (CDN được), <code>no-store</code> (không cache — PII/payment), <code>max-age</code>, <code>s-maxage</code> (CDN khác browser), <code>stale-while-revalidate=N</code> (dùng stale ngay, revalidate nền → chống stampede).</li>
+<li><strong>Vary</strong> header: <code>Vary: Accept-Encoding, Accept</code> — cache key phân biệt theo header.</li>
+<li><strong>Cache invalidation</strong> — khó; strategy: TTL ngắn + ETag revalidate; versioned asset URLs (<code>/orders/ord_1?v=3</code>) cho immutable content; invalidate chủ động khi write (CDN purge).</li>
+</ul>
+
+<h3 id="rate-limiting">Rate limiting</h3>
+<ul>
+<li><strong>Fixed window</strong>: đếm theo cửa sổ cố định; đơn giản, nhưng burst 2x ở ranh giới window.</li>
+<li><strong>Sliding window log</strong>: chính xác, memory O(requests trong window).</li>
+<li><strong>Token bucket</strong>: refill đều, cho phép burst lên <code>capacity</code>; phổ biến nhất (AWS API Gateway).</li>
+<li><strong>Leaky bucket</strong>: output đều đặn, smoothing traffic.</li>
+<li>Headers: <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code>, và <code>429</code> + <code>Retry-After</code>.</li>
+<li><strong>Multi-layer</strong>: edge (CDN/WAF chặn DDoS) → gateway (per-key) → app (per-user logic).</li>
+</ul>
+
+<h3 id="security">Security</h3>
+<ul>
+<li>HTTPS everywhere (TLS); OAuth 2.1 + Bearer JWT; RBAC/ABAC theo resource.</li>
+<li>Input validation mọi nơi (zod / class-validator / <code>@Valid</code> Spring) — <strong>allowlist</strong>, không blacklist.</li>
+<li><strong>Mass assignment</strong>: <code>PATCH</code> body phải strict allowlist — client không thể set <code>role: "admin"</code> hay <code>balance: 999999</code> nếu field không nằm trong DTO.</li>
+<li>OWASP: injection (parameterized query), CORS restrict origin, PII không log, API key rotation, least privilege.</li>
+</ul>
+
+<h3 id="documentation">Documentation</h3>
+<ul>
+<li><strong>OpenAPI 3.0</strong> = contract machine-readable: sinh Swagger UI/Redoc, codegen SDK, mock server, <strong>contract testing</strong> (Pact) — consumer-driven contract để service evolve không break consumer.</li>
+<li>Spec sống trong repo, CI validate spec + so sánh diff (breaking change detect).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="lifecycle">6.1 REST Request-Response Lifecycle</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart LR
+    C[Client<br/>Web/Mobile] --> CDN[CDN / WAF<br/>cache static + chặn DDoS]
+    CDN --> GW[API Gateway<br/>auth · rate limit · routing]
+    GW --> LB[Load Balancer]
+    subgraph S [Service — Express/Spring middleware chain]
+        M1[requestId] --> M2[auth] --> M3[rate-limit] --> M4[validate zod] --> H[Handler]
+    end
+    LB --> S
+    H --> DB[(Database)]
+    H --> R[(Redis<br/>idempotency + cache)]
+    H --> ERR[Error Handler<br/>Problem Details]
+    ERR --> C
+    H --> C
+    CDN -.->|304 Not Modified| C</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> request đi từ edge vào trong — mỗi tầng chặn lỗi sớm nhất có thể (WAF chặn bot, gateway chặn vượt rate limit, middleware validate trước khi chạm DB). Error handler tập trung ở cuối middleware chain bắt mọi lỗi → format Problem Details nhất quán, không leak stack trace. Caching tầng CDN trả <code>304</code> mà không chạm service.</p>
+</div>
+
+<h3 id="state-machine">6.2 HATEOAS Order State Machine</h3>
+
+<pre class="mermaid"><code class="language-mermaid">stateDiagram-v2
+    [*] --> created: POST /orders
+    created --> paid: POST /orders/:id/pay<br/>links: pay, cancel
+    created --> cancelled: POST /orders/:id/cancel
+    paid --> shipped: POST /orders/:id/ship<br/>links: ship, refund
+    paid --> cancelled: cancel + refund
+    shipped --> delivered: POST /orders/:id/deliver<br/>links: deliver, track
+    delivered --> [*]
+    cancelled --> [*]</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> mỗi state expose đúng affordances hợp lệ. Client nhận response <code>status=paid</code> kèm links <code>ship</code>/<code>refund</code> → biết chính xác được phép làm gì, không hardcode endpoint. State terminal (<code>cancelled</code>, <code>delivered</code>) không có link hành động → client tự ngưng.</p>
+</div>
+
+<h3 id="resource-relationships">6.3 Resource relationships &amp; URI mapping</h3>
+
+<pre class="mermaid"><code class="language-mermaid">erDiagram
+    User ||--o{ Order : places
+    Order ||--|{ OrderItem : contains
+    Product ||--o{ OrderItem : referenced</code></pre>
+
+<p>Mapping sang URI:</p>
+<ul>
+<li><code>User 1--N Order</code> → <code>GET /users/:id/orders</code> (sub-resource) hoặc <code>GET /orders?user_id=...</code> (denormalized query)</li>
+<li><code>Order N--N Product</code> (qua OrderItem) → <code>GET /orders/:id/items</code>, <code>GET /products/:id</code></li>
+<li>Tránh <code>/users/:id/orders/:oid/items/:iid</code> quá sâu → dùng <code>GET /items/:iid</code> với filter <code>order_id</code></li>
+</ul>
+
+<h3 id="method-matrix">6.4 HTTP Methods × Safe/Idempotent/Cacheable matrix</h3>
+
+<div class="table-scroll">
+<table>
+<tr><th>Method</th><th>Safe</th><th>Idempotent</th><th>Cacheable</th><th>Status codes thường dùng</th></tr>
+<tr><td><strong>GET</strong></td><td>✅</td><td>✅</td><td>✅</td><td>200, 304, 404</td></tr>
+<tr><td><strong>POST</strong></td><td>❌</td><td>❌</td><td>❌</td><td>201+Location, 202, 400, 422</td></tr>
+<tr><td><strong>PUT</strong></td><td>❌</td><td>✅</td><td>❌</td><td>200, 201, 204, 422</td></tr>
+<tr><td><strong>PATCH</strong></td><td>❌</td><td>✅*</td><td>❌</td><td>200, 204, 422</td></tr>
+<tr><td><strong>DELETE</strong></td><td>❌</td><td>✅</td><td>❌</td><td>204, 404, 409</td></tr>
+</table>
+</div>
+
+<h3 id="payment-flow">6.5 Idempotent payment flow với network timeout</h3>
+
+<pre class="mermaid"><code class="language-mermaid">sequenceDiagram
+    participant C as Client
+    participant P as Payment API
+    participant R as Redis
+    participant DB as DB
+
+    C->>P: POST /payments<br/>Idempotency-Key: K1
+    P->>R: SET idem:K1 IN_PROGRESS NX
+    R-->>P: OK (claim)
+    P->>DB: create payment
+    P->>R: SET idem:K1 status=201 + body EX 86400
+    R-->>P: OK (response đã lưu)
+    Note over P: timeout xảy ra trước khi response về Client
+    C->>P: retry POST /payments<br/>Idempotency-Key: K1
+    P->>R: GET idem:K1
+    R-->>P: status=201 + body đã lưu
+    P-->>C: replay response + Idempotency-Replayed: true
+    Note over C,P: KHÔNG charge lần 2 — đúng 1 payment</code></pre>
+
+<div class="callout tip">
+<p><strong>Giải thích:</strong> client không biết payment đã ghi hay chưa → retry với <strong>cùng key</strong>. Server phát hiện key đã claim + đã lưu response → replay nguyên vẹn. Nếu request đầu vẫn <code>IN_PROGRESS</code> (chưa xong) → 409 để client thử lại sau. Kết quả: <strong>exactly-once effect</strong> trên nền HTTP at-least-once delivery.</p>
+</div>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="scenario-1">Scenario 1 — Payment API (Stripe-like)</h3>
+<ul>
+<li><code>POST /v1/charges</code> (hoặc <code>/v1/payment_intents</code>) <strong>bắt buộc</strong> <code>Idempotency-Key</code> — Stripe document rõ: retry với cùng key trả cùng kết quả trong 24h.</li>
+<li><strong>Webhook</strong>: <code>POST</code> từ Stripe → server verify <strong>signature</strong> (<code>Stripe-Signature</code> header, HMAC) trước khi xử lý; nếu fail → 400. Retry schedule phía sender + idempotency phía receiver (event id dedupe).</li>
+<li><strong>Expand parameter</strong>: <code>?expand[]=customer</code> — client chọn nested resource, tránh N+1 round-trip.</li>
+<li><strong>Versioning pin theo ngày</strong>: <code>Stripe-Version: 2024-06-01</code> — mỗi account pin 1 version, breaking change xảy ra nhưng account chủ động upgrade.</li>
+<li>Lỗi decline: mapping thành <code>402 Payment Required</code> hoặc <code>422</code> với Problem Details chứa <code>decline_code</code> machine-readable.</li>
+</ul>
+
+<h3 id="scenario-2">Scenario 2 — High-traffic social feed (Twitter-like)</h3>
+<ul>
+<li><strong>Cursor pagination</strong> cho timeline: tweet IDs giảm dần → cursor = last tweet id (hoặc encoded <code>created_at|id</code>). Offset sẽ skip/duplicate khi có tweet mới giữa 2 trang.</li>
+<li><strong>Field filtering</strong> <code>?fields=id,text,created_at,author</code> — mobile chỉ cần vài field → giảm payload 60–80%.</li>
+<li><strong>Batch endpoints</strong>: <code>GET /users?ids=1,2,3</code> — tránh 3 round-trips (N+1 network).</li>
+<li><strong>Rate limit 2 chiều</strong>: per-app (API key) + per-user (token) — bot spam bị chặn ở tầng app.</li>
+<li><strong>CDN caching</strong> cho public profile: <code>Cache-Control: public, max-age=300</code> + purge khi user sửa profile. Timeline cá nhân <code>private, no-store</code>.</li>
+<li><strong>304 Not Modified</strong>: client poll profile 5s/lần → hash không đổi → 304 rỗng → tiết kiệm 95%+ bandwidth.</li>
+</ul>
+
+<h3 id="scenario-3">Scenario 3 — Internal microservices (payment → order → inventory)</h3>
+<ul>
+<li><strong>Standardized Problem Details cross-service</strong>: service A trả 409 → service B forward đúng format, không translate sang string khác → frontend xử lý nhất quán.</li>
+<li><strong>Request-id distributed tracing</strong>: W3C <code>traceparent</code> header propagate qua mọi hop → trace một giao dịch qua 10 service.</li>
+<li><strong>API Gateway</strong> tập trung auth + rate limit + routing; individual service tin tưởng identity từ gateway (hoặc verify JWT locally).</li>
+<li><strong>Circuit breaker</strong> khi inventory service chậm → payment fail nhanh thay vì timeout tích lũy làm sập thread pool.</li>
+<li><strong>Async events</strong> cho eventual consistency: <code>order.created</code> → inventory.reserve (event bus) — thay vì synchronous gọi 3 service trong 1 request (tight coupling, cascading failure).</li>
+<li><strong>Conway's Law</strong>: API contract phản ánh team shape — 10 team → 10 service → contract là ranh giới; contract xấu → "distributed monolith" (phải deploy cùng nhau vì dependency chặt).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<tr><th>#</th><th>Failure</th><th>Nguyên nhân</th><th>Phát hiện</th><th>Xử lý</th></tr>
+<tr><td>1</td><td><strong>Double-charge</strong></td><td>timeout + retry POST không idempotency key</td><td>monitoring anomaly: số transaction trùng amount/customer trong phút; alert duplicate</td><td><code>Idempotency-Key</code> + Redis <code>SET NX</code> atomic + replay; audit log</td></tr>
+<tr><td>2</td><td><strong>Pagination inconsistency</strong></td><td>offset pagination khi data insert/delete giữa chừng</td><td>user báo thiếu/trùng item giữa trang</td><td>chuyển sang <strong>cursor-based</strong> pagination</td></tr>
+<tr><td>3</td><td><strong>Breaking change crash mobile app</strong></td><td>đổi field name trong v1 đang dùng</td><td>spike 4xx từ app cũ; app store reviews phàn nàn</td><td>không break v1; ra v2 + <code>Sunset</code> header + migration guide; monitor usage per version trước khi sunset</td></tr>
+<tr><td>4</td><td><strong>Cache stampede</strong></td><td>nhiều request cùng miss cache sau expiry</td><td>DB CPU spike định kỳ theo TTL</td><td><code>stale-while-revalidate</code>, request coalescing (1 request đi load, các request khác chờ), cache warming, <strong>TTL jitter</strong> (±10% tránh đồng loạt expire)</td></tr>
+<tr><td>5</td><td><strong>Rate limit bypass / DDoS</strong></td><td>nhiều API key, distributed IPs vượt per-IP limit</td><td>traffic anomaly, latency degradation</td><td>defense-in-depth: WAF/CDN (L3-4) + per-IP + per-key token bucket ở gateway + circuit breaker trong app; <code>429</code> + <code>Retry-After</code></td></tr>
+<tr><td>6</td><td><strong>HATEOAS overhead</strong></td><td>mỗi response kèm links đầy đủ</td><td>payload tăng ~30%; mobile team complain bandwidth</td><td>links tối thiểu (chỉ actions khả dụng), opt-in <code>?embed=links</code>, cache được (ETag cover)</td></tr>
+<tr><td>7</td><td><strong>Mass assignment / injection</strong></td><td>trust body JSON, không validate; string concat query</td><td>audit log: user tự set <code>role=admin</code>; anomaly permission</td><td>allowlist DTO/<code>zod.strict()</code>, parameterized queries, class-validator/<code>@Valid</code></td></tr>
+<tr><td>8</td><td><strong>Error format hỗn loạn</strong></td><td>mỗi service tự format lỗi</td><td>frontend phải viết 3 parser</td><td>Problem Details RFC 9457 standardize; shared error library cross-service</td></tr>
+<tr><td>9</td><td><strong>N+1 queries khi embed</strong></td><td>GET /orders trả nested items, mỗi order 1 query items</td><td>DB query count spike theo page size</td><td>DataLoader/batch query; tách sub-resource endpoint; <code>?expand=</code> opt-in</td></tr>
+</table>
+</div>
+
+<p><strong>Phát hiện chung:</strong> structured logging với <code>request_id</code>, metrics theo status code class (4xx/5xx rate), distributed tracing, synthetic canary checks.</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<div class="table-scroll">
+<table>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+<tr><td><strong>URI versioning</strong> (<code>/v1/users</code>)</td><td>Rõ ràng, debug dễ, route dễ</td><td>URI đổi, tăng surface area</td><td>Low</td><td>Neutral</td><td>Low</td><td>Public API, mobile clients</td></tr>
+<tr><td><strong>Header/media-type versioning</strong></td><td>URI sạch, flexible</td><td>Khó debug, khó cache (cần <code>Vary</code>)</td><td>Medium</td><td>Slightly worse</td><td>Medium</td><td>Internal API, client tinh vi</td></tr>
+<tr><td><strong>Offset pagination</strong></td><td>Đơn giản, random access</td><td>Inconsistent khi data đổi, O(n) offset lớn</td><td>Low</td><td>Degrades lớn</td><td>Low</td><td>Data tĩnh, dataset nhỏ</td></tr>
+<tr><td><strong>Cursor pagination</strong></td><td>Consistent, O(1) với index</td><td>Phức tạp, không nhảy trang tùy ý</td><td>High</td><td>Tốt</td><td>Medium</td><td>Feed, dataset lớn, real-time</td></tr>
+<tr><td><strong>HATEOAS đầy đủ</strong></td><td>Self-discover, evolvable, client robust</td><td>Payload lớn, client phức tạp, curve học</td><td>High</td><td>Worse</td><td>High</td><td>Public API dài hạn, HATEOAS-native clients</td></tr>
+<tr><td><strong>Không HATEOAS</strong></td><td>Nhẹ, đơn giản</td><td>Client hardcode URL, coupling</td><td>Low</td><td>Better</td><td>Low</td><td>Internal API, controlled clients</td></tr>
+<tr><td><strong>Idempotency store (Redis)</strong></td><td>Chống duplicate writes (payment)</td><td>Thêm dependency, TTL management</td><td>Medium</td><td>+1–5ms</td><td>Redis cost</td><td>Payment, order, mọi POST quan trọng</td></tr>
+<tr><td><strong>Fixed-window rate limit</strong></td><td>Đơn giản, memory nhỏ</td><td>Burst 2x ở ranh giới window</td><td>Low</td><td>Neutral</td><td>Low</td><td>Nội bộ, tolerance cao</td></tr>
+<tr><td><strong>Token bucket</strong></td><td>Cho phép burst có kiểm soát, phổ biến</td><td>Phức tạp hơn, cần tuning capacity/refill</td><td>Medium</td><td>Neutral</td><td>Low</td><td>Public API gateway</td></tr>
+<tr><td><strong>ETag conditional GET</strong></td><td>Tiết kiệm bandwidth, giảm origin load</td><td>Hash cost mỗi response; cần logic invalidation</td><td>Low</td><td>Giảm payload</td><td>Low</td><td>GET nhiều, dữ liệu ít đổi</td></tr>
+<tr><td><strong><code>no-store</code> toàn bộ</strong></td><td>An toàn tuyệt đối về stale</td><td>Không cache được, load origin tối đa</td><td>Low</td><td>Worst</td><td>High</td><td>Payment response, PII nhạy cảm</td></tr>
+</table>
+</div>
+
+<p><strong>Nguyên tắc chọn:</strong> không có "best" — chỉ có <strong>phù hợp constraint</strong>. Internal API controlled client → offset + không HATEOAS. Public API hàng triệu client → cursor + versioning policy + rate limit nhiều lớp. Payment → idempotency là bắt buộc, không phải optional.</p>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Library Management REST API (gần production)</h3>
+
+<p><strong>Problem statement:</strong> Xây API thư viện quản lý <code>books</code>, <code>members</code>, <code>borrowings</code> — CRUD + mượn/trả sách.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Naming conventions chuẩn (plural, no verbs).</li>
+<li>Status codes đúng semantics.</li>
+<li>Cursor pagination cho danh sách.</li>
+<li>Filtering: <code>?author=...&amp;available=true</code>.</li>
+<li>HATEOAS links theo state (borrow / return / renew).</li>
+<li>Error format Problem Details nhất quán.</li>
+<li>OpenAPI 3.0 spec cho toàn bộ API.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// src/library.ts
+import express from "express";
+import { z } from "zod";
+
+const app = express();
+app.use(express.json());
+
+type Book = { id: string; title: string; author: string; available: boolean; copies: number };
+type Borrowing = { id: string; book_id: string; member_id: string; due_at: string; status: "active" | "returned" | "overdue" };
+
+const books = new Map&lt;string, Book&gt;();
+const borrowings = new Map&lt;string, Borrowing&gt;();
+let seq = 0;
+
+// TODO Task 1: hoàn thiện URI map
+// TODO Task 2: implement endpoints với status codes đúng
+// TODO Task 3: filter/sort/cursor pagination
+// TODO Task 4: HATEOAS links theo borrowing state
+// TODO Task 5: error handler RFC 9457
+// TODO Task 6: openapi.yaml
+
+app.get("/api/books", (req, res) =&gt; {
+  // TODO: ?author=&amp;available=&amp;sort=&amp;cursor=&amp;limit=
+  res.json({ data: [...books.values()] });
+});
+
+app.post("/api/books", (req, res) =&gt; {
+  // TODO: zod validate → 201 + Location; fail → 422 problem+json
+  res.status(501).end();
+});
+
+app.post("/api/borrowings", (req, res) =&gt; {
+  // TODO: book.available=false → 409 nếu đã mượn hết; tạo borrowing → 201
+  res.status(501).end();
+});
+
+app.listen(3001);</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Thiết kế URI map đầy đủ (<code>/books</code>, <code>/books/:id</code>, <code>/members/:id/borrowings</code>, <code>/borrowings/:id/return</code>).</li>
+<li>Implement endpoints: <code>GET/POST /books</code>, <code>GET/PUT/DELETE /books/:id</code>, <code>POST /borrowings</code>, <code>POST /borrowings/:id/return</code>.</li>
+<li>Filter/sort/pagination cursor.</li>
+<li>HATEOAS: borrowing <code>active</code> → links <code>return</code>, <code>renew</code>; <code>returned</code> → chỉ <code>self</code>.</li>
+<li>Error handler Problem Details (404, 409, 422).</li>
+<li>OpenAPI 3.0 <code>openapi.yaml</code> cho mọi endpoint.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><code>GET /api/books?author=Tolkien&amp;available=true</code> → chỉ sách của Tolkien còn hạn.</li>
+<li><code>POST /api/borrowings</code> với <code>book_id</code> đã hết lượt mượn → <code>409 Conflict</code> (state của book không cho phép).</li>
+<li><code>PUT /api/books/:id</code> thiếu field bắt buộc → <code>400/422</code> + <code>errors[]</code>.</li>
+<li><code>DELETE /api/books/:id</code> khi sách đang được mượn → <code>409 Conflict</code>.</li>
+<li><code>GET /api/borrowings/b1</code> khi <code>status=active</code> → body.links chứa <code>return</code>; sau khi trả → không còn <code>return</code>.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Mọi response đúng method semantics (201+Location cho create, 204 cho delete).</li>
+<li>Status code đúng category (409 vs 422 phân biệt).</li>
+<li>Format lỗi consistent <code>application/problem+json</code>.</li>
+<li>OpenAPI spec validate pass (swagger-cli hoặc Redocly).</li>
+</ul>
+
+<p><strong>Extension:</strong> thêm ETag caching cho <code>GET /books/:id</code>; rate limit per member (<code>X-RateLimit</code> based on member_id).</p>
+
+<hr>
+
+<h3 id="lab-2">Lab 2 — Idempotent Payment API (gần production)</h3>
+
+<p><strong>Problem statement:</strong> <code>POST /payments</code> không bao giờ charge 2 lần dù timeout, retry hay concurrent request.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Header <code>Idempotency-Key</code> bắt buộc (thiếu → <code>400</code>).</li>
+<li>Redis <code>SET NX</code> + TTL 24h.</li>
+<li>Replay response nguyên vẹn (status + body).</li>
+<li>Xử lý race condition atomic cho concurrent same-key.</li>
+<li>Overhead &lt; 10ms; memory bounded nhờ TTL.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// src/payments.ts
+import express from "express";
+import Redis from "ioredis";
+import { z } from "zod";
+
+const app = express();
+app.use(express.json());
+const redis = new Redis();
+
+const PaymentSchema = z.object({
+  amount: z.number().positive(),
+  currency: z.string().length(3),
+  order_id: z.string().min(1),
+});
+
+app.post("/payments", async (req, res) =&gt; {
+  // TODO Task 1: validate Idempotency-Key header → 400 nếu thiếu
+  // TODO Task 2: SET key NX EX 86400 — atomic claim
+  // TODO Task 3: nếu key đã tồn tại → GET + replay {status, body}
+  // TODO Task 4: nếu IN_PROGRESS → 409
+  // TODO Task 5: chạy handler, intercept res.json để lưu 2xx / xóa key khi lỗi
+  res.status(501).end();
+});
+
+app.listen(3002);</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Idempotency middleware (giống PART 3, áp cho <code>/payments</code>).</li>
+<li>Atomic check-and-store bằng <code>SET ... NX EX</code>.</li>
+<li>Xử lý concurrent cùng key (claim vs replay vs <code>IN_PROGRESS</code>).</li>
+<li>Test retry + concurrency bằng <code>Promise.all</code>.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><code>POST key=A</code> → <code>201</code>; retry <code>key=A</code> → body giống hệt, header <code>Idempotency-Replayed: true</code>.</li>
+<li><code>key=B</code> → payment mới (id khác).</li>
+<li><code>Promise.all</code> 10 requests cùng <code>key=C</code> → <strong>đúng 1 payment</strong> (9 cái replay/409).</li>
+<li>Validation fail → key bị xóa → retry cùng key với body hợp lệ được xử lý (không kẹt <code>IN_PROGRESS</code>).</li>
+<li>Thiếu header → <code>400</code> Problem Details.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Không duplicate payment trong mọi test.</li>
+<li>Overhead mỗi request idempotent &lt; 10ms (Redis RTT local).</li>
+<li>Memory bounded: key hết hạn sau 24h (kiểm tra <code>TTL key</code>).</li>
+</ul>
+
+<p><strong>Extension:</strong> distributed lock cho multi-instance; outbox pattern để webhook <code>payment.succeeded</code> exactly-once.</p>
+
+<hr>
+
+<h3 id="lab-3">Lab 3 — API Versioning &amp; Deprecation Migration</h3>
+
+<p><strong>Problem statement:</strong> Breaking change <code>user.name</code> → <code>user.first_name</code> + <code>user.last_name</code>, không break client v1.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Routing <code>/v1</code> + <code>/v2</code>.</li>
+<li>Transformation layer (domain model → presenter 2 version).</li>
+<li>Header <code>Deprecation</code> + <code>Sunset</code> cho v1 (RFC 8594).</li>
+<li>Migration guide.</li>
+<li>Monitor usage per version.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// src/versioning.ts
+import express from "express";
+
+const app = express();
+app.use(express.json());
+
+// Domain model — KHÔNG đổi (business logic duy nhất)
+type User = { id: string; first_name: string; last_name: string; email: string };
+const users = new Map&lt;string, User&gt;([
+  ["u1", { id: "u1", first_name: "An", last_name: "Nguyen", email: "an@example.com" }],
+]);
+
+// Presenter v1: gộp name (format cũ)
+function toV1(u: User) {
+  return { id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email };
+}
+// Presenter v2: field mới
+function toV2(u: User) {
+  return { id: u.id, first_name: u.first_name, last_name: u.last_name, email: u.email };
+}
+
+// TODO Task 1: mount router /v1 và /v2
+// TODO Task 2: middleware Deprecation + Sunset headers cho v1
+// TODO Task 3: compare response 2 versions
+// TODO Task 4: viết MIGRATION.md
+
+app.get("/v1/users", (_req, res) =&gt; {
+  // TODO: map toV1 + Sunset: Sat, 06 Mar 2027 00:00:00 GMT + Deprecation: true
+  res.json({ data: [...users.values()].map(toV1) });
+});
+
+app.get("/v2/users", (_req, res) =&gt; {
+  res.json({ data: [...users.values()].map(toV2) });
+});
+
+app.listen(3003);</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Dual routes + data transform (1 domain, 2 presenter).</li>
+<li>Deprecation middleware: <code>Deprecation: true</code>, <code>Sunset: &lt;date&gt;</code>, <code>Link: &lt;migration-guide&gt;; rel="successor-version"</code> cho mọi response <code>/v1</code>.</li>
+<li>So sánh response 2 versions.</li>
+<li>Viết migration doc (<code>name</code> → <code>first_name + last_name</code>, timeline, khi nào v1 chết).</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><code>GET /v1/users</code> → format cũ <code>{name: "An Nguyen"}</code> + headers <code>Deprecation</code>, <code>Sunset</code>.</li>
+<li><code>GET /v2/users</code> → format mới <code>{first_name, last_name}</code>.</li>
+<li><code>GET /v1/users/:id</code> cũng có headers deprecation.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>v1 intact (không break client cũ), v2 đúng format mới.</li>
+<li>Headers đúng RFC 8594.</li>
+<li>Doc đầy đủ cho client migrate.</li>
+</ul>
+
+<p><strong>Extension:</strong> usage dashboard (đếm request per version) để quyết định sunset date dựa trên data, không phải cảm tính.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p>Không checklist cứng — nhìn bằng tình huống và quyết định.</p>
+
+<h3 id="senior">Senior: làm đúng</h3>
+<p>Senior trong một team thiết kế endpoint đúng conventions, review API của team mình, biết PUT khác PATCH, biết 409/422. <strong>Cần sâu hơn:</strong> trade-off thực sự giữa các pattern — offset có chấp nhận được với dataset của mình không, ETag hash cost có đáng ở throughput cao không, idempotency có cần cho endpoint này không. Senior giỏi hỏi "tại sao" thay vì copy guideline.</p>
+
+<h3 id="staff">Staff: định nghĩa giữa các team</h3>
+<p>Staff đối mặt 50 team như PART 2. Quyết định mang tính tổ chức:</p>
+<ul>
+<li><strong>Định nghĩa API design guideline cấp org</strong> — không phải viết 200 trang, mà chọn ~20 rules bắt buộc (naming, status code, Problem Details, idempotency cho money) + phần khuyến nghị.</li>
+<li><strong>Review cross-team cho nhất quán</strong> — không review từng endpoint, mà review <em>patterns</em>: team A có đang tự phát minh pagination không?</li>
+<li><strong>Versioning + deprecation policy</strong> — ai được break, quy trình nào, sunset sau bao lâu, ai monitor usage.</li>
+<li><strong>Câu hỏi lớn:</strong> có cần central API review board không? Gateway tập trung hay decentralized? Guideline cứng (an toàn nhưng chậm đổi) vs mềm (nhanh nhưng fragmentation)? Câu trả lời phụ thuộc tổ chức: 5 team → guideline mềm; 50 team + public API → cần cả gateway lẫn review light-weight.</li>
+</ul>
+
+<h3 id="principal">Principal: API như product</h3>
+<p>Principal nhìn API xa hơn kỹ thuật:</p>
+<ul>
+<li><strong>Developer experience</strong> là sản phẩm — adoption, time-to-first-call, error messages dễ hiểu, docs, SDK. Public API sinh doanh thu hay control?</li>
+<li><strong>REST vs GraphQL vs gRPC strategy</strong> — mỗi protocol phù hợp 1 bài toán (đây là nội dung bài 12); Principal quyết định portfolio, không chọn 1 cái cho mọi thứ.</li>
+<li><strong>Conway's Law</strong> — API contract phản ánh team shape. Muốn service boundary sạch → phải reshape team trước, không chỉ viết lại contract.</li>
+<li><strong>Cost lâu dài của contract</strong> — mỗi field public là nghĩa vụ maintenance nhiều năm; "just add a field" không bao giờ miễn phí (backward compat forever cho mobile cũ).</li>
+<li><strong>Build vs buy API management</strong> — Kong/Tyk/managed gateway vs tự viết; trade-off control vs operational burden.</li>
+<li><strong>Architectural impact:</strong> contract tốt → loose coupling → deploy độc lập; contract xấu → distributed monolith (mỗi thay đổi phải coordinate 10 team, mất hết lợi thế microservices).</li>
+</ul>
+
+<p><strong>Trade-off tổ chức:</strong> Central team (consistency, nhưng bottleneck, xa code) vs distributed (speed, nhưng drift). Khung vận hành tốt nhất thường là: <strong>central guidelines + tooling (linter, SDK codegen) + light review cho breaking changes</strong>, thay vì approve mọi PR.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Không hiện đáp án</strong> — tự trả lời rồi đối chiếu với PART 4–5.</p>
+</blockquote>
+
+<h3 id="assessment-a">A. Hiểu biết (5 câu)</h3>
+<ol>
+<li>Giải thích 6 constraints của REST và vai trò của từng constraint đối với scalability/evolvability. Vì sao stateless giúp horizontal scale nhưng tăng bandwidth?</li>
+<li>PUT khác PATCH thế nào? Với PATCH, tại sao response format (JSON Merge Patch vs JSON Patch RFC 6902) lại quan trọng?</li>
+<li>HATEOAS là gì — lợi ích, overhead, và scenario nào nên / không nên áp dụng?</li>
+<li>Tại sao POST retry không an toàn còn PUT retry an toàn? Mô tả cách Idempotency-Key xử lý race condition giữa 2 request đồng thời.</li>
+<li>ETag hoạt động như thế nào trong conditional GET? Khi nào chọn strong vs weak ETag?</li>
+</ol>
+
+<h3 id="assessment-b">B. Phân tích tình huống (3 câu)</h3>
+<ol start="6">
+<li><strong>Ride-sharing:</strong> driver location cập nhật mỗi 5 giây — thiết kế endpoint tối ưu latency/bandwidth. So sánh WebSocket/SSE vs REST polling, batch update, và <code>no-store</code> headers. Khi nào mỗi lựa chọn thắng?</li>
+<li><strong>Legacy migration:</strong> <code>GET /getUser?id=123</code> cần migrate sang RESTful (<code>GET /users/:id</code>) không break client — lập kế hoạch versioning + deprecation + monitoring cụ thể (headers, timeline, metric).</li>
+<li><strong>API bị DDoS</strong>, rate limit hiện tại không đủ — thiết kế defense-in-depth nhiều lớp (CDN/WAF, gateway, app, circuit breaker). Mỗi lớp chặn cái gì?</li>
+</ol>
+
+<h3 id="assessment-c">C. Thiết kế hệ thống (2 câu)</h3>
+<ol start="9">
+<li><strong>Multi-tenant SaaS API:</strong> thiết kế authentication (OAuth/JWT), authorization (RBAC + tenant context), data isolation (tenant_id middleware), rate limit per tenant, admin surface. Lỗi nào xảy ra nếu tenant_id bị thiếu trong middleware?</li>
+<li><strong>Distributed e-commerce 10 microservices</strong> (user/product/order/payment/inventory/shipping/notification/analytics/search/recommendation): external API qua gateway; sync vs async communication từng edge; error format chuẩn; distributed tracing; circuit breaker; eventual consistency qua events. Vẽ sơ đồ giao tiếp chính.</li>
+</ol>
+
+<h3 id="assessment-d">D. Tổng hợp (1 câu)</h3>
+<ol start="11">
+<li><strong>Thiết kế complete API cho social media platform</strong> (1M users, read:write = 100:1, global): resource modeling, pagination strategy per use case, caching (CDN + ETag), rate limiting, real-time (WS notifications/chat), media upload (presigned URL), search endpoint, versioning, error handling, security, monitoring. Giải thích trade-off consistency/availability và HATEOAS/performance trong lựa chọn của bạn.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard" data-index="1">
+  <div class="q">1. REST là gì?</div>
+  <div class="a">Architectural style (Fielding 2000) với 6 constraints — không phải protocol, không phải "HTTP + JSON".</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="2">
+  <div class="q">2. HTTP method nào safe, idempotent và cacheable?</div>
+  <div class="a">GET (và HEAD — cả hai đều safe, idempotent và cacheable).</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="3">
+  <div class="q">3. HATEOAS viết tắt của gì?</div>
+  <div class="a">Hypermedia as the Engine of Application State — response chứa links (affordances) để client discover state machine.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="4">
+  <div class="q">4. 409 vs 422 dùng khi nào?</div>
+  <div class="a">409 = xung đột với <strong>state hiện tại</strong> của resource; 422 = body không hợp lệ về semantic/validation.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="5">
+  <div class="q">5. Idempotency-Key giải quyết vấn đề gì?</div>
+  <div class="a">Đảm bảo retry POST không tạo duplicate — chống double-charge; server <code>SET NX</code> + replay response đã lưu.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="6">
+  <div class="q">6. Cursor khác offset pagination thế nào?</div>
+  <div class="a">Cursor = pointer ổn định, O(1), consistent, không random access; offset = skip, O(n) offset lớn, dễ miss/duplicate khi data đổi.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="7">
+  <div class="q">7. ETag + If-None-Match dùng để làm gì?</div>
+  <div class="a">Conditional GET — server trả 304 Not Modified nếu resource không đổi, tiết kiệm bandwidth.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard" data-index="8">
+  <div class="q">8. Rate limit response nên kèm header gì?</div>
+  <div class="a"><code>429 Too Many Requests</code> + <code>Retry-After</code> + <code>X-RateLimit-Limit/Remaining/Reset</code>.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts</h3>
+<ul>
+<li><strong>REST = 6 constraints</strong>; Uniform Interface gồm identification, representations, self-descriptive messages, HATEOAS.</li>
+<li><strong>Resource → URI plural; method semantics (safe/idempotent/cacheable); status code theo category</strong> (401 vs 403, 409 vs 422, 201 + Location).</li>
+<li><strong>Versioning / pagination / filtering</strong> là design decisions có trade-off — không có "best", chỉ có phù hợp constraint.</li>
+<li><strong>Idempotency + Problem Details (RFC 9457) + ETag</strong> là nền tảng production-grade API.</li>
+<li><strong>OpenAPI spec = contract</strong> cho docs, mock server, contract testing, codegen SDK.</li>
+</ul>
+
+<h3 id="takeaways">Takeaways</h3>
+<ul>
+<li><strong>Consistency quan trọng hơn "sáng tạo" cá nhân</strong> trong API design — 50 team 50 kiểu là tổn thất thật (2 tuần onboarding, 3 parser lỗi).</li>
+<li>REST principles là <strong>guidelines, không phải dogma</strong> — pragmatic khi trade-off rõ ràng (ví dụ HATEOAS overhead với internal API).</li>
+<li><strong>API contract = product interface</strong> — ảnh hưởng DX và đội ngũ (Conway's Law).</li>
+<li><strong>Breaking change luôn đi kèm migration + deprecation timeline</strong> — không bao giờ "big bang" đổi field.</li>
+<li><strong>Security, caching, rate limiting phải designed-in</strong>, không patch thêm sau.</li>
+</ul>
+
+<h3 id="checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Giải thích được 6 REST constraints và lý do từng cái (stateless → scale, cacheable → latency, layered → evolve).</li>
+<li>Model URI + chọn method + status code đúng cho một domain mới (plural, no verbs, 201+Location, 409/422).</li>
+<li>Phân biệt offset/cursor, khi nào cần idempotency, khi nào cần version.</li>
+<li>Viết được Problem Details error format nhất quán (<code>application/problem+json</code> + <code>request_id</code>).</li>
+<li>Implement được ETag caching (304) và rate limit headers (429 + Retry-After).</li>
+<li>Tạo được OpenAPI spec cho API mình thiết kế.</li>
+<li>Kể được ≥3 failure scenario (double-charge, cache stampede, breaking change) và cách phát hiện/xử lý.</li>
+</ul>
+
+<hr>
+
+<p><strong>Liên hệ bài trước:</strong> Lesson 10 (TypeScript Decorators &amp; Metadata Reflection) — <code>@Get</code>/<code>@Post</code> trong PART 3 chính là decorator đọc metadata lúc startup để đăng ký route; <code>@Valid</code> + zod/class-validator là reflection-based validation. Bạn đã tự làm metadata pipeline, giờ xem framework dùng nó thế nào.</p>
+
+<p><strong>Liên hệ bài sau:</strong> Lesson 12 (GraphQL vs REST) — bạn đã nắm REST đầy đủ (resources, HATEOAS, caching theo HTTP) → giờ so sánh GraphQL (single endpoint, client-defined query, N+1 problem) với REST trade-off một cách có căn cứ, thay vì lựa chọn theo hype.</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="../stage-02/lesson_10.html" class="prev">
+    <span class="dir">Bài trước</span>
+    TypeScript Decorators and Metadata Reflection
+  </a>
+  <a href="lesson_12.html" class="next">
+    <span class="dir">Bài sau</span>
+    GraphQL vs REST: Architecture Trade-offs
+  </a>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/keep-markup/prism-keep-markup.min.js"></script>
+
+<script>
+// ===== Progress checkbox (localStorage) =====
+(function(){
+  const KEY = "lesson-11-done";
+  const cb = document.getElementById("lesson11done");
+  if(!cb) return;
+  try { cb.checked = localStorage.getItem(KEY) === "1"; } catch(e) {}
+  cb.addEventListener("change", function(){
+    try {
+      if(cb.checked) localStorage.setItem(KEY, "1");
+      else localStorage.removeItem(KEY);
+    } catch(e) {}
+  });
+})();
+
+// ===== Build TOC from h2/h3 =====
+(function(){
+  const main = document.querySelector("main");
+  if(!main) return;
+  const headings = main.querySelectorAll("h2[id], h3[id]");
+  const lists = [document.getElementById("toc-list"), document.getElementById("toc-list-mobile")];
+  lists.forEach(function(list){
+    if(!list) return;
+    list.innerHTML = "";
+    headings.forEach(function(h){
+      const li = document.createElement("li");
+      if(h.tagName === "H3") li.className = "lv3";
+      const a = document.createElement("a");
+      a.href = "#" + h.id;
+      a.textContent = h.textContent;
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+  });
+
+  // Active section highlight
+  const tocLinks = document.querySelectorAll(".toc a");
+  function setActive(id){
+    tocLinks.forEach(function(a){
+      a.classList.toggle("active", a.getAttribute("href") === "#" + id);
+    });
+  }
+  if("IntersectionObserver" in window){
+    const obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting) setActive(e.target.id);
+      });
+    }, { rootMargin: "-80px 0px -70% 0px" });
+    headings.forEach(function(h){ obs.observe(h); });
+  }
+})();
+
+// ===== Copy button for each pre =====
+(function(){
+  document.querySelectorAll("pre").forEach(function(pre){
+    if(pre.classList.contains("mermaid")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function(){
+      const code = pre.querySelector("code");
+      const text = (code || pre).innerText;
+      function done(){
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function(){ btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1500);
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(); });
+      } else { fallback(); }
+      function fallback(){
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch(e) {}
+        document.body.removeChild(ta);
+      }
+    });
+    pre.appendChild(btn);
+  });
+})();
+
+// ===== Flashcards toggle =====
+(function(){
+  document.querySelectorAll(".flashcard").forEach(function(card){
+    const btn = card.querySelector(".toggle");
+    const ans = card.querySelector(".a");
+    if(!btn || !ans) return;
+    btn.addEventListener("click", function(){
+      const open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+})();
+
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  if(typeof mermaid !== "undefined") mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+
+</body>
+</html>

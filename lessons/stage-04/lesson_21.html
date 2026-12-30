@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 21: Distributed Systems Fundamentals &amp; CAP Theorem — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Distributed Systems</span>
+      <span class="badge">Lesson 21</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson21done">
+        <input type="checkbox" id="lesson21done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 21 — Distributed Systems Fundamentals &amp; CAP Theorem: Hiểu bản chất trước khi hệ thống vỡ ra thành nhiều node</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Distributed Systems · Bài 21</strong><br>
+Code mẫu: Java 17, TypeScript/Node.js · Thời lượng: 120–150 phút<br>
+Bài trước: <a href="../stage-03/lesson_20.html">Lesson 20 — Message Queues: RabbitMQ, Kafka, SQS</a> ·
+Bài sau: <a href="../stage-04/lesson_22.html">Lesson 22 — Consensus Algorithms: Paxos, Raft</a></p>
+</blockquote>
+
+<blockquote class="socratic">
+<p>"CAP không phải chọn 2 trong 3 — mà là: khi partition xảy ra, chọn Consistency hay Availability."</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Distributed Systems Fundamentals &amp; CAP Theorem — Hiểu bản chất trước khi hệ thống vỡ ra thành nhiều node</em>.</p>
+
+<p><strong>Module:</strong> Distributed Systems (Stage 4) — Lesson 21.</p>
+
+<p><strong>Objectives — sau bài này học viên có thể:</strong></p>
+<ol>
+<li>Định nghĩa distributed system theo 10 câu (What / Why / Problem / How / Internals / Trade-offs / Failure / Verification / Application / Architecture).</li>
+<li>Phân biệt 8 tính chất: <strong>Availability, Partition tolerance, Consistency, Latency, Throughput, Fault tolerance, Idempotency, Eventual consistency</strong>.</li>
+<li>Chứng minh được <strong>CAP theorem</strong> bằng thought experiment + code mô phỏng network partition.</li>
+<li>Phân biệt <strong>CAP với PACELC</strong> và <strong>7 fallacies of distributed computing</strong>.</li>
+<li>Implement được một mini in-memory replicated KV store với <strong>quorum read/write</strong> bằng Java 17.</li>
+<li>Nhận ra "CAP không phải chọn 2 trong 3" mà là <strong>"khi partition xảy ra, chọn Consistency hay Availability"</strong>.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 20 (Message Queues: RabbitMQ, Kafka, SQS), kiến thức TCP/HTTP, threading cơ bản, đã học replication/consistency basics ở stage trước.</p>
+
+<p><strong>Estimated time:</strong> 120–150 phút (lý thuyết 45' · code 40' · lab 60' · assessment 25').</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 20 (Message Queues)</strong> dạy cách các service giao tiếp qua message broker — một hình thức distributed communication. Bài 21 xây nền tảng lý thuyết để hiểu vì sao broker cũng phải chọn CP hay AP.</li>
+<li><strong>Bài 22 (Consensus: Paxos, Raft)</strong> sẽ giải quyết chính xác bài toán CP bằng thuật toán đồng thuận — nên lesson 21 phải đặt đúng bài toán đó.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Câu chuyện: "Black Friday 11.29 — hệ thống thanh toán của một fintech chạy trên 3 AZ"</h3>
+
+<p>Một công ty fintech xây dựng payment ledger trên <strong>3 Availability Zone (AZ)</strong> của AWS us-east-1, dùng DynamoDB-style replicated KV store với <strong>quorum 2/3</strong> (mỗi write phải được xác nhận bởi ít nhất 2 node).</p>
+
+<p><strong>Kịch bản sự cố:</strong></p>
+<ul>
+<li><strong>14:32:</strong> Một router switch ở AZ us-east-1a bị lỗi firmware, gây <strong>network partition</strong> thật (không phải crash — các process vẫn chạy, nhưng không gửi/receive được message sang 2 AZ còn lại).</li>
+<li><strong>14:33:</strong> Payment service nhận giao dịch "Alice trả $100 cho merchant Bob". Node A (AZ 1a) ghi <code>alice:balance = $0</code> vào local store, nhưng không thể replicate sang B và C.</li>
+<li><strong>14:33:05:</strong> Node B (AZ 1b) và C (AZ 1c) vẫn thấy <code>alice:balance = $100</code> vì chưa nhận được message từ A.</li>
+<li><strong>14:35:</strong> Đội SRE phát hiện partition. Quyết định khó:
+  <ul>
+  <li><strong>Option 1 (AP):</strong> Cho phép cả 2 phía tiếp tục accept writes. Alice có thể bị "double-spend" — phía A thấy balance = $0, phía B/C thấy balance = $100. Sau khi heal partition (15 phút sau), ledger <strong>mismatch $100</strong>, cần reconciliation thủ công 3 ngày.</li>
+  <li><strong>Option 2 (CP):</strong> Reject tất cả writes từ phía A (vì chỉ có 1/3 node, không đủ quorum 2/3). Payment bị từ chối toàn bộ trong 15 phút — downtime nhưng data không sai.</li>
+  </ul>
+</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi mở</h3>
+<ol>
+<li><strong>"Nếu 2 node cùng nhận write nhưng không nhìn thấy nhau, ai đúng?"</strong> — Không có câu trả lời đơn giản. Đây chính là bài toán CAP.</li>
+<li><strong>"Vì sao không thể simultaneously có cả C, A, P?"</strong> — Chứng minh bằng network partition: nếu cả 2 phía đều accept write (A) và đều trả về giá trị đúng (C), thì khi heal sẽ có 2 giá trị khác nhau cho cùng 1 key — mâu thuẫn với C.</li>
+<li><strong>"Thiết kế payment nên chọn CP hay AP? Vì sao Amazon Dynamo chọn AP còn Google Spanner chọn CP?"</strong> — Tùy vào business tolerance cho data loss vs downtime. Tiền không được phép "tồn tại ở 2 nơi" → CP. Social feed có thể chấp nhận stale → AP.</li>
+</ol>
+
+<h3 id="p2-3">Kết quả nếu không hiểu</h3>
+<ul>
+<li>Team chọn sai consistency model → reconciliation tiền thật, mất niềm tin khách hàng.</li>
+<li>Hoặc outage không cần thiết do chọn CP cho workload chỉ cần eventual consistency (ví dụ: cache, session store).</li>
+</ul>
+
+<div class="callout tip">
+<p><strong>Khái niệm mở khóa cho bài:</strong></p>
+<ul>
+<li><strong>CAP theorem</strong> (Brewer 2000, proved Gilbert &amp; Lynch 2002): Trong một distributed system, không thể đồng thời đảm bảo Consistency, Availability, và Partition tolerance.</li>
+<li><strong>Partition tolerance:</strong> Hệ thống vẫn hoạt động khi network message bị mất hoặc trễ giữa các node.</li>
+<li><strong>Consistency models:</strong> Strong (linearizable), Causal, Eventual — mỗi loại có cost và guarantee khác nhau.</li>
+<li><strong>Availability (theo Gilbert-Lynch):</strong> Mọi request phải nhận được response (không phải "uptime 99.9%" — đây là định nghĩa chính xác, khác với marketing).</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-1">3.1. Java 17 — <code>CapSimulatorDemo.java</code> (single-file source launcher, zero dependencies)</h3>
+
+<p><strong>Mô phỏng:</strong> 3-node KV store với 2 chế độ CP và AP. Inject network partition, đo divergence sau heal.</p>
+
+<p><strong>Chạy:</strong></p>
+<pre><code class="language-bash">java CapSimulatorDemo.java   # Java 17+ (JEP 330 single-file source launcher)</code></pre>
+
+<p><strong>Source code:</strong></p>
+<pre><code class="language-java">// CapSimulatorDemo.java — Java 17+, single-file source launcher, zero dependencies
+// Mô phỏng 3-node replicated KV store với 2 chế độ: CP và AP.
+// Chứng minh: AP tạo divergence sau partition; CP từ chối write khi mất quorum.
+import java.util.*;
+
+public class CapSimulatorDemo {
+
+    static class UnavailableException extends RuntimeException {
+        UnavailableException(String msg) { super(msg); }
+    }
+
+    static class Node {
+        final String id;
+        final Map&lt;String, String&gt; store = new LinkedHashMap&lt;&gt;();
+        final Map&lt;String, Long&gt; versions = new HashMap&lt;&gt;();
+
+        Node(String id) { this.id = id; }
+
+        void put(String k, String v, long version) {
+            store.put(k, v);
+            versions.merge(k, version, Math::max);
+        }
+
+        Optional&lt;String&gt; get(String k) {
+            return Optional.ofNullable(store.get(k));
+        }
+
+        long versionOf(String k) {
+            return versions.getOrDefault(k, 0L);
+        }
+    }
+
+    static class Cluster {
+        final List&lt;Node&gt; nodes;
+        final int quorum;
+        final String mode; // "CP" hoặc "AP"
+        int writesRejected = 0;
+        int writesAccepted = 0;
+        Map&lt;String, Set&lt;String&gt;&gt; currentPartition = Map.of();
+
+        Cluster(int n, int quorum, String mode) {
+            this.nodes = new ArrayList&lt;&gt;();
+            for (int i = 0; i &lt; n; i++) nodes.add(new Node("N" + i));
+            this.quorum = quorum;
+            this.mode = mode;
+        }
+
+        void partition(List&lt;String&gt; groupA, List&lt;String&gt; groupB) {
+            currentPartition = Map.of(
+                "A", new HashSet&lt;&gt;(groupA),
+                "B", new HashSet&lt;&gt;(groupB)
+            );
+        }
+
+        Set&lt;Node&gt; peersOf(Node caller) {
+            if (currentPartition.isEmpty()) return new HashSet&lt;&gt;(nodes);
+            for (var entry : currentPartition.entrySet()) {
+                if (entry.getValue().contains(caller.id)) {
+                    Set&lt;Node&gt; peers = new HashSet&lt;&gt;();
+                    for (Node n : nodes) {
+                        if (entry.getValue().contains(n.id)) peers.add(n);
+                    }
+                    return peers;
+                }
+            }
+            return new HashSet&lt;&gt;(Set.of(caller));
+        }
+
+        void write(String key, String value) {
+            long newVersion = System.nanoTime();
+            Node coordinator = nodes.get(0);
+            Set&lt;Node&gt; coordinatorPeers = peersOf(coordinator);
+            List&lt;Node&gt; writtenNodes = new ArrayList&lt;&gt;();
+            for (Node n : coordinatorPeers) {
+                n.put(key, value, newVersion);
+                writtenNodes.add(n);
+            }
+            int acks = writtenNodes.size();
+            if (acks &gt;= quorum) {
+                writesAccepted++;
+            } else {
+                if ("CP".equals(mode)) {
+                    for (Node n : writtenNodes) {
+                        if (n.versionOf(key) == newVersion) {
+                            n.store.remove(key);
+                            n.versions.remove(key);
+                        }
+                    }
+                    writesRejected++;
+                    throw new UnavailableException(
+                        "CP: write rejected — chỉ nhận " + acks + "/" + quorum + " ack (partition)");
+                } else {
+                    writesAccepted++;
+                    System.out.println("  [AP] write accepted locally on " + acks
+                        + " node(s) (below quorum)");
+                }
+            }
+        }
+
+        Optional&lt;String&gt; read(String key) {
+            Node coordinator = nodes.get(0);
+            Set&lt;Node&gt; peers = peersOf(coordinator);
+            List&lt;String&gt; values = new ArrayList&lt;&gt;();
+            for (Node n : peers) {
+                n.get(key).ifPresent(values::add);
+            }
+            if (values.isEmpty()) return Optional.empty();
+            if (values.size() &lt; quorum &amp;&amp; "CP".equals(mode)) {
+                throw new UnavailableException(
+                    "CP: read rejected — chỉ thấy " + values.size() + "/" + quorum + " bản sao");
+            }
+            return Optional.of(values.get(0));
+        }
+
+        Map&lt;String, List&lt;String&gt;&gt; healAndMeasureDivergence() {
+            currentPartition = Map.of();
+            Map&lt;String, List&lt;String&gt;&gt; divergence = new LinkedHashMap&lt;&gt;();
+            Set&lt;String&gt; allKeys = new HashSet&lt;&gt;();
+            for (Node n : nodes) allKeys.addAll(n.store.keySet());
+            for (String key : allKeys) {
+                Set&lt;String&gt; distinctValues = new LinkedHashSet&lt;&gt;();
+                for (Node n : nodes) n.get(key).ifPresent(distinctValues::add);
+                if (distinctValues.size() &gt; 1) {
+                    divergence.put(key, new ArrayList&lt;&gt;(distinctValues));
+                }
+            }
+            return divergence;
+        }
+
+        void printState() {
+            System.out.println("  Trạng thái cluster:");
+            for (Node n : nodes) {
+                System.out.println("    " + n.id + " store=" + n.store);
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        System.out.println("=".repeat(70));
+        System.out.println("CAP THEOREM SIMULATOR — 3-node KV store, quorum 2/3");
+        System.out.println("=".repeat(70));
+
+        // Kịch bản 1: CP mode
+        System.out.println("\n[SCENARIO 1] CP MODE — Consistency trước, hy sinh Availability");
+        System.out.println("-".repeat(70));
+        Cluster cp = new Cluster(3, 2, "CP");
+        System.out.println("Bước 1: write bình thường (chưa partition)");
+        cp.write("alice:balance", "$100");
+        cp.printState();
+
+        System.out.println("\nBước 2: inject network partition — N0 bị cô lập, N1+N2 cùng nhóm");
+        cp.partition(List.of("N0"), List.of("N1", "N2"));
+
+        System.out.println("\nBước 3: thử write từ phía bị cô lập");
+        try {
+            cp.write("alice:balance", "$0");
+        } catch (UnavailableException e) {
+            System.out.println("  " + e.getMessage());
+        }
+        System.out.println("  → writesRejected = " + cp.writesRejected + " (CP bảo vệ consistency)");
+        cp.printState();
+
+        System.out.println("\nBước 4: heal partition");
+        Map&lt;String, List&lt;String&gt;&gt; cpDiv = cp.healAndMeasureDivergence();
+        System.out.println("  Divergence count = " + cpDiv.size() + " (CP: zero divergence)");
+
+        // Kịch bản 2: AP mode
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("[SCENARIO 2] AP MODE — Availability trước, chấp nhận divergence");
+        System.out.println("-".repeat(70));
+        Cluster ap = new Cluster(3, 2, "AP");
+        ap.write("alice:balance", "$100");
+        ap.partition(List.of("N0"), List.of("N1", "N2"));
+
+        System.out.println("\nBước 3: write từ phía bị cô lập");
+        ap.write("alice:balance", "$0");
+        ap.printState();
+
+        System.out.println("\nBước 4: conflict — phía N1+N2 vẫn thấy $100");
+        ap.nodes.get(1).put("alice:balance", "$100", System.nanoTime());
+        ap.nodes.get(2).put("alice:balance", "$100", System.nanoTime());
+        ap.printState();
+
+        System.out.println("\nBước 5: heal partition và đo divergence");
+        Map&lt;String, List&lt;String&gt;&gt; apDiv = ap.healAndMeasureDivergence();
+        System.out.println("  Divergence count = " + apDiv.size());
+        for (var e : apDiv.entrySet()) {
+            System.out.println("    key=" + e.getKey() + " có giá trị xung đột: " + e.getValue());
+        }
+
+        // Tổng kết
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("SUMMARY");
+        System.out.println("=".repeat(70));
+        System.out.println("CP mode: writesRejected = " + cp.writesRejected + " | divergence = " + cpDiv.size());
+        System.out.println("AP mode: divergence = " + apDiv.size());
+        System.out.println("\nĐây chính là CAP theorem: khi partition xảy ra, phải chọn C hoặc A.");
+    }
+}</code></pre>
+
+<p><strong>Expected output (đã chạy thực tế):</strong></p>
+<pre><code class="language-text">======================================================================
+CAP THEOREM SIMULATOR — 3-node KV store, quorum 2/3
+======================================================================
+
+[SCENARIO 1] CP MODE — Consistency trước, hy sinh Availability
+----------------------------------------------------------------------
+Bước 1: write bình thường (chưa partition)
+  Trạng thái cluster:
+    N0 store={alice:balance=$100}
+    N1 store={alice:balance=$100}
+    N2 store={alice:balance=$100}
+
+Bước 2: inject network partition — N0 bị cô lập, N1+N2 cùng nhóm
+
+Bước 3: thử write từ phía bị cô lập
+  CP: write rejected — chỉ nhận 1/2 ack (partition)
+  → writesRejected = 1 (CP bảo vệ consistency)
+  Trạng thái cluster:
+    N0 store={}
+    N1 store={alice:balance=$100}
+    N2 store={alice:balance=$100}
+
+Bước 4: heal partition
+  Divergence count = 0 (CP: zero divergence)
+
+======================================================================
+[SCENARIO 2] AP MODE — Availability trước, chấp nhận divergence
+----------------------------------------------------------------------
+
+Bước 3: write từ phía bị cô lập
+  [AP] write accepted locally on 1 node(s) (below quorum)
+  Trạng thái cluster:
+    N0 store={alice:balance=$0}
+    N1 store={alice:balance=$100}
+    N2 store={alice:balance=$100}
+
+Bước 4: conflict — phía N1+N2 vẫn thấy $100
+  Trạng thái cluster:
+    N0 store={alice:balance=$0}
+    N1 store={alice:balance=$100}
+    N2 store={alice:balance=$100}
+
+Bước 5: heal partition và đo divergence
+  Divergence count = 1
+    key=alice:balance có giá trị xung đột: [$0, $100]
+
+======================================================================
+SUMMARY
+======================================================================
+CP mode: writesRejected = 1 | divergence = 0
+AP mode: divergence = 1
+
+Đây chính là CAP theorem: khi partition xảy ra, phải chọn C hoặc A.</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Khởi tạo 3 node</strong> (N0, N1, N2), mỗi node có <code>Map&lt;String,String&gt;</code> riêng.</li>
+<li><strong>Write bình thường</strong> (chưa partition): coordinator N0 gửi write tới cả 3 node → 3 ack ≥ quorum 2 → accept.</li>
+<li><strong>Inject partition</strong>: chia thành 2 nhóm {N0} và {N1, N2}. N0 chỉ thấy chính nó.</li>
+<li><strong>CP mode</strong>: N0 thử write nhưng chỉ có 1 ack &lt; quorum 2 → rollback, ném exception. Data không bị sai.</li>
+<li><strong>AP mode</strong>: N0 vẫn accept write dù chỉ có 1 ack. Phía N1+N2 vẫn thấy giá trị cũ → sau heal, divergence = 1 (key có 2 giá trị khác nhau).</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong></p>
+<ul>
+<li>Chạy mode CP với 1000 writes trong partition → assert <code>writesRejected &gt; 0</code>.</li>
+<li>Chạy mode AP → assert <code>divergence &gt; 0</code> sau heal.</li>
+<li>Unit-test quorum 2/3 với 1 node down: write vẫn accept (2 ack ≥ 2).</li>
+</ul>
+
+<h3 id="p3-2">3.2. TypeScript — <code>cap-simulator.ts</code> (Node.js 18+)</h3>
+
+<p><strong>Mô phỏng:</strong> Cùng logic nhưng thêm scenario eventual consistency với propagation lag.</p>
+
+<p><strong>Chạy:</strong></p>
+<pre><code class="language-bash">npx tsx cap-simulator.ts</code></pre>
+
+<p><strong>Source code (rút gọn — xem file đầy đủ tại <code>/tmp/lesson21/cap-simulator.ts</code>):</strong></p>
+
+<pre><code class="language-typescript">// cap-simulator.ts — Node 18+, TypeScript
+interface NodeState {
+  id: string;
+  store: Map&lt;string, { value: string; version: number }&gt;;
+  peers: Set&lt;string&gt;;
+}
+
+class Cluster {
+  nodes: Map&lt;string, NodeState&gt; = new Map();
+  mode: "CP" | "AP";
+  quorum: number;
+  writesRejected = 0;
+  writesAccepted = 0;
+
+  constructor(nodeIds: string[], quorum: number, mode: "CP" | "AP") {
+    this.quorum = quorum;
+    this.mode = mode;
+    for (const id of nodeIds) {
+      this.nodes.set(id, { id, store: new Map(), peers: new Set(nodeIds) });
+    }
+  }
+
+  partition(groupA: string[], groupB: string[]) {
+    for (const id of groupA) this.nodes.get(id)!.peers = new Set(groupA);
+    for (const id of groupB) this.nodes.get(id)!.peers = new Set(groupB);
+  }
+
+  heal() {
+    const allIds = Array.from(this.nodes.keys());
+    for (const n of this.nodes.values()) n.peers = new Set(allIds);
+  }
+
+  write(key: string, value: string): boolean {
+    const coord = this.nodes.get("N0")!;
+    const version = Date.now();
+    const reachablePeers = coord.peers;
+    const acks = reachablePeers.size;
+
+    for (const peerId of reachablePeers) {
+      this.nodes.get(peerId)!.store.set(key, { value, version });
+    }
+
+    if (acks &gt;= this.quorum) {
+      this.writesAccepted++;
+      return true;
+    }
+
+    if (this.mode === "CP") {
+      for (const peerId of reachablePeers) {
+        this.nodes.get(peerId)!.store.delete(key);
+      }
+      this.writesRejected++;
+      return false;
+    }
+
+    this.writesAccepted++;
+    return true;
+  }
+
+  read(nodeId: string, key: string): string | null {
+    const n = this.nodes.get(nodeId)!;
+    const entry = n.store.get(key);
+    return entry ? entry.value : null;
+  }
+
+  measureDivergence(): Map&lt;string, Set&lt;string&gt;&gt; {
+    const divergence = new Map&lt;string, Set&lt;string&gt;&gt;();
+    const allKeys = new Set&lt;string&gt;();
+    for (const n of this.nodes.values()) {
+      for (const k of n.store.keys()) allKeys.add(k);
+    }
+    for (const key of allKeys) {
+      const values = new Set&lt;string&gt;();
+      for (const n of this.nodes.values()) {
+        const e = n.store.get(key);
+        if (e) values.add(e.value);
+      }
+      if (values.size &gt; 1) divergence.set(key, values);
+    }
+    return divergence;
+  }
+}
+
+async function main() {
+  console.log("CAP SIMULATOR (TypeScript) - 3-node KV, quorum 2/3");
+
+  // Scenario 1: CP mode
+  const cp = new Cluster(["N0", "N1", "N2"], 2, "CP");
+  cp.write("alice", "$100");
+  cp.partition(["N0"], ["N1", "N2"]);
+  const ok = cp.write("alice", "$0");
+  console.log(`CP: write accepted? ${ok}, writesRejected=${cp.writesRejected}`);
+  cp.heal();
+  const cpDiv = cp.measureDivergence();
+  console.log(`CP divergence = ${cpDiv.size} (zero divergence)`);
+
+  // Scenario 2: AP mode
+  const ap = new Cluster(["N0", "N1", "N2"], 2, "AP");
+  ap.write("alice", "$100");
+  ap.partition(["N0"], ["N1", "N2"]);
+  ap.write("alice", "$0");
+  ap.nodes.get("N1")!.store.set("alice", { value: "$100", version: Date.now() + 1 });
+  ap.nodes.get("N2")!.store.set("alice", { value: "$100", version: Date.now() + 1 });
+  ap.heal();
+  const apDiv = ap.measureDivergence();
+  console.log(`AP divergence = ${apDiv.size}`);
+  for (const [k, vs] of apDiv) {
+    console.log(`  key=${k} has values: [${Array.from(vs).join(", ")}]`);
+  }
+
+  // Scenario 3: Eventual consistency với propagation lag
+  const ec = new Cluster(["N0", "N1", "N2"], 1, "AP");
+  ec.nodes.get("N0")!.store.set("profile:name", { value: "Alice", version: Date.now() });
+  const staleRead = ec.read("N1", "profile:name");
+  console.log(`Eventual consistency: read from N1 ngay = ${staleRead} (stale)`);
+  await new Promise((r) =&gt; setTimeout(r, 250));
+  ec.nodes.get("N1")!.store.set("profile:name", { value: "Alice", version: Date.now() });
+  ec.nodes.get("N2")!.store.set("profile:name", { value: "Alice", version: Date.now() });
+  const freshRead = ec.read("N1", "profile:name");
+  console.log(`Sau 250ms propagation: read from N1 = ${freshRead} (eventually consistent)`);
+}
+
+main().catch(console.error);</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-text">CAP SIMULATOR (TypeScript) - 3-node KV, quorum 2/3
+CP: write accepted? false, writesRejected=1
+CP divergence = 0 (zero divergence)
+AP divergence = 1
+  key=alice has values: [$0, $100]
+Eventual consistency: read from N1 ngay = null (stale)
+Sau 250ms propagation: read from N1 = Alice (eventually consistent)</code></pre>
+
+<p><strong>Điểm khác biệt so với Java:</strong></p>
+<ul>
+<li>TypeScript dùng <code>Map</code> và <code>Set</code> native, code ngắn gọn hơn.</li>
+<li>Thêm scenario eventual consistency: mô phỏng propagation lag 250ms → read từ node chưa sync trả về giá trị cũ.</li>
+<li>Không có exception handling phức tạp, dùng boolean return.</li>
+</ul>
+
+<h3 id="p3-3">3.3. Cách kiểm tra</h3>
+
+<p><strong>Assertion tests (plain, không cần JUnit/Jest):</strong></p>
+<pre><code class="language-java">// Java
+assert cp.writesRejected &gt; 0 : "CP mode rejected at least 1 write during partition";
+assert cpDiv.isEmpty() : "CP mode has zero divergence after heal";
+assert !apDiv.isEmpty() : "AP mode created divergence after heal";</code></pre>
+
+<pre><code class="language-typescript">// TypeScript
+console.assert(cp.writesRejected &gt; 0, "CP mode rejected at least 1 write during partition");
+console.assert(cpDiv.size === 0, "CP mode has zero divergence after heal");
+console.assert(apDiv.size &gt; 0, "AP mode created divergence after heal");</code></pre>
+
+<p><strong>Test cases:</strong></p>
+<ol>
+<li>1 node down (partition 1-2): CP reject write, AP accept.</li>
+<li>2 nodes partitioned (1-2): CP accept write (2 ack ≥ quorum 2).</li>
+<li>Heal rồi verify: CP divergence = 0, AP divergence &gt; 0.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+
+<p><strong>Distributed system</strong> = tập hợp các thành phần độc lập trên network, phối hợp qua message passing, cùng thực hiện một function mà không có shared clock/shared memory global (định nghĩa của Leslie Lamport).</p>
+
+<p><strong>Why cần distributed system?</strong></p>
+<ul>
+<li>Single machine có giới hạn vật lý (CPU, RAM, disk I/O).</li>
+<li>Fault tolerance: nếu 1 máy chết, hệ thống vẫn chạy.</li>
+<li>Geographic distribution: giảm latency cho user ở nhiều region.</li>
+</ul>
+
+<p><strong>Problem:</strong> Khi không có shared memory, mọi interaction đều là message qua network. Network không reliable (drop, reorder, duplicate, delay). Clock không đồng bộ (clock skew). → Không thể biết chính xác "cái gì xảy ra trước".</p>
+
+<h3 id="p4-2">Internals / Lifecycle</h3>
+
+<p><strong>Message-passing model:</strong></p>
+<ul>
+<li>Mọi interaction là send/receive.</li>
+<li>Network không reliable: message có thể bị mất, trễ, duplicate, reorder.</li>
+<li>Không có global clock: mỗi node có clock riêng, clock skew có thể lên đến hàng giây.</li>
+</ul>
+
+<p><strong>Shared-nothing architecture:</strong></p>
+<ul>
+<li>Mỗi node có state riêng (memory, disk).</li>
+<li>Không có shared memory → phải replicate data qua message.</li>
+<li>Mỗi node là một failure domain riêng.</li>
+</ul>
+
+<p><strong>Failure model:</strong></p>
+<ul>
+<li><strong>Crash-stop:</strong> node chết và không bao giờ hồi phục.</li>
+<li><strong>Crash-recovery:</strong> node chết nhưng hồi phục, mất memory state nhưng giữ disk state.</li>
+<li><strong>Byzantine:</strong> node hoạt động sai (do bug hoặc malicious). Phần lớn hệ thống thực tế assumed crash-fault (non-Byzantine).</li>
+</ul>
+
+<p><strong>Lifecycle của một request trong distributed system:</strong></p>
+<pre><code class="language-text">Client → Load Balancer → Service Node A → (có thể) Remote call → Database/Service B → Response</code></pre>
+<p>Mỗi hop là một failure point. <strong>Partial failure</strong> (một node chết nhưng network vẫn sống) là điều không tồn tại ở single-machine.</p>
+
+<h3 id="p4-3">Data flow &amp; Consistency</h3>
+
+<p>Khi write được ghi ở 1 node, các node khác phải nhận qua <strong>replication log</strong>:</p>
+<ul>
+<li><strong>Synchronous replication:</strong> primary chờ majority confirm → zero data loss (RPO=0) nhưng tăng latency, giảm availability.</li>
+<li><strong>Asynchronous replication:</strong> primary trả lời ngay, replication lag → có thể mất data khi crash (RPO &gt; 0) nhưng availability cao.</li>
+</ul>
+
+<p><strong>Read có thể chạm node chưa sync → stale read.</strong> Đây là lý do cần consistency model.</p>
+
+<h3 id="p4-4">Memory / Performance</h3>
+
+<p><strong>Network RTT là "cost" chủ đạo:</strong></p>
+<ul>
+<li>1 cross-AZ RTT ~1–2ms.</li>
+<li>1 cross-region RTT ~50–150ms.</li>
+<li>Mỗi remote call là một cơ hội lỗi.</li>
+</ul>
+
+<p><strong>Fallacy #2: "Latency is zero"</strong> → Luôn measure p99, không phải average. Average che giấu tail latency.</p>
+
+<h3 id="p4-5">Giả định (assumptions) cần explicit</h3>
+<ol>
+<li><strong>Network là asynchronous</strong> (không bound về thời gian → FLP impossibility: không có consensus algorithm nào guarantee termination trong asynchronous network với fault).</li>
+<li><strong>Clock không đồng bộ</strong> (clock skew).</li>
+<li><strong>Message có thể lost/dup/reorder.</strong></li>
+</ol>
+<p>Mọi thuật toán distributed phải sống được với các giả định này. Không ghi rõ assumptions = bug chỉ xảy ra khi production.</p>
+
+<h3 id="p4-6">Liên hệ CAP</h3>
+<p>Chính vì network asynchronous + partition không tránh được → <strong>P luôn hiện hữu trong thực tế</strong>. Câu hỏi thật là: <strong>"Khi partition, chọn C hay A?"</strong></p>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture</h3>
+
+<p><strong>Reference architectures:</strong></p>
+<ul>
+<li><strong>Shared-everything:</strong> single DB + app servers (traditional monolith).</li>
+<li><strong>Shared-nothing:</strong> sharding, mỗi node có data riêng.</li>
+<li><strong>Master-replica:</strong> 1 primary write, N replicas read.</li>
+<li><strong>Multi-master:</strong> N node đều có thể write → cần conflict resolution.</li>
+<li><strong>Peer-to-peer (Dynamo-style):</strong> không có leader, gossip protocol lan truyền state.</li>
+</ul>
+
+<p><strong>Gossip protocol:</strong></p>
+<ul>
+<li>Anti-entropy: so sánh state qua Merkle tree (hash subtree thay vì toàn bộ data).</li>
+<li>Rumor mongering: lan truyền update O(log n) rounds.</li>
+<li>Failure detection (SWIM): ping/ack/indirect ping để phát hiện node chết.</li>
+</ul>
+
+<h3 id="p5-2">Algorithms &amp; Data structures</h3>
+
+<p><strong>Vector clocks / Version vectors:</strong></p>
+<ul>
+<li>Gắn version vector <code>(node_id, counter)</code> vào mỗi write.</li>
+<li>Detect concurrent updates: 2 version "concurrent" (không có thứ tự happen-before) → conflict.</li>
+<li>Giải quyết conflict: LWW (last-writer-wins), manual merge, CRDT.</li>
+</ul>
+
+<p><strong>Merkle trees:</strong></p>
+<ul>
+<li>Anti-entropy efficient: so sánh hash subtree thay vì toàn bộ data.</li>
+<li>Dùng trong Cassandra (anti-entropy repair), Dynamo (hinted handoff).</li>
+</ul>
+
+<p><strong>Consistent hashing:</strong></p>
+<ul>
+<li>Distribute key khi node join/leave.</li>
+<li>Giảm data movement: chỉ ~K/N keys cần di chuyển khi 1 node thay đổi.</li>
+</ul>
+
+<h3 id="p5-3">Concurrency</h3>
+
+<p><strong>Race condition giữa 2 node cùng nhận write:</strong></p>
+<ul>
+<li>Client A write <code>x = 1</code> tới node 1.</li>
+<li>Client B write <code>x = 2</code> tới node 2.</li>
+<li>2 node không thấy nhau → cả 2 accept.</li>
+<li>Sau heal: conflict. Resolution: vector clock + LWW hoặc manual merge.</li>
+</ul>
+
+<p><strong>Distributed lock (Redlock):</strong></p>
+<ul>
+<li>Thuật toán của antirez (Redis) dùng nhiều Redis instance để tạo lock.</li>
+<li><strong>Controversy:</strong> Martin Kleppmann chỉ ra Redlock không an toàn khi clock skew hoặc GC pause.</li>
+<li>Alternative: dùng consensus algorithm (Raft/Paxos) để tạo lock chính xác.</li>
+</ul>
+
+<p><strong>Logical clock:</strong></p>
+<ul>
+<li>Lamport clock: counter tăng dần, gắn vào mỗi event.</li>
+<li>Vector clock: mở rộng Lamport clock để detect concurrency.</li>
+<li>Thay thế physical clock (không đáng tin).</li>
+</ul>
+
+<h3 id="p5-4">Failure handling</h3>
+
+<p><strong>Failure detection:</strong></p>
+<ul>
+<li>Heartbeat: node gửi "tôi còn sống" mỗi X ms. Nếu không nhận được sau Y ms → coi là chết.</li>
+<li>Phi accrual (Cassandra dùng): thay vì binary "sống/chết", tính xác suất node chết dựa trên lịch sử heartbeat.</li>
+<li><strong>Không có cách perfect</strong> ("Unreliable Failure Detectors for Reliable Distributed Systems" — Chandra &amp; Toueg 1996).</li>
+</ul>
+
+<p><strong>Gossip-based failure detection (SWIM):</strong></p>
+<ul>
+<li>Ping random node. Nếu không ack, hỏi N node khác "indirect ping".</li>
+<li>Nếu cả N node cũng không thấy → coi là chết.</li>
+<li>Giảm false positive so với direct ping.</li>
+</ul>
+
+<p><strong>Retry + Idempotency key:</strong></p>
+<ul>
+<li>Retry không idempotent → duplicate side-effect (ví dụ: duplicate payment).</li>
+<li>Idempotency key: client gửi unique ID, server check xem đã xử lý chưa.</li>
+<li>Pattern: outbox + CDC (Change Data Capture) để guarantee exactly-once processing.</li>
+</ul>
+
+<h3 id="p5-5">Scalability</h3>
+
+<p><strong>Horizontal scaling qua adding nodes:</strong></p>
+<ul>
+<li>Nhưng tăng coordination cost.</li>
+<li>Consensus: O(n) messages cho n node.</li>
+<li>Gossip: O(log n) rounds.</li>
+</ul>
+
+<p><strong>Amdahl's law áp dụng cho parallelizable work:</strong></p>
+<ul>
+<li>Nếu 10% work không parallelizable → max speedup = 10× dù thêm bao nhiêu node.</li>
+</ul>
+
+<p><strong>Sharding + Replication là 2 trục scale độc lập:</strong></p>
+<ul>
+<li>Sharding: tăng write capacity (mỗi node ghi ít hơn).</li>
+<li>Replication: tăng read capacity (nhiều replica phục vụ read).</li>
+</ul>
+
+<h3 id="p5-6">Formal grounding: Gilbert &amp; Lynch 2002 proof sketch</h3>
+
+<p><strong>Giả sử có cả C và A trong partition:</strong></p>
+<ol>
+<li>Node 1 và Node 2 ở 2 phía của partition.</li>
+<li>Client write <code>x = 1</code> tới Node 1 → Node 1 phải trả về success (A).</li>
+<li>Client read <code>x</code> từ Node 2 → Node 2 phải trả về <code>x = 1</code> (C).</li>
+<li>Nhưng Node 2 không liên lạc được với Node 1 (partition) → Node 2 không biết <code>x = 1</code>.</li>
+<li>Mâu thuẫn: Node 2 không thể trả về <code>x = 1</code> nếu không nhận được message từ Node 1.</li>
+</ol>
+
+<p><strong>Kết luận:</strong> Không thể có cả C và A khi partition xảy ra.</p>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="p6-1">6.1. Sequence diagram: CP mode during partition</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant Client
+    participant NodeA
+    participant NodeB
+    participant NodeC
+
+    Note over NodeA,NodeC: Normal operation
+    Client-&gt;&gt;NodeA: write(x=1)
+    NodeA-&gt;&gt;NodeB: replicate(x=1)
+    NodeA-&gt;&gt;NodeC: replicate(x=1)
+    NodeB--&gt;&gt;NodeA: ack
+    NodeC--&gt;&gt;NodeA: ack
+    NodeA--&gt;&gt;Client: success (3/3 ack)
+
+    Note over NodeA,NodeC: Network partition: A isolated
+    Client-&gt;&gt;NodeA: write(x=2)
+    NodeA--xNodeB: replicate (message lost)
+    NodeA--xNodeC: replicate (message lost)
+    NodeA--&gt;&gt;Client: 503 Unavailable (1/3 &lt; quorum 2)
+
+    Note over NodeA,NodeC: Heal partition
+    NodeA-&gt;&gt;NodeB: sync state
+    NodeA-&gt;&gt;NodeC: sync state
+    Note over NodeA,NodeC: Data consistent (x=1 everywhere)</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Normal operation: write lan tới 3 node, 3 ack ≥ quorum 2 → success.</li>
+<li>Partition: Node A bị cô lập, chỉ thấy chính nó (1 ack &lt; quorum 2) → reject write, trả 503.</li>
+<li>Heal: sync state, data vẫn consistent (x=1 everywhere).</li>
+</ul>
+
+<h3 id="p6-2">6.2. Sequence diagram: AP mode during partition</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant Client1
+    participant Client2
+    participant NodeA
+    participant NodeB
+    participant NodeC
+
+    Note over NodeA,NodeC: Normal operation
+    Client1-&gt;&gt;NodeA: write(x=1)
+    NodeA-&gt;&gt;NodeB: replicate(x=1)
+    NodeA-&gt;&gt;NodeC: replicate(x=1)
+    NodeA--&gt;&gt;Client1: success
+
+    Note over NodeA,NodeC: Network partition: A isolated
+    Client1-&gt;&gt;NodeA: write(x=2)
+    NodeA--xNodeB: replicate (lost)
+    NodeA--xNodeC: replicate (lost)
+    NodeA--&gt;&gt;Client1: success (AP: accept locally)
+
+    Client2-&gt;&gt;NodeB: read(x)
+    NodeB--&gt;&gt;Client2: x=1 (stale, chưa nhận x=2)
+
+    Note over NodeA,NodeC: Heal partition
+    NodeA-&gt;&gt;NodeB: sync(x=2)
+    NodeB-&gt;&gt;NodeB: conflict detection (vector clock)
+    NodeB-&gt;&gt;NodeB: resolve conflict (LWW: x=2 wins)
+    Note over NodeA,NodeC: Data eventually consistent</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Partition: Node A accept write <code>x=2</code> locally (AP: availability trước).</li>
+<li>Client2 read từ Node B → thấy <code>x=1</code> (stale, chưa sync).</li>
+<li>Heal: Node A sync <code>x=2</code> sang Node B. Conflict detection bằng vector clock → LWW resolve (x=2 wins).</li>
+</ul>
+
+<h3 id="p6-3">6.3. State diagram: Replication node (preview cho lesson 22)</h3>
+
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; Follower
+    Follower --&gt; Candidate: election timeout
+    Candidate --&gt; Leader: win election (majority votes)
+    Candidate --&gt; Follower: lose election
+    Candidate --&gt; Candidate: split vote, retry
+    Leader --&gt; Follower: step down (heartbeat miss)
+
+    note right of Follower
+      Receive heartbeats from leader
+      Replicate log entries
+    end note
+
+    note right of Leader
+      Send heartbeats
+      Accept client writes
+      Replicate to followers
+    end note</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Follower: nhận heartbeat từ leader, replicate log.</li>
+<li>Candidate: khi không nhận được heartbeat → bắt đầu election.</li>
+<li>Leader: win election (majority votes) → accept client writes.</li>
+<li>Đây là Raft consensus algorithm (lesson 22 sẽ dạy chi tiết).</li>
+</ul>
+
+<h3 id="p6-4">6.4. Consistency spectrum</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Strong/Linearizable] --&gt; B[Sequential]
+    B --&gt; C[Causal]
+    C --&gt; D[Eventual]
+    D --&gt; E[None/Weak]
+
+    style A fill:#2ecc71,stroke:#27ae60
+    style B fill:#95a5a6,stroke:#7f8c8d
+    style C fill:#f39c12,stroke:#e67e22
+    style D fill:#e74c3c,stroke:#c0392b
+    style E fill:#9b59b6,stroke:#8e44ad</code></pre>
+
+<p><strong>Sản phẩm thật:</strong></p>
+<ul>
+<li><strong>Strong:</strong> Google Spanner (TrueTime atomic clock), PostgreSQL synchronous replication.</li>
+<li><strong>Causal:</strong> CockroachDB (causal ordering), Amazon DynamoDB (optional).</li>
+<li><strong>Eventual:</strong> Cassandra (default), DynamoDB (default), CouchDB.</li>
+<li><strong>None:</strong> Memcached (no consistency guarantee).</li>
+</ul>
+
+<h3 id="p6-5">6.5. PACELC diagram</h3>
+
+<pre class="mermaid"><code>graph TD
+    subgraph "When Partition (P)"
+        P_C[Choose Consistency] --&gt; CP_Systems[etcd, ZooKeeper, Spanner, HBase]
+        P_A[Choose Availability] --&gt; AP_Systems[DynamoDB, Cassandra, CouchDB, SimpleDB]
+    end
+
+    subgraph "Else (no partition)"
+        E_C[Choose Consistency] --&gt; EC_Systems[MongoDB default, Bigtable, Spanner]
+        E_L[Choose Latency] --&gt; EL_Systems[Cassandra, DynamoDB, CouchDB]
+    end
+
+    style P_C fill:#3498db,stroke:#2980b9
+    style P_A fill:#e74c3c,stroke:#c0392b
+    style E_C fill:#2ecc71,stroke:#27ae60
+    style E_L fill:#f39c12,stroke:#e67e22</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>PAC:</strong> Khi partition → chọn C (etcd, Spanner) hoặc A (DynamoDB, Cassandra).</li>
+<li><strong>EL:</strong> Khi không partition → chọn C (MongoDB default, Spanner) hoặc L (Cassandra, DynamoDB).</li>
+<li>Hầu hết hệ thống phải trade-off cả 2 trường hợp.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">Tình huống 1: Payment system (CP bắt buộc)</h3>
+
+<p><strong>Context:</strong> Cổng thanh toán ngân hàng Việt Nam (như VNPay, Momo). Ledger phải chính xác tuyệt đối — tiền không được phép "tồn tại ở 2 nơi" hoặc "biến mất".</p>
+
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>Synchronous replication 2 AZ:</strong> mỗi write phải được confirm bởi ít nhất 2 node ở 2 AZ khác nhau.</li>
+<li><strong>Quorum write 2/3:</strong> chấp nhận availability hit vào giờ partition (ví dụ: 15 phút downtime).</li>
+<li><strong>Idempotency key:</strong> mỗi transaction có unique ID, server check xem đã xử lý chưa → chống duplicate payment.</li>
+<li><strong>Reconciliation job:</strong> chạy hàng ngày, so sánh ledger với bank statement → phát hiện mismatch.</li>
+</ul>
+
+<p><strong>Trade-off:</strong></p>
+<ul>
+<li><strong>CP:</strong> downtime 15 phút vào giờ partition, nhưng data không sai.</li>
+<li><strong>AP:</strong> không downtime, nhưng có thể double-spend → reconciliation thủ công 3 ngày, mất niềm tin khách hàng.</li>
+</ul>
+
+<p><strong>Kết luận:</strong> Payment system phải chọn CP. Availability 99.9% (8.7 giờ downtime/năm) chấp nhận được, nhưng data loss thì không.</p>
+
+<h3 id="p7-2">Tình huống 2: E-commerce flash sale (AP + reconciliation)</h3>
+
+<p><strong>Context:</strong> Shopee/Lazada flash sale, 100k user cùng mua 1 sản phẩm trong 1 phút.</p>
+
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>AP trong thời gian ngắn:</strong> mỗi node accept order locally, không chờ replication.</li>
+<li><strong>Oversell 0.1% chấp nhận được:</strong> nếu bán lố 100 đơn (0.1% của 100k), refund tự động + voucher bù.</li>
+<li><strong>Hybrid approach:</strong> "pending reservation + timeout" — order được reserve trong 5 phút, nếu payment không confirm → release inventory.</li>
+</ul>
+
+<p><strong>Trade-off:</strong></p>
+<ul>
+<li><strong>AP:</strong> p99 latency &lt; 50ms, conversion rate cao, nhưng oversell 0.1%.</li>
+<li><strong>CP:</strong> queue khách chờ (virtual queue), p99 latency &gt; 5s, mất conversion 20%.</li>
+</ul>
+
+<p><strong>Kết luận:</strong> Flash sale chọn AP + reconciliation. Oversell cost &lt; lost conversion cost.</p>
+
+<h3 id="p7-3">Tình huống 3: Distributed database</h3>
+
+<p><strong>Google Spanner:</strong></p>
+<ul>
+<li>Dùng <strong>TrueTime</strong> (atomic clock + GPS) để bound clock uncertainty ε trong khoảng 1–7ms (milliseconds, không phải microseconds).</li>
+<li>External consistency (linearizable) cross-region.</li>
+<li>Chọn CP: khi partition, reject write để guarantee consistency.</li>
+</ul>
+
+<p><strong>Amazon Aurora:</strong></p>
+<ul>
+<li><strong>Quorum replication (4/6, read quorum 3):</strong> 6 replica, write cần 4 ack, read cần 3 ack.</li>
+<li>Async replication to secondary AZ → latency thấp nhưng RPO &gt; 0.</li>
+<li>Hybrid: CP cho primary AZ, AP cho cross-region read replica.</li>
+</ul>
+
+<div class="callout tip">
+<p><strong>Bài học engineering:</strong></p>
+<ul>
+<li><strong>Không có hệ thống nào CP hay AP tuyệt đối</strong> — mỗi API endpoint chọn consistency model riêng (per-operation consistency).</li>
+<li><strong>DynamoDB cho phép <code>ConsistentRead: true</code> per request:</strong> default eventual consistency, nhưng client có thể yêu cầu strong consistency cho read cụ thể.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="p8-1">Lỗi thường gặp</h3>
+
+<p><strong>1. Split-brain:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> 2 node cùng tự nhận là leader (do failure detector sai).</li>
+<li><strong>Hậu quả:</strong> dual-write, data corruption.</li>
+<li><strong>Phát hiện:</strong> distributed tracing, check leader election logs.</li>
+<li><strong>Xử lý:</strong> dùng consensus algorithm (Raft/Paxos) để guarantee chỉ có 1 leader. Fencing mechanism (STONITH: Shoot The Other Node In The Head).</li>
+</ul>
+
+<p><strong>2. Network partition heal nhưng conflict không detect được:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> dùng LWW (last-writer-wins) với physical clock, clock skew làm writer "sau" theo clock vật lý nhưng "trước" theo logic.</li>
+<li><strong>Hậu quả:</strong> silent data loss.</li>
+<li><strong>Phát hiện:</strong> consistency checker (background job so sánh replicas bằng Merkle tree).</li>
+<li><strong>Xử lý:</strong> dùng vector clock thay vì physical clock.</li>
+</ul>
+
+<p><strong>3. Clock skew làm LWW sai:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> node clock chậm 5h → luôn thua trong LWW.</li>
+<li><strong>Hậu quả:</strong> data mới bị overwrite bởi data cũ.</li>
+<li><strong>Phát hiện:</strong> monitor clock skew (NTP offset metric).</li>
+<li><strong>Xử lý:</strong> dùng logical clock (Lamport clock, vector clock) thay vì physical clock.</li>
+</ul>
+
+<p><strong>4. Retry không idempotent:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> client retry request sau timeout, nhưng server đã xử lý request đầu tiên.</li>
+<li><strong>Hậu quả:</strong> duplicate payment, duplicate order.</li>
+<li><strong>Phát hiện:</strong> check transaction logs, compare request count vs processed count.</li>
+<li><strong>Xử lý:</strong> idempotency key (client gửi unique ID, server check xem đã xử lý chưa).</li>
+</ul>
+
+<p><strong>5. Partial failure bị ignore:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> fire-and-forget RPC, không check response.</li>
+<li><strong>Hậu quả:</strong> inconsistency tích lũy (ví dụ: cache không được invalidate).</li>
+<li><strong>Phát hiện:</strong> distributed tracing, check error rate.</li>
+<li><strong>Xử lý:</strong> circuit breaker (lesson 27), dead-letter queue, reconciliation pipeline.</li>
+</ul>
+
+<p><strong>6. Head-of-line blocking:</strong></p>
+<ul>
+<li><strong>Nguyên nhân:</strong> sync replication chậm (1 node lag làm cả cluster chậm).</li>
+<li><strong>Hậu quả:</strong> p99 latency tăng vọt.</li>
+<li><strong>Phát hiện:</strong> monitor replication lag per node.</li>
+<li><strong>Xử lý:</strong> async replication, hoặc dùng quorum (W=2, N=3) thay vì sync all.</li>
+</ul>
+
+<h3 id="p8-2">Concurrency issues</h3>
+
+<p><strong>Lost update:</strong></p>
+<ul>
+<li>2 client read-modify-write cùng key trên 2 node.</li>
+<li>Client A: read x=1, write x=2.</li>
+<li>Client B: read x=1, write x=3.</li>
+<li>Kết quả: x=3 (B wins), update của A bị mất.</li>
+<li><strong>Fix:</strong> optimistic locking (version check), hoặc distributed lock.</li>
+</ul>
+
+<p><strong>Read skew:</strong></p>
+<ul>
+<li>Snapshot không atomic: read x=1, read y=2, nhưng thực tế x=1,y=1 hoặc x=2,y=2.</li>
+<li><strong>Fix:</strong> snapshot isolation (MVCC), hoặc read từ 1 node (single-node consistency).</li>
+</ul>
+
+<h3 id="p8-3">Resource exhaustion</h3>
+
+<p><strong>Connection pool cạn kiệt:</strong></p>
+<ul>
+<li>Mỗi service mở pool tới mọi service khác → N×M connections.</li>
+<li><strong>Fix:</strong> connection pooling proxy (như PgBouncer cho PostgreSQL), hoặc giảm pool size.</li>
+</ul>
+
+<p><strong>Gossip storm:</strong></p>
+<ul>
+<li>Node join/leave nhanh → gossip message flood.</li>
+<li><strong>Fix:</strong> rate limit gossip, dùng exponential backoff.</li>
+</ul>
+
+<p><strong>Retry storm (thundering herd):</strong></p>
+<ul>
+<li>Partition heal → tất cả nodes đồng loạt reconnect → overload.</li>
+<li><strong>Fix:</strong> exponential backoff + jitter, circuit breaker.</li>
+</ul>
+
+<h3 id="p8-4">Network issues</h3>
+
+<p><strong>Asymmetric partition:</strong></p>
+<ul>
+<li>A thấy B nhưng B không thấy A.</li>
+<li><strong>Hậu quả:</strong> khó debug nhất vì failure detector 1 chiều.</li>
+<li><strong>Fix:</strong> dùng bidirectional heartbeat, hoặc consensus algorithm.</li>
+</ul>
+
+<p><strong>DNS TTL cache:</strong></p>
+<ul>
+<li>Traffic vẫn đi vào node đã chết do DNS cache chưa expire.</li>
+<li><strong>Fix:</strong> giảm TTL, dùng service discovery (Consul, etcd) thay vì DNS.</li>
+</ul>
+
+<h3 id="p8-5">Data consistency</h3>
+
+<p><strong>Dual-write problem:</strong></p>
+<ul>
+<li>Ghi DB + cache không đồng bộ → cache stale.</li>
+<li><strong>Fix:</strong> outbox pattern + CDC, hoặc cache invalidation qua event.</li>
+</ul>
+
+<p><strong>Reconciliation bug:</strong></p>
+<ul>
+<li>Reconciliation job có bug → biến mất tiền.</li>
+<li><strong>Fix:</strong> test reconciliation job kỹ, dry-run mode, audit log.</li>
+</ul>
+
+<h3 id="p8-6">Security</h3>
+
+<p><strong>Partition được lợi dụng làm attack surface:</strong></p>
+<ul>
+<li>Attacker cắt link để ép system vào chế độ degraded.</li>
+<li>Exploit logic fail-open (ví dụ: khi partition, system accept mọi request).</li>
+<li><strong>Fix:</strong> fail-closed (reject request khi partition), dùng authentication/authorization check.</li>
+</ul>
+
+<h3 id="p8-7">Cách phát hiện</h3>
+<ul>
+<li><strong>Distributed tracing:</strong> trace qua nhiều hop, flag partial failure (Jaeger, Zipkin).</li>
+<li><strong>Consistency checker:</strong> background job so sánh replicas bằng Merkle tree.</li>
+<li><strong>Metrics:</strong> partition detection time, divergence count, quorum rejection rate.</li>
+</ul>
+
+<h3 id="p8-8">Cách xử lý</h3>
+<ul>
+<li><strong>Circuit breaker</strong> (lesson 27): ngăn cascade failure.</li>
+<li><strong>Idempotency keys:</strong> chống duplicate side-effect.</li>
+<li><strong>Dead-letter queue:</strong> chứa message không xử lý được, xử lý sau.</li>
+<li><strong>Reconciliation pipeline:</strong> so sánh state giữa các node, fix inconsistency.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng 1: CP vs AP vs CA</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>CP</strong> (etcd, ZooKeeper, Spanner, PostgreSQL sync)</td><td>Data đúng, không cần reconciliation</td><td>Downtime khi partition, p99 latency cao</td><td>Cao (cần consensus algorithm)</td><td>p99 latency ~50–100ms (cross-AZ)</td><td>Cao (cần team hiểu consensus)</td><td>Payment, ledger, critical data</td></tr>
+<tr><td><strong>AP</strong> (DynamoDB, Cassandra, CouchDB)</td><td>Availability cao, p99 latency thấp</td><td>Cần reconciliation, có thể mất data</td><td>Trung bình (cần conflict resolution)</td><td>p99 latency ~5–20ms</td><td>Trung bình (cần reconciliation pipeline)</td><td>Social feed, cache, session store</td></tr>
+<tr><td><strong>CA</strong> (single Postgres, traditional RDBMS)</td><td>Đơn giản, dễ debug</td><td>Không scale ngang, SPOF</td><td>Thấp</td><td>p99 latency ~1–5ms (local)</td><td>Thấp</td><td>Small app, trusted LAN</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<p><strong>Lưu ý:</strong> CA chỉ possible khi không partition (single-node hoặc trusted LAN). Trong distributed system thật, P luôn hiện hữu → CA không khả thi theo định nghĩa.</p>
+</div>
+
+<h3 id="p9-2">Bảng 2: Sync replication vs Async replication vs Quorum</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Mode</th><th>Complexity</th><th>Latency (p99)</th><th>Data loss window (RPO)</th><th>Operational cost</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Sync replication</strong> (wait all)</td><td>Cao</td><td>~100–200ms (cross-AZ)</td><td>RPO=0 (zero data loss)</td><td>Cao (cần monitor replication lag)</td></tr>
+<tr><td><strong>Async replication</strong></td><td>Thấp</td><td>~1–5ms (local)</td><td>RPO &gt; 0 (có thể mất data)</td><td>Thấp</td></tr>
+<tr><td><strong>Quorum (R+W&gt;N)</strong></td><td>Trung bình</td><td>~10–50ms (majority)</td><td>RPO=0 nếu W &gt; N/2</td><td>Trung bình</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Nguyên tắc chọn:</strong></p>
+<ul>
+<li><strong>RPO=0 (không được mất data):</strong> sync replication hoặc quorum W &gt; N/2.</li>
+<li><strong>RPO &gt; 0 chấp nhận được:</strong> async replication.</li>
+<li><strong>Latency sensitive:</strong> async replication hoặc quorum với N nhỏ.</li>
+</ul>
+
+<h3 id="p9-3">Bảng 3: Strong vs Causal vs Eventual consistency</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Consistency model</th><th>Khi nào cần</th><th>Sản phẩm thật</th><th>Chi phí implement</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Strong (Linearizable)</strong></td><td>Tiền, auction, critical data</td><td>Spanner, etcd, ZooKeeper</td><td>Cao (cần consensus, TrueTime)</td></tr>
+<tr><td><strong>Causal</strong></td><td>Comment thread, chat order</td><td>CockroachDB, DynamoDB (optional)</td><td>Trung bình (vector clock)</td></tr>
+<tr><td><strong>Eventual</strong></td><td>Social feed, cache, session</td><td>Cassandra, DynamoDB (default)</td><td>Thấp (async replication)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Nguyên tắc chọn:</strong></p>
+<ul>
+<li><strong>Money → CP:</strong> tiền không được phép sai.</li>
+<li><strong>Social feed → AP:</strong> stale 1 giây chấp nhận được.</li>
+<li><strong>Inventory flash sale → AP + reconciliation:</strong> oversell 0.1% &lt; lost conversion.</li>
+<li><strong>Session store → AP với sticky session:</strong> user stick to 1 node, không cần cross-node consistency.</li>
+</ul>
+
+<h3 id="p9-4">Bảng 4: PACELC placement</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>System</th><th>P (Partition)</th><th>E (Else)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Spanner</strong></td><td>C (reject write)</td><td>C (strong consistency)</td></tr>
+<tr><td><strong>etcd</strong></td><td>C (reject write)</td><td>C (strong consistency)</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>A (accept write)</td><td>L (tunable consistency)</td></tr>
+<tr><td><strong>DynamoDB</strong></td><td>A (accept write)</td><td>L (eventual default, optional consistent read)</td></tr>
+<tr><td><strong>MongoDB</strong></td><td>A (accept write)</td><td>C (strong consistency default)</td></tr>
+<tr><td><strong>CouchDB</strong></td><td>A (accept write)</td><td>L (eventual consistency)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Bài học:</strong></p>
+<ul>
+<li>Hầu hết hệ thống phải trade-off cả P và E.</li>
+<li>"Chọn CP hay AP" không đủ — phải chọn cả "khi không partition, chọn C hay L".</li>
+</ul>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 (nhập môn): Mô phỏng CAP bằng CapSimulator</h3>
+
+<p><strong>Problem:</strong> Chứng minh AP tạo divergence, CP tạo unavailability.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>3-node in-memory store.</li>
+<li>Inject network partition.</li>
+<li>2 modes: CP và AP.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-java">// CapSimulatorSkeleton.java
+import java.util.*;
+
+public class CapSimulatorSkeleton {
+    static class Node {
+        String id;
+        Map&lt;String, String&gt; store = new HashMap&lt;&gt;();
+        // TODO: thêm version counter
+    }
+
+    static class Cluster {
+        List&lt;Node&gt; nodes;
+        int quorum;
+        String mode; // "CP" hoặc "AP"
+
+        // TODO: implement partition(), write(), read(), healAndMeasureDivergence()
+    }
+
+    public static void main(String[] args) {
+        // TODO: chạy 2 scenario CP và AP, in ra divergence
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement quorum check: write chỉ accept nếu acks ≥ quorum.</li>
+<li>Implement partition flag: chia node thành 2 group, mỗi group chỉ thấy nhau.</li>
+<li>Log divergence sau heal: đếm số key có giá trị khác nhau giữa các node.</li>
+<li>Viết assertion test: CP reject write trong partition, AP tạo divergence.</li>
+</ol>
+
+<p><strong>Expected behavior:</strong></p>
+<ul>
+<li>Mode CP: <code>writesRejected &gt; 0</code>, <code>divergence = 0</code>.</li>
+<li>Mode AP: <code>writesAccepted &gt; 0</code>, <code>divergence &gt; 0</code>.</li>
+</ul>
+
+<p><strong>Test cases:</strong></p>
+<ol>
+<li>1 node down (partition 1-2): CP reject write, AP accept.</li>
+<li>2 nodes partitioned (1-2): CP accept write (2 ack ≥ quorum 2).</li>
+<li>Heal rồi verify: CP divergence = 0, AP divergence &gt; 0.</li>
+</ol>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Dùng <code>Math.floorMod</code> cho consistent hashing (tránh negative modulo).</li>
+<li>Dùng <code>System.nanoTime()</code> không dùng <code>currentTimeMillis</code> cho logical ordering.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Cả 2 mode chạy và in ra đúng metrics.</li>
+<li>5 assertion tests pass.</li>
+</ul>
+
+<p><strong>Extension:</strong></p>
+<ul>
+<li>Thêm vector clock resolve conflict thay vì LWW.</li>
+<li>Implement Merkle tree anti-entropy.</li>
+</ul>
+
+<h3 id="p10-2">Lab 2 (gần production): Xây dựng distributed rate limiter với consistency choice</h3>
+
+<p><strong>Problem:</strong> API gateway cần rate limit 100 req/s/user across 3 gateway nodes. Mỗi node không nhìn thấy nhau (partition).</p>
+
+<p><strong>Requirements:</strong> Chọn 1 trong 3 strategies:</p>
+<ol>
+<li><strong>AP local:</strong> mỗi node limit local 33 req/s → oversell nhẹ.</li>
+<li><strong>CP centralized:</strong> dùng Redis CP → bottleneck.</li>
+<li><strong>Hybrid:</strong> local limit + async global reconciliation.</li>
+</ol>
+
+<p><strong>Starter code (TypeScript/Node.js):</strong></p>
+<pre><code class="language-typescript">// rate-limiter.ts
+import express from "express";
+
+// Strategy 1: AP local
+function localRateLimit(userId: string, limit: number): boolean {
+  // TODO: implement sliding window counter per node
+  return true;
+}
+
+// Strategy 2: CP centralized (Redis)
+async function centralizedRateLimit(userId: string, limit: number): Promise&lt;boolean&gt; {
+  // TODO: dùng Redis INCR + EXPIRE
+  return true;
+}
+
+// Strategy 3: Hybrid
+function hybridRateLimit(userId: string, limit: number): boolean {
+  // TODO: local check + async sync qua gossip mỗi 1s
+  return true;
+}
+
+const app = express();
+app.use((req, res, next) =&gt; {
+  const userId = req.headers["x-user-id"] as string;
+  // TODO: chọn strategy và check rate limit
+  next();
+});</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement local counter (sliding window).</li>
+<li>Implement eventual sync qua gossip mỗi 1s.</li>
+<li>Measure oversell rate trong partition.</li>
+<li>So sánh p99 latency 3 strategies.</li>
+</ol>
+
+<p><strong>Expected behavior:</strong></p>
+<ul>
+<li>AP local: p99 &lt; 5ms, oversell ~2–5% trong partition.</li>
+<li>CP centralized: p99 ~10–50ms (cross-AZ), oversell = 0%.</li>
+<li>Hybrid: p99 &lt; 5ms, oversell ~1–2%.</li>
+</ul>
+
+<p><strong>Test cases:</strong></p>
+<ol>
+<li>Partition 30s: đo oversell rate.</li>
+<li>Clock skew 500ms: check nếu LWW bị ảnh hưởng.</li>
+</ol>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Dùng sliding window thay vì fixed window (tránh boundary spike).</li>
+<li>Dùng token bucket refill per node.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Bảng benchmark 3 strategies + khuyến nghị.</li>
+<li>Oversell rate &lt; 5% cho AP, &lt; 2% cho hybrid.</li>
+</ul>
+
+<p><strong>Extension:</strong></p>
+<ul>
+<li>Thêm token bucket refill per node.</li>
+<li>Implement consistent hashing để user stick to 1 node.</li>
+</ul>
+
+<h3 id="p10-3">Lab 3 (optional, staff-level): Chaos experiment — partition testing cho service có sẵn</h3>
+
+<p><strong>Problem:</strong> Inject latency/partition vào service có sẵn, đo behavior, viết runbook.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Dùng <code>tc netem</code> hoặc Toxiproxy để inject latency/partition.</li>
+<li>Đo p99 latency, error rate, divergence count.</li>
+<li>Viết runbook: phát hiện → xử lý → verify.</li>
+</ul>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Setup Toxiproxy giữa service A và B.</li>
+<li>Inject 500ms latency, đo p99.</li>
+<li>Inject partition 30s, đo error rate.</li>
+<li>Viết runbook: nếu partition &gt; 1 phút, làm gì?</li>
+</ol>
+
+<p><strong>Expected behavior:</strong></p>
+<ul>
+<li>Latency injection: p99 tăng ~500ms.</li>
+<li>Partition: error rate tăng, circuit breaker trigger.</li>
+</ul>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Dùng Prometheus + Grafana để monitor.</li>
+<li>Dùng Jaeger để trace.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Runbook 1 trang: phát hiện → xử lý → verify.</li>
+<li>Metric dashboard: latency, error rate, divergence count.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="p11-1">Senior cần gì</h3>
+<ul>
+<li>Implement được replication đúng (sync/async/quorum).</li>
+<li>Chọn đúng consistency model cho từng API (per-operation consistency).</li>
+<li>Debug được split-brain bằng logs/traces.</li>
+<li>Hiểu rõ "read-your-writes", "monotonic reads" là gì và khi nào client cần.</li>
+</ul>
+
+<p><strong>Ví dụ:</strong> Senior design API <code>GET /profile</code> → chọn eventual consistency (stale 1 giây OK). API <code>POST /payment</code> → chọn strong consistency (không được phép sai).</p>
+
+<h3 id="p11-2">Staff cần sâu hơn gì</h3>
+<ul>
+<li>Thiết kế per-operation consistency model cho hệ thống multi-service.</li>
+<li>Quyết định synchronous vs async replication bằng RPO/RTO numbers:
+  <ul>
+  <li><strong>RPO (Recovery Point Objective):</strong> data loss window chấp nhận được (ví dụ: RPO=0 → không được mất data).</li>
+  <li><strong>RTO (Recovery Time Objective):</strong> thời gian recovery chấp nhận được (ví dụ: RTO=15 phút → downtime tối đa 15 phút).</li>
+  </ul>
+</li>
+<li>Xây consistency checker + reconciliation pipeline như một sản phẩm nội bộ.</li>
+<li>Chọn failure detector phù hợp workload (phi accrual vs gossip).</li>
+</ul>
+
+<p><strong>Ví dụ:</strong> Staff viết ADR (Architecture Decision Record) cho payment system:</p>
+<ul>
+<li>Context: payment ledger cần RPO=0, RTO=15 phút.</li>
+<li>Decision: dùng synchronous replication 2AZ, quorum write 2/3.</li>
+<li>Consequences: downtime 15 phút khi partition, nhưng data không sai.</li>
+<li>Reversal plan: nếu downtime &gt; 15 phút, switch sang AP + reconciliation.</li>
+</ul>
+
+<h3 id="p11-3">Principal quan tâm chiến lược gì</h3>
+<ul>
+<li>CAP không phải kỹ thuật — nó là <strong>business decision</strong>:
+  <ul>
+  <li>Bao nhiêu % downtime khách chịu được?</li>
+  <li>Bao nhiêu tiền sai sót tolerable?</li>
+  </ul>
+</li>
+<li>Quyết định "mua CP từ cloud (Spanner, Aurora) vs tự build":
+  <ul>
+  <li>Chi phí team (cần người hiểu consensus) vs chi phí vendor (Spanner đắt nhưng managed).</li>
+  </ul>
+</li>
+<li>Multi-region strategy (active-active vs active-passive) ảnh hưởng đến data residency, latency, cost.</li>
+<li>Chuẩn hóa consistency model across teams để tránh mỗi team tự phát minh một model.</li>
+</ul>
+
+<p><strong>Trade-offs tổ chức:</strong></p>
+<ul>
+<li>Đồng ý một "consistency playbook" chung (ví dụ: tiền = CP, cache = AP, search index = eventual) để các team không tranh cãi lại từ đầu mỗi dự án.</li>
+<li>Influence: viết ADR về CAP choices, review design doc của các team.</li>
+</ul>
+
+<blockquote class="socratic">
+<p><strong>Câu hỏi quyết định:</strong> "Ai chịu trách nhiệm khi partition xảy ra và data bị sai?"<br>
+Nếu câu trả lời là "không ai chắc" → chưa đủ maturity để build distributed system.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Lưu ý: không có đáp án ở đây.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p>
+</blockquote>
+
+<h3 id="p12-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Gilbert-Lynch định nghĩa "availability" khác gì "uptime 99.9%"?</li>
+<li>Vì sao CA không khả thi trong distributed system thật?</li>
+<li>Vector clock giải quyết được gì mà timestamp/LWW không giải quyết được?</li>
+<li>"P" trong CAP có phải lúc nào cũng xảy ra? Khi nào partition là hiếm?</li>
+<li>Trong PACELC, "E" và "C" xảy ra khi nào?</li>
+</ol>
+
+<h3 id="p12-b">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>Hệ thống giao vận: 3 warehouse, mỗi kho giữ tồn kho riêng, network partition 30 phút giữa 2 region. Chọn CP hay AP cho API "đặt hàng"? Phân tích scenario cụ thể với số liệu oversell.</li>
+<li>Đọc log thấy "node leader cũ vẫn accept writes sau khi leader mới được elect". Giải thích bằng failure model nào, cách fix.</li>
+<li>Đội team A dùng eventual consistency cho session store, team B dùng strong cho cùng data path. Hậu quả gì cho client thấy "đã đăng xuất nhưng vẫn thấy dữ liệu"?</li>
+</ol>
+
+<h3 id="p12-c">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Thiết kế distributed ID generator (kiểu Snowflake) toàn cầu. Xử lý clock skew, partition, uniqueness guarantee như thế nào?</li>
+<li>Thiết kế hệ thống chat 1-1 cross-region. Chọn consistency model cho message order, hiện thị read receipt, offline queue. Vẽ architecture + chọn CP/AP cho từng component.</li>
+</ol>
+
+<h3 id="p12-d">D. Bài tổng hợp (1)</h3>
+
+<p>Viết ADR (1 trang) cho hệ thống thanh toán chọn CP vs AP, bao gồm:</p>
+<ul>
+<li>Context: business requirement, RPO/RTO.</li>
+<li>Decision: chọn CP hay AP, tại sao.</li>
+<li>Consequences: trade-off (downtime vs data loss).</li>
+<li>Reversal plan: nếu sai, làm sao rollback.</li>
+</ul>
+
+<div class="callout tip">
+<p><strong>Rubric tự chấm:</strong></p>
+<ul>
+<li>Mỗi câu hiểu biết ≥ 3 ý chính (khái niệm + nguyên nhân + ví dụ) = pass.</li>
+<li>Tình huống có metric + rủi ro + runbook.</li>
+<li>Thiết kế có consistency model justification + architecture diagram + trade-off table.</li>
+<li>Bài tổng hợp có context + decision + consequences + reversal plan.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard"><div class="q">Q1 — CAP theorem phát biểu gì?</div><div class="a">Trong một distributed system, không thể đồng thời đảm bảo Consistency, Availability, và Partition tolerance; khi partition xảy ra phải chọn C hoặc A (Brewer 2000, Gilbert-Lynch 2002 proof).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q2 — Phân biệt "CA system" với "system chạy tốt khi không partition"?</div><div class="a">CA là hệ thống không distributed (single node hoặc trusted LAN) — trong distributed system thật, P luôn hiện hữu nên CA không khả thi theo định nghĩa.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q3 — Vector clock làm gì?</div><div class="a">Gắn version vector <code>(node_id, counter)</code> vào mỗi write để detect concurrent updates — hai version "concurrent" (không có thứ tự happen-before) → conflict, không phải LWW.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q4 — Vì sao LWW (last-writer-wins) nguy hiểm?</div><div class="a">Writer "sau" theo clock vật lý có thể là writer "trước" theo logic → mất data silently; đặc biệt tệ khi clock skew.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q5 — Phân biệt synchronous vs asynchronous replication?</div><div class="a">Sync: node primary chờ majority confirm → zero data loss (RPO=0) nhưng tăng latency, giảm availability. Async: primary trả lời ngay, replication lag → có thể mất data khi crash (RPO &gt; 0) nhưng availability cao.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q6 — PACELC bổ sung gì cho CAP?</div><div class="a">Ngoài CAP (Partition → chọn C hay A), PACELC thêm Else (không partition) → chọn Latency hay Consistency — hầu hết hệ thống phải trade-off cả 2 trường hợp.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q7 — 7 fallacies of distributed computing (tên 3 cái quan trọng nhất)?</div><div class="a">(1) Network is reliable, (2) Latency is zero, (4) The network is secure — mỗi design phải reject các fallacy này.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q8 — "Read-your-writes" guarantee là gì?</div><div class="a">Sau khi client ghi giá trị X, mọi read tiếp theo từ cùng client phải thấy X (hoặc mới hơn) — cần khi user sửa profile rồi reload trang.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q9 — Khi nào chọn CP cho payment system?</div><div class="a">Khi tiền không tolerable bị "double-spend" hay "mất" — sync replication 2AZ, quorum write 2/3, accept availability hit vào giờ partition.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q10 — Gossip protocol dùng để làm gì?</div><div class="a">Anti-entropy (so sánh state qua Merkle tree) + failure detection (SWIM) — lan truyền state O(log n) rounds, không cần leader.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li><strong>Distributed system definition + assumptions:</strong> async network, clock skew, partial failure.</li>
+<li><strong>CAP theorem:</strong> đúng nghĩa là "chọn khi partition", không phải "chọn 2 trong 3".</li>
+<li><strong>PACELC:</strong> mở rộng CAP, thêm trade-off khi không partition (Latency vs Consistency).</li>
+<li><strong>Consistency spectrum:</strong> Strong → Causal → Eventual → None.</li>
+<li><strong>Replication modes:</strong> Sync (RPO=0, latency cao) / Async (RPO &gt; 0, latency thấp) / Quorum (R+W &gt; N).</li>
+<li><strong>Conflict resolution:</strong> Vector clock (detect concurrent), LWW (simple but dangerous), Merkle anti-entropy (efficient sync).</li>
+<li><strong>Failure detection &amp; gossip:</strong> Heartbeat, phi accrual, SWIM.</li>
+<li><strong>7 fallacies:</strong> Network is reliable, Latency is zero, Bandwidth is infinite, Network is secure, Topology doesn't change, There is one administrator, Transport cost is zero.</li>
+</ul>
+
+<h3 id="p14-2">Takeaways (5 câu mang đi phỏng vấn)</h3>
+<ol>
+<li><strong>"CAP là về partition, không phải về 3 tính chất tĩnh"</strong> — khi partition xảy ra, chọn C hay A.</li>
+<li><strong>Chọn consistency per-operation, không per-system</strong> — payment = CP, cache = AP, session = AP với sticky.</li>
+<li><strong>Measure p99 latency và divergence count, không measure average</strong> — average che giấu tail latency.</li>
+<li><strong>Reconciliation là một thành phần bắt buộc của eventual consistency system</strong> — không có reconciliation = bug.</li>
+<li><strong>Mọi distributed design phải ghi rõ assumptions</strong> (network, clock, failure model) — không ghi = bug chỉ xảy ra khi production.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist-1">
+<li>Giải thích được CAP bằng 1 ví dụ payment + 1 ví dụ social feed.</li>
+<li>Chạy được CapSimulator (Java hoặc TypeScript) và giải thích output CP vs AP.</li>
+<li>Thiết kế được per-operation consistency cho một API cụ thể (ví dụ: <code>GET /profile</code> vs <code>POST /payment</code>).</li>
+<li>Kể được 7 fallacies và 1 tình huống production cho mỗi fallacy gần nhất.</li>
+<li>Viết được ADR 1 trang về CP vs AP choice.</li>
+<li>Phân biệt được vector clock vs LWW và khi nào cần.</li>
+<li>Chọn được replication mode (sync/async/quorum) given RPO/RTO requirements.</li>
+<li>Nhận ra được retry không idempotent là bug distributed nghiêm trọng.</li>
+<li>Hoàn thành 2 lab (Lab 1 CAP simulator, Lab 2 rate limiter).</li>
+<li>Tự chấm PART 12 theo rubric (không nhìn đáp án — vì bài này không có đáp án).</li>
+</ul>
+
+<h3 id="p14-4">Nguồn tham khảo (real sources)</h3>
+<ul>
+<li>Brewer, Eric. "CAP Twelve Years Later: How the 'Rules' Have Changed" (2012).</li>
+<li>Gilbert, Seth, and Nancy Lynch. "Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services" (2002).</li>
+<li>Lamport, Leslie. "Time, Clocks, and the Ordering of Events in a Distributed System" (1978).</li>
+<li>Chandra, Tushar, and Sam Toueg. "Unreliable Failure Detectors for Reliable Distributed Systems" (1996).</li>
+<li>Diogo, Miguel, B. Cabral, and J. Bernardino. "Consistency Models of NoSQL Databases" (2019).</li>
+<li>Martin Kleppmann. "Designing Data-Intensive Applications" (2017) — Chapter 9: Consistency and Consensus.</li>
+<li>DeCandia, Giuseppe, et al. (including Werner Vogels). "Dynamo: Amazon's Highly Available Key-value Store" (SOSP 2007).</li>
+<li>Corbett, James et al. "Spanner: Becoming a SQL System" (2012).</li>
+<li>Apache Cassandra Documentation — "Anti-Entropy and Repair".</li>
+<li>Redis Documentation — "Redlock: The Algorithm" + Martin Kleppmann's critique "How to do distributed locking" (2016).</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài trước:</strong> <a href="../stage-03/lesson_20.html">Lesson 20 — Message Queues: RabbitMQ, Kafka, SQS</a> · <strong>Bài sau:</strong> <a href="../stage-04/lesson_22.html">Lesson 22 — Consensus Algorithms: Paxos, Raft</a> (giải quyết bài toán CP bằng thuật toán đồng thuận)</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="../stage-03/lesson_20.html">
+    <span class="dir">← Bài trước</span>
+    Message Queues: RabbitMQ, Kafka, SQS
+  </a>
+  <a class="next" href="../stage-04/lesson_22.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Consensus Algorithms: Paxos, Raft
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-21-done ===== */
+  var KEY = "lesson-21-done";
+  var cb = document.getElementById("lesson21done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

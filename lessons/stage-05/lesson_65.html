@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 65: PostgreSQL WAL &amp; Recovery — Write-Ahead Log, Checkpoint, Crash Recovery, Streaming Replication</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Database Internals &amp; Reliability <span>|</span> Lesson 65</div>
+    <h1>PostgreSQL WAL &amp; Recovery — Write-Ahead Log, Checkpoint, Crash Recovery, Streaming Replication</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 65 — PostgreSQL WAL &amp; Recovery: Write-Ahead Log, Checkpoint, Crash Recovery, Streaming Replication</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_64.html">PostgreSQL Concurrency</a> | Bài sau: <a href="lesson_66.html">lesson_66 (InnoDB Storage Internals)</a></p>
+
+<blockquote>
+<p><em>"Durability không phải là <code>COMMIT</code> trả về — nó là WAL record đã fsync xuống disk. Mọi RDBMS nghiêm túc đều sống chết với điều này."</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>PostgreSQL WAL &amp; Recovery: Write-Ahead Log, Checkpoint, Crash Recovery, Streaming Replication</em><br>
+<strong>Module:</strong> Database Internals &amp; Reliability (Stage 5 — Infrastructure &amp; DevOps)<br>
+<strong>Tech stack:</strong> PostgreSQL 16 · Docker · psycopg2 (Python) · JDBC (Java 17) · pg_basebackup · pg_waldump<br>
+<strong>Estimated time:</strong> 120–150 phút</p>
+
+<p>Khi xong bài này, bạn sẽ:</p>
+
+<ol>
+<li><strong>Hiểu</strong> nguyên lý Write-Ahead Logging (WAL) và lý do tại sao mọi RDBMS nghiêm túc đều dùng nó.</li>
+<li><strong>Phân biệt</strong> WAL record, WAL segment, checkpoint và recovery timeline — chỉ ra từng thành phần trên filesystem.</li>
+<li><strong>Tự cấu hình</strong> <code>wal_level</code>, <code>max_wal_size</code>, <code>checkpoint_timeout</code>, <code>synchronous_commit</code> và giải thích trade-off từng tham số.</li>
+<li><strong>Dựng</strong> streaming replication primary–standby từ zero, đo <code>replay_lag</code> và hiểu sync vs async.</li>
+<li><strong>Chẩn đoán</strong> crash recovery: đọc <code>pg_wal</code>, dùng <code>pg_waldump</code>, và hiểu khi nào <code>pg_resetwal</code> là last resort.</li>
+<li><strong>Đánh giá</strong> RPO/RPT trade-off giữa <code>synchronous_commit = on | remote_write | remote_apply | off</code>.</li>
+<li><strong>Thiết kế</strong> backup strategy kết hợp <code>pg_basebackup</code> + WAL archiving (PITR).</li>
+<li><strong>Staff-level:</strong> ra quyết định replication topology cho hệ thống multi-region (quorum sync, slot monitoring, pg_rewind).</li>
+<li><strong>Tiêu chí hoàn thành:</strong> qua 3 lab + trả lời đúng ≥8/11 câu assessment + nhớ ≥8/10 flashcards.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> bài 64 (PostgreSQL Performance &amp; Partitioning), kiến thức transaction/ACID, basic SQL, Docker, Java 17 try-with-resources.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 64 (Partitioning &amp; Performance)</strong> — partitioning giảm hotspot I/O, nhưng WAL vẫn ghi cho mọi partition. Hiểu WAL để dự đoán WAL volume khi partition-heavy workload.</li>
+<li><strong>Bài 56 (Stream Processing)</strong> — Kafka log cũng append-only như WAL; cùng nguyên lý "log là source of truth" nhưng Kafka không có ARIES recovery.</li>
+<li><strong>Bài 62 (Backup &amp; DR strategies)</strong> — PITR trong bài này là nền tảng cho toàn bộ backup strategy; bài 62 nói "lưu gì", bài này nói "WAL lưu gì và replay thế nào".</li>
+<li><strong>Bài sau:</strong> <a href="lesson_66.html">lesson_66 (InnoDB Storage Internals)</a> — Tablespace, Page Structure, Buffer Pool.</li>
+</ul>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Giải thích được WAL write path bằng sơ đồ</li>
+<li>Đọc được LSN, phân biệt WAL segment với data file</li>
+<li>Cấu hình checkpoint không gây IO spike</li>
+<li>Dựng streaming replication và đo replay_lag</li>
+<li>Phân biệt 4 chế độ synchronous_commit</li>
+<li>Thiết kế PITR với archive_command + recovery_target_time</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng vấn đề)</h2>
+
+<h3 id="part2-story">Kịch bản: "Mất điện giữa transaction, dữ liệu có mất không?"</h3>
+
+<p>E-commerce <strong>ShopMax</strong> đang cao điểm Flash Sale. Application server gửi transaction:</p>
+
+<pre><code class="language-sql">BEGIN;
+UPDATE inventory SET stock = stock - 1 WHERE product_id = 42;  -- 500ms
+UPDATE orders   SET status = 'paid'  WHERE id = 12345;        -- 800ms
+COMMIT;  -- ← CHƯA KỊP, mất điện tại đây</code></pre>
+
+<p>SSD controller cache còn 32MB dữ liệu chưa flush. Mất điện. Sáng hôm sau, CEO hỏi: <strong>"Khách đã trả tiền, hàng đã trừ kho — dữ liệu có mất không?"</strong></p>
+
+<p><strong>Naive approach — ghi thẳng vào data file:</strong></p>
+
+<pre><code class="language-text">UPDATE inventory  → ghi page 8KB vào data file (random write)
+UPDATE orders     → ghi page 8KB vào data file (random write)
+COMMIT           → fsync</code></pre>
+
+<p>Nếu crash giữa chừng:</p>
+<ul>
+<li>Page <code>inventory</code> đã ghi (stock = 49), page <code>orders</code> chưa ghi (status chưa đổi) → <strong>inconsistent state</strong></li>
+<li>Hoặc page bị ghi dở (torn page) → <strong>corrupted</strong></li>
+<li>Không có bản ghi nào để replay → <strong>mất vĩnh viễn</strong></li>
+</ul>
+
+<p><strong>Ba yêu cầu bắt buộc:</strong></p>
+<ol>
+<li><strong>Thứ tự ghi determinist</strong> — biết chính xác cái gì đã ghi, cái gì chưa.</li>
+<li><strong>Atomicity cho multi-page changes</strong> — hoặc cả transaction thành công, hoặc không.</li>
+<li><strong>Khả năng replay sau crash</strong> — reconstruct state từ log.</li>
+</ol>
+
+<div class="callout success">
+<div class="callout-title">WAL chính là câu trả lời</div>
+<pre><code class="language-text">COMMIT  →  ghi XACT_COMMIT record vào WAL  →  fsync WAL  →  trả về OK
+         (data page được ghi LAZY — sau checkpoint hoặc buffer pool đầy)</code></pre>
+</div>
+
+<p><strong>Demo problem:</strong> Python script tạo crash giả lập giữa INSERT, quan sát data file vs WAL — code đầy đủ ở PART 3.</p>
+
+<p><strong>Roadmap giải quyết:</strong> WAL write path (P3) → First Principles (P4) → WAL anatomy + checkpoint + recovery (P5) → Visual (P6) → Replication (P5/P7) → Trade-offs (P9) → Labs (P10) → Staff case (P11).</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First (Code chạy được trước lý thuyết)</h2>
+
+<h3 id="part3-lab0">Lab 0: Khám phá WAL trong 5 phút</h3>
+
+<p><strong>Cách chạy:</strong> dùng Docker PostgreSQL 16:</p>
+
+<pre><code class="language-bash">docker run -d --name pg-wal-lab -e POSTGRES_PASSWORD=pass -p 5432:5432 postgres:16
+# chờ ~10s cho init
+docker exec -it pg-wal-lab psql -U postgres</code></pre>
+
+<pre><code class="language-sql">-- 1. Kiểm tra WAL position hiện tại
+SELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn());
+-- ví dụ: 0/16F3A28  |  000000010000000000000016
+
+-- 2. Tạo table và quan sát WAL generate
+CREATE TABLE wal_demo(id serial PRIMARY KEY, data text);
+SELECT pg_current_wal_lsn();  -- LSN trước insert
+INSERT INTO wal_demo(data) VALUES ('hello wal');
+SELECT pg_current_wal_lsn();  -- LSN sau insert → tăng (vd: 0/16F3B10)
+
+-- 3. Force checkpoint và xem WAL segment
+CHECKPOINT;
+SELECT name, setting FROM pg_settings
+ WHERE name IN ('wal_level','max_wal_size','checkpoint_timeout',
+                'checkpoint_completion_target','synchronous_commit');
+SELECT * FROM pg_ls_waldir() ORDER BY modification DESC LIMIT 5;
+
+-- 4. Xem WAL content bằng pg_waldump (terminal, không phải psql)
+-- docker exec pg-wal-lab pg_waldump -p /var/lib/postgresql/data/pg_wal \
+--   -s 0/16F3A28 -e 0/16F3B10</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text"> pg_current_wal_lsn |   pg_walfile_name
+--------------------+---------------------
+ 0/16F3A28          | 000000010000000000000016
+(1 row)
+
+-- sau INSERT:
+ 0/16F3B10          | 000000010000000000000016   -- đã tăng 0xE8 bytes
+
+-- pg_waldump:
+rmgr: Xact        len (rec):     120  xid: 747  LSN: 0/16F3AE0  prev: 0/16F3A80  xact: 0/16F3A80  desc: COMMIT
+rmgr: Heap        len (rec):      54  xid: 747  LSN: 0/16F3AB0  prev: 0/16F3A80  desc: INSERT off 1, blk 0</code></pre>
+
+<p>Giải thích: mỗi <code>INSERT</code> sinh Heap record + XACT record; LSN (byte offset) tăng monotonic.</p>
+
+<h3 id="part3-wal-pressure">Python: đo WAL generation rate dưới workload</h3>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">pip install psycopg2-binary
+python wal_pressure.py</code></pre>
+
+<pre><code class="language-python"># wal_pressure.py — đo WAL generation rate dưới workload
+import psycopg2
+import time
+
+conn = psycopg2.connect("dbname=postgres user=postgres password=pass host=localhost")
+cur = conn.cursor()
+cur.execute("CREATE TABLE IF NOT EXISTS wal_pressure(id serial, payload bytea)")
+conn.commit()
+
+# Đo LSN trước
+cur.execute("SELECT pg_current_wal_lsn()")
+start_lsn = cur.fetchone()[0]
+t0 = time.time()
+
+# Insert 10k rows, payload ~200 bytes/row
+for i in range(10000):
+    cur.execute(
+        "INSERT INTO wal_pressure(payload) VALUES (%s)",
+        (f"row-{i}".encode() * 20,),  # ~100-200 bytes
+    )
+conn.commit()
+elapsed = time.time() - t0
+
+cur.execute("SELECT pg_current_wal_lsn()")
+end_lsn = cur.fetchone()[0]
+cur.execute("SELECT pg_size_pretty(pg_wal_lsn_diff(%s, %s))", (end_lsn, start_lsn))
+wal_size = cur.fetchone()[0]
+
+print(f"10k rows in {elapsed:.2f}s")
+print(f"WAL generated: {wal_size}  ({start_lsn} -> {end_lsn})")
+print(f"WAL rate: ~{float(wal_size.split()[0]) / elapsed:.2f} MB/s"
+      if "MB" in wal_size else f"WAL bytes: {wal_size}, {elapsed:.2f}s")
+conn.close()</code></pre>
+
+<p><strong>Expected output (tham khảo — phụ thuộc hardware):</strong></p>
+
+<pre><code class="language-text">10k rows in 2.31s
+WAL generated: 5216 kB  (0/16F3B10 -> 0/1741F3B10)</code></pre>
+
+<p>Nhận xét: 10k rows × ~100B payload → WAL ~5MB. WAL volume ≈ data volume + FPI overhead, không phải chỉ payload.</p>
+
+<h3 id="part3-java">Java: JDBC + synchronous_commit experiment</h3>
+
+<pre><code class="language-java">// WalSyncExperiment.java — so sánh 4 chế độ synchronous_commit
+import java.math.BigDecimal;
+import java.sql.*;
+
+public class WalSyncExperiment {
+    static final String URL = "jdbc:postgresql://localhost:5432/postgres";
+    static final String USER = "postgres";
+    static final String PASS = "pass";
+
+    public static void main(String[] args) throws Exception {
+        String[] modes = {"on", "remote_write", "remote_apply", "off"};
+        for (String mode : modes) {
+            try (Connection c = DriverManager.getConnection(URL, USER, PASS)) {
+                Statement st = c.createStatement();
+                st.execute("CREATE TABLE IF NOT EXISTS orders(id int PRIMARY KEY, total numeric)");
+                st.execute("TRUNCATE orders");
+
+                // SET chỉ áp dụng cho session này — JDBC mỗi connection = 1 session
+                st.execute("SET synchronous_commit = '" + mode + "'");
+
+                long t0 = System.nanoTime();
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO orders(id, total) VALUES (?, ?)")) {
+                    for (int i = 0; i < 1000; i++) {
+                        ps.setInt(1, i);
+                        ps.setBigDecimal(2, new BigDecimal("99.99"));
+                        ps.addBatch();
+                        if (i % 100 == 99) ps.executeBatch();  // 10 commit/loop
+                    }
+                    ps.executeBatch();
+                }
+                // Mỗi commit block cho đến khi confirm theo mode
+                // (sync: chờ standby; off: chỉ ghi WAL buffer, không fsync ngay)
+                long ms = (System.nanoTime() - t0) / 1_000_000;
+                System.out.printf("synchronous_commit=%-14s → 1000 rows in %d ms%n", mode, ms);
+                st.close();
+            }
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># jar postgresql:42.7.x trong classpath
+javac WalSyncExperiment.java && java -cp .:postgresql-42.7.3.jar WalSyncExperiment</code></pre>
+
+<p><strong>Expected output (1 node, không có standby — các mode gần bằng nhau vì không có remote để chờ; cần 2 node để thấy khác biệt, xem Lab 2):</strong></p>
+
+<pre><code class="language-text">synchronous_commit=on             → 1000 rows in 84 ms
+synchronous_commit=remote_write   → 1000 rows in 81 ms
+synchronous_commit=remote_apply   → 1000 rows in 82 ms
+synchronous_commit=off            → 1000 rows in 46 ms   ← nhanh nhất vì bỏ fsync</code></pre>
+
+<p>Nhận xét <code>off</code>: ~40-50% nhanh hơn — đổi lại, crash = mất transaction đã "commit". Các mode remote chỉ khác biệt thực sự khi có standby nối (Lab 2).</p>
+
+<h3 id="part3-crash-sim">Python: quan sát crash giữa transaction (mô phỏng)</h3>
+
+<pre><code class="language-python"># crash_sim.py — kill process giữa BEGIN..INSERT..(chưa commit)
+import psycopg2, subprocess, time
+
+# Tạo table có data đã commit
+conn = psycopg2.connect("dbname=postgres user=postgres password=pass host=localhost")
+conn.autocommit = True
+cur = conn.cursor()
+cur.execute("CREATE TABLE IF NOT EXISTS crash_demo(id int PRIMARY KEY, v text)")
+cur.execute("DELETE FROM crash_demo")
+cur.execute("INSERT INTO crash_demo VALUES (1, 'committed-before-crash')")
+conn.close()
+
+# Mở session 2: BEGIN + INSERT nhưng CHƯA commit
+conn2 = psycopg2.connect("dbname=postgres user=postgres password=pass host=localhost")
+cur2 = conn2.cursor()
+cur2.execute("BEGIN")
+cur2.execute("INSERT INTO crash_demo VALUES (2, 'uncommitted-should-vanish')")
+time.sleep(0.5)
+
+# Giết postgres process (trong Docker)
+subprocess.run(["docker", "kill", "-s", "KILL", "pg-wal-lab"])
+time.sleep(2)
+subprocess.run(["docker", "start", "pg-wal-lab"])
+time.sleep(6)  # chờ crash recovery
+
+# Verify
+conn3 = psycopg2.connect("dbname=postgres user=postgres password=pass host=localhost")
+cur3 = conn3.cursor()
+cur3.execute("SELECT id, v FROM crash_demo ORDER BY id")
+print("Rows sau crash recovery:", cur3.fetchall())
+# Expected: [(1, 'committed-before-crash')]  — id=2 biến mất (undo)
+# Log container: LOG:  database system was interrupted; last known up at ...
+#                LOG:  redo starting from ...
+#                LOG:  redo complete</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles — Tại sao WAL hoạt động?</h2>
+
+<h3 id="part4-p1">Nguyên lý 1: Sequential I/O rẻ hơn Random I/O ~100–1000x</h3>
+
+<table>
+<thead>
+<tr><th>Storage</th><th>Random 4KB I/O</th><th>Sequential 1MB/s stream</th><th>Gap</th></tr>
+</thead>
+<tbody>
+<tr><td>HDD</td><td>~1 MB/s</td><td>~100–150 MB/s</td><td><strong>~100x</strong></td></tr>
+<tr><td>SATA SSD</td><td>~50–100 MB/s (IOPS-bound)</td><td>~500 MB/s</td><td><strong>~5-10x</strong></td></tr>
+<tr><td>NVMe SSD</td><td>~300–500 MB/s</td><td>~2–3 GB/s</td><td><strong>~5-10x</strong></td></tr>
+</tbody>
+</table>
+
+<p>WAL append = sequential write → đạt tối đa throughput disk. Data page update = random write theo vị trí page → IOPS-bound. Đây là lý do gốc rễ: <strong>chuyển work từ random sang sequential</strong>.</p>
+
+<h3 id="part4-p2">Nguyên lý 2: Append-only log = đơn giản nhất để đạt durability</h3>
+
+<ul>
+<li>Không cần read-modify-write trước khi log.</li>
+<li>Không cần lock page-level để ghi log.</li>
+<li>Idempotent replay: mỗi record mang LSN; page đã có LSN ≥ record LSN → skip (ARIES redo condition).</li>
+<li>Crash ở bất kỳ byte nào → WAL fsync guarantee: mọi byte trước điểm fsync là durable.</li>
+</ul>
+
+<h3 id="part4-p3">Nguyên lý 3: ARIES recovery algorithm</h3>
+
+<p><strong>ARIES</strong> = <em>Algorithms for Recovery and Isolation Exploiting Logs</em> (Mohan et al., IBM, 1992). Ba phase:</p>
+
+<ol>
+<li><strong>Analysis</strong> — quét WAL từ last checkpoint, xác định:
+<ul>
+<li>Transaction nào in-progress tại crash (đọc XACT_BEGIN chưa có XACT_COMMIT/ABORT)</li>
+<li>Dirty page table (page nào có thể còn trong buffer pool)</li>
+<li>REDO point = LSN bắt đầu replay</li>
+</ul>
+</li>
+<li><strong>Redo</strong> — replay mọi WAL record từ REDO point forward, <strong>không phân biệt</strong> committed hay không:
+<ul>
+<li>Điều kiện idempotent: <code>page.LSN &lt; record.LSN</code> → áp dụng; ngược lại đã áp rồi → skip</li>
+<li>Replay cả thay đổi của transaction sẽ bị undo sau</li>
+</ul>
+</li>
+<li><strong>Undo</strong> — với mỗi transaction chưa commit (từ Analysis): đọc BACKWARD link của log record, rollback từng thay đổi (ghi Compensation Log Record — CLR — để undo không lặp lại nếu crash giữa undo).</li>
+</ol>
+
+<p><strong>Mermaid — ARIES 3-phase recovery:</strong></p>
+
+<pre class="mermaid"><code>flowchart TD
+    A[Crash / power loss] --> B[Postmaster khởi động<br/>đọc pg_control]
+    B --> C[Phase 1: ANALYSIS<br/>scan WAL từ last checkpoint<br/>xác định tx in-progress + dirty pages]
+    C --> D{REDO point LSN}
+    D --> E[Phase 2: REDO<br/>replay mọi record từ redo LSN<br/>idempotent: page LSN &lt; record LSN]
+    E --> F[Phase 3: UNDO<br/>rollback tx chưa commit<br/>ghi CLR cho mỗi undo]
+    F --> G[Open connections<br/>DB consistent]</code></pre>
+
+<h3 id="part4-p4">Nguyên lý 4: LSN là đồng hồ vật lý của DB</h3>
+
+<ul>
+<li><strong>LSN (Log Sequence Number)</strong> = byte offset trong WAL stream (vd <code>0/16F3A28</code>, dạng <code>X/Y</code> = segment X, offset Y).</li>
+<li>Mọi data page mang <code>pageLSN</code> = LSN của record cuối cùng sửa page đó.</li>
+<li>Mối quan hệ: <code>pageLSN ≥ record.LSN</code> → page đã chứa thay đổi của record.</li>
+<li>LSN dùng cho: replication lag (<code>replay_lag</code> = LSN difference), PITR target, pg_rewind divergence detection.</li>
+</ul>
+
+<h3 id="part4-p5">Nguyên lý 5: Fuzzy checkpoint</h3>
+
+<p>Checkpoint <strong>không freeze toàn bộ DB</strong>. Nó chỉ:</p>
+<ol>
+<li>Ghi một CHECKPOINT record chứa REDO pointer (redo recptr) vào WAL.</li>
+<li>Đóng dirty buffer pages ra disk (theo <code>checkpoint_completion_target</code>).</li>
+<li>Cập nhật <code>pg_control</code> trỏ đến checkpoint mới.</li>
+</ol>
+
+<p>Trong lúc checkpoint chạy, transaction vẫn đọc/ghi bình thường (fuzzy = dữ liệu có thể "nửa vời" nhưng WAL đủ để replay). Kết quả: checkpoint không dừng production.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 WAL Record Anatomy</h3>
+
+<p>Mỗi WAL record có header cố định:</p>
+
+<pre><code class="language-text">Offset  Field          Ý nghĩa
+------  -------------  ------------------------------------------
+0       xl_tot_len     Tổng chiều dài record (bytes)
+4       xl_xid         Transaction ID sở hữu record
+8       xl_rmid        Resource Manager ID (Heap, Btree, Xact, ...)
+10      xl_info        Loại thay đổi cụ thể trong RM đó
+12      xl_prev        LSN của record trước (backward link — cho undo)
+20      xl_crc         CRC32 của payload
+24      payload        Dữ liệu thay đổi thực sự</code></pre>
+
+<p><strong>Resource Manager tiêu biểu:</strong></p>
+
+<table>
+<thead><tr><th>rmgr</th><th>Ví dụ record</th></tr></thead>
+<tbody>
+<tr><td>Heap</td><td>HEAP_INSERT, HEAP_UPDATE, HEAP_DELETE, HEAP_NEWPAGE</td></tr>
+<tr><td>Btree</td><td>INSERT, SPLIT, DELETE, VACUUM</td></tr>
+<tr><td>Xact</td><td>XACT_COMMIT, XACT_ABORT, XACT_PREPARE</td></tr>
+<tr><td>Xlog</td><td>CHECKPOINT, CONTINUE_RECORD, SWITCH</td></tr>
+<tr><td>Standby</td><td>STANDBY_SNAPSHOT, RUNNING_XACTS</td></tr>
+</tbody>
+</table>
+
+<p><strong>Full-page image (FPI):</strong></p>
+<ul>
+<li>Khi page bị sửa <strong>lần đầu sau checkpoint</strong> (<code>pageLSN &lt; lastCheckpointRedoLSN</code>), WAL ghi <strong>nguyên cả 8KB page</strong> thay vì chỉ delta.</li>
+<li>Lý do: storage hiện đại không guarantee atomic write 8KB. Crash có thể ghi page dở (torn page). FPI cho phép rebuild đúng page từ WAL.</li>
+<li><strong>Trade-off:</strong> WAL volume tăng <strong>2–5x</strong> tùy workload (đặc biệt sau mỗi checkpoint, mọi hot page bị "re-imaged" 1 lần). <code>full_page_writes=off</code> chỉ an toàn khi storage guarantee atomic write (một số SAN/NVMe enterprise).</li>
+</ul>
+
+<h3 id="part5-2">5.2 WAL Segment &amp; Recycling</h3>
+
+<ul>
+<li><strong>Segment = 16MB</strong> file (mặc định từ <code>wal_segment_size</code>).</li>
+<li>Tên file: <code>timelineID (8 hex) + log (8 hex) + seg (8 hex)</code> → <code>000000010000000000000005</code> = timeline 1, log 0, segment 5.</li>
+<li>Lifecycle: <strong>active</strong> (đang ghi) → <strong>filled</strong> → <strong>recycled</strong> (rename thành segment tương lai, tránh tạo file mới) → <strong>removed</strong> (khi vượt retention).</li>
+</ul>
+
+<p><strong>Tham số liên quan:</strong></p>
+
+<table>
+<thead><tr><th>Tham số</th><th>Vai trò</th></tr></thead>
+<tbody>
+<tr><td><code>max_wal_size</code> (1GB mặc định)</td><td>WAL tối đa trước khi force checkpoint. Nhỏ → checkpoint dày → recovery nhanh, IO spike dày đặc</td></tr>
+<tr><td><code>min_wal_size</code> (80MB)</td><td>WAL giữ lại sau checkpoint, tránh shrink-grow liên tục</td></tr>
+<tr><td><code>wal_keep_size</code> (Postgres 13+)</td><td>Giữ thêm N MB WAL cho standby chậm (trước đây là <code>wal_keep_segments</code>)</td></tr>
+<tr><td><code>max_slot_wal_keep_size</code></td><td>Giới hạn WAL mà replication slot giữ — vượt quá thì slot bị INVALIDATION</td></tr>
+</tbody>
+</table>
+
+<h3 id="part5-3">5.3 Checkpoint Deep Dive</h3>
+
+<p><strong>Trigger:</strong></p>
+<ol>
+<li><code>checkpoint_timeout</code> (mặc định <strong>5 phút</strong>) — định kỳ.</li>
+<li>WAL tích lũy vượt <code>max_wal_size</code> (1GB) — ép checkpoint sớm.</li>
+<li>Manual <code>CHECKPOINT</code> hoặc shutdown sạch.</li>
+</ol>
+
+<p><strong>Quá trình:</strong></p>
+<ol>
+<li>Ghi CHECKPOINT record với REDO pointer vào WAL.</li>
+<li>Flush mọi dirty buffer shared → disk (theo <code>checkpoint_completion_target = 0.9</code> → spread I/O over 90% interval, tránh spike).</li>
+<li>Cập nhật file <code>pg_control</code> (một trong 2 copies) trỏ đến checkpoint mới.</li>
+</ol>
+
+<p><strong>Mermaid — Checkpoint timeline:</strong></p>
+
+<pre class="mermaid"><code>timeline
+    title Checkpoint &amp; dirty buffer flush
+    section t=0 (checkpoint bắt đầu)
+      Ghi CHECKPOINT record + REDO pointer vào WAL
+      Bắt đầu flush dirty buffers
+    section t=0 → 4.5min (completion_target=0.9)
+      Flush đều I/O qua 90% interval : tránh IO spike
+      Transaction vẫn đọc/ghi bình thường
+    section t=4.5min
+      Xong flush : pg_control cập nhật
+    section t=5min (checkpoint_timeout)
+      Checkpoint kế tiếp bắt đầu</code></pre>
+
+<p><strong>Tuning:</strong></p>
+<ul>
+<li><code>checkpoint_completion_target = 0.9</code> (mặc định) — giữ.</li>
+<li><code>checkpoint_timeout</code>: tăng lên 10–15 phút nếu recovery time chấp nhận được → ít checkpoint hơn, ít FPI hơn.</li>
+<li><code>checkpoint_warning</code>: log nếu checkpoint xảy ra thường hơn <code>checkpoint_timeout</code> → tín hiệu <code>max_wal_size</code> quá nhỏ.</li>
+<li><strong>Checkpoint quá dày</strong> = nhiều FPI + IO spike lặp. <strong>Checkpoint quá thưa</strong> = recovery replay lâu sau crash.</li>
+</ul>
+
+<h3 id="part5-4">5.4 Crash Recovery Walkthrough</h3>
+
+<p>Khi postmaster khởi động sau crash:</p>
+
+<pre><code class="language-text">1. Đọc pg_control (2 bản copy, checksum) → lấy:
+   - REDO pointer (recptr của last checkpoint)
+   - state = in crash recovery
+2. Quét WAL từ REDO pointer forward:
+   - Phase Analysis: thu thập tx in-progress, dirty pages
+   - Phase Redo: replay mọi record (idempotent theo pageLSN)
+   - Phase Undo: rollback tx chưa commit (ghi CLR)
+3. Ghi log: "redo complete"
+4. Mở connections cho client</code></pre>
+
+<p><strong>Log thật cần đọc (Lab 1):</strong></p>
+
+<pre><code class="language-text">LOG:  database system was interrupted; last known up at 2026-06-01 10:23:45 UTC
+LOG:  starting crash recovery
+LOG:  database system was not shut down cleanly
+LOG:  redo starting from interruption point
+LOG:  redo done at 0/16F3B10
+LOG:  database system is ready to accept connections</code></pre>
+
+<ul>
+<li><code>redo starting from</code> ← REDO point từ pg_control.</li>
+<li><code>redo done at</code> ← LSN cuối replay. Hai LSN này = phạm vi WAL đã replay.</li>
+</ul>
+
+<p><strong>Mermaid — Boot sequence:</strong></p>
+
+<pre class="mermaid"><code>flowchart LR
+    A[Postmaster start] --> B[Đọc pg_control]
+    B --> C{Clean shutdown?}
+    C -- no --> D[Crash recovery<br/>Analysis → Redo → Undo]
+    C -- yes --> E[Normal startup]
+    D --> F[redo done<br/>WAL replay complete]
+    F --> E
+    E --> G[Accept connections]</code></pre>
+
+<h3 id="part5-5">5.5 Streaming Replication</h3>
+
+<p><strong>Data flow:</strong></p>
+
+<pre><code class="language-text">Primary                          Standby
+┌─────────────┐   TCP    ┌──────────────────┐
+│ wal_sender  │ ───────→ │ wal_receiver     │
+│ (1/process) │  WAL     │ → ghi pg_wal     │
+│             │  stream  │ → startup replay  │
+│ WAL file    │          │   vào data pages  │
+└─────────────┘          └──────────────────┘</code></pre>
+
+<p><strong>Cấu hình bắt buộc:</strong></p>
+
+<pre><code class="language-bash"># postgresql.conf (primary)
+wal_level = replica              # minimal | replica | logical
+max_wal_senders = 10             # số wal_sender process tối đa
+max_replication_slots = 10       # số replication slot tối đa
+wal_keep_size = 1GB              # giữ WAL cho standby chậm
+hot_standby = on                 # standby cho phép read (cho standby)</code></pre>
+
+<pre><code class="language-bash"># pg_hba.conf (primary) — cho phép standby kết nối
+host  replication  replicator  10.0.0.0/24  scram-sha-256</code></pre>
+
+<p><strong>Sync modes — <code>synchronous_commit</code>:</strong></p>
+
+<table>
+<thead><tr><th>Mode</th><th>Standby confirm gì</th><th>RPO</th><th>Latency penalty</th></tr></thead>
+<tbody>
+<tr><td><code>off</code></td><td>Không chờ gì (không fsync cả primary)</td><td>~mất data chưa fsync (thường &lt;200ms, có thể mất cả transaction)</td><td>0 (nhanh nhất)</td></tr>
+<tr><td><code>on</code> (default)</td><td>Primary fsync local WAL</td><td>0 (trên primary)</td><td>~1-5ms (fsync)</td></tr>
+<tr><td><code>remote_write</code></td><td>Standby ghi WAL ra disk</td><td><strong>0</strong> (WAL đã persist ở cả 2 nơi)</td><td>+RTT (VD: +2-5ms cross-region)</td></tr>
+<tr><td><code>remote_apply</code></td><td>Standby apply WAL vào data page</td><td>0 (có thể đọc ngay trên standby)</td><td>+RTT + apply time</td></tr>
+</tbody>
+</table>
+
+<p><strong>Replication slot:</strong></p>
+<ul>
+<li><code>SELECT pg_create_physical_replication_slot('standby1');</code> — giữ WAL cho đến khi standby confirm.</li>
+<li>Chống: WAL bị recycle trước khi standby đọc → standby phải re-basebackup.</li>
+<li>Rủi ro: slot giữ WAL vô hạn → <strong>disk full primary</strong> nếu standby chết. Cần <code>max_slot_wal_keep_size</code> + monitor.</li>
+</ul>
+
+<p><strong>Mermaid — Streaming replication topology:</strong></p>
+
+<pre class="mermaid"><code>flowchart TB
+    subgraph Primary[Primary - us-east-1]
+        P[(Data pages)] --> W1[wal_sender sync]
+        P --> W2[wal_sender async]
+        P --> AR[WAL archive → S3]
+    end
+    subgraph SyncSB[Sync Standby - us-west-2]
+        W1 -->|TCP| R1[wal_receiver] --> S1[(standby pages<br/>replay_lag ~0)]
+    end
+    subgraph AsyncSB[Async Standby - eu-west-1]
+        W2 -->|TCP| R2[wal_receiver] --> S2[(standby pages<br/>replay_lag &gt; 0)]
+    end
+    AR --> S3[(S3 archive<br/>PITR)]
+    S1 -.->|pg_rewind khi rejoin| P</code></pre>
+
+<h3 id="part5-6">5.6 Logical Replication (preview)</h3>
+
+<ul>
+<li><code>wal_level = logical</code> → WAL chứa đủ info để <strong>reconstruct row-level change</strong> (BEGIN/COMMIT + INSERT/UPDATE/DELETE tuples), không chỉ page bytes.</li>
+<li>Model: <strong>Publication</strong> (primary) → <strong>Subscription</strong> (subscriber).</li>
+</ul>
+
+<p><strong>So sánh:</strong></p>
+
+<table>
+<thead><tr><th></th><th>Physical (streaming)</th><th>Logical</th></tr></thead>
+<tbody>
+<tr><td>Nội dung</td><td>byte-level page changes</td><td>row-level changes</td></tr>
+<tr><td>Standby</td><td>bit-exact, read-only</td><td>có thể chọn table, cross-version, có thể ghi</td></tr>
+<tr><td>Performance</td><td>nhanh hơn</td><td>decode CPU cost</td></tr>
+<tr><td>Dùng khi</td><td>HA, read scaling</td><td>CDC, partial replication, upgrade</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-d1">Diagram 1: WAL write path</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    TX[Transaction<br/>INSERT/UPDATE] --> WB[WAL Buffer<br/>shared_buffers ring]
+    WB -->|COMMIT: XACT_COMMIT record| WF[WAL Segment file<br/>16MB append-only]
+    WF -->|fsync| DISK[(Disk<br/>pg_wal/)]
+    DISK -.->|checkpoint sau 5 phút| DP[Data page<br/>random write]
+    DP --> DDISK[(Disk<br/>base/)]
+    style WF fill:#2d6a4f,color:#fff
+    style DISK fill:#2d6a4f,color:#fff</code></pre>
+
+<p>Trọng tâm: <strong>COMMIT chỉ fsync WAL</strong>, không đụng data page. Data page ghi lazy.</p>
+
+<h3 id="part6-d2">Diagram 2: ARIES 3-phase recovery với LSN pointers</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    subgraph WAL[WAL stream]
+        R1[REDO point<br/>last checkpoint] --&gt; R2[record ...] --&gt; R3[record ...] --&gt; R4[record cuối<br/>trước crash]
+    end
+    R1 --&gt; A[Analysis: scan từ REDO point<br/>tx 747 in-progress, tx 748 committed]
+    A --&gt; B[Redo: replay R1→R4<br/>idempotent theo pageLSN]
+    B --&gt; C[Undo: rollback tx 747<br/>ghi CLR]
+    C --&gt; D[Consistent state]</code></pre>
+
+<h3 id="part6-d3">Diagram 3: Checkpoint timeline</h3>
+
+<pre class="mermaid"><code>gantt
+    title Checkpoint với checkpoint_completion_target=0.9
+    dateFormat X
+    axisFormat s
+    section WAL
+    WAL tích lũy (max_wal_size=1GB)          :a1, 0, 300
+    section Checkpoint
+    Ghi CHECKPOINT record + flush dirty buffers :a2, 300, 270
+    Cập nhật pg_control                        :milestone, 570, 0
+    section WAL mới
+    WAL mới tích lũy                           :a3, 600, 300</code></pre>
+
+<h3 id="part6-d4">Diagram 4: Streaming replication topology (sync + async + slot)</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    APP[Application] --> P[Primary]
+    P -->|"synchronous_standby_names: ANY 1 (us_west)"| SW[Sync Standby us-west]
+    P -->|async| EU[Async Standby eu-west]
+    P -->|async| AP[Async Standby ap-south]
+    P -->|pg_waldump / pg_stat_replication| MON[Monitoring]
+    SW -->|slot: keeps WAL| P
+    EU -->|slot| P</code></pre>
+
+<h3 id="part6-d5">Diagram 5: PITR timeline</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    T0[Base backup T0<br/>pg_basebackup] -->|restore| R[Restore cluster]
+    W1[WAL archive<br/>T0→T1] --> R
+    W2[WAL archive<br/>T1→T2] --> R
+    W3[WAL archive<br/>T2→T3] --> R
+    R -->|recovery_target_time=T2<br/>restore_command=cp %p /archive/%f| END[DB consistent tại T2<br/>data sau T2 bị cắt bỏ]</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-c1">Case 1: Fintech payment system — RPO=0 cross-region</h3>
+
+<ul>
+<li>Primary <code>us-east-1</code>, sync standby <code>us-west-2</code> với <code>synchronous_commit = remote_apply</code>.</li>
+<li>Latency penalty: RTT cross-region ~2-5ms/commit — chấp nhận được cho payment (thường đã có queue).</li>
+<li>RPO = 0: mọi commit đã được standby apply, region mất hoàn toàn → không mất transaction nào.</li>
+<li><strong>Lesson:</strong> remote_apply đảm bảo đọc được ngay trên standby, nhưng remote_write cũng RPO=0 nếu chỉ cần durability (xem PART 11).</li>
+</ul>
+
+<h3 id="part7-c2">Case 2: Analytics warehouse — WAL volume control</h3>
+
+<ul>
+<li>Batch load 10GB/hour data → WAL cũng ~10GB+ (FPI + undo).</li>
+<li>Tune: <code>wal_compression = on</code> (LZ4 default) tiết kiệm <strong>~40% disk</strong> WAL, đổi lại CPU ~2-5%.</li>
+<li><code>checkpoint_timeout = 30min</code>, <code>max_wal_size = 4GB</code> — ít checkpoint hơn vì analytical workload không cần recovery time ngắn.</li>
+<li><code>synchronous_commit = off</code> cho load session — data loss ~1 giây cuối chấp nhận được (có thể reload).</li>
+</ul>
+
+<h3 id="part7-c3">Case 3: SaaS multi-tenant — logical replication</h3>
+
+<ul>
+<li>Mỗi tenant lớn có read replica riêng → logical replication selective theo table.</li>
+<li>Connection pooling (PgBouncer) ở standby, <code>hot_standby = on</code>.</li>
+<li><code>max_standby_streaming_delay = 30s</code> — kill query dài trên standby để không bị replay conflict.</li>
+</ul>
+
+<h3 id="part7-c4">Case 4: Gaming backend — read scaling với hot standby</h3>
+
+<ul>
+<li>1 write primary + 3 async standbys, <code>hot_standby=on</code>.</li>
+<li>Matchmaking query (read) distribute sang standbys.</li>
+<li>Alert: <code>replay_lag &gt; 500ms</code> → shift read traffic về primary tạm thời.</li>
+</ul>
+
+<h3 id="part7-checklist">Production tuning checklist</h3>
+
+<pre><code class="language-bash"># WAL &amp; checkpoint
+wal_buffers = 64MB              # lớn hơn default 64MB nếu write-heavy
+wal_writer_delay = 200ms        # wal_writer flush định kỳ (ms)
+checkpoint_timeout = 5min       # 10-15min nếu recovery time OK
+max_wal_size = 1GB              # tăng nếu checkpoint dày đặc
+checkpoint_completion_target = 0.9  # giữ mặc định
+full_page_writes = on           # TẮT CHỈ KHI storage atomic-write
+wal_compression = lz4           # nếu CPU nhàn, disk đắt
+synchronous_commit = on         # remote_write cho payment HA
+
+# Replication
+wal_level = replica             # logical nếu cần CDC
+max_wal_senders = 10
+max_replication_slots = 10
+max_slot_wal_keep_size = 10GB   # tránh slot giữ WAL vô hạn
+hot_standby = on
+synchronous_standby_names = 'ANY 1 (us_west, eu_west)'</code></pre>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="part8-s1">Scenario 1: pg_wal directory đầy</h3>
+
+<p><strong>Triệu chứng:</strong> mọi write bị block, DB chỉ còn read. Log: <code>could not write to file "%s": No space left on device</code>.<br>
+<strong>Nguyên nhân:</strong> <code>max_wal_size</code> quá lớn + replication slot giữ WAL + archive command chậm.<br>
+<strong>Fix:</strong></p>
+<ol>
+<li>Tăng dung lượng disk (ngay).</li>
+<li>Kiểm tra <code>pg_stat_replication_slots</code> — slot nào <code>active = f</code> → drop slot (nếu standby đã chết vĩnh viễn).</li>
+<li>Tăng <code>max_wal_size</code> để checkpoint recycle WAL nhanh hơn (cần đủ disk).</li>
+<li>Sửa <code>archive_command</code> chậm (network share down, S3 credential hết hạn).</li>
+</ol>
+
+<h3 id="part8-s2">Scenario 2: Standby lag quá xa, replication slot giữ WAL → disk full primary</h3>
+
+<p><strong>Triệu chứng:</strong> <code>pg_replication_slots</code> shows slot <code>restart_lag</code> lớn, WAL không bị recycle, disk primary lên 100%.<br>
+<strong>Fix:</strong></p>
+<ul>
+<li><code>max_slot_wal_keep_size = 10GB</code> (PostgreSQL 13+) — vượt quá thì slot bị invalid, standby phải re-basebackup.</li>
+<li>Alert ở 70% dung lượng slot đang giữ.</li>
+<li>Monitor: <code>SELECT slot_name, active, wal_status, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) FROM pg_replication_slots;</code></li>
+</ul>
+
+<h3 id="part8-s3">Scenario 3: Partial page write (torn page)</h3>
+
+<p><strong>Triệu chứng:</strong> corruption checksum sau crash, <code>found corrupt page</code> trong log.<br>
+<strong>Nguyên nhân:</strong> <code>full_page_writes = off</code> trên storage không guarantee atomic write, hoặc storage cache không flush đúng.<br>
+<strong>Fix:</strong></p>
+<ul>
+<li>Giữ <code>full_page_writes = on</code> (mặc định).</li>
+<li>Chỉ tắt khi storage enterprise guarantee atomic sector write (hiếm, cần verify vendor doc).</li>
+<li>Checksum bật (<code>data_checksums = on</code> — mặc định từ PG 12 cho initdb mới) để phát hiện sớm.</li>
+</ul>
+
+<h3 id="part8-s4">Scenario 4: Timeline divergence sau failover</h3>
+
+<p><strong>Triệu chứng:</strong> old primary quay lại, không nhận được từ new primary vì timeline 1 ≠ timeline 2.<br>
+<strong>Fix:</strong></p>
+<ul>
+<li><code>pg_rewind</code>: sync old primary thành standby bằng cách quét WAL divergence, chỉ copy page bị lệch — <strong>nhanh</strong> nếu divergence nhỏ.</li>
+<li><code>pg_basebackup</code> lại từ đầu: chắc chắn nhưng <strong>chậm</strong> (copy toàn bộ data).</li>
+<li><code>recovery_target_timeline = 'current'</code> khi restore từ archive.</li>
+</ul>
+
+<h3 id="part8-s5">Scenario 5: Corrupted pg_control</h3>
+
+<p><strong>Triệu chứng:</strong> <code>could not locate valid checkpoint record</code>, DB không boot được.<br>
+<strong>Fix (LAST RESORT):</strong></p>
+
+<pre><code class="language-bash"># CHỈ khi không còn WAL/basebackup nào khác
+pg_resetwal -D /var/lib/postgresql/data
+# Mất guarantee về committed data — mọi tx sau checkpoint cuối có thể mất
+# pg_resetwal cũng reset xid, có thể gây conflict với data còn lại</code></pre>
+
+<div class="callout danger">
+<div class="callout-title">Quy tắc Staff</div>
+<p><code>pg_resetwal</code> = mất data. Thử trước: restore từ basebackup + PITR (Lab 3). <code>pg_resetwal</code> chỉ khi cả hai đều không có.</p>
+</div>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Option A</th><th>Option B</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><code>synchronous_commit</code></td><td><code>on</code> / <code>remote_apply</code> (RPO=0, latency cao hơn)</td><td><code>off</code> (RPO≈200ms+, latency thấp 40-50%)</td><td>Durability vs throughput</td></tr>
+<tr><td><code>full_page_writes</code></td><td><code>on</code> (safe mọi storage)</td><td><code>off</code> (cần atomic-write storage, giảm WAL 30-50%)</td><td>Safety vs WAL volume</td></tr>
+<tr><td><code>wal_compression</code></td><td><code>on</code> (giảm IO/disk ~40%, tăng CPU 2-5%)</td><td><code>off</code> (raw WAL, ít CPU)</td><td>CPU vs IO/disk bound</td></tr>
+<tr><td>Checkpoint frequency</td><td>Aggressive: <code>max_wal_size</code> nhỏ, <code>checkpoint_timeout</code> ngắn</td><td>Lazy: <code>max_wal_size</code> lớn, timeout 15-30min</td><td>Recovery time vs IO spike/FPI volume</td></tr>
+<tr><td>Replication mode</td><td>Sync <code>remote_apply</code> (RPO=0, throughput giảm 30-50%)</td><td>Async (throughput cao, RPO&gt;0)</td><td>Consistency vs performance</td></tr>
+<tr><td>Sync scope</td><td><code>remote_apply</code> (đọc được ngay)</td><td><code>remote_write</code> (chỉ cần WAL persist, latency thấp hơn ~40%)</td><td>Read-your-commit vs latency</td></tr>
+<tr><td>Replication slot</td><td>Có (không mất WAL, standby an toàn)</td><td>Không (WAL recycle sớm → standby re-basebackup)</td><td>Disk usage vs safety</td></tr>
+<tr><td>Topology quorum</td><td><code>ANY 2 (a,b,c)</code> — 1 standby down không block</td><td><code>FIRST 1</code> — nhanh hơn nhưng 1 standby = block</td><td>Availability vs commit latency</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1: Crash Recovery Simulation (30 phút)</h3>
+
+<p><strong>Setup:</strong></p>
+
+<pre><code class="language-bash">docker run -d --name pg-crash -e POSTGRES_PASSWORD=pass -p 5433:5432 postgres:16
+sleep 10
+docker exec -it pg-crash psql -U postgres</code></pre>
+
+<pre><code class="language-sql">CREATE TABLE t(id serial PRIMARY KEY, v text);
+INSERT INTO t(v) SELECT 'init-' || g FROM generate_series(1,1000) g;
+SELECT pg_current_wal_lsn();</code></pre>
+
+<p><strong>Step 1:</strong> Ghi lại LSN trước batch.</p>
+
+<p><strong>Step 2:</strong> Mở psql session 2 — BEGIN + INSERT nhưng chưa commit, đồng thời kill:</p>
+
+<pre><code class="language-sql">-- session 2
+BEGIN;
+INSERT INTO t(v) VALUES ('uncommitted-should-vanish');
+-- giữ transaction mở</code></pre>
+
+<pre><code class="language-bash"># terminal khác — kill -9 postgres process bên trong container
+docker exec pg-crash bash -c "kill -9 \$(head -1 /var/lib/postgresql/data/postmaster.pid)"</code></pre>
+
+<p><strong>Step 3:</strong> Khởi động lại, verify:</p>
+
+<pre><code class="language-bash">docker start pg-crash
+sleep 8
+docker logs pg-crash 2>&amp;1 | grep -E "interrupted|redo|ready"
+docker exec -it pg-crash psql -U postgres -c "SELECT count(*), max(v) FROM t WHERE v LIKE 'uncommitted%';"
+docker exec -it pg-crash psql -U postgres -c "SELECT count(*) FROM t;"</code></pre>
+
+<p><strong>Expected:</strong></p>
+
+<pre><code class="language-text">LOG:  database system was interrupted; last known up at ...
+LOG:  redo starting from ...
+LOG:  redo done at 0/XXXXXXX
+LOG:  database system is ready to accept connections
+-- uncommitted count: 0
+-- total count: 1000 (init rows còn, row uncommitted biến mất)</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Giải thích được mỗi dòng log (<code>interrupted</code>, <code>redo starting</code>, <code>redo done</code>, <code>ready</code>) tương ứng phase nào của ARIES (Analysis/Redo/Undo — <code>redo done</code> = xong redo+undo trước khi accept).</li>
+<li>Chỉ ra được REDO point: <code>SELECT pg_control_checkpoint()</code> (cần superuser) hoặc suy ra từ log <code>redo starting from</code>.</li>
+<li>Chứng minh được: committed data còn, uncommitted data mất.</li>
+</ol>
+
+<h3 id="part10-lab2">Lab 2: Streaming Replication Setup (45 phút)</h3>
+
+<p><strong>Setup 2 Docker containers:</strong></p>
+
+<pre><code class="language-bash"># Primary
+docker network create pgnet
+docker run -d --name pg-primary --network pgnet \
+  -e POSTGRES_PASSWORD=pass postgres:16
+sleep 10
+
+# Cấu hình primary
+docker exec pg-primary bash -c "
+sed -i 's/#wal_level/wal_level = replica/' /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+sed -i 's/#max_wal_senders/max_wal_senders = 10/' /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+sed -i 's/#max_replication_slots/max_replication_slots = 10/' /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+echo 'host replication replicator 10.0.0.0/8 scram-sha-256' &gt;&gt; /var/lib/postgresql/data/pg_hba.conf"
+docker restart pg-primary
+sleep 8
+
+# Tạo user replication
+docker exec pg-primary psql -U postgres -c \
+  "CREATE ROLE replicator LOGIN REPLICATION PASSWORD 'pass';"</code></pre>
+
+<p><strong>Step 1:</strong> Base backup sang standby:</p>
+
+<pre><code class="language-bash">docker run -d --name pg-standby --network pgnet postgres:16 sleep infinity
+docker exec pg-standby pg_basebackup -h pg-primary -U replicator \
+  -D /var/lib/postgresql/data -R -X stream
+# -R tự tạo standby.signal + primary_conninfo
+docker start pg-standby  # nếu stop</code></pre>
+
+<p><strong>Step 2:</strong> Tạo replication slot (trên primary):</p>
+
+<pre><code class="language-sql">SELECT pg_create_physical_replication_slot('standby1');</code></pre>
+
+<p><strong>Step 3:</strong> Verify:</p>
+
+<pre><code class="language-sql">-- trên primary
+SELECT application_name, state, sync_state, replay_lag
+FROM pg_stat_replication;
+-- application_name=pg-standby? state=streaming  sync_state=async  replay_lag=00:00:00
+
+-- trên standby
+SELECT pg_is_in_recovery();  -- t
+SELECT now() - pg_last_xact_replay_timestamp() AS replay_lag;</code></pre>
+
+<p><strong>Step 4:</strong> Load 1000 INSERT/s, đo lag (Python script PART 3 chạy trên primary, query <code>pg_last_xact_replay_timestamp()</code> trên standby song song).</p>
+
+<p><strong>Step 5:</strong> Failover giả lập:</p>
+
+<pre><code class="language-bash">docker stop pg-primary
+docker exec pg-standby psql -U postgres -c "SELECT pg_promote();"
+sleep 5
+docker exec pg-standby psql -U postgres -c "SELECT pg_is_in_recovery();"  # f
+# Verify data mới nhất đã có trên standby</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li><code>pg_stat_replication</code> trên primary: <code>state=streaming</code>, <code>sync_state=async</code>.</li>
+<li><code>replay_lag &lt; 100ms</code> dưới workload 1000 INSERT/s (đo bằng <code>now() - pg_last_xact_replay_timestamp()</code>).</li>
+<li>Sau failover: standby promote thành công, <code>pg_is_in_recovery() = f</code>, đọc được data mới nhất (row commit cuối cùng trước khi stop primary).</li>
+</ol>
+
+<h3 id="part10-lab3">Lab 3: PITR — Point-in-Time Recovery (40 phút)</h3>
+
+<p><strong>Setup:</strong></p>
+
+<pre><code class="language-bash">mkdir -p /tmp/archive
+docker run -d --name pg-pitr -e POSTGRES_PASSWORD=pass \
+  -v /tmp/archive:/archive -p 5434:5432 postgres:16
+sleep 10
+docker exec pg-pitr bash -c "
+sed -i 's/#archive_mode = off/archive_mode = on/' /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+echo \"archive_command = 'cp %p /archive/%f'\" &gt;&gt; /var/lib/postgresql/data/postgresql.conf"
+docker restart pg-pitr
+sleep 8</code></pre>
+
+<p><strong>Step 1:</strong> Base backup lúc T0:</p>
+
+<pre><code class="language-bash">docker exec pg-pitr pg_basebackup -U postgres -D /tmp/backup0 -Ft -z
+# ghi lại timestamp
+date -u +%Y-%m-%dT%H:%M:%SZ   # T0</code></pre>
+
+<p><strong>Step 2:</strong> Insert data 3 thời điểm:</p>
+
+<pre><code class="language-sql">-- T1
+CREATE TABLE pitr(v text, ts timestamptz DEFAULT now());
+INSERT INTO pitr VALUES ('data-T1', now());
+SELECT pg_sleep(5);
+-- T2
+INSERT INTO pitr VALUES ('data-T2', now());
+SELECT pg_sleep(5);
+-- T3
+INSERT INTO pitr VALUES ('data-T3', now());
+-- Ghi lại T2 chính xác
+SELECT max(ts) FROM pitr WHERE v = 'data-T2';  -- copy kết quả</code></pre>
+
+<p><strong>Step 3:</strong> Restore đến T2:</p>
+
+<pre><code class="language-bash">docker stop pg-pitr
+# Mới cluster từ backup
+docker rm pg-pitr
+docker run -d --name pg-pitr2 -e POSTGRES_PASSWORD=pass \
+  -v /tmp/archive:/archive -v /tmp/backup0:/backup:ro \
+  -p 5434:5432 postgres:16
+sleep 10
+docker stop pg-pitr2
+# Copy data từ backup
+docker exec pg-pitr2 bash -c "rm -rf /var/lib/postgresql/data/* &amp;&amp; tar -xzf /backup/base.tar.gz -C /var/lib/postgresql/data &amp;&amp; \
+  echo 'restore_command = \"cp /archive/%f %p\"' &gt;&gt; /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+  echo \"recovery_target_time = '&lt;T2&gt;'\" &gt;&gt; /var/lib/postgresql/data/postgresql.conf &amp;&amp; \
+  echo 'recovery_target_action = \"promote\"' &gt;&gt; /var/lib/postgresql/data/postgresql.conf"
+docker start pg-pitr2
+sleep 15
+docker exec pg-pitr2 psql -U postgres -c "SELECT v FROM pitr ORDER BY ts;"</code></pre>
+
+<p><strong>Expected:</strong></p>
+
+<pre><code class="language-text">   v
+--------
+ data-T1
+ data-T2
+-- data-T3 KHÔNG có (đã bị cắt tại T2)</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Recovery thành công đến đúng timestamp T2: <code>data-T1</code>, <code>data-T2</code> có, <code>data-T3</code> không.</li>
+<li>Giải thích được vai trò của file <code>.backup</code> (trong archive: <code>...backup</code> file đánh dấu backup start/end LSN — <code>RECORD START/END LSN</code>) và <code>restore_command</code> (cách fetch WAL từ archive).</li>
+<li>Giải thích <code>recovery_target_action = promote</code> (mở DB cho ghi tiếp sau khi đến target).</li>
+</ol>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective — Case Study: "Payment Platform Failover Disaster"</h2>
+
+<h3 id="part11-context">Bối cảnh</h3>
+
+<p>Công ty fintech <strong>PayFlow</strong>, GMV 50M USD/tháng. Architecture:</p>
+<ul>
+<li>Primary PostgreSQL 16 ở <code>us-east-1</code>.</li>
+<li>2 sync standby: <code>us-west-2</code>, <code>eu-west-1</code>.</li>
+<li><code>synchronous_commit = remote_apply</code>, <code>synchronous_standby_names = 'FIRST 1 (us_west, eu_west)'</code>.</li>
+<li>Teams: Architecture (4), Platform (8), SRE (5), Compliance (2).</li>
+</ul>
+
+<h3 id="part11-incident">Sự cố (tháng 11/2024)</h3>
+
+<p><code>us-east-1</code> mất network 45 giây (provider incident). Sequence:</p>
+
+<ol>
+<li>Sync standbys không nhận WAL → primary <strong>block mọi commit</strong> (<code>remote_apply</code> chờ confirm).</li>
+<li>Queue transaction tích tụ <strong>12,000</strong> (payment API bắt đầu timeout 30s).</li>
+<li>Network hồi, primary bình thường — nhưng replication slot của <code>us-west-2</code> đã bị <strong>INVALIDATION</strong> do <code>max_slot_wal_keep_size = 1GB</code> exceeded (WAL generation peak = 800MB/phút → 1GB chỉ chứa ~75 giây).</li>
+<li><code>us-west-2</code> mất 3.2 giây WAL → <strong>không thể rejoin bằng streaming</strong>, phải <code>pg_rewind</code> (hỗn loạn: ai đúng, timeline nào).</li>
+<li>Trong lúc đó, <code>eu-west-1</code> vẫn sống → failover sang <code>eu-west-1</code> bằng <code>pg_promote()</code> (automation có sẵn) — mất 45s (trong đó 30s chờ user approval runbook).</li>
+</ol>
+
+<div class="callout warn">
+<div class="callout-title">Sau sự cố</div>
+<ul>
+<li>0 giao dịch mất (nhờ failover kịp) nhưng 12,000 tx timeout → SLA violation, bồi thường merchant.</li>
+<li>Rà soát: 3 slot stale trong 3 tháng gần đây, không ai alert.</li>
+<li>Compliance: audit failover không có structured log — không chứng minh được RPO=0 cho auditor.</li>
+</ul>
+</div>
+
+<h3 id="part11-investigate">Điều tra đa-team</h3>
+
+<ul>
+<li><strong>Architecture:</strong> giữ sync replication cho RPO=0 (compliance yêu cầu "zero data loss cho payment").</li>
+<li><strong>Platform:</strong> <code>max_slot_wal_keep_size = 1GB</code> quá nhỏ cho peak (800MB/phút). Đã thấy warning nhưng không alert.</li>
+<li><strong>SRE:</strong> không có alert cho <code>pg_replication_slots.conflict</code> hay <code>pg_stat_replication</code> state ≠ streaming. Grafana dashboard chỉ có CPU/disk.</li>
+<li><strong>Compliance:</strong> yêu cầu audit trail mọi failover: ai approve, LSN trước/sau, thời gian.</li>
+</ul>
+
+<h3 id="part11-decisions">Quyết định Staff-level</h3>
+
+<ol>
+<li><strong>Chuyển <code>synchronous_commit</code> từ <code>remote_apply</code> → <code>remote_write</code>:</strong>
+<ul>
+<li>Chỉ cần standby <strong>ghi WAL ra disk</strong> (không cần apply vào data page).</li>
+<li><strong>RPO vẫn = 0</strong> vì WAL đã persist ở cả 2 nơi — nếu cả primary + standby mất, WAL archive còn.</li>
+<li>Latency commit giảm <strong>~40%</strong> (bỏ apply time, giữ RTT).</li>
+<li>Trade-off: standby có thể lag apply vài ms → read-your-commit trên standby không guarantee ngay lập tức. Chấp nhận được vì traffic đọc không cần read-your-commit strict.</li>
+</ul>
+</li>
+<li><strong>Quorum-based sync:</strong>
+<pre><code class="language-bash">synchronous_standby_names = 'ANY 2 (us_west, eu_west, ap_south)'</code></pre>
+<ul>
+<li>Thêm standby thứ 3 ở <code>ap-south</code> (đã có plan).</li>
+<li>1 standby down → primary <strong>vẫn chạy</strong> (cần 2/3 confirm).</li>
+<li>Khắc phục: 45s network blip → primary không block (vẫn có standby khác confirm).</li>
+</ul>
+</li>
+<li><strong>Tăng <code>max_slot_wal_keep_size = 10GB</code> + alert ở 70%</strong> (Prometheus query trên <code>pg_replication_slots</code>).</li>
+<li><strong>pg_rewind automation</strong> trong runbook, test quarterly bằng chaos engineering (chaos-mesh: network partition 5 phút, verify runbook tự chạy &lt; 8 phút).</li>
+<li><strong>WAL shipping to S3</strong> (archive_mode + pgBackRest) cho PITR cross-region — backup tier độc lập với replication.</li>
+</ol>
+
+<h3 id="part11-result">Kết quả sau 6 tháng</h3>
+
+<ul>
+<li>0 data loss events.</li>
+<li>P99 commit latency: <strong>18ms → 11ms</strong> (remote_write + quorum ANY 2 với 3 standby gần).</li>
+<li>Failover time: <strong>45s → 8s</strong> (automated, không chờ approval — pre-approved runbook).</li>
+<li>Compliance audit pass (structured failover log với LSN trước/sau).</li>
+</ul>
+
+<h3 id="part11-lessons">Bài học Staff</h3>
+
+<ol>
+<li><strong>RPO=0 không đồng nghĩa <code>remote_apply</code>.</strong> <code>remote_write</code> cũng RPO=0 nếu WAL persist. Chọn mức confirm phù hợp với yêu cầu đọc, không phải "càng chặt càng tốt".</li>
+<li><strong>Quorum sync (<code>ANY n</code>) cho phép 1 standby down mà không block primary</strong> — availability và consistency không phải trade-off binary.</li>
+<li><strong>Replication slot là safety net nhưng cũng là bomb</strong> nếu không monitor <code>restart_lag</code> / <code>wal_status</code>. Alert &gt;70% dung lượng.</li>
+<li><strong>Runbook phải test bằng chaos engineering</strong>, không phải lý thuyết. Failover 45s → 8s đến từ việc rehearse.</li>
+<li><strong>Cross-team incident cần compliance-grade audit trail</strong> từ đầu — không phải bổ sung sau.</li>
+</ol>
+
+<hr>
+
+<h2 id="part12">PART 12 — Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="part12-1">12.1 Multiple Choice (5 câu)</h3>
+
+<ol>
+<li>WAL record nào được ghi ĐẦU TIÊN trong một checkpoint?
+<ul>
+<li>a) XACT_COMMIT</li>
+<li>b) CHECKPOINT_REDO</li>
+<li>c) HEAP_INSERT</li>
+<li>d) STANDBY_SNAPSHOT</li>
+</ul>
+</li>
+<li>Khi <code>full_page_writes=on</code>, điều gì xảy ra khi page được sửa lần đầu sau checkpoint?
+<ul>
+<li>a) Chỉ ghi WAL record bình thường</li>
+<li>b) Ghi nguyên 8KB page image vào WAL</li>
+<li>c) Skip WAL cho page đó</li>
+<li>d) Force checkpoint ngay</li>
+</ul>
+</li>
+<li><code>synchronous_commit=remote_apply</code> khác <code>remote_write</code> ở điểm nào?
+<ul>
+<li>a) remote_apply chờ standby apply vào data page, remote_write chỉ chờ standby ghi WAL ra disk</li>
+<li>b) remote_apply nhanh hơn</li>
+<li>c) remote_write an toàn hơn cho durability</li>
+<li>d) Không khác nhau</li>
+</ul>
+</li>
+<li>Replication slot có tác dụng gì?
+<ul>
+<li>a) Tăng tốc replication</li>
+<li>b) Giữ WAL cho đến khi standby confirm nhận</li>
+<li>c) Encrypt WAL stream</li>
+<li>d) Compress WAL</li>
+</ul>
+</li>
+<li>Phase nào trong ARIES replay WAL từ redo pointer forward?
+<ul>
+<li>a) Analysis</li>
+<li>b) Redo</li>
+<li>c) Undo</li>
+<li>d) Checkpoint</li>
+</ul>
+</li>
+</ol>
+
+<h3 id="part12-2">12.2 Short Answer (3 câu)</h3>
+
+<ol>
+<li>Giải thích tại sao sequential append của WAL nhanh hơn random write của data page, cả trên HDD lẫn SSD. Kèm con số cụ thể cho từng loại storage.</li>
+<li>Một standby có <code>replay_lag = 5s</code> dưới workload 5000 TPS. Giả sử mỗi transaction sinh trung bình 500 bytes WAL, tính WAL backlog và đề xuất 3 cách giảm lag.</li>
+<li>So sánh <code>pg_rewind</code> và <code>pg_basebackup</code> khi re-sync old primary sau failover. Khi nào dùng cái nào?</li>
+</ol>
+
+<h3 id="part12-3">12.3 Essay (2 câu)</h3>
+
+<ol>
+<li>Thiết kế disaster recovery cho payment system yêu cầu RPO=0, RPT &lt; 10s, hoạt động được khi 1 region mất hoàn toàn. Ngân sách 3 region. Vẽ topology, chọn sync/async cho mỗi standby, giải thích quyết định.</li>
+<li>"WAL là single point of truth cho durability, nhưng cũng là single point of failure cho replication." Phân tích statement này. Đề xuất kiến trúc giảm risk mà không hy sinh RPO.</li>
+</ol>
+
+<h3 id="part12-4">12.4 Design (1 câu)</h3>
+
+<p>Thiết kế hệ thống PostgreSQL cho e-commerce Black Friday: 100k TPS peak, yêu cầu read scaling 10x, zero data loss cho payment, acceptable 5s data loss cho catalog. Vẽ architecture, chỉ rõ WAL config, replication topology, checkpoint tuning, monitoring metrics cần alert.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard"><div class="q">1. WAL</div><div class="a">Write-Ahead Log: ghi log thay đổi TRƯỚC khi ghi data page, đảm bảo durability và crash recovery.</div></div>
+<div class="flashcard"><div class="q">2. LSN</div><div class="a">Log Sequence Number: byte offset trong WAL stream, dùng làm "đồng hồ" cho mọi page và record.</div></div>
+<div class="flashcard"><div class="q">3. Checkpoint</div><div class="a">quá trình flush dirty buffers và ghi REDO pointer, giảm thời gian recovery bằng cách giới hạn WAL cần replay.</div></div>
+<div class="flashcard"><div class="q">4. FPI (Full Page Image)</div><div class="a">bản sao 8KB page ghi vào WAL khi page bị sửa lần đầu sau checkpoint, chống torn page.</div></div>
+<div class="flashcard"><div class="q">5. Replication Slot</div><div class="a">cơ chế giữ WAL cho đến khi standby confirm nhận, tránh WAL bị recycle quá sớm.</div></div>
+<div class="flashcard"><div class="q">6. synchronous_commit</div><div class="a">tham số quyết định mức độ confirm trước khi báo commit OK: <code>on</code> | <code>remote_write</code> | <code>remote_apply</code> | <code>off</code>.</div></div>
+<div class="flashcard"><div class="q">7. ARIES</div><div class="a">thuật toán recovery 3 phase: Analysis (xác định tx in-progress), Redo (replay WAL forward), Undo (rollback tx chưa commit).</div></div>
+<div class="flashcard"><div class="q">8. pg_rewind</div><div class="a">tool sync old primary sau failover bằng cách replay divergence WAL, thay vì re-basebackup toàn bộ tốn kém.</div></div>
+<div class="flashcard"><div class="q">9. PITR</div><div class="a">Point-in-Time Recovery: restore base backup + replay WAL đến timestamp cụ thể, phục hồi đến bất kỳ thời điểm nào trong retention.</div></div>
+<div class="flashcard"><div class="q">10. wal_level</div><div class="a"><code>minimal</code> | <code>replica</code> | <code>logical</code>: quyết định lượng thông tin ghi vào WAL; <code>logical &gt; replica &gt; minimal</code> về volume và capability.</div></div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary</h2>
+
+<ul>
+<li><strong>WAL là nền tảng durability của PostgreSQL:</strong> sequential append (nhanh hơn random 100-1000x trên HDD), ARIES recovery 3 phase, LSN-based ordering. COMMIT = fsync WAL, không phải fsync data page.</li>
+<li><strong>Checkpoint giới hạn recovery time nhưng gây IO spike/FPI</strong> — tune <code>checkpoint_completion_target = 0.9</code>, <code>max_wal_size</code>, <code>checkpoint_timeout</code> theo recovery-time requirement.</li>
+<li><strong>Streaming replication</strong> dùng WAL stream cho HA và read scaling; sync mode (<code>on</code>/<code>remote_write</code>/<code>remote_apply</code>/<code>off</code>) quyết định RPO vs latency. <code>remote_write</code> = RPO 0 với latency thấp hơn <code>remote_apply</code>.</li>
+<li><strong>Replication slot là safety net nhưng cần monitor</strong> (<code>max_slot_wal_keep_size</code>, alert <code>pg_replication_slots</code>) để tránh disk full primary.</li>
+<li><strong>PITR = pg_basebackup + WAL archive + recovery_target_time</strong> — khôi phục đến bất kỳ điểm nào trong retention.</li>
+<li><strong>Staff-level decisions:</strong> quorum sync (<code>ANY n</code>), remote_write vs remote_apply, multi-region topology, pg_rewind automation, chaos-tested runbook, compliance audit trail.</li>
+<li><strong>Last resort <code>pg_resetwal</code> = mất guarantee committed data</strong> — chỉ khi cả basebackup lẫn PITR đều không có.</li>
+</ul>
+
+<p><strong>Liên hệ tiếp:</strong></p>
+<ul>
+<li>Bài 62 (Backup &amp; DR) — PITR trong bài này là building block trực tiếp cho backup strategy ở đó.</li>
+<li>Bài 63 (Monitoring) — metrics cần alert từ bài này: <code>replay_lag</code>, <code>pg_stat_replication</code>, slot <code>restart_lag</code>, WAL disk usage.</li>
+<li><strong>Hết Stage 05</strong> — tổng hợp Infrastructure &amp; DevOps: từ Kubernetes, CI/CD, Terraform, Secrets, Stream Processing, đến PostgreSQL reliability.</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài tiếp theo:</strong> <a href="lesson_66.html">lesson_66 (InnoDB Storage Internals)</a> — Buffer Pool, Page Structure, Adaptive Hash Index.</p>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="lesson_64.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>PostgreSQL Concurrency</div>
+  </a>
+  <a href="lesson_66.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>InnoDB Storage Internals — Tablespace, Page Structure, Buffer Pool</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Database Internals &amp; Reliability · Lesson 65 · PostgreSQL WAL &amp; Recovery</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-65-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

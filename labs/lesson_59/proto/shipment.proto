@@ -1,0 +1,45 @@
+syntax = "proto3";
+package logifast.shipment;
+option java_package = "com.logifast.shipment";
+
+message Shipment {
+  string shipment_id = 1;
+  string origin = 2;
+  string destination = 3;
+  double weight = 4;
+}
+
+message TrackRequest {
+  string shipment_id = 1;
+}
+
+message LocationUpdate {
+  double latitude = 1;
+  double longitude = 2;
+  string timestamp = 3;
+}
+
+message ImportRequest {
+  Shipment shipment = 1;
+}
+
+message ImportResponse {
+  int32 success_count = 1;
+  int32 failure_count = 2;
+}
+
+message ValidateRequest {
+  Shipment shipment = 1;
+}
+
+message ValidateResponse {
+  bool is_valid = 1;
+  repeated string errors = 2;
+}
+
+service ShipmentService {
+  rpc GetShipment(Shipment) returns (Shipment);
+  rpc TrackLocation(TrackRequest) returns (stream LocationUpdate);
+  rpc ImportShipments(stream ImportRequest) returns (ImportResponse);
+  rpc ValidateShipments(stream ValidateRequest) returns (stream ValidateResponse);
+}

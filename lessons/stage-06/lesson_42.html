@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 42: System Design: URL Shortener at Scale — Rút gọn link ở quy mô 100M request/ngày</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover { background: var(--bg-tertiary); color: var(--accent-hover); }
+
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--text-primary); }
+    .toc ul { list-style: none; padding-left: 0; }
+    .toc li { margin: 0.25rem 0; }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover { background: var(--bg-tertiary); color: var(--accent-color); }
+    .toc .toc-h3 { padding-left: 1rem; font-size: 0.85rem; }
+
+    .lesson-content { background: var(--bg-primary); padding: 2rem 0; }
+
+    .lesson-content h2 {
+      font-size: 1.75rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 { font-size: 1.35rem; margin: 2rem 0 0.75rem; color: var(--text-primary); }
+    .lesson-content h4 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; color: var(--text-primary); }
+    .lesson-content p { margin: 1rem 0; color: var(--text-secondary); }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content li { margin: 0.5rem 0; }
+    .lesson-content strong { color: var(--text-primary); font-weight: 600; }
+    .lesson-content em { color: var(--text-secondary); font-style: italic; }
+
+    .lesson-content pre {
+      position: relative;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      background: var(--code-bg);
+    }
+
+    .lesson-content pre code {
+      display: block;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #e9ecef;
+      background: transparent;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .copy-btn:hover { background: var(--accent-color); color: white; }
+    .copy-btn.copied { background: var(--success-color); color: white; }
+
+    .lesson-content code:not(pre code) {
+      background: var(--bg-tertiary);
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      color: var(--accent-color);
+    }
+
+    .lesson-content table {
+      width: 100%;
+      margin: 1.5rem 0;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: block;
+      overflow-x: auto;
+    }
+
+    .lesson-content th {
+      background: var(--bg-tertiary);
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .lesson-content td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .lesson-content tr:last-child td { border-bottom: none; }
+    .lesson-content tr:hover { background: var(--bg-tertiary); }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+
+    .callout-info { background: var(--callout-info-bg); border-color: var(--callout-info-border); }
+    .callout-warning { background: var(--callout-warning-bg); border-color: var(--callout-warning-border); }
+    .callout-danger { background: var(--callout-danger-bg); border-color: var(--callout-danger-border); }
+    .callout-success { background: var(--callout-success-bg); border-color: var(--callout-success-border); }
+    .callout-title { font-weight: 600; margin-bottom: 0.5rem; color: var(--text-primary); }
+
+    .lesson-content blockquote {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid var(--accent-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .lesson-content blockquote p { margin: 0.25rem 0; }
+
+    .progress-section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+    .progress-checkbox input[type="checkbox"] { width: 1.5rem; height: 1.5rem; cursor: pointer; }
+    .progress-checkbox label { font-weight: 600; color: var(--text-primary); cursor: pointer; }
+
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.5rem 0; }
+    .checklist input[type="checkbox"] { margin-top: 0.35rem; cursor: pointer; }
+
+    .mermaid { margin: 2rem 0; text-align: center; background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); }
+
+    .figure-svg { margin: 2rem 0; text-align: center; background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); overflow-x: auto; }
+
+    hr { border: none; border-top: 1px solid var(--border-color); margin: 2rem 0; }
+
+    @media (max-width: 768px) {
+      .lesson-header h1 { font-size: 1.5rem; }
+      .lesson-content h2 { font-size: 1.5rem; }
+      .lesson-content h3 { font-size: 1.25rem; }
+      .toc { position: static; max-height: none; }
+      .lesson-nav { flex-direction: column; }
+    }
+
+    .main-layout { display: grid; grid-template-columns: 1fr 280px; gap: 2rem; }
+
+    @media (max-width: 1024px) {
+      .main-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 42: System Design: URL Shortener at Scale — Rút gọn link ở quy mô 100M request/ngày</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🏗️ Module: Architecture</span>
+        <span>📖 Lesson 42</span>
+        <span>⏱️ 90–120 phút</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="lesson_41.html">← Domain-Driven Design: Bounded Contexts</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_43.html">System Design: Real-time Chat System →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content" id="lesson-content">
+
+<blockquote>
+<p><strong>Stage 6 | Module: Architecture | Thời lượng ước tính: 90–120 phút</strong><br>
+<strong>Bài trước:</strong> stage-06/lesson_41.html — Domain-Driven Design: Bounded Contexts<br>
+<strong>Bài sau:</strong> stage-06/lesson_43.html — System Design: Real-time Chat System<br>
+<strong>Ngôn ngữ:</strong> Java 17 + TypeScript/Node.js</p>
+</blockquote>
+<hr>
+
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> "System Design: URL Shortener at Scale — Rút gọn link ở quy mô 100M request/ngày"</p>
+<p><strong>Module:</strong> Architecture (Stage 6 — System Design &amp; Architecture) — Lesson 42.</p>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Phân tích requirements (functional/non-functional) của một URL shortener và <strong>ước lượng capacity</strong> (QPS, storage, bandwidth) bằng số liệu tự tính, không cảm tính.</li>
+<li>So sánh 3 chiến lược sinh mã ngắn: <strong>auto-increment + Base62</strong>, <strong>hash (SHA-256) + cắt ngắn</strong>, <strong>pre-generated ID (Snowflake/HiLo)</strong> — biết trade-off từng loại và chọn đúng cho bài toán cụ thể.</li>
+<li>Thiết kế data model &amp; database choice (SQL vs NoSQL vs KV) cho cả chiều ghi (create) và đọc (redirect) — tách <strong>read/write path</strong>.</li>
+<li>Vận dụng caching (Redis/LRU), rate limiting, và <strong>301/302 redirect</strong> để tối ưu độ trễ, chi phí và tính đúng đắn của analytics.</li>
+<li>Mở rộng theo chiều ngang: sharding key, hash-based vs range-based sharding, đối phó hot-key &amp; sequence hotspot.</li>
+<li>Nhận diện failure modes (collision, DB down, cache stampede, spam/abuse) và đề xuất mitigation có thể kiểm chứng được.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> REST API basics (bài 40 — Designing APIs), SQL/NoSQL, caching basics, load balancing, và <strong>bài 41 (DDD Bounded Contexts)</strong> — bài này sẽ dùng lại aggregate <code>UrlEntry</code> và domain event <code>LinkClicked</code> đã xây ở bài 41.</p>
+<p><strong>Estimated time:</strong> 90–120 phút (đọc 40' + labs 50' + assessment 20').</p>
+<p><strong>Liên hệ bài trước/sau:</strong> Bài 41 cho chúng ta bounded context "Link" với aggregate <code>UrlEntry</code> (invariant: <code>shortCode</code> unique, bất biến sau khi tạo) và domain event <code>LinkClicked</code> — bài này dùng aggregate đó làm mỏ neo kiến trúc, nhưng đi sâu vào <em>vận hành ở quy mô lớn</em>: ước lượng, cache, sharding, failure. Bài 43 (Real-time Chat) dùng cùng kỹ năng ước lượng QPS nhưng thách thức nằm ở long-lived connection (WebSocket) và message ordering thay vì stateless redirect.</p>
+<hr>
+
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+
+<p><strong>Kịch bản mở bài:</strong> bit.ly xử lý hàng trăm triệu link mỗi tháng. Một chiến dịch marketing e-commerce gửi <strong>500K tin nhắn SMS cùng lúc với cùng một short link</strong> <code>s/abc123</code> — toàn bộ 500K thiết bị bấm vào trong vòng 2 phút. Hệ thống của bạn <strong>sụp ở đâu trước tiên</strong>?</p>
+<p>Không phải ở code viết link. Không phải ở CPU. Đó chính là câu hỏi mở ra bài này.</p>
+
+<p><strong>Vấn đề kỹ thuật cụ thể — yêu cầu sản phẩm:</strong></p>
+<ul>
+<li>Hỗ trợ <strong>100M redirects/ngày</strong> (≈ 1.157 QPS trung bình, peak ×5 ≈ 5.8K QPS — số liệu tính ở PART 5).</li>
+<li><strong>10M links mới/ngày</strong> (write path).</li>
+<li>Availability <strong>99.99%</strong> (tương ứng error budget ≈ 52,6 phút downtime/năm — ~4,3 phút/tháng — Google SRE book).</li>
+<li><strong>p99 redirect &lt; 100ms</strong>.</li>
+<li>Link không bao giờ chết (<strong>durability</strong> — mapping đã tạo phải tồn tại vĩnh viễn, trừ khi chủ động revoke).</li>
+<li>Chống abuse: spam/malware link, amplification DDoS.</li>
+</ul>
+
+<p><strong>3 câu hỏi Socratic mở bài:</strong></p>
+<ol>
+<li><strong>Mã ngắn 6 ký tự Base62 chứa được bao nhiêu link?</strong> (Gợi ý: tính 62^6 — đáp án đầy đủ ở PART 4.)</li>
+<li><strong>Tại sao không thể dùng UUID làm short code?</strong> (Gợi ý: UUID v4 = 36 ký tự, dài <em>hơn</em> URL gốc — bài toán là nén, không phải ngẫu nhiên.)</li>
+<li><strong>Read path và write path có nên dùng cùng một database không?</strong> (Gợi ý: 100M read vs 10M write — hai chiều bất đối xứng về tần suất, vậy tại sao lại dùng cùng đường?)</li>
+</ol>
+
+<div class="callout callout-info">
+<div class="callout-title">Bài toán ước lượng mở</div>
+<p>1.2K QPS redirect × ~1KB response ≈ <strong>1.2MB/s</strong> — con số rất nhỏ so với hầu hết hệ thống. <em>Vậy tại sao vẫn cần caching?</em> (Gợi ý: caching ở đây tối ưu <strong>latency p99 và tải DB</strong>, không phải bandwidth — mở ở PART 4/5.)</p>
+</div>
+<hr>
+
+<h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+
+<h3 id="code-a-typescript-3-chien-luoc-sinh-ma-ngan">Code A — TypeScript: 3 chiến lược sinh mã ngắn</h3>
+
+<p><strong>File <code>shortener.ts</code></strong> — Base62 codec tự viết (không dùng thư viện), 3 chiến lược, đo collision thực tế.</p>
+
+<pre><code class="language-typescript">// shortener.ts — URL shortener in-memory với 3 chiến lược sinh mã
+// Chạy: node shortener.ts   (Node.js ≥ 22.6 với cờ --experimental-strip-types; ≥ 23.6 không cần cờ; hoặc npx tsx shortener.ts)
+import { createHash } from "node:crypto";
+
+// ---------- Base62 codec ----------
+const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const BASE = 62;
+
+function base62Encode(num: number): string {
+  if (num === 0) return ALPHABET[0];
+  let n = Math.floor(num);
+  let out = "";
+  while (n &gt; 0) {
+    out = ALPHABET[n % BASE] + out;       // chữ số hệ 62: lấy phần dư rồi chia
+    n = Math.floor(n / BASE);
+  }
+  return out;
+}
+
+function base62Decode(s: string): number {
+  let n = 0;
+  for (const ch of s) {
+    const idx = ALPHABET.indexOf(ch);
+    if (idx &lt; 0) throw new Error(`invalid base62 char: ${ch}`);
+    n = n * BASE + idx;                    // đảo ngược thao tác encode
+  }
+  return n;
+}
+
+// ---------- Strategy 1: auto-increment + Base62 ----------
+class AutoIncrementStrategy {
+  private seq = 1000; // mock starting id
+  next(_url: string): string {
+    return base62Encode(++this.seq);
+  }
+}
+
+// ---------- Strategy 2: hash truncate + retry khi collision ----------
+class HashStrategy {
+  private used = new Set&lt;string&gt;();
+  collisions = 0;
+
+  private digestToCode(input: string, len: number): string {
+    // SHA-256 hex -&gt; 12 hex đầu (48 bit, an toàn trong Number) -&gt; Base62 -&gt; cắt len ký tự
+    const hex = createHash("sha256").update(input).digest("hex").slice(0, 12);
+    const v = parseInt(hex, 16);
+    return base62Encode(v).padStart(len, "0").slice(-len);
+  }
+
+  next(url: string): string {
+    for (let attempt = 0; attempt &lt; 6; attempt++) {
+      const input = attempt === 0 ? url : `${url}#${attempt}`; // salt khi retry
+      const code = this.digestToCode(input, 6);
+      if (!this.used.has(code)) {
+        this.used.add(code);
+        return code;
+      }
+      this.collisions++; // đã từng gặp mã trùng -&gt; retry
+    }
+    throw new Error(`cannot find unique code for ${url} after 6 attempts`);
+  }
+}
+
+// ---------- Strategy 3: pre-generated pool ----------
+class PreGeneratedStrategy {
+  private pool: string[] = [];
+  private cursor = 0;
+  private nextId = 1_000_000;
+  // production: pool được fill bởi distributed ID generator (Snowflake/HiLo)
+  constructor(initialSize = 1000) {
+    for (let i = 0; i &lt; initialSize; i++) this.pool.push(base62Encode(this.nextId++));
+  }
+  next(_url: string): string {
+    if (this.cursor &gt;= this.pool.length) this.pool.push(base62Encode(this.nextId++));
+    return this.pool[this.cursor++];
+  }
+}
+
+// ---------- In-memory store ----------
+class UrlStore {
+  private byCode = new Map&lt;string, string&gt;();
+  private byUrl = new Map&lt;string, string&gt;(); // dedupe
+  insert(code: string, url: string): boolean {
+    if (this.byCode.has(code)) return false; // collision
+    this.byCode.set(code, url);
+    if (!this.byUrl.has(url)) this.byUrl.set(url, code);
+    return true;
+  }
+  resolve(code: string): string | undefined {
+    return this.byCode.get(code);
+  }
+  get size(): number {
+    return this.byCode.size;
+  }
+}
+
+// ---------- Demo ----------
+function main() {
+  const n = 12345;
+  const code = base62Encode(n);
+  const back = base62Decode(code);
+  console.log(`round-trip: encode(${n}) = "${code}", decode = ${back}, ok=${back === n}`);
+  console.log(`capacity 6 chars: 62^6 = ${62 ** 6} (≈ ${((62 ** 6) / 1e9).toFixed(1)} tỷ mã)`);
+
+  const url = "https://example.com/products/black-friday?utm_source=sms";
+  const a = new AutoIncrementStrategy();
+  const h = new HashStrategy();
+  const p = new PreGeneratedStrategy();
+  console.log(`auto-increment : ${a.next(url)}`);
+  console.log(`hash-truncate  : ${h.next(url)}  (deterministic, cùng URL -&gt; cùng mã)`);
+  console.log(`pre-generated  : ${p.next(url)}`);
+
+  const hash = new HashStrategy();
+  const N = 100_000;
+  const t0 = performance.now();
+  for (let i = 0; i &lt; N; i++) hash.next(`https://shop.example.com/p/${i}?ref=bulk`);
+  const t1 = performance.now();
+  console.log(
+    `hash 100K URLs: collisions-retried=${hash.collisions}, unique=${N}, ` +
+      `time=${(t1 - t0).toFixed(0)}ms, throughput=${Math.round(N / ((t1 - t0) / 1000))} ops/s`,
+  );
+
+  const store = new UrlStore();
+  const auto2 = new AutoIncrementStrategy();
+  for (let i = 0; i &lt; 3; i++) store.insert(auto2.next(`https://a.com/${i}`), `https://a.com/${i}`);
+  const sample = [...store.byCode.keys()][0];
+  console.log(`resolve("${sample}") = ${store.resolve(sample)} (store size=${store.size})`);
+}
+main();
+</code></pre>
+
+<p><strong>Cách chạy &amp; kết quả mong đợi (đã chạy thật trên Node v24):</strong></p>
+
+<pre><code class="language-bash">$ node shortener.ts
+round-trip: encode(12345) = "3D7", decode = 12345, ok=true
+capacity 6 chars: 62^6 = 56800235584 (≈ 56.8 tỷ mã)
+auto-increment : G9
+hash-truncate  : NXHuZt  (deterministic, cùng URL -&gt; cùng mã)
+pre-generated  : 4C92
+hash 100K URLs: collisions-retried=0, unique=100000, time=235ms, throughput=426398 ops/s
+resolve("G9") = https://a.com/0 (store size=3)
+</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Base62 tại sao?</strong> 62 = 10 chữ số + 26 chữ hoa + 26 chữ thường — là tập ký tự <strong>an toàn trong URL</strong> (không cần percent-encoding như Base64 có <code>+</code>, <code>/</code>, <code>=</code>). 6 ký tự Base62 = 62^6 ≈ <strong>56.8 tỷ</strong> mã — vừa tính ở dòng 2.</li>
+<li><strong>Round-trip <code>encode(12345) = "3D7"</code></strong>: mọi mã ngắn phải decode ngược được để gỡ lỗi/kiểm thử — đây là invariant tối thiểu.</li>
+<li><strong>Hash phải retry</strong>: <code>digestToCode</code> cắt digest xuống 6 ký tự → không gian mã nhỏ hơn không gian hash → hai URL khác nhau <em>có thể</em> cho cùng mã (collision). Vòng <code>for attempt</code> thay đổi input bằng salt (<code>#1</code>, <code>#2</code>...) rồi thử lại. Đoạn code dùng <code>Set</code> để kiểm tra trùng — trong production kiểm tra này là <code>UNIQUE index</code> trên DB.</li>
+<li><strong>Cache key là <code>shortCode</code>, không phải URL</strong>: redirect chỉ tra theo code (6 byte) — tra theo URL (100+ byte) thì vừa chậm vừa không tồn tại vì mỗi request chỉ có code trên đường dẫn.</li>
+<li><strong>100K URL → 0 lần retry</strong>: khớp lý thuyết — xác suất mỗi insert gặp trùng tại n=100K là n/N = 10^5/5.68×10^10 ≈ <strong>1.8×10⁻⁶</strong> → kỳ vọng n²/2N ≈ 0,09 lần trong 100K, thường là 0. (Số liệu 1M được đo ở PART 5.)</li>
+</ol>
+
+<p><strong>Cách kiểm chứng:</strong> test round-trip <code>decode(encode(x)) === x</code> với các giá trị biên (0, 1, 61, 62, 56_800_235_583); test hash deterministic (gọi hash thuần 2 lần cùng URL → cùng mã, hoặc 2 instance <code>HashStrategy</code> mới cùng URL → cùng mã — lưu ý: trên <em>cùng</em> instance, lần <code>next(url)</code> thứ 2 bị <code>used</code> chặn và retry salt nên cho mã khác, đó chính là collision retry); test collision retry (ép <code>used</code> chứa sẵn mã đích → <code>collisions</code> tăng 1).</p>
+
+<h3 id="code-b-java-17-redirectservice-voi-lru-cache">Code B — Java 17: RedirectService với LRU cache viết tay + 301/302</h3>
+
+<p><strong>File <code>Shortener.java</code></strong> — chạy bằng single-file source launcher của Java 17.</p>
+
+<pre><code class="language-java">// Shortener.java — URL shortener + LRU cache + 301/302 (Java 17 single-file)
+// Chạy: java Shortener.java
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+public class Shortener {
+    static final String ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+    static String base62(long n) {
+        if (n == 0) return "0";
+        StringBuilder sb = new StringBuilder();
+        while (n &gt; 0) { sb.append(ALPHABET.charAt((int) (n % 62))); n /= 62; }
+        return sb.reverse().toString();
+    }
+    static long base62Decode(String s) {
+        long n = 0;
+        for (int i = 0; i &lt; s.length(); i++) {
+            int idx = ALPHABET.indexOf(s.charAt(i));
+            if (idx &lt; 0) throw new IllegalArgumentException("bad char: " + s.charAt(i));
+            n = n * 62 + idx;
+        }
+        return n;
+    }
+
+    // ---------- IdStrategy (Strategy pattern) ----------
+    interface IdStrategy { String next(String originalUrl); }
+
+    static class AutoIncrementStrategy implements IdStrategy {
+        private final AtomicLong seq = new AtomicLong(1000);
+        @Override public String next(String url) { return base62(seq.incrementAndGet()); }
+    }
+
+    static class HashStrategy implements IdStrategy {
+        private final Set&lt;String&gt; used = new HashSet&lt;&gt;();
+        int collisions = 0;
+        @Override public String next(String url) {
+            for (int attempt = 0; attempt &lt; 6; attempt++) {
+                String input = attempt == 0 ? url : url + "#" + attempt;
+                String code = sha256Base62(input, 6);
+                if (used.add(code)) return code;
+                collisions++;
+            }
+            throw new IllegalStateException("cannot find unique code for " + url);
+        }
+        static String sha256Base62(String input, int len) {
+            try {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                byte[] d = md.digest(input.getBytes(StandardCharsets.UTF_8));
+                long v = 0;
+                for (int i = 0; i &lt; 6; i++) v = (v &lt;&lt; 8) | (d[i] &amp; 0xFFL); // 48 bit đầu
+                String enc = base62(v);
+                return enc.length() &gt;= len ? enc.substring(enc.length() - len)
+                        : String.format("%" + len + "s", enc).replace(' ', '0');
+            } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+        }
+    }
+
+    // ---------- LRU cache (LinkedHashMap accessOrder=true) ----------
+    static class LruCache&lt;K, V&gt; extends LinkedHashMap&lt;K, V&gt; {
+        private final int maxEntries;
+        LruCache(int maxEntries) { super(16, 0.75f, true); this.maxEntries = maxEntries; }
+        @Override protected boolean removeEldestEntry(Map.Entry&lt;K, V&gt; eldest) {
+            return size() &gt; maxEntries; // tự xóa phần tử LRU khi vượt dung lượng
+        }
+    }
+
+    // ---------- RedirectService: read path với cache + metrics ----------
+    static class RedirectService {
+        private final Map&lt;String, String&gt; db = new HashMap&lt;&gt;();          // mock DB
+        private final LruCache&lt;String, String&gt; cache = new LruCache&lt;&gt;(10_000);
+        private final AtomicLong hits = new AtomicLong();
+        private final AtomicLong misses = new AtomicLong();
+        private final Random ttlJitter = new Random(7);
+
+        void warmUp() { // @PostConstruct trong Spring
+            db.forEach((code, url) -&gt; cache.putIfAbsent(code, url));
+            System.out.println("warm-up: loaded " + cache.size() + " entries into cache");
+        }
+
+        /** @return địa chỉ đích, hoặc null nếu không tìm thấy */
+        String resolve(String code, boolean permanent) {
+            long t0 = System.nanoTime();
+            // mô phỏng TTL hết hạn ngẫu nhiên (jitter ~6%) để thấy miss -&gt; repopulate
+            if (ttlJitter.nextInt(100) &lt; 6) cache.remove(code);
+            String url = cache.get(code);
+            if (url != null) { hits.incrementAndGet(); }
+            else {
+                misses.incrementAndGet();
+                url = db.get(code);
+                if (url != null) cache.put(code, url); // cache-aside populate
+            }
+            long micros = (System.nanoTime() - t0) / 1_000;
+            if (url == null) return null;
+            String status = permanent ? "301 Moved Permanently" : "302 Found";
+            System.out.printf("  GET /%s -&gt; %s Location: %s (%dµs)%n", code, status, url, micros);
+            return url;
+        }
+
+        double hitRate() {
+            long h = hits.get(), m = misses.get();
+            return h + m == 0 ? 0.0 : (double) h / (h + m);
+        }
+        long hitCount() { return hits.get(); }
+        long missCount() { return misses.get(); }
+        void put(String code, String url) { db.put(code, url); cache.put(code, url); }
+    }
+
+    public static void main(String[] args) {
+        System.out.println("== Base62 round-trip ==");
+        long n = 12345;
+        String c = base62(n);
+        System.out.printf("encode(%d) = \"%s\", decode = %d, ok=%b%n", n, c, base62Decode(c), base62Decode(c) == n);
+        System.out.printf("capacity 6 chars: 62^6 = %,d%n", (long) Math.pow(62, 6));
+
+        System.out.println("\n== 3 strategies ==");
+        String url = "https://example.com/products/black-friday?utm_source=sms";
+        System.out.println("auto-increment : " + new AutoIncrementStrategy().next(url));
+        System.out.println("hash-truncate  : " + new HashStrategy().next(url));
+
+        System.out.println("\n== Hash collision test: 100K URLs ==");
+        HashStrategy hs = new HashStrategy();
+        long t0 = System.nanoTime();
+        for (int i = 0; i &lt; 100_000; i++) hs.next("https://shop.example.com/p/" + i);
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.printf("collisions-retried=%d, unique=100000, time=%dms, throughput=%d ops/s%n",
+                hs.collisions, ms, 100_000 * 1000 / Math.max(ms, 1));
+
+        System.out.println("\n== RedirectService với LRU cache ==");
+        RedirectService svc = new RedirectService();
+        Random rnd = new Random(42);
+        List&lt;String&gt; codes = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; 1000; i++) {
+            String code = base62(10_000 + i);
+            codes.add(code);
+            svc.put(code, "https://shop.example.com/item/" + i);
+        }
+        svc.warmUp();
+        for (int i = 0; i &lt; 10_000; i++) {
+            int idx = rnd.nextInt(100) == 0 ? rnd.nextInt(10) : 10 + rnd.nextInt(990); // 1% hot
+            svc.resolve(codes.get(idx), false);
+        }
+        System.out.printf("created=%d, cacheHitRate=%.2f (hits=%d, misses=%d)%n",
+                codes.size(), svc.hitRate(), svc.hitCount(), svc.missCount());
+
+        System.out.println("\n== 301 vs 302 ==");
+        svc.resolve(codes.get(0), true);   // 301 — browser cache vĩnh viễn
+        svc.resolve(codes.get(0), false);  // 302 — track được mỗi click
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy &amp; kết quả mong đợi (đã chạy thật trên OpenJDK 21 — tương thích Java 17):</strong></p>
+
+<pre><code class="language-bash">$ java Shortener.java
+== Base62 round-trip ==
+encode(12345) = "3D7", decode = 12345, ok=true
+capacity 6 chars: 62^6 = 56,800,235,584
+
+== 3 strategies ==
+auto-increment : G9
+hash-truncate  : NXHuZt
+
+== Hash collision test: 100K URLs ==
+collisions-retried=0, unique=100000, time=223ms, throughput=448430 ops/s
+
+== RedirectService với LRU cache ==
+warm-up: loaded 1000 entries into cache
+created=1000, cacheHitRate=0.94 (hits=9417, misses=583)
+  ... (10.000 dòng GET, mỗi dòng in Location + thời gian tra cache theo µs)
+
+== 301 vs 302 ==
+  GET /2bI -&gt; 301 Moved Permanently Location: https://shop.example.com/item/0 (0µs)
+  GET /2bI -&gt; 302 Found Location: https://shop.example.com/item/0 (0µs)
+</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong><code>LinkedHashMap(16, 0.75f, true)</code></strong> — tham số thứ 3 <code>accessOrder=true</code> khiến mỗi lần <code>get()</code> cũng di chuyển entry lên đầu danh sách → <code>removeEldestEntry</code> tự gỡ phần tử nào không được truy cập lâu nhất. Đây chính là LRU viết tay — cùng nguyên lý Caffeine/Guava Cache.</li>
+<li><strong><code>warmUp()</code> + <code>@PostConstruct</code></strong>: sau khi deploy, nạp hot set vào cache trước khi nhận traffic → tránh "thời kỳ đầu" (cold start) miss 100% làm p99 spike.</li>
+<li><strong>Metrics <code>hits</code>/<code>misses</code> bằng <code>AtomicLong</code></strong>: hit rate = hits/(hits+misses). Đây là metric quan trọng nhất của read path — nếu hit rate rơi xuống, DB nhận đủ phần traffic còn lại.</li>
+<li><strong>301 vs 302</strong>: cùng <code>Location</code> header, khác mã trạng thái — 301 để browser cache <em>vĩnh viễn</em> (nhanh hơn nhưng mất click), 302 để mỗi click đều quay lại server (đắt hơn nhưng track được). Đoạn demo in cả hai để thấy chúng khác nhau chỉ ở dòng status.</li>
+</ol>
+
+<p><strong>Cách kiểm chứng:</strong> JUnit 5 — <code>assertEquals(6, code.length())</code> cho mọi code sinh ra; <code>assertEquals(12345, Shortener.base62Decode(Shortener.base62(12345)))</code>; test <code>LruCache</code> truy cập 10_001 phần tử thì size == 10_000 và phần tử đầu tiên đã bị xóa.</p>
+<hr>
+
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+
+<p><strong>Bản chất:</strong> URL shortener là một <strong>key-value mapping service</strong> với hai thao tác <strong>bất đối xứng</strong>: write (hiếm, nặng — validate, sinh ID, persist, dedupe) và read (frequent, nhẹ — lookup một dòng, trả 302). Về mặt toán học, nó là một <strong>bijection giữa không gian nhỏ (6 ký tự) và không gian lớn (URL vài trăm byte)</strong> — và mọi bài toán ở bài này đều bắt nguồn từ hai chữ "bất đối xứng" đó.</p>
+
+<p><strong>Lifecycle của một request read (timeline theo ms):</strong></p>
+<ol>
+<li>Client phân giải DNS.</li>
+<li>CDN/Edge xử lý nếu có rule cho domain ngắn (~1–5ms).</li>
+<li>API Gateway kiểm rate limit (~1ms).</li>
+<li>Load balancer chọn app instance.</li>
+<li>Redis GET theo shortCode (~0.5–2ms).</li>
+<li>Nếu miss: DB point query theo PK (~5–50ms).</li>
+<li>Ghi log click <strong>bất đồng bộ</strong>.</li>
+<li>Trả <code>302 Location: &lt;original_url&gt;</code> (~1ms).</li>
+</ol>
+<p>Tổng p99 mục tiêu &lt; 100ms — chỉ có cache-hit mới ổn định đạt dưới 10ms.</p>
+
+<p><strong>Data flow 2 chiều:</strong></p>
+<ul>
+<li><strong>Write path:</strong> <code>POST /api/v1/shorten</code> → validate URL → sinh ID (1 trong 3 strategy) → persist (unique constraint) → trả <code>201 {shortCode}</code>. Heavy nhưng hiếm.</li>
+<li><strong>Read path:</strong> <code>GET /:code</code> → lookup (cache → DB) → <strong>enqueue click event</strong> (fire-and-forget) → 302. Light nhưng frequent, và <em>không được</em> ghi DB đồng bộ mỗi click.</li>
+</ul>
+
+<p><strong>Memory/performance — con số tự tính:</strong></p>
+<ul>
+<li>6 ký tự Base62: <strong>62^6 = 56.800.235.584 mã</strong> (≈56.8 tỷ).</li>
+<li>Với 10M link/ngày × 365 ngày × 10 năm = <strong>36.5 tỷ &lt; 56.8 tỷ</strong> → 6 ký tự <strong>đủ cho ~15.6 năm</strong> (56.8e9 / (10e6×365) = 15.6). Sau đó tăng lên 7 ký tự (62^7 ≈ 3.52 nghìn tỷ) — migration phải tính trước từ bây giờ.</li>
+<li>Kích thước 1 row ≈ 200B (shortCode 6B + originalUrl ~100B + metadata) → 10M rows/ngày ≈ <strong>2GB/ngày ≈ 0.73TB/năm</strong>. Con số này quyết định chọn DB ở PART 5.</li>
+</ul>
+
+<p><strong>Giả định (viết tường minh — mọi design doc tốt đều làm vậy):</strong></p>
+<ul>
+<li>Read:write ≈ <strong>10:1</strong> (100M read vs 10M write mỗi ngày).</li>
+<li>Traffic phân bố <strong>power-law</strong>: 1% link hot chiếm ~50% traffic → chính là lý do cache hoạt động tốt (PART 5).</li>
+<li>Đa số traffic mobile, nhạy cảm với latency → p99 quan trọng hơn average.</li>
+<li>Write <strong>không cần strong consistency tức thời</strong> — client retry khi sinh mã trùng được chấp nhận; read có thể chấp nhận <strong>stale</strong> vì mapping bất biến (xem dưới).</li>
+</ul>
+
+<p><strong>Liên hệ DDD (bài 41):</strong> aggregate <code>UrlEntry</code> với invariant "shortCode là unique và không đổi sau khi tạo"; domain event <code>LinkClicked</code> (mang metadata: ip hash, referrer, geo). Bài này giữ nguyên aggregate — chỉ bổ sung <em>cách vận hành</em> invariant đó ở quy mô lớn (unique index chính là kỹ thuật thực thi invariant).</p>
+
+<div class="callout callout-warning">
+<div class="callout-title">Tại sao vẫn cần cache dù bandwidth chỉ 1.19MB/s?</div>
+<p>Vì caching ở đây không tối ưu bandwidth — nó tối ưu (a) <strong>p99 latency</strong> (LRU local ~2µs ≈ gấp ~10.000× DB ~20ms; Redis ~1–2ms vẫn gấp ~10–20×), (b) <strong>tải DB</strong> (95% hit → chỉ 58 QPS chạm DB thay vì 1.157), (c) <strong>chi phí DB</strong> (ví dụ chi phí DB cho 1.157 QPS point-query). Đây là bài học first principles: <em>hiểu mình tối ưu cái gì trước khi tối ưu</em>.</p>
+</div>
+<hr>
+
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="51-capacity-estimation">5.1 Capacity estimation (bảng tính chi tiết)</h3>
+
+<table>
+  <thead>
+    <tr><th>Hạng mục</th><th>Công thức</th><th>Kết quả</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Avg QPS redirect</td><td>100.000.000 / 86.400</td><td><strong>1.157 QPS</strong></td></tr>
+    <tr><td>Peak QPS (×5)</td><td>1.157 × 5</td><td><strong>5.787 QPS</strong> (≈5.8K)</td></tr>
+    <tr><td>Avg QPS create</td><td>10.000.000 / 86.400</td><td><strong>116 QPS</strong></td></tr>
+    <tr><td>Storage/ngày</td><td>10M × 200B</td><td><strong>2.00 GB/ngày</strong></td></tr>
+    <tr><td>Storage/năm</td><td>2GB × 365</td><td><strong>0.73 TB/năm</strong></td></tr>
+    <tr><td>Bandwidth read</td><td>1.157 × 1KB</td><td><strong>1.19 MB/s</strong></td></tr>
+    <tr><td>DB QPS nếu cache hit 95%</td><td>1.157 × 5%</td><td><strong>≈58 QPS</strong></td></tr>
+    <tr><td>Hit rate cần cho hot link 20K→500 QPS</td><td>1 − 500/20.000</td><td><strong>≥97,5%</strong></td></tr>
+  </tbody>
+</table>
+
+<p>Kết luận: sau khi cache hoạt động ở 95% hit, DB chỉ cần phục vụ ~58 QPS — một PostgreSQL đơn giản đủ, không cần sharding cho tầng DB ở giai đoạn đầu. <strong>Sharding chỉ cần khi 10M link/ngày × nhiều năm vượt dung lượng hoặc 58 QPS vượt qua mức một primary.</strong> Đây là cách capacity estimation tiết kiệm tiền: đừng sharding khi số liệu chưa yêu cầu.</p>
+
+<h3 id="52-short-code-generation">5.2 Short code generation — so sánh 3 thuật toán (internals)</h3>
+
+<p><strong>1. Auto-increment + Base62:</strong> DB <code>INSERT</code> trả <code>id</code>, convert sang Base62.</p>
+<ul>
+<li>Ưu: đơn giản, <strong>không bao giờ trùng</strong>, mã ngắn dần theo thời gian (gọn).</li>
+<li>Nhược: <strong>leak thông tin</strong> — <code>G9</code> &lt; <code>GA</code> → đoán được link khác được tạo trước/sau (khai thác được nếu link có thứ tự nhạy cảm như token); <strong>sequence hotspot</strong> — mọi node cùng ghi 1 row sequence khi peak → lock; không phân tán đa-region được (một primary duy nhất).</li>
+</ul>
+
+<p><strong>2. Hash (SHA-256) + truncate:</strong> <code>base62(sha256(url))[0..6]</code>.</p>
+<ul>
+<li>Ưu: <strong>không cần state</strong>, phân tán được (mạng nào cũng tính ra), cùng URL → cùng mã (dedupe tự nhiên).</li>
+<li>Nhược: <strong>collision</strong> — phải retry; cùng URL luôn cho cùng mã → không tạo được 2 link khác nhau cho 1 URL (có thể là feature hoặc bug).</li>
+<li><strong>Birthday paradox (số liệu tự chạy xác minh):</strong>
+  <ul>
+    <li>Không gian mã N = 62^6 = 56.800.235.584.</li>
+    <li>Xác suất <strong>ít nhất 1 collision</strong> khi n mã ngẫu nhiên: P ≈ 1 − e^(−n²/2N). Với n = 1.000.000: P = 1 − e^(−8,80) = <strong>99,985%</strong> — gần như chắc chắn có collision <em>ít nhất một lần</em> trong toàn bộ tập, nhưng:</li>
+    <li><strong>Và mỗi lần insert cụ thể</strong> chỉ có xác suất n/N = 1,76×10⁻⁵ (0,0018%) — nên retry gần như luôn thành công ở lần thử đầu. Đo thực tế 1M URL: <strong>13 lần retry</strong> cho 1.000.000 link (kỳ vọng lý thuyết 8,80 cặp trùng — cùng độ lớn).</li>
+    <li>Ngưỡng 50% xác suất có ít nhất 1 collision: n ≈ √(2N·ln2) = <strong>280.610</strong> mã.</li>
+    <li>Lưu ý diễn giải: <strong>1,76%</strong> là xác suất <strong>mỗi insert</strong> gặp trùng khi n ≈ 1 tỷ (10⁹ / 5,68×10¹⁰ ≈ 1,76%); ở n ≈ 100 triệu chỉ 0,18%, còn ở n = 1M chỉ 1,76×10⁻⁵ — KHÔNG phải xác suất tổng thể. Phân biệt "mỗi insert" vs "toàn tập" là lỗi hiểu birthday paradox phổ biến nhất.</li>
+  </ul>
+</li>
+</ul>
+
+<p><strong>3. Pre-generated pool / distributed ID (Snowflake, UUIDv7, HiLo ticket):</strong></p>
+<ul>
+<li>Ưu: tách sinh ID khỏi request path (pool pre-fill), không collision (id đã unique), phân tán được bằng ticket allocator.</li>
+<li>Nhược: cần <strong>service quản lý pool</strong> (pool rỗng = outage tạo link), id phân tán được nhưng leak thứ tự theo thời gian (Snowflake có timestamp).</li>
+</ul>
+
+<p><strong>Birthday bound công thức:</strong> n≈ √(2·N·ln2). Đây là lý do <em>tại sao</em> hash truncate luôn phải kèm retry — không phải lý thuyết suông, đã đo bằng code ở trên.</p>
+
+<h3 id="53-database-choice">5.3 Database choice</h3>
+
+<table>
+  <thead>
+    <tr><th>Tiêu chí</th><th>MySQL/PostgreSQL</th><th>Cassandra/DynamoDB</th><th>Redis (primary)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unique constraint</td><td>✅ mạnh (shortCode PK)</td><td>⚠️ cần application check hoặc LWT</td><td>⚠️ SETNX</td></tr>
+    <tr><td>Transaction</td><td>✅</td><td>tunable (quorum)</td><td>single-thread atomic</td></tr>
+    <tr><td>Write scale</td><td>moderate (vertical)</td><td>✅ horizontal</td><td>✅ nhưng RAM-bound</td></tr>
+    <tr><td>Query theo original_url (dedupe)</td><td>✅ index</td><td>khó (partition key cố định)</td><td>secondary index yếu</td></tr>
+    <tr><td>Phù hợp</td><td>giai đoạn đầu → 100M–1B link</td><td>&gt;10B link, multi-region</td><td>chỉ hot layer, không phải primary</td></tr>
+  </tbody>
+</table>
+
+<h3 id="54-readwrite-path-separation-cqrs-lite">5.4 Read/Write path separation (CQRS-lite)</h3>
+<p>Write master + read replica + cache. Redirect path <strong>không cần transaction</strong> — nó chỉ là point query. Click analytics ghi qua async pipeline (5.6). Bài 39 (EDA/CQRS) đã dựng lý thuyết — đây là ứng dụng trực tiếp.</p>
+
+<h3 id="55-sharding">5.5 Sharding</h3>
+<p>Shard theo <code>hash(shortCode) % N</code> → phân bố gần như đều (mã ngẫu nhiên). Range-based theo shortCode sẽ dồn mọi mã mới vào shard cuối (hot shard) — <strong>không dùng</strong>. Hot-key (link viral 20K QPS) không giải bằng shard vì 1 key = 1 shard: giải bằng <strong>cache tầng CDN/Redis + replica read</strong>.</p>
+
+<h3 id="56-caching-layers">5.6 Caching layers</h3>
+<p><code>browser (nếu 301) → CDN edge → Redis LRU → DB</code>. Invalidation <strong>gần như không cần</strong> vì key bất biến — <em>trừ khi có revoke</em> (xem PART 7/8: <code>is_active=false</code> phải invalidate chủ động).</p>
+
+<h3 id="57-concurrency">5.7 Concurrency</h3>
+<ul>
+<li>Idempotency: unique index trên <code>original_url</code> nếu muốn dedupe (trade-off ở Bảng 5).</li>
+<li>Hash retry race: 2 node cùng insert mã trùng → 1 node nhận unique violation → retry (optimistic loop).</li>
+<li>Sequence hotspot: dùng <strong>HiLo/ticket</strong> (dựng trong Lab 3) hoặc Redis <code>INCRBY</code> theo batch.</li>
+</ul>
+
+<h3 id="58-click-analytics-pipeline">5.8 Click analytics pipeline</h3>
+<p>Không ghi DB đồng bộ mỗi click (100M write/ngày vào cùng DB = bóp nghẹt primary). Pattern: fire-and-forget → Kafka/SQS → stream processing → rollup batch insert (lại là CQRS). Đảm bảo <strong>at-least-once + idempotent consumer</strong> (PART 8, failure #8).</p>
+
+<h3 id="59-301-vs-302-vs-307">5.9 301 vs 302 vs 307</h3>
+<p>Theo RFC 7231: <strong>301</strong> (Moved Permanently) → browser cache vĩnh viễn, <em>không</em> quay lại server → mất click count. <strong>302 Found</strong> (hoặc 307) → không cache, mỗi lần đều server redirect → track được. Muốn analytics đúng → dùng 302/307.</p>
+<hr>
+
+<h2 id="part-6-visual-explanation-mermaid">PART 6 – Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1-high-level-architecture">Diagram 1 — High-level architecture</h3>
+
+<pre class="mermaid">flowchart LR
+    C[Client / Mobile] --&gt; CDN[CDN / Edge Workers]
+    CDN --&gt; GW[API Gateway&lt;br/&gt;rate limit]
+    GW --&gt; LB[Load Balancer]
+    LB --&gt; APP[App Cluster&lt;br/&gt;link-svc]
+    APP --&gt; REDIS[(Redis Cache&lt;br/&gt;LRU)]
+    APP --&gt; MASTER[(Write DB&lt;br/&gt;PostgreSQL Primary)]
+    MASTER --&gt; REPL[(Read Replicas)]
+    APP --&gt; KAFKA[Kafka&lt;br/&gt;link.clicks]
+    KAFKA --&gt; WORKER[Analytics Workers]
+    WORKER --&gt; DW[(Data Warehouse)]
+
+    style REDIS fill:#2d6a4f,color:#fff
+    style MASTER fill:#9d0208,color:#fff
+    style KAFKA fill:#023047,color:#fff</pre>
+
+<p><strong>Đọc sơ đồ:</strong> mũi tên là hướng dữ liệu — <em>màu xanh lá</em> = tầng cache (nóng, rẻ, nhanh), <em>màu đỏ</em> = nguồn sự thật duy nhất (đắt, chậm, transactional), <em>màu xanh đậm</em> = pipeline bất đồng bộ. Bottleneck tiềm ẩn là <code>MASTER</code>: mọi miss của Redis và mọi write đều đi qua đây — nên toàn bộ chiến lược (cache, async analytics, sharding) đều nhằm <strong>giảm áp lực lên ô đỏ</strong>.</p>
+
+<h3 id="diagram-2-write-path-sequence">Diagram 2 — Write path (sequence)</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant API as API Gateway
+    participant S as link-svc
+    participant ID as ID Generator
+    participant DB as Write DB
+    C-&gt;&gt;API: POST /api/v1/shorten {url}
+    API-&gt;&gt;API: rate limit (token bucket)
+    API-&gt;&gt;S: forward (nếu pass)
+    S-&gt;&gt;S: validate URL (scheme, length, blocklist)
+    S-&gt;&gt;ID: next(url)
+    ID--&gt;&gt;S: code "aB3xY9"
+    S-&gt;&gt;DB: INSERT url_entries
+    alt unique violation (collision)
+        DB--&gt;&gt;S: error 23505 / duplicate key
+        S-&gt;&gt;ID: retry với salt (tối đa 6 lần)
+        S-&gt;&gt;DB: INSERT lại
+    end
+    DB--&gt;&gt;S: OK
+    S--&gt;&gt;C: 201 Created {shortCode: "aB3xY9"}</pre>
+
+<p><strong>Đọc sơ đồ:</strong> nhánh <code>alt</code> chính là trái tim của hash strategy — <em>mỗi</em> lần insert có thể bị từ chối, và retry phải <strong>bounded</strong> (6 lần) nếu không sẽ lặp vô hạn khi hệ thống kẹt.</p>
+
+<h3 id="diagram-3-read-path-sequence">Diagram 3 — Read path (sequence)</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant CDN as CDN
+    participant S as link-svc
+    participant R as Redis
+    participant DB as Read Replica
+    participant Q as Kafka (async)
+    C-&gt;&gt;CDN: GET /aB3xY9
+    alt CDN cache HIT (nếu 301 + edge rule)
+        CDN--&gt;&gt;C: 302 Location (từ edge)
+    else
+        CDN-&gt;&gt;S: forward
+        S-&gt;&gt;R: GET code
+        alt cache HIT
+            R--&gt;&gt;S: original_url
+        else cache MISS
+            S-&gt;&gt;DB: SELECT by shortCode (PK)
+            DB--&gt;&gt;S: original_url
+            S-&gt;&gt;R: SET code = url (TTL + jitter)
+        end
+        S-&gt;&gt;Q: publish LinkClicked (fire-and-forget, không chờ)
+        S--&gt;&gt;C: 302 Location: original_url
+    end</pre>
+
+<p><strong>Đọc sơ đồ:</strong> điều quan trọng là <code>S-&gt;&gt;Q</code> <strong>không có mũi tên quay lại</strong> — click event không đồng bộ với response redirect. Nếu Kafka chậm, redirect vẫn trả về kịp &lt; 100ms.</p>
+
+<h3 id="diagram-4-er-diagram">Diagram 4 — ER diagram</h3>
+
+<pre class="mermaid">erDiagram
+    url_entries {
+        varchar short_code PK "6 ký tự Base62"
+        varchar original_url "UNIQUE nếu dedupe"
+        varchar user_id "nullable"
+        timestamptz created_at
+        timestamptz expires_at "nullable = vĩnh viễn"
+        boolean is_active "revoke = false"
+        bigint click_count "rollup, KHÔNG cập nhật đồng bộ"
+    }
+    click_events {
+        bigint id PK
+        varchar short_code FK
+        timestamptz clicked_at
+        varchar ip_hash "băm, không lưu IP thô (GDPR)"
+        varchar referrer
+        varchar geo
+    }
+    url_entries ||--o{ click_events : "gén từ"</pre>
+
+<p><strong>Đọc sơ đồ:</strong> <code>click_count</code> trên <code>url_entries</code> <strong>không</strong> được cập nhật mỗi click — nó là rollup ghi batch từ pipeline (PART 5.8). <code>ip_hash</code> thay vì <code>ip</code> là quyết định compliance, không phải chi tiết kỹ thuật.</p>
+
+<h3 id="diagram-5-sharding-topology">Diagram 5 — Sharding topology</h3>
+
+<pre class="mermaid">flowchart TB
+    CODE["shortCode: aB3xY9"] --&gt; H["hash(code) % 4"]
+    H --&gt; S0[Shard 0]
+    H --&gt; S1[Shard 1]
+    H --&gt; S2[Shard 2]
+    H --&gt; S3[Shard 3]
+    S0 --&gt; R0[(Replica)]
+    S1 --&gt; R1[(Replica)]
+    S2 --&gt; R2[(Replica)]
+    S3 --&gt; R3[(Replica)]
+    style CODE fill:#bc6c25,color:#fff</pre>
+
+<p><strong>Đọc sơ đồ:</strong> hash-based (không phải range) để phân bố đều — mỗi shard ~25% dữ liệu. Replica nhận read khi hot shard bị quá tải. Điểm yếu còn lại: <strong>1 key hot vẫn nằm trên 1 shard</strong> → shard đó cần cache/replica, không thể giải bằng cách shard lại (vì hash không đổi).</p>
+
+<h3 id="diagram-6-so-sanh-3-chien-luoc-sinh-ma">Diagram 6 — So sánh 3 chiến lược sinh mã + đồ thị birthday collision</h3>
+
+<div class="figure-svg">
+<svg viewBox="0 0 560 320" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" style="max-width:560px;width:100%;height:auto;">
+  <rect width="560" height="320" fill="#1e1e2e"/>
+  <text x="280" y="24" fill="#cdd6f4" text-anchor="middle" font-size="14">
+    Birthday collision — 6 ký tự Base62 (N = 5.68×10¹⁰)
+  </text>
+  <line x1="60" y1="270" x2="520" y2="270" stroke="#585b70"/>
+  <line x1="60" y1="40" x2="60" y2="270" stroke="#585b70"/>
+  <text x="290" y="300" fill="#a6adc8" text-anchor="middle" font-size="12">số link đã tạo (log scale: 10³ → 10⁸)</text>
+  <text x="18" y="155" fill="#a6adc8" font-size="12" transform="rotate(-90 18 155)">P ≥ 1 collision</text>
+  <path d="M60,270 C140,268 200,258 250,220 C300,180 340,110 380,80 C420,58 470,48 520,45"
+        fill="none" stroke="#f38ba8" stroke-width="3"/>
+  <circle cx="283" cy="197" r="5" fill="#89b4fa"/>
+  <text x="293" y="192" fill="#89b4fa" font-size="11">280.610 link → 50%</text>
+  <circle cx="330" cy="128" r="5" fill="#a6e3a1"/>
+  <text x="340" y="123" fill="#a6e3a1" font-size="11">1M link → 99,985% (nhưng chỉ 13 retry)</text>
+</svg>
+</div>
+
+<p><strong>Đọc đồ thị:</strong> trục ngang log — chạm 50% xác suất ở <strong>280.610</strong> link, gần như 100% ở 1M. Nhưng đừng hoảng: <em>mỗi insert</em> vẫn chỉ có xác suất rất nhỏ bị trùng, retry là đủ (đo 1M URL thực tế = 13 lần retry). Ba cột chiến lược (auto-increment / hash / pre-generated) đã so sánh chi tiết ở Bảng 1 (PART 9) — cột nào chọn tùy hình dạng traffic.</p>
+<hr>
+
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+
+<h3 id="scenario-chinh-chien-dich-marketing-e-commerce">Scenario chính — chiến dịch marketing e-commerce (payment/e-commerce attribution)</h3>
+
+<p>Một sàn e-commerce trả về <strong>1 short link theo dõi cho mỗi đơn hàng</strong> (<code>s/abc123</code> trong SMS/email), 100M click/tháng, click phải gắn với <code>orderId</code> để tính attribution. Yêu cầu bổ sung:</p>
+<ul>
+<li><strong>(a) Link bị thu hồi khi đơn hàng refund</strong> (<code>is_active=false</code> + cache invalidation chủ động) — đây là <em>ngoại lệ phá vỡ giả định bất biến</em> của PART 4!</li>
+<li><strong>(b) UTM params được track nhưng original URL không đổi</strong> (query string nằm trong URL gốc, không tách ra).</li>
+<li><strong>(c) Click stream real-time vào dashboard team growth</strong> (Kafka → consumer → WebSocket dashboard).</li>
+</ul>
+
+<p><strong>Kiến trúc đề xuất:</strong> app service <code>link-svc</code> (bounded context DDD — aggregate <code>UrlEntry</code> như bài 41), Redis cluster 3 node, PostgreSQL primary + 2 replicas, Kafka topic <code>link.clicks</code>, CDN rule cho domain ngắn (<code>go.shop.vn</code>).</p>
+
+<p><strong>Đo đạc trước/sau cache (mục tiêu design):</strong> p99 từ ~180ms (chỉ DB) → <strong>&lt;45ms</strong> (cache hit); DB load giảm ~95% ở hit rate 95% (1.157 → ~58 QPS).</p>
+
+<div class="callout callout-danger">
+<div class="callout-title">Cơ chế revoke (invalidate cache)</div>
+<p>Khi set <code>is_active=false</code>, publish event <code>LinkRevoked(code)</code> → mọi node subscribe <strong>xóa key khỏi Redis</strong> (không chờ TTL). Nếu dùng 301, browser đã cache redirect vĩnh viễn → <strong>phải dùng 302</strong> cho link cần thu hồi.</p>
+</div>
+
+<h3 id="scenario-phu-custom-domain-brand-trust">Scenario phụ — custom domain &amp; brand trust</h3>
+
+<p>Twitter dùng <code>t.co</code>, Google dùng <code>g.co</code> — lý do: (1) brand nhận diện, (2) <strong>kiểm soát được</strong> policy/abuse trên chính domain, (3) link ngắn hơn nữa. Multi-tenant: <code>brand.com/x</code>, <code>brand.vn/y</code> → mỗi domain là một partition/tenant trong data model (bổ sung cột <code>domain</code>).</p>
+<hr>
+
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>Failure mode</th><th>Symptom</th><th>Root cause</th><th>Detection</th><th>Mitigation</th><th>Severity</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td><strong>Code collision</strong></td>
+      <td>Lỗi 409/500 khi tạo link</td>
+      <td>Hash truncate tạo mã trùng</td>
+      <td>Error rate theo endpoint <code>/shorten</code></td>
+      <td>Retry với salt (bounded), tăng len +1, backoff</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><strong>Sequence hotspot / hot row</strong></td>
+      <td>p99 create spike khi peak</td>
+      <td>Auto-increment lock 1 row duy nhất</td>
+      <td>Lock wait time, DB CPU trên sequence</td>
+      <td>HiLo/ticket allocator, Redis INCRBY batch, Snowflake</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>Cache stampede</strong></td>
+      <td>5K request miss cùng lúc khi TTL hết</td>
+      <td>Nhiều request thấy miss cùng một key</td>
+      <td>Miss rate spike đột ngột</td>
+      <td>Distributed lock (SETNX), <strong>single-flight</strong> trong process, jitter TTL</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><strong>DB failover</strong></td>
+      <td>Redirect lỗi 5xx</td>
+      <td>Primary down</td>
+      <td>Health check, replication lag alert</td>
+      <td>Replica promotion (Patroni/RDS); <strong>cache serve stale vẫn đúng</strong> vì mapping bất biến</td>
+      <td>Critical</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><strong>Link expiry race</strong></td>
+      <td>Click thành công dù link vừa bị revoke</td>
+      <td>Click đến đúng lúc <code>is_active</code> đổi</td>
+      <td>So sánh audit log vs click log</td>
+      <td>TTL cache ngắn hơn window revoke; check <code>is_active</code> trong cache value</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td><strong>Spam/malware link</strong></td>
+      <td>Abuse, brand damage</td>
+      <td>Không rate limit / không reputation check</td>
+      <td>Rate limit tripped, Safe Browsing flag</td>
+      <td>Token bucket per user/IP, Google Safe Browsing API, captcha khi create</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td><strong>Amplification DDoS</strong></td>
+      <td>1 hot link = hàng triệu redirect</td>
+      <td>Bản chất service là amplifier</td>
+      <td>Bandwidth, connection count</td>
+      <td>CDN absorb ở edge, connection limits, 429</td>
+      <td>Critical</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td><strong>Analytics data loss</strong></td>
+      <td>Click count sai lệch</td>
+      <td>Fire-and-forget mất event</td>
+      <td>Consumer lag, event count vs edge count</td>
+      <td><strong>Outbox pattern</strong> / durable queue (Kafka), idempotent consumers</td>
+      <td>High</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td><strong>301 browser-cache nuốt click</strong></td>
+      <td>Count thấp bất thường</td>
+      <td>Browser không gọi server lần 2</td>
+      <td>So sánh 301 vs 302 cohort</td>
+      <td>Dùng 302/307 khi cần analytics (RFC 7231)</td>
+      <td>Medium</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Detection tổng thể:</strong> metrics (cache hit rate, p99, collision rate, error budget/SLO 99.99%), distributed tracing (<code>trace_id</code> đi xuyên qua redirect để join click với request gốc).</p>
+<hr>
+
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="bang-1-short-code-generation">Bảng 1 — Short code generation</h3>
+
+<table>
+  <thead>
+    <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Auto-increment + Base62</td>
+      <td>Đơn giản, không collision, mã ngắn</td>
+      <td>Leak thứ tự, sequence hotspot, không multi-region</td>
+      <td>Thấp</td>
+      <td>Nhanh (1 round-trip DB)</td>
+      <td>Thấp</td>
+      <td>Single/ít node, không lo leak thứ tự, cần tuyệt đối không trùng</td>
+    </tr>
+    <tr>
+      <td>Hash truncate + retry</td>
+      <td>Không state, phân tán, dedupe tự nhiên</td>
+      <td>Collision cần retry, cùng URL → cùng mã</td>
+      <td>Trung bình</td>
+      <td>Nhanh (không cần ID service)</td>
+      <td>Thấp</td>
+      <td>Đa node/stateless, URL không nhạy cảm thứ tự</td>
+    </tr>
+    <tr>
+      <td>Pre-generated pool</td>
+      <td>Tách khỏi request path, không collision</td>
+      <td>Pool rỗng = outage, cần quản lý</td>
+      <td>Trung bình</td>
+      <td>Rất nhanh (lấy từ pool)</td>
+      <td>Trung bình (vận hành pool)</td>
+      <td>Write path cần SLA cứng, đã có ID service</td>
+    </tr>
+    <tr>
+      <td>Snowflake + Base62</td>
+      <td>Phân tán toàn cầu, có timestamp</td>
+      <td>Leak thời gian tạo, dài hơn</td>
+      <td>Trung bình</td>
+      <td>Nhanh</td>
+      <td>Trung bình</td>
+      <td>Multi-region, cần order theo thời gian</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="bang-2-storage">Bảng 2 — Storage</h3>
+
+<table>
+  <thead>
+    <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MySQL/PostgreSQL</td>
+      <td>Unique constraint mạnh, transaction, SQL quen</td>
+      <td>Vertical scale giới hạn</td>
+      <td>Thấp</td>
+      <td>Đủ cho &lt;1K QPS DB</td>
+      <td>Thấp</td>
+      <td>Giai đoạn đầu, 10M link/ngày, cần dedupe theo original_url</td>
+    </tr>
+    <tr>
+      <td>Cassandra/DynamoDB</td>
+      <td>Horizontal write, multi-region</td>
+      <td>Không strong unique, modeling khó</td>
+      <td>Cao</td>
+      <td>Write scale tốt</td>
+      <td>Trung bình–cao</td>
+      <td>&gt;10B link, multi-region active-active</td>
+    </tr>
+    <tr>
+      <td>Redis primary</td>
+      <td>Nhanh (µs), TTL có sẵn</td>
+      <td>RAM-bound (đắt/GB), durability yếu hơn</td>
+      <td>Thấp–TB</td>
+      <td>Rất nhanh</td>
+      <td>Cao nếu làm primary toàn bộ</td>
+      <td><strong>Không</strong> làm primary — chỉ hot layer</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="bang-3-caching-strategy">Bảng 3 — Caching strategy</h3>
+
+<table>
+  <thead>
+    <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>No cache</td>
+      <td>Đơn giản nhất, luôn đúng</td>
+      <td>p99 theo DB, DB nhận 100% traffic</td>
+      <td>Thấp</td>
+      <td>Kém</td>
+      <td>DB đắt</td>
+      <td>Demo/traffic cực thấp</td>
+    </tr>
+    <tr>
+      <td>Local in-process LRU</td>
+      <td>Nhanh nhất (µs, không network), free</td>
+      <td>Mỗi node 1 cache → hit rate chia theo số node, stale giữa node</td>
+      <td>Thấp</td>
+      <td>Rất nhanh khi hot set nhỏ</td>
+      <td>Free</td>
+      <td>Hot set &lt; RAM/node, ít node</td>
+    </tr>
+    <tr>
+      <td>Redis shared</td>
+      <td>Hit rate cao tập trung, invalidate tập trung</td>
+      <td>Network hop, cache stampede, cần cluster</td>
+      <td>Trung bình</td>
+      <td>Nhanh (1–2ms)</td>
+      <td>TB RAM Redis</td>
+      <td><strong>Mặc định production</strong></td>
+    </tr>
+    <tr>
+      <td>CDN edge</td>
+      <td>Absorb DDoS, latency cực thấp vùng xa</td>
+      <td>Chỉ cache được theo rule; 302 khó cache</td>
+      <td>Trung bình</td>
+      <td>Cạnh người dùng</td>
+      <td>Theo băng thông</td>
+      <td>Link viral, traffic đa region</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="bang-4-301-vs-302">Bảng 4 — 301 vs 302</h3>
+
+<table>
+  <thead>
+    <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>301</td>
+      <td>Browser cache vĩnh viễn → server nhận ít request, nhanh cho user</td>
+      <td><strong>Mất click analytics</strong>, không revoke được (đã cache)</td>
+      <td>Thấp</td>
+      <td>Nhanh nhất</td>
+      <td>Thấp nhất (ít request)</td>
+      <td>Link tĩnh vĩnh viễn, không cần track</td>
+    </tr>
+    <tr>
+      <td>302/307</td>
+      <td>Track được mỗi click, revoke có hiệu lực</td>
+      <td>Mỗi click đều qua server, chậm hơn</td>
+      <td>Thấp</td>
+      <td>Phải qua cache/server</td>
+      <td>Cao hơn (nhiều request hơn)</td>
+      <td><strong>Cần analytics/attribution</strong> — mặc định khi có business requirement</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="bang-5-dedup-vs-allow-duplicate">Bảng 5 — Dedup (unique original_url) vs allow duplicate</h3>
+
+<table>
+  <thead>
+    <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unique original_url</td>
+      <td>UX: cùng URL → cùng link, tiết kiệm storage</td>
+      <td>Index trên cột 100B+, hot key khi URL hot, write chậm hơn</td>
+      <td>Thấp</td>
+      <td>Write chậm hơn (index size)</td>
+      <td>Index tốn dung lượng</td>
+      <td>Consumer app, URL không biến thiên</td>
+    </tr>
+    <tr>
+      <td>Allow duplicate</td>
+      <td>Write nhanh, không index lớn</td>
+      <td>Cùng URL nhiều mã → lỏng UX, tốn storage</td>
+      <td>Thấp</td>
+      <td>Write nhanh</td>
+      <td>Storage tăng</td>
+      <td>Tracking theo ngữ cảnh (mỗi đơn 1 link riêng — scenario PART 7)</td>
+    </tr>
+  </tbody>
+</table>
+<hr>
+
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1-core-java-17">Lab 1 (Core — Java 17): "Xây URL Shortener với 3 chiến lược ID"</h3>
+
+<p><strong>Problem:</strong> Implement service rút gọn link in-memory với interface <code>IdStrategy</code> (Strategy pattern) + JUnit tests.</p>
+<p><strong>Requirements:</strong> Base62 encode/decode round-trip; collision retry cho hash strategy; rate limit 10 create/giây/user (token bucket viết tay).</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">interface IdStrategy { String next(String originalUrl); }
+
+class InMemoryUrlStore {
+    private final Map&lt;String, String&gt; byCode = new HashMap&lt;&gt;();
+    public boolean insert(String code, String url) { /* TODO */ return false; }
+    public String resolve(String code) { /* TODO */ return null; }
+}
+
+class TokenBucket { // rate limit: 10 req/s
+    private final Deque&lt;Long&gt; window = new ArrayDeque&lt;&gt;();
+    public synchronized boolean allow() { /* TODO */ return false; }
+}
+
+// TODO(1): hoàn thiện Base62Codec (encode/decode)
+// TODO(2): implement HashStrategy với retry (dùng mẫu PART 3 Code B)
+// TODO(3): đo collision rate với 100K URL ngẫu nhiên
+// TODO(4): benchmark 3 strategy (ops/ms) in ra console
+</code></pre>
+
+<p><strong>Test cases:</strong></p>
+
+<pre><code class="language-java">assertEquals(12345, Shortener.base62Decode(Shortener.base62(12345)));
+assertEquals(6, hashStrategy.next("https://a.com/x").length());
+assertTrue(hashStrategy.collisions &lt;= 3); // với 100K URL
+assertFalse(tokenBucket.allow());         // lần thứ 11 trong cùng giây
+assertTrue(tokenBucket.allowAfter(1000)); // sau 1s
+</code></pre>
+
+<p><strong>Expected behavior:</strong> <code>decode(encode(12345)) == 12345</code>; collision retry ≤ 3 lần với 100K URL (đo thực tế: 0 lần); rate limit trả 429 (trong HTTP layer).</p>
+<p><strong>Acceptance:</strong> tất cả test xanh; bảng benchmark 3 strategy in ra console (so sánh ops/ms).</p>
+<p><strong>Extension:</strong> thêm expiry (TTL theo <code>expires_at</code>) và kiểm tra <code>resolve</code> trả null khi hết hạn.</p>
+
+<h3 id="lab-2-production-ish-typescript-nodejs">Lab 2 (Production-ish — TypeScript/Node.js): "Read path với cache nhiều tầng &amp; 302 tracking"</h3>
+
+<p><strong>Problem:</strong> Triển khai server Express/Fastify có LRU cache (viết tay), 302 redirect, click event vào in-memory queue.</p>
+<p><strong>Requirements:</strong> cache hit &lt; 1ms trả về; miss query DB (sqlite/in-memory) rồi populate; TTL 5 phút + jitter; endpoint <code>/metrics</code> trả <code>cacheHitRate</code>, <code>p99</code>.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">class LruTtlCache {
+  // TODO: LRU max 10_000 entries + TTL per key + jitter (±10%)
+  get(code: string): string | undefined { /* TODO */ }
+  set(code: string, url: string): void { /* TODO */ }
+}
+
+app.get("/:code", async (req, res) =&gt; {
+  // TODO(1): rate-limit middleware (token bucket per IP)
+  // TODO(2): cache-aside: hit -&gt; 302; miss -&gt; DB -&gt; populate -&gt; 302
+  // TODO(3): single-flight: nếu nhiều request cùng miss key -&gt; chỉ 1 query DB
+  // TODO(4): setImmediate(() =&gt; clickQueue.push({code, ts, ref})) — không block response
+  res.redirect(302, url);
+});
+
+app.get("/metrics", (req, res) =&gt; res.json({ cacheHitRate, p99Ms }));
+</code></pre>
+
+<p><strong>Test cases:</strong> cold cache (miss → populate), warm cache (hit &lt; 1ms), expired key (miss → repopulate), concurrent miss 100 request cùng key (single-flight: DB chỉ được query 1 lần).</p>
+<p><strong>Load test:</strong> <code>npx autocannon -c 100 -d 10 http://localhost:3000/aB3xY9</code> — chứng minh hit rate &gt; 90%.</p>
+<p><strong>Acceptance:</strong> 4 test trên pass; benchmark trước/sau cho thấy <strong>p99 giảm ≥ 5×</strong> sau khi bật cache.</p>
+<p><strong>Extension:</strong> mô phỏng CDN bằng header <code>Cache-Control</code> + giải thích khi nào đổi 301 (PART 9 Bảng 4).</p>
+
+<h3 id="lab-3-gan-production-system-design-code">Lab 3 (Gần production — System design + code): "Đối phó hot link &amp; phân phối ID"</h3>
+
+<p><strong>Problem:</strong> Một short link viral chạm <strong>20K QPS trong 60 giây</strong>, DB chỉ phục vụ <strong>500 QPS</strong>. Thiết kế &amp; code demo giải pháp.</p>
+<p><strong>Bước 1 — ước lượng:</strong> hit rate cần ≥ 1 − 500/20.000 = <strong>97,5%</strong> (đã tính PART 5). Hot set thường rất nhỏ (1 link!) → 1 entry Redis là đủ, vấn đề là <em>tầng nào</em> absorb: CDN edge (ưu tiên 1) → Redis (2) → app LRU (3) → DB replica (4).</p>
+
+<p><strong>Starter code — HiLo allocator (Java):</strong></p>
+
+<pre><code class="language-java">class HiLoIdGenerator {
+    // Postgres: UPDATE id_gen SET hi = hi + 1 WHERE name = 'url' RETURNING hi;
+    // mỗi node nhận 1 block [hi*step, (hi+1)*step) rồi dùng cục bộ, hết block mới lấy tiếp
+    private long lo, hi, step = 1000;
+    public synchronized long next() {
+        if (lo &gt;= hi) fetchNewBlock();   // TODO: query sequence 1 lần / 1000 id
+        return hi * step + (lo++);       // không trùng vì block phân mảnh duy nhất
+    }
+}
+</code></pre>
+
+<p><strong>Task:</strong> (1) ước lượng cache size cho hot set; (2) viết <code>HiLoIdGenerator</code> + test concurrency <strong>100 thread không trùng ID</strong> (kiểm tra bằng <code>ConcurrentHashMap.newKeySet()</code>); (3) vẽ sequence diagram failure khi Redis down (fallback DB + circuit breaker).</p>
+
+<p><strong>Runbook (checklist):</strong></p>
+
+<pre><code class="language-bash">[ ] Redis down? -&gt; circuit breaker OPEN: read path chuyển sang DB replica + app LRU
+[ ] DB replica cũng quá tải? -&gt; bật 429 cho create, giữ redirect qua cache cũ (stale vẫn đúng)
+[ ] Hot link 20K QPS? -&gt; CDN rule: cache 60s tại edge, origin chỉ nhận miss
+[ ] Stampede sau khi Redis hồi? -&gt; jitter TTL + single-flight, không warm toàn bộ 1 lần
+[ ] Sau sự cố: review error budget đã tiêu (99.99% tháng này còn bao nhiêu?)
+</code></pre>
+
+<p><strong>Acceptance:</strong> test concurrency 100 thread pass (0 trùng ID); có diagram + runbook; giải thích được trade-off consistency vs availability (<strong>AP cho read path</strong> — đọc stale được, ghi không được mất).</p>
+<p><strong>Extension:</strong> CDN Workers script (pseudo-code) chặn hot link ở edge trước khi đến origin.</p>
+<hr>
+
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+
+<h3 id="senior-engineer">Senior Engineer</h3>
+<p><strong>Senior cần gì:</strong> làm đúng functional requirements — code sạch, test đủ, biết dùng cache + DB cơ bản, viết được API <code>/shorten</code> và <code>/redirect</code> hoạt động đúng.</p>
+
+<h3 id="staff-engineer">Staff Engineer</h3>
+<p><strong>Staff cần sâu hơn:</strong> capacity estimation <strong>có số liệu thật</strong> (như PART 5 — tự chạy code đếm collision, tự tính QPS, không "chắc khoảng đó"); lựa chọn ID strategy dựa trên <strong>hình dạng traffic</strong> (power-law → hash + cache; đều đặn → auto-increment); thiết kế failure mode <strong>trước khi viết code</strong> (bảng PART 8 là deliverable, không phải hậu kỳ); quan tâm <strong>cost</strong> — Redis 100GB ≈ bao nhiêu $/tháng so với tiết kiệm được cho DB (số liệu 0.73TB/năm quyết định có cần shard không); multi-region read path.</p>
+
+<h3 id="principal-engineer">Principal Engineer</h3>
+<p><strong>Principal quan tâm chiến lược:</strong> domain nào <strong>build in-house vs mua</strong> (Bitly API, Cloudflare Zaraz...)? Đây là <strong>core domain hay commodity</strong>? — liên hệ DDD bài 41: "Link" có phải bounded context độc lập với owner riêng không, hay chỉ là detail bên trong Marketing context? Compliance &amp; abuse policy (what làm khi link bị dùng để phishing) là <strong>quyết định tổ chức</strong>, không chỉ kỹ thuật. Migration plan monolith → service theo strangler fig.</p>
+<p><strong>Trade-off tổ chức:</strong> ai sở hữu link domain khi cả marketing, growth, payment đều cần short link — boundary giữa teams; ai sở hữu SLO (redirect 99.99% thuộc team nào khi lỗi ở CDN?); "click analytics" cần dữ liệu gì cho team khác — <strong>data contract</strong> (schema Kafka) phải ổn định.</p>
+
+<h3 id="case-study-url-shortener-platform-shopmart">Case Study: Quyết định đa-team — Unified URL Shortener Platform tại ShopMart</h3>
+<p><strong>Scenario:</strong> ShopMart — e-commerce Series C, 180 kỹ sư, 8 team. Sau 4 năm, short link bị phân mảnh: Marketing tự build URL shortener nội bộ (Python/Django), Payment dùng Bitly Enterprise cho payment links, Growth dùng custom solution trên AWS Lambda. Black Friday 12.12 sắp tới (còn 10 tuần), quý trước xảy ra 3 incident lớn:</p>
+<ol>
+<li><strong>Marketing link bị revoke nhầm</strong> — 50K SMS đã gửi với link sai, phải gửi lại SMS: <strong>$12K</strong>.</li>
+<li><strong>Payment link timeout</strong> — Bitly API p99 &gt; 2s trong peak, 3% transaction fail: <strong>$45K GMV</strong>.</li>
+<li><strong>Growth link không track được click từ app</strong> — attribution lệch 18%, ảnh hưởng budget allocation <strong>$200K/quý</strong>.</li>
+</ol>
+<p>Câu hỏi đặt lên bàn: <em>"Xây unified URL shortener platform hay tiếp tục dùng nhiều solution?"</em> — thuộc về Principal vì nó ràng buộc 5 team với budget, compliance và strategic goals khác nhau.</p>
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Team</th>
+<th>Quy mô</th>
+<th>Quan tâm chính</th>
+<th>Vị trí ban đầu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Marketing</strong></td>
+<td>15 eng</td>
+<td>Custom domain, branding, analytics chi tiết</td>
+<td>"Solution của chúng tôi đang chạy tốt, đừng đụng"</td>
+</tr>
+<tr>
+<td><strong>Payment</strong></td>
+<td>12 eng</td>
+<td>Latency p99 &lt; 100ms, PCI-DSS, audit trail</td>
+<td>"Bitly Enterprise đủ tốt, nhưng đắt $22K/tháng"</td>
+</tr>
+<tr>
+<td><strong>Growth</strong></td>
+<td>10 eng</td>
+<td>Real-time click tracking, attribution, A/B test</td>
+<td>"Cần track mọi click, kể cả trong app"</td>
+</tr>
+<tr>
+<td><strong>Platform / Infra</strong></td>
+<td>14 eng</td>
+<td>Giảm ops burden — hiện 3 stack khác nhau</td>
+<td>"Xây platform chung, giảm chi phí vận hành"</td>
+</tr>
+<tr>
+<td><strong>Data / Analytics</strong></td>
+<td>8 eng</td>
+<td>Raw click events cho recommendation engine, retention 2 năm</td>
+<td>"Cần raw events, không chỉ aggregated metrics"</td>
+</tr>
+<tr>
+<td><strong>Security / Compliance</strong></td>
+<td>—</td>
+<td>GDPR data residency, abuse prevention, audit log</td>
+<td>"Mọi link phải audit, data EU phải ở EU"</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>—</td>
+<td>Kiểm soát chi phí, budget tool mới = $0</td>
+<td>"Không approve chi phí lặp lại mới"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Xung đột ưu tiên (4 deadlock cụ thể):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Xung đột</th>
+<th>Đội A</th>
+<th>Đội B</th>
+<th>Nguyên nhân gốc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build vs Buy</td>
+<td>Platform: build unified platform</td>
+<td>Payment: giữ Bitly Enterprise</td>
+<td>Khác cost center — Platform trả CapEx, Payment trả OpEx</td>
+</tr>
+<tr>
+<td>Latency requirement</td>
+<td>Payment: p99 &lt; 100ms bắt buộc</td>
+<td>Marketing: &lt; 500ms là đủ</td>
+<td>Payment xử lý transaction, Marketing chỉ redirect</td>
+</tr>
+<tr>
+<td>Data ownership</td>
+<td>Data: cần raw click events</td>
+<td>Marketing: chỉ share aggregated metrics</td>
+<td>Marketing coi data là competitive advantage</td>
+</tr>
+<tr>
+<td>Compliance scope</td>
+<td>Security: mọi link phải audit</td>
+<td>Growth: chỉ payment link cần audit</td>
+<td>Chưa ai quantify chi phí của non-compliance</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team + compliance → bắt buộc RFC, Principal làm decider-facilitator (không team nào tự chốt được).</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"build hay buy"</em> thành <em>"xây URL shortener platform như thế nào"</em>, rồi tách thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Standard cho service MỚI</strong> — reversible, chốt trong 1 tuần.</li>
+<li>(b) <strong>Migration path cho service CŨ</strong> — one-way door, plan theo quarter.</li>
+<li>(c) <strong>Build vs Buy</strong> — quyết định tài chính + chiến lược, cần TCO 3 năm.</li>
+</ul>
+Gộp một quyết định lớn từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1.5 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Marketing mất custom domain control, Payment mất SLA guarantee từ Bitly) — devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Latency p99 20% · TCO 3 năm 25% · Compliance/GDPR 20% · Team velocity 15% · Strategic flexibility 10% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Standard mới: <strong>build unified platform trên Kubernetes</strong> (multi-region SG + EU) — Platform đạt mục tiêu ops, Payment đạt latency.</li>
+<li>Migration: Marketing + Growth migrate trong Q1 (sau freeze 12.12); Payment giữ Bitly cho payment links (compliance requirement) nhưng dùng platform cho promotional links; Data lấy raw click events qua Kafka stream.</li>
+<li>Revisit date: sau 6 tháng. Kill criteria: chi phí &gt; $25K/tháng HOẶC p99 &gt; 150ms HOẶC compliance incident → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trọng số</th>
+<th>Build unified</th>
+<th>Buy Bitly Enterprise</th>
+<th>Status quo 3 stack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latency p99</td>
+<td>20%</td>
+<td>5/5</td>
+<td>3/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>TCO 3 năm</td>
+<td>25%</td>
+<td>5/5</td>
+<td>2/5</td>
+<td>1/5</td>
+</tr>
+<tr>
+<td>Compliance/GDPR</td>
+<td>20%</td>
+<td>5/5</td>
+<td>4/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>Team velocity</td>
+<td>15%</td>
+<td>3/5</td>
+<td>5/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>Strategic flexibility</td>
+<td>10%</td>
+<td>5/5</td>
+<td>2/5</td>
+<td>3/5</td>
+</tr>
+<tr>
+<td>Exit cost</td>
+<td>10%</td>
+<td>4/5</td>
+<td>2/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td><strong>Weighted total</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>4.60</strong></td>
+<td><strong>3.05</strong></td>
+<td><strong>2.15</strong></td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart TD
+    A["Phát hiện: 5 team cần<br/>URL shortener platform"] --> B{Classify:<br/>one-way door<br/>multi-team?}
+    B -- "Yes" --> C["Principal viết<br/>Design doc 1 trang"]
+    C --> D["Consultation:<br/>affected teams +<br/>team sẽ MẤT lợi ích"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 3 năm<br/>+ sensitivity"]
+    F --> G["RFC review 5 ngày<br/>silence = dissent"]
+    G --> H["ADR-023 Accepted<br/>+ revisit + kill criteria"]
+    H --> I["Measure → Revisit<br/>hoặc Supersede"]
+    B -- "No" --> J["Lightweight:<br/>ADR nửa trang,<br/>Tech Lead approve"]
+</pre>
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+<ul>
+<li>3 stack → <strong>2</strong> (unified platform + Bitly Enterprise cho payment — giữ có chủ đích, có ADR ghi lý do).</li>
+<li>Platform team chi cho URL shortener ops: <strong>0.8 FTE → 0.25 FTE (−69%)</strong>.</li>
+<li>Black Friday 12.12: <strong>0 timeout incident</strong> (quý trước: 3 incident lớn).</li>
+<li>Chi phí thực tế $19K/tháng (infra $6K + 0.35 FTE vận hành) — trong dự toán; <strong>tránh hiring 2 SRE = tiết kiệm $330K/năm</strong> fully-loaded.</li>
+<li>Click attribution accuracy: 82% → 96% (Data team đạt mục tiêu).</li>
+<li>GDPR compliance: 100% EU data residency (Security team đạt mục tiêu).</li>
+<li>2 quyết định trước đây "mở lại mỗi quý" (custom domain strategy, retention policy) giờ tra được trong ADR — re-litigation giảm.</li>
+</ul>
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>Deadlock thường không do team "cứng đầu" mà do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra.</li>
+<li>Principal không quyết thay team; Principal <strong>tạo quy trình để team tự resolve trên bằng chứng chung</strong> (criteria + số liệu), không phải bằng quyền lực.</li>
+<li>Đặt <strong>revisit date + kill criteria</strong> ngay từ đầu — biến "one-way door" thành "one-way door có cửa thoát có plan".</li>
+</ul>
+
+<h3 id="phan-tich-tai-chinh-tco-roi">Phân tích tài chính cho quyết định đa-team: TCO · ROI · Sensitivity</h3>
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case study ShopMart làm ví dụ. Lưu ý phương pháp: mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+<p><strong>Bước 1 — TCO 3 năm cho 3 phương án</strong> (giả định: SRE fully-loaded $165K/năm, eng-month $15K, Bitly Enterprise $16K/tháng + infra $6K/tháng = $22K/tháng, discount rate bỏ qua vì &lt; 3 năm):</p>
+<table>
+<thead>
+<tr>
+<th>Hạng mục (3 năm)</th>
+<th>A: Build unified platform</th>
+<th>B: Buy Bitly Enterprise (mở rộng)</th>
+<th>C: Status quo 3 stack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infra / license</td>
+<td>$216,000 ($6K/tháng — K8s + Redis + DB)</td>
+<td>$792,000 ($22K/tháng)</td>
+<td>$108,000 ($3K/tháng — 3 stack riêng)</td>
+</tr>
+<tr>
+<td>Nhân sự vận hành</td>
+<td>$247,500 (0.5 FTE)</td>
+<td>$99,000 (0.2 FTE)</td>
+<td>$396,000 (0.8 FTE — 3 stack)</td>
+</tr>
+<tr>
+<td>Development / migration</td>
+<td>$300,000 (20 eng-months)</td>
+<td>$45,000 (3 eng-months integration)</td>
+<td>$0</td>
+</tr>
+<tr>
+<td>Chi phí ẩn <em>(ước lượng, confidence thấp)</em></td>
+<td>$60,000 (training + documentation)</td>
+<td>$120,000 (vendor lock-in, limited customization)</td>
+<td>$720,000 (tooling trùng lặp $270K + incident $300K + mất velocity $150K)</td>
+</tr>
+<tr>
+<td><strong>TCO 3 năm</strong></td>
+<td><strong>$823,500</strong></td>
+<td><strong>$1,056,000</strong></td>
+<td><strong>$1,224,000</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bước 2 — Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead>
+<tr>
+<th>Kịch bản sai lệch</th>
+<th>A: Build</th>
+<th>B: Bitly</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base case ($22K/tháng)</td>
+<td>$823,500</td>
+<td>$1,056,000</td>
+<td>A (+$232,500)</td>
+</tr>
+<tr>
+<td>Bitly giảm giá 20% ($17.6K/tháng)</td>
+<td>$823,500</td>
+<td>$897,600</td>
+<td>A (+$74,100)</td>
+</tr>
+<tr>
+<td>Bitly giảm giá 35% ($14.3K/tháng)</td>
+<td>$823,500</td>
+<td>$778,800</td>
+<td><strong>B</strong> (+$44,700) — điểm break</td>
+</tr>
+<tr>
+<td>Build cần 30 eng-months (+50%)</td>
+<td>$973,500</td>
+<td>$1,056,000</td>
+<td>A (+$82,500)</td>
+</tr>
+<tr>
+<td>Platform cần 0.8 FTE thay vì 0.5</td>
+<td>$972,000</td>
+<td>$1,056,000</td>
+<td>A (+$84,000)</td>
+</tr>
+<tr>
+<td>Bitly giảm 35% <strong>VA</strong> build +50%</td>
+<td>$973,500</td>
+<td>$778,800</td>
+<td><strong>B</strong> (+$194,700) — chỉ thua khi cả hai biến xấu cùng lúc</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Break-even point:</strong> B vượt A khi giá Bitly &lt; <strong>≈ $15.5K/tháng</strong> — tức Bitly phải nhượng bộ <strong>≥ 29%</strong> so với $22K dự kiến. A thắng ở mọi biến số xấu đơn lẻ của phương án A (overrun 50%, FTE +60%). Kết luận đưa vào ADR: <em>"Phương án A robust trước sai lệch đơn lẻ; chỉ thua khi Bitly nhượng bộ sâu bất thường hoặc cả hai biến số xấu cùng lúc — revisit date 6 tháng sẽ bắt thay đổi giá."</em></p>
+<p><strong>Bước 3 — ROI của chính ADR practice</strong> (Principal phải defend cả "tại sao lại tốn giờ viết ADR"):</p>
+<table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Ước tính/năm</th>
+<th>Giả định</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chi phí:</strong> viết + review ADR</td>
+<td>−$12,000</td>
+<td>60 quyết định × 2.5h × $80/giờ fully-loaded</td>
+</tr>
+<tr>
+<td><strong>Tránh re-litigation:</strong> không phải mở lại quyết định cross-team</td>
+<td>+$35,000</td>
+<td>14 lần/năm × 12 người × 2.5h × $80</td>
+</tr>
+<tr>
+<td><strong>Onboarding nhanh hơn:</strong> context thay vì hỏi senpai</td>
+<td>+$42,000</td>
+<td>25 hire × 3 ngày × $560/ngày</td>
+</tr>
+<tr>
+<td><strong>Incident RCA nhanh hơn:</strong> biết "vì sao kiến trúc thế"</td>
+<td>+$8,000</td>
+<td>80 incident × 45 phút × $100</td>
+</tr>
+<tr>
+<td><strong>Net benefit / ROI</strong></td>
+<td><strong>+$73,000/năm · ROI ≈ 6.1×</strong></td>
+<td>Payback ≈ 2 tháng</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Nguyên tắc phân tích tài chính ở cấp Principal:</strong> Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 30–40%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Đây cũng chính là bộ công cụ dùng cho <strong>Lesson 46 (Build vs Buy / Roadmapping)</strong> và <strong>Lesson 49 (Tech Debt ROI)</strong> — cùng một khung: TCO 3 năm → sensitivity → break-even → kill criteria.</p>
+</blockquote>
+
+<h3 id="cost-of-delay-org-governance-metrics">Cost of delay · Org governance metrics: đo gì để defend quyết định</h3>
+<p>TCO trả lời <em>"chọn cái nào"</em> — còn <strong>cost of delay (CoD)</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em>. Đây là con số khiến một RFC không rơi vào "để tuần sau cũng được".</p>
+<p><strong>Bước 4 — Cost of delay của ShopMart (mỗi tuần KHÔNG quyết định):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Thành phần CoD/tuần</th>
+<th>Số tiền</th>
+<th>Cách tính (giả định ghi rõ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Burn từ incident còn đang xảy ra</td>
+<td><strong>$4,400</strong></td>
+<td>($12K SMS + $45K GMV) mỗi quý ÷ 13 tuần</td>
+</tr>
+<tr>
+<td>Thuế phân mảnh (status quo)</td>
+<td><strong>$4,600</strong></td>
+<td>$720,000 tooling trùng lặp + mất velocity (TCO cột C) ÷ 156 tuần (3 năm)</td>
+</tr>
+<tr>
+<td>Compliance risk (expected value)</td>
+<td><strong>$480</strong></td>
+<td>Xác suất 5%/năm × $500K potential fine ÷ 52 tuần</td>
+</tr>
+<tr>
+<td><strong>Tổng CoD</strong></td>
+<td><strong>≈ $9,500/tuần</strong></td>
+<td>Cộng lại; confidence: medium — ba thành phần đều là ước lượng đã publicize giả định</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Điều CoD giải thích:</strong></p>
+<ul>
+<li>Còn <strong>10 tuần</strong> tới 12.12 → delay tối đa của việc <em>không quyết</em> ≈ <strong>$95K</strong>, cộng thêm rủi ro Black Friday (GMV dự kiến 12.12 = $8.5M; với incident rate 3% như quý trước, ~$255K GMV at risk — <strong>không tính vào CoD</strong> vì đây là deadline cố định, không phải chi phí tích lũy theo tuần).</li>
+<li><strong>Quyết định chốt sớm 2 tuần = tiết kiệm ~$19K</strong> — trong khi toàn bộ consultation (7 team × 1.5h × $100) chỉ tốn <strong>$1,050</strong>. Tức chi phí tham vấn = 5.5% CoD của 2 tuần trì hoãn: <em>tham vấn là khoản đầu tư rẻ nhất trong cả quyết định này</em>.</li>
+<li>Ngược lại: nếu RFC trôi 4 tuần không chốt vì thiếu decider → mất <strong>$38K</strong> = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do Template C có timebox ở bước DECIDE.</li>
+</ul>
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+<p>ADR practice chỉ là paperwork nếu không measure. Baseline lấy từ 3 tháng trước khi standardized; "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả practice lẫn quyết định:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Baseline (trước)</th>
+<th>Target 6 tháng</th>
+<th>Thực tế 6 tháng</th>
+<th>Cách đo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Decision cycle time</strong> (problem → ADR accepted), median</td>
+<td>52 ngày</td>
+<td>≤ 21 ngày</td>
+<td><strong>18 ngày</strong></td>
+<td>Timestamp trong decision log</td>
+</tr>
+<tr>
+<td><strong>% quyết định cross-team có ADR</strong></td>
+<td>15%</td>
+<td>100%</td>
+<td><strong>94%</strong></td>
+<td>Quarterly audit repo ADR vs decision log</td>
+</tr>
+<tr>
+<td><strong>Re-litigation rate</strong> (ADR bị mở lại/supersede trong 6 tháng)</td>
+<td>42%</td>
+<td>&lt; 10%</td>
+<td><strong>7%</strong></td>
+<td><code>ADR superseded</code> ÷ <code>ADR accepted</code> mỗi quý</td>
+</tr>
+<tr>
+<td><strong>RFC review turnaround</strong></td>
+<td>18 ngày</td>
+<td>5 ngày (silence = dissent)</td>
+<td><strong>4.8 ngày</strong></td>
+<td>Ngày gửi → ngày chốt</td>
+</tr>
+<tr>
+<td><strong>Thời gian tìm ADR liên quan</strong> (điều tra)</td>
+<td>3.2 ngày</td>
+<td>&lt; 1 ngày</td>
+<td><strong>35 phút</strong></td>
+<td>Timebox test: 10 câu hỏi tra cứu mỗi quý</td>
+</tr>
+<tr>
+<td><strong>Chi phí process/năm</strong></td>
+<td>không track</td>
+<td>≤ $12,000 (bảng ROI)</td>
+<td><strong>$11,200</strong></td>
+<td>Giờ viết+review × rate, đối chiếu bảng ROI</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số lượng</em> ADR (khuyến khích ADR rác) — thưởng theo cycle time ↓ và re-litigation ↓. Chất lượng đo bằng <em>ADR được cite khi onboarding/RCA</em>, không bằng độ dài.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<h3 id="templates-principal-design-doc-rfc">Templates cho Principal: Design doc 1 trang · RFC checklist · Decision ladder</h3>
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay.</p>
+<p><strong>Template A — Design doc 1 trang</strong> (≤ 600 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+<pre><code class="language-text">DESIGN DOC — 1 TRANG (≤ 600 từ)
+────────────────────────────────────────────────────────
+TITLE        · Status: Draft/Review/Accepted · Deciders: [...] · Date
+
+1. PROBLEM         2–3 câu. BẮT BUỘC có con số:
+                   cost of delay = $X/tuần hoặc Y% conversion.
+2. GOALS           3–5 bullet, đo được.
+   NON-GOALS       2–3 bullet — quan trọng hơn GOALS,
+                   ngăn scope creep.
+3. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 3 năm.
+4. RECOMMENDATION  Option thắng + bảng tiêu chí weighted
+                   (tiêu chí phải đã agree với stakeholders).
+5. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực, không PR hóa quyết định.
+6. METRICS         2–3 số theo dõi sau khi ship.
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (điều kiện đảo ngược quyết định).
+7. REFERENCES      Link ADR, RFC, dashboard, spreadsheet TCO.
+────────────────────────────────────────────────────────
+Quy tắc: gửi pre-read ≥ 24h trước meeting.
+         Meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+<p><strong>Template B — RFC checklist</strong> (multi-team, one-way door; tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC CHECKLIST — trước khi gửi review
+□ Problem statement có cost of delay định lượng
+  (mỗi tuần trì hoãn = mất bao nhiêu)
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa?
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club)
+□ Compliance/security review nếu có PII / PCI / PHI
+□ Migration plan + ROLLBACK plan (one-way door bắt buộc)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 5 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+<p><strong>Template C — Decision ladder 6 bước</strong> (khung lặp lại cho mọi quyết định đa-team):</p>
+<pre><code class="language-text">DECISION LADDER — 6 bước cho quyết định đa-team
+────────────────────────────────────────────────────────
+1. CLASSIFY   One-way hay two-way? Phạm vi: 1 team /
+              nhiều team / công ty? → xác định process.
+2. FRAME      Problem + cost of delay + constraint
+              (budget / deadline / compliance).
+              Không có deadline = chưa cần quyết ngay.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT lợi ích.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi mới chấm điểm → TCO → sensitivity.
+5. DECIDE     Decider theo escalation path chốt
+              trong timebox; ADR trong 48 giờ.
+6. REVISIT    Metrics + revisit date + kill criteria.
+              Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Áp dụng: two-way + 1 team → nhảy từ bước 1 sang 5
+         (ADR nửa trang, Tech Lead approve).
+</code></pre>
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Phân loại quyết định</th>
+<th>Artifact</th>
+<th>Thời gian</th>
+<th>Ai approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-way · 1 team</td>
+<td>ADR nửa trang (3–5 câu)</td>
+<td>1 ngày</td>
+<td>Tech Lead</td>
+</tr>
+<tr>
+<td>Two-way · nhiều team</td>
+<td>ADR đầy đủ + RFC-lite</td>
+<td>3–5 ngày</td>
+<td>Staff Engineer</td>
+</tr>
+<tr>
+<td>One-way · 1 team</td>
+<td>Design doc 1 trang + ADR</td>
+<td>1 tuần</td>
+<td>Staff + affected lead</td>
+</tr>
+<tr>
+<td>One-way · nhiều team</td>
+<td>Design doc + RFC checklist + TCO/sensitivity + ADR</td>
+<td>2–3 tuần (review window 5 ngày)</td>
+<td>Principal (facilitator)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Câu hỏi thảo luận:</strong></p>
+<ol>
+<li><em>"Khi nào nên mua thay vì xây?"</em> — gợi ý: nếu URL shortener không phải core differentiator và chi phí vận hành &gt; 10% giá trị mang lại. Trong case ShopMart, Payment team giữ Bitly cho payment links vì compliance requirement outweigh cost saving — đây là quyết định có chủ đích, ghi vào ADR, không phải "không có thời gian migrate".</li>
+<li><em>"10 năm nữa link ngắn còn sống không khi QR/Deep link lên ngôi?"</em> — giao diện thay nhưng <strong>bản chất mapping service</strong> (PART 4) vẫn còn; đây là lý do first principles bền hơn framework. Principal quyết hôm nay với tầm nhìn 3–5 năm, nhưng luôn đặt revisit date để điều chỉnh khi công nghệ thay đổi.</li>
+</ol>
+<hr>
+<h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Không hiện đáp án</strong> — tự làm trước khi mở PART 13.</p>
+</blockquote>
+
+<p><strong>5 câu hiểu biết:</strong></p>
+<ol>
+<li>Vì sao 6 ký tự Base62 cho ~56,8 tỷ mã, và tính toán nó có đủ cho 10 năm growth không? (kèm số liệu 10M link/ngày — dẫn ra con số cụ thể và năm hết chỗ).</li>
+<li>So sánh 301 và 302 trong context analytics — hệ quả của việc browser cache 301 là gì?</li>
+<li>Birthday paradox áp dụng cho hash-truncate: tại 1M link, xác suất gặp ít nhất 1 collision là bao nhiêu? Và mỗi insert <em>cụ thể</em> có xác suất bao nhiêu? Vì sao hai con số này khác nhau rất nhiều?</li>
+<li>Vì sao cache-aside gần như "không cần invalidation" ở read path của URL shortener, và ngoại lệ nào phá vỡ giả định đó?</li>
+<li>Hot-key link viral gây ra vấn đề gì ở tầng DB và 3 lớp mitigation theo thứ tự ưu tiên?</li>
+</ol>
+
+<p><strong>3 câu phân tích tình huống:</strong></p>
+<ol>
+<li>Đơn hàng refund cần thu hồi short link đang viral trong SMS — phân tích race condition và đề xuất cơ chế (<code>is_active</code> + cache invalidation/pub-sub) kèm code fragment.</li>
+<li>Đội growth báo click count sai lệch 15% so với Google Analytics — chẩn đoán nguyên nhân (301 cache, ad-blocker, bot, event loss) và cách đo lại.</li>
+<li>Dịch chuyển từ 1 DB MySQL sang sharded Cassandra mà không downtime — các bước migration, dual-write, backfill, cutover.</li>
+</ol>
+
+<p><strong>2 bài thiết kế hệ thống:</strong></p>
+<ol>
+<li>Thiết kế URL shortener đa region (3 region: SG, US, EU) cho <strong>1B redirect/ngày</strong> — vẽ kiến trúc, chọn primary region cho write, giải quyết replication lag cho read, GDPR data residency cho click logs.</li>
+<li>Thiết kế hệ thống short link cho payment: mỗi giao dịch tạo link thanh toán QR <strong>hết hạn 15 phút</strong>, anti-replay, link không được đoán được (unguessable), audit trail — tích hợp với bounded context Payment (liên hệ DDD bài 41).</li>
+</ol>
+
+<p><strong>1 bài tổng hợp:</strong> Viết design doc 1 trang (problem → requirements → estimates → API → data model → architecture → trade-offs → failure → roadmap) cho <em>"Short link cho nền tảng e-commerce nội bộ"</em>. Chấm theo rubric: có số liệu estimation (30%), trade-off table (30%), failure mode ≥ 5 (30%), còn lại 10% cấu trúc.</p>
+<hr>
+
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+
+<ol>
+<li><strong>Q:</strong> URL shortener về bản chất là dịch vụ gì? <strong>A:</strong> Key-value mapping service với read/write asymmetric (10:1), bản chất là bijection giữa không gian nhỏ và lớn.</li>
+<li><strong>Q:</strong> 62^6 bằng bao nhiêu và ý nghĩa? <strong>A:</strong> 56.800.235.584 ≈ 56,8 tỷ mã — dư cho ~15,6 năm ở 10M link/ngày.</li>
+<li><strong>Q:</strong> Birthday bound là gì trong context hash truncate? <strong>A:</strong> Xác suất có ≥1 collision ≈ 1 − e^(−n²/2N); ngưỡng 50% ở n ≈ √(2N ln2) ≈ 280.610 mã; tại 1M: 99,985% nhưng mỗi insert chỉ 1,76×10⁻⁵ → retry là đủ (đo 1M: 13 retry).</li>
+<li><strong>Q:</strong> 301 khác 302 thế nào? <strong>A:</strong> 301 cache vĩnh viễn bởi browser (mất analytics, không revoke được), 302 không cache (track được mỗi click) — theo RFC 7231.</li>
+<li><strong>Q:</strong> Cache stampede và 2 cách chống? <strong>A:</strong> Nhiều request miss cùng lúc khi TTL hết; dùng single-flight/lock + jitter TTL.</li>
+<li><strong>Q:</strong> Vì sao read path có thể chấp nhận stale? <strong>A:</strong> Mapping bất biến (idempotent) — stale vẫn trả về đúng URL; ngoại lệ: revoke (<code>is_active=false</code>) bắt buộc invalidate chủ động.</li>
+<li><strong>Q:</strong> Hot-key link viral xử lý thế nào? <strong>A:</strong> CDN/edge cache → app cache → DB với replica; bật rate limit; cần hit ≥ 97,5% nếu origin chỉ nhận 500/20.000 QPS.</li>
+<li><strong>Q:</strong> Click event nên ghi thế nào? <strong>A:</strong> Async fire-and-forget qua queue (Kafka/outbox) → rollup, không ghi đồng bộ DB (100M click/ngày sẽ bóp nghẹt primary).</li>
+<li><strong>Q:</strong> DDD aggregate của URL shortener? <strong>A:</strong> <code>UrlEntry</code> (shortCode unique invariant, bất biến) + domain event <code>LinkClicked</code> — như đã dựng ở bài 41.</li>
+<li><strong>Q:</strong> Khi nào dùng auto-increment Base62 thay vì hash? <strong>A:</strong> Khi không lo leak thứ tự, đơn node/ít node, cần không-collision tuyệt đối (không chấp nhận retry).</li>
+</ol>
+<hr>
+
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<p><strong>Core concepts recap:</strong> capacity estimation (QPS/storage/bandwidth tự tính), 3 ID strategies, read/write path separation, cache-aside, hash-based sharding, 301/302, async analytics pipeline, failure modes.</p>
+
+<p><strong>5 takeaways:</strong></p>
+<ol>
+<li><strong>Ước lượng số trước khi vẽ sơ đồ</strong> — 1.157 QPS, 2GB/ngày, 56.8 tỷ mã: mỗi quyết định kiến trúc sau đó đều phụ thuộc các con số này.</li>
+<li><strong>Read-heavy → tối ưu read path, không tối ưu write</strong> — cache, replica, CDN đều phục vụ chiều 10:1.</li>
+<li><strong>Tính bất biến của dữ liệu quyết định caching strategy</strong> — mapping bất biến → cache gần như không cần invalidation; có revoke → phải invalidate chủ động và dùng 302.</li>
+<li><strong>Mọi thiết kế kèm failure mode</strong> — bảng PART 8 là deliverable bắt buộc, không phải phụ lục.</li>
+<li><strong>Trade-off là lựa chọn có chủ đích, không phải tối ưu tuyệt đối</strong> — 301 nhanh hơn nhưng mất data; dedupe gọn UX nhưng đắt write.</li>
+</ol>
+
+<p><strong>Checklist tự đánh giá (tick localStorage <code>lesson-42-progress</code>):</strong></p>
+<ul class="checklist" id="progress-checklist">
+  <li><input type="checkbox" id="chk-1"><label for="chk-1">Ước lượng được QPS/storage/bandwidth cho yêu cầu mới (chỉ số, không cảm tính)</label></li>
+  <li><input type="checkbox" id="chk-2"><label for="chk-2">Giải thích được 3 ID strategy và <strong>chọn được 1</strong> cho bài toán cụ thể kèm lý do</label></li>
+  <li><input type="checkbox" id="chk-3"><label for="chk-3">Vẽ được 2 sequence diagram (write path + read path) không nhìn bài</label></li>
+  <li><input type="checkbox" id="chk-4"><label for="chk-4">Kể được ≥5 failure mode + mitigation (trong bảng PART 8 có 9)</label></li>
+  <li><input type="checkbox" id="chk-5"><label for="chk-5">Hoàn thành Lab 1 &amp; Lab 2 (test xanh, có benchmark trước/sau)</label></li>
+  <li><input type="checkbox" id="chk-6"><label for="chk-6">Viết được design doc 1 trang theo rubric PART 12</label></li>
+</ul>
+
+<p><strong>Câu hỏi phản tư:</strong> <em>"Nếu traffic gấp 100×, phần nào của thiết kế này gãy trước?"</em> — (gợi ý tự trả lời: sequence hotspot nếu dùng auto-increment? Redis single node? primary DB? CDN bandwidth? — hãy chỉ ra ô đỏ trong Diagram 1 sẽ cháy trước tiên.)</p>
+
+<p><strong>Liên kết next:</strong> chuyển sang <strong>lesson 43 (System Design: Real-time Chat System)</strong> — cùng kỹ năng estimation, nhưng thách thức chuyển từ stateless request/response sang <strong>long-lived connection</strong> (WebSocket), <strong>message ordering</strong> và backpressure — những gì bài 38 (Async Processing) và bài này đã đặt nền.</p>
+<hr>
+
+<h3 id="nguon-tham-khao">Nguồn tham khảo uy tín (không bịa URL)</h3>
+<ul>
+<li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em> — chương về replication, partitioning (sharding), và derived data (CQRS).</li>
+<li>RFC 7231 (HTTP/1.1 Semantics and Content) — định nghĩa 301/302/307 và caching semantics.</li>
+<li>Google SRE Book — error budget, SLO (99.99% ≈ 52,6 phút downtime/năm, ~4,3 phút/tháng).</li>
+<li>Birthday paradox — công thức P ≈ 1 − e^(−n²/2N), bound n ≈ √(2N ln2).</li>
+<li>Redis documentation (LRU, SETNX) và Caffeine/Guava Cache design (local caching).</li>
+<li>Twitter Engineering blog (t.co) và các bài viết công khai về hệ thống rút gọn link (bit.ly) — tham khảo kiến trúc thực tế.</li>
+</ul>
+
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>📋 Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-done">
+        <label for="lesson-done">Đã hoàn thành bài này</label>
+      </div>
+      <p style="margin-top:0.75rem;color:var(--text-muted);font-size:0.9rem;">
+        Tiến độ được lưu tự động trong trình duyệt. <a href="../../index.html">← Về trang mục lục</a>
+      </p>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="lesson_41.html">← Bài trước: Domain-Driven Design: Bounded Contexts</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_43.html">Bài sau: System Design: Real-time Chat System →</a>
+    </nav>
+  </div>
+
+  <!-- Prism.js: core + ngôn ngữ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+
+  <!-- Mermaid CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+  <script>
+    (function () {
+      // ---------- 1. TOC tự động từ h2/h3 ----------
+      var content = document.getElementById('lesson-content');
+      var tocList = document.getElementById('toc-list');
+      if (content && tocList) {
+        var headings = content.querySelectorAll('h2, h3');
+        headings.forEach(function (h) {
+          if (!h.id) {
+            h.id = h.textContent.toLowerCase()
+              .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+              .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+          }
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent;
+          if (h.tagName === 'H3') a.className = 'toc-h3';
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+      }
+
+      // ---------- 2. Nút Copy trên mỗi <pre> (bỏ qua pre.mermaid để không phá render) ----------
+      document.querySelectorAll('pre:not(.mermaid)').forEach(function (pre) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-btn';
+        btn.textContent = 'Copy';
+        btn.addEventListener('click', function () {
+          var codeEl = pre.querySelector('code');
+          var text = (codeEl || pre).innerText;
+          function done() {
+            btn.textContent = 'Đã copy!';
+            btn.classList.add('copied');
+            setTimeout(function () {
+              btn.textContent = 'Copy';
+              btn.classList.remove('copied');
+            }, 1500);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, done);
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            done();
+          }
+        });
+        pre.appendChild(btn);
+      });
+
+      // ---------- 3. Prism highlight ----------
+      if (window.Prism) {
+        try { Prism.highlightAll(); } catch (e) {}
+      }
+
+      // ---------- 4. Progress checkbox (localStorage) ----------
+      var KEY = 'lesson-42-done';
+      var cb = document.getElementById('lesson-done');
+      if (cb) {
+        try { cb.checked = localStorage.getItem(KEY) === 'true'; } catch (e) {}
+        cb.addEventListener('change', function () {
+          try {
+            if (cb.checked) localStorage.setItem(KEY, 'true');
+            else localStorage.removeItem(KEY);
+          } catch (e) {}
+        });
+      }
+
+      // ---------- 5. Checklist PART 14 (localStorage lesson-42-progress) ----------
+      var LIST_KEY = 'lesson-42-progress';
+      var boxes = document.querySelectorAll('#progress-checklist input[type="checkbox"]');
+      var saved = [];
+      try { saved = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); } catch (e) { saved = []; }
+      boxes.forEach(function (box, i) {
+        box.checked = !!saved[i];
+        box.addEventListener('change', function () {
+          var state = [];
+          boxes.forEach(function (b) { state.push(b.checked); });
+          try { localStorage.setItem(LIST_KEY, JSON.stringify(state)); } catch (e) {}
+        });
+      });
+
+      // ---------- 6. Mermaid init ----------
+      if (window.mermaid) {
+        mermaid.initialize({
+          startOnLoad: true,
+          theme: 'dark',
+          securityLevel: 'loose',
+          flowchart: { useMaxWidth: true },
+          sequence: { useMaxWidth: true }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

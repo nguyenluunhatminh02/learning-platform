@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 28: Rate Limiting và Throttling — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Reliability</span>
+      <span class="badge">Lesson 28</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson28done">
+        <input type="checkbox" id="lesson28done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 28 — Rate Limiting và Throttling: Bảo vệ hệ thống bằng thuật toán giới hạn lưu lượng phân tán</h1>
+
+<blockquote>
+<p><strong>Stage 4 (Reliability) | Module: Reliability | Bài 28</strong><br>
+Bài trước: <a href="lesson_27.html">lesson_27 — Circuit Breakers and Fault Tolerance Patterns</a><br>
+Bài sau: <a href="lesson_29.html">lesson_29 — Monitoring, Logging, and Observability</a><br>
+Ngôn ngữ: Tiếng Việt · Code mẫu: Java 17, TypeScript/Node.js · Thời lượng: 150–180 phút</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Rate Limiting và Throttling: Bảo vệ hệ thống bằng thuật toán giới hạn lưu lượng phân tán</em> (biến thể: "Từ Token Bucket đến rate limiter phân tán an toàn với Redis Lua").</p>
+
+<p><strong>Module:</strong> Reliability (Stage 4 – Ổn định &amp; Tính tin cậy) — Lesson 28.</p>
+
+<p><strong>Objectives — sau bài này học viên có thể:</strong></p>
+<ol>
+<li>Giải thích được <strong>vì sao API cần rate limit</strong> — không chỉ là anti-abuse mà là cơ chế bảo vệ capacity thật sự.</li>
+<li>Phân biệt và cài được <strong>5 thuật toán</strong>: Fixed Window Counter, Sliding Window Log, Sliding Window Counter, Token Bucket, Leaky Bucket + GCRA.</li>
+<li>Thiết kế rate limiter <strong>hoạt động đúng trên nhiều instance (distributed)</strong> bằng Redis + Lua script nguyên tử.</li>
+<li>Đọc/ghi <strong>chuẩn header rate limit</strong> (<code>RateLimit*</code>, <code>Retry-After</code>, <code>429</code>) và chỉ ra các sai lầm phổ biến.</li>
+<li>Phân biệt <strong>rate limiting</strong> (điều chỉnh theo quota) vs <strong>throttling</strong> (làm chậm chủ động) vs <strong>retry storm</strong>.</li>
+<li>Đánh đổi được giữa <strong>độ chính xác, độ trễ, chi phí bộ nhớ</strong> — chọn đúng thuật toán cho đúng bài toán.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 27 (Circuit Breakers), kiến thức HTTP/REST, Java 17 concurrency (AtomicLong, CAS, locks), Node.js async, Redis cơ bản (<code>INCR</code>, <code>EXPIRE</code>, <code>EVALSHA</code>).</p>
+
+<p><strong>Estimated time:</strong> 150–180 phút (đọc 40' · code labs 90' · assessment 30').</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 27 (Circuit Breaker)</strong> bảo vệ <em>dịch vụ bên trong</em> khi lỗi tích lũy — breaker mở khi downstream hỏng. <strong>Bài 28</strong> bảo vệ <em>capacity và quota</em> ngay từ cửa ngõ, <strong>trước khi</strong> request chạm vào phần bất kỳ của hệ thống. Hai cơ chế cùng nằm trong "immune system" của service nhưng kích hoạt ở vị trí khác nhau: limit chặn <em>ngay từ đầu</em>, breaker chặn <em>khi đã đau</em>.</li>
+<li><strong>Bài 29 (Observability)</strong>: rate limit không có metrics = mù. Bài sau sẽ đo <code>rate_limited_total</code>, <code>429 ratio</code>, saturation để <strong>tune limit</strong> — số limit không phải thần thánh, nó phải được điều chỉnh bằng data.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Câu chuyện: "Black Friday flash-sale vỡ trận"</h3>
+<p>Một e-commerce chạy flash-sale. Ba public API:</p>
+<ul>
+<li><code>GET /api/products</code> — xem danh sách (nặng, query join nhiều bảng)</li>
+<li><code>POST /api/cart</code> — thêm vào giỏ (ghi DB)</li>
+<li><code>POST /api/checkout</code> — thanh toán (fraud-check + payment service + inventory)</li>
+</ul>
+<p>Trong 5 phút đầu của flash-sale:</p>
+<ul>
+<li><strong>50.000 req/s</strong> ập vào, phần lớn từ <strong>5.000 bot</strong> mua hàng tự động (script bấm chuột ảo, không phải người).</li>
+<li>Backend chỉ xử lý được <strong>2.000 req/s</strong> (capacity thật đã đo bằng load test).</li>
+<li>Hệ quả cascade:
+<ol>
+<li>Thread pool (200 threads) cạn kiệt → p99 latency từ 80ms lên 30s.</li>
+<li>DB connection pool (50 connections) hết → mọi query xếp hàng.</li>
+<li><strong>Cascade sang tenant khác</strong>: cùng DB pool dùng chung → API của <em>hàng xóm</em> (shop bình thường) cũng chết.</li>
+<li><code>POST /api/checkout</code> cho <strong>khách hàng trả tiền thật</strong> không qua nổi → mất doanh thu, mất niềm tin.</li>
+</ol>
+</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi mở</h3>
+<blockquote class="socratic">
+<p><strong>"Bạn có 2 giờ để viết lớp bảo vệ trước DB — bạn chặn ở đâu, chặn thế nào, và chặn bao nhiêu là đủ?"</strong></p>
+</blockquote>
+
+<h3 id="p2-3">3 câu hỏi kích hoạt tư duy</h3>
+<ol>
+<li><strong>Block toàn bộ hay chỉ chậm lại?</strong> Chặn hết → khách hàng thật cũng không mua được. Chậm lại (throttle) → bot vẫn tiêu tốn resource nhưng backend không chết. Đâu là lựa chọn đúng cho từng endpoint?</li>
+<li><strong>"Đúng 10 req/s" nghĩa là gì trong cửa sổ 1 giây?</strong> 10 request đến trong 10ms đầu rồi im lặng 990ms — có phải "đúng 10 req/s" không? Và nếu 10 request ở giây cuối + 10 request ở giây đầu cửa sổ kế tiếp thì sao?</li>
+<li><strong>10 instance × limit 10 req/s = hệ thống cho 10 hay 100 req/s?</strong> Nếu mỗi instance tự đếm trong RAM riêng, hệ thống cho <strong>100</strong> — limit của bạn sai gấp 10 lần mà không ai báo lỗi.</li>
+</ol>
+
+<h3 id="p2-4">Kết quả nếu không làm gì</h3>
+<ul>
+<li>Outage định kỳ vào giờ cao điểm → mất doanh thu flash sale + bị truyền thông "website sập".</li>
+<li>Chi phí tăng vọt vì phải scale ngầm để chịu traffic bot (trả tiền cho attacker).</li>
+<li>Không có quota theo tenant → một merchant bot làm sập nền tảng cho mọi merchant khác.</li>
+</ul>
+
+<h3 id="p2-5">Đặt vấn đề kỹ thuật chính</h3>
+<blockquote>
+<p>Làm sao cho <strong>mỗi client</strong> chỉ được phép dùng đúng lượng resource đã cấp, <strong>trên toàn bộ N instance</strong>, với <strong>độ trễ tối thiểu</strong>, và khi bị từ chối thì <strong>client biết cách retry đúng</strong>?</p>
+</blockquote>
+<p><strong>Khái niệm mở khóa cho bài:</strong> <em>rate limiting</em> (quota accounting trên trục thời gian), <em>throttling</em> (làm mịn/làm chậm lưu lượng), <em>admission control</em> (quyết định có cho request vào hệ thống hay không).</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-1">3.1. Java 17 — TokenBucketDemo.java (single-file source launcher, zero dependency)</h3>
+
+<p>Token Bucket thread-safe bằng <strong>CAS (Compare-And-Set)</strong>, không dùng <code>synchronized</code> thô. Chạy bằng:</p>
+
+<pre><code class="language-bash">java TokenBucketDemo.java   # Java 17+ (JEP 330 single-file source launcher)</code></pre>
+
+<pre><code class="language-java">// TokenBucketDemo.java — Java 17, zero dependencies
+// Token Bucket rate limiter thread-safe bằng CAS trên immutable State.
+import java.util.concurrent.atomic.AtomicReference;
+
+public class TokenBucketRateLimiter {
+
+    /** Kết quả 1 lần thử lấy permit. */
+    public record AcquireResult(boolean allowed, long retryAfterMs) {
+        static AcquireResult allow() { return new AcquireResult(true, 0); }
+        static AcquireResult deny(long ms) { return new AcquireResult(false, ms); }
+    }
+
+    /**
+     * Trạng thái bucket là immutable: cả (tokens, lastRefillNanos) luôn thay đổi
+     * cùng nhau trong 1 CAS — tránh bug "refill tính 2 lần" khi tách 2 AtomicLong.
+     * tokens là double để giữ phần lẻ của refill: nếu làm tròn xuống sau mỗi lần
+     * gọi (elapsed × rate &lt; 1 token) thì bucket KHÔNG BAO GIỜ refill khi traffic dày.
+     */
+    private record State(double tokens, long lastRefillNanos) {}
+
+    private final long capacity;
+    private final double refillPerNano;              // token mỗi nanosecond
+    private final AtomicReference&lt;State&gt; state;
+
+    public TokenBucketRateLimiter(long capacity, double refillPerSecond) {
+        if (capacity &lt;= 0 || refillPerSecond &lt;= 0) {
+            throw new IllegalArgumentException("capacity và refill rate phải &gt; 0");
+        }
+        this.capacity = capacity;
+        this.refillPerNano = refillPerSecond / 1_000_000_000.0;
+        this.state = new AtomicReference&lt;&gt;(new State(capacity, System.nanoTime()));
+    }
+
+    public AcquireResult tryAcquire(int permits) {
+        if (permits &lt;= 0) throw new IllegalArgumentException("permits phải &gt; 0");
+        if (permits &gt; capacity) {
+            // Yêu cầu nhiều hơn toàn bộ bucket → không bao giờ được phép
+            return AcquireResult.deny(Long.MAX_VALUE);
+        }
+
+        final long now = System.nanoTime();   // MONOTONIC: không nhảy khi đổi clock hệ thống
+        for (;;) {                            // CAS retry loop
+            State s = state.get();
+
+            // Bước 1: refill theo thời gian đã trôi — clamp về capacity
+            long elapsed = now - s.lastRefillNanos();
+            double tokens = s.tokens();
+            long last = s.lastRefillNanos();
+            if (elapsed &gt; 0) {
+                tokens = Math.min(capacity, tokens + elapsed * refillPerNano);
+                last = now;
+            }
+
+            // Bước 2: nếu đủ token → trừ và báo ALLOW (CAS; fail thì đọc lại)
+            if (tokens &gt;= permits) {
+                State next = new State(tokens - permits, last);
+                if (state.compareAndSet(s, next)) {
+                    return AcquireResult.allow();
+                }
+                // CAS fail → có thread khác vừa thay state → vòng loop đọc lại
+            } else {
+                // Bước 3: không đủ → tính thời điểm đủ token trả về client
+                double missing = permits - tokens;
+                long retryAfterNanos = (long) Math.ceil(missing / refillPerNano);
+                long retryAfterMs = Math.max(1, retryAfterNanos / 1_000_000);
+                // Best-effort ghi lại phần refill (không bắt buộc phải thành công)
+                state.compareAndSet(s, new State(tokens, last));
+                return AcquireResult.deny(retryAfterMs);
+            }
+        }
+    }
+
+    // ===== Demo =====
+    public static void main(String[] args) throws InterruptedException {
+        TokenBucketRateLimiter limiter = new TokenBucketRateLimiter(10, 5.0); // burst 10, 5 req/s
+
+        System.out.println("=== Batch 1: burst 30 request NGAY LẬP TỨC ===");
+        printBatch(limiter, 30);
+
+        System.out.println("\nSleep 2s — bucket refill 5 token/s x 2s = 10 token...");
+        Thread.sleep(2000);
+
+        System.out.println("\n=== Batch 2: 30 request SAU khi refill ===");
+        printBatch(limiter, 30);
+    }
+
+    static void printBatch(TokenBucketRateLimiter limiter, int n) {
+        int allowed = 0, denied = 0;
+        for (int i = 1; i &lt;= n; i++) {
+            AcquireResult r = limiter.tryAcquire(1);
+            if (r.allowed()) {
+                allowed++;
+                System.out.printf("#%02d ALLOWED%n", i);
+            } else {
+                denied++;
+                System.out.printf("#%02d DENIED  retryAfterMs=%d%n", i, r.retryAfterMs());
+            }
+        }
+        System.out.printf("==&gt; %d ALLOWED, %d DENIED%n", allowed, denied);
+    }
+}</code></pre>
+
+<p><strong>Expected output (mô tả cụ thể):</strong></p>
+
+<pre><code class="language-text">=== Batch 1: burst 30 request NGAY LẬP TỨC ===
+#01 ALLOWED
+...
+#10 ALLOWED
+#11 DENIED  retryAfterMs=200
+#12 DENIED  retryAfterMs=200
+...
+#30 DENIED  retryAfterMs=200
+==&gt; 10 ALLOWED, 20 DENIED
+
+Sleep 2s — bucket refill 5 token/s x 2s = 10 token...
+
+=== Batch 2: 30 request SAU khi refill ===
+#01 ALLOWED
+...
+#10 ALLOWED
+#11 DENIED  retryAfterMs=...
+==&gt; 10 ALLOWED, 20 DENIED</code></pre>
+
+<ul>
+<li><strong>Batch 1:</strong> 10 request đầu ALLOWED (burst = capacity), 20 DENIED — <code>retryAfterMs ≈ 200</code> cho <em>mọi</em> lần DENY: request bị từ chối <strong>không tiêu token</strong> nên deficit luôn = 1 token → 1/5s = 200ms (<strong>không tăng dần</strong>; giá trị có thể giảm nhẹ vài ms do token tích lũy dần trong lúc loop).</li>
+<li><strong>Batch 2:</strong> sau sleep 2s → <strong>khoảng 10 request ALLOWED</strong> tiếp (10 token đã refill), phần còn lại DENIED.</li>
+</ul>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Refill tính <code>elapsed × rate</code>:</strong> mỗi nanosecond trôi qua thêm <code>rate/1e9</code> token; dùng <code>System.nanoTime()</code> (monotonic) — không dùng <code>currentTimeMillis</code> vì clock hệ thống có thể nhảy (NTP adjust) → token "tự nhiên" hoặc "bị chặn vĩnh viễn".</li>
+<li><strong>Clamp <code>tokens ≤ capacity</code>:</strong> nếu không clamp, bucket tích lũy vô hạn sau khi idle → client idle 1 ngày được burst 86400 request — capacity chính là <strong>burst tối đa</strong>.</li>
+<li><strong>CAS tránh race khi 8 thread gọi đồng thời:</strong> state là record bất biến <code>(tokens, lastRefillNanos)</code>; 2 trường <strong>phải đổi atomically cùng nhau</strong>. Nếu tách 2 <code>AtomicLong</code> riêng, 2 thread cùng đọc <code>last</code> cũ → cả hai cùng cộng <code>elapsed</code> → <strong>token nhân đôi (free tokens)</strong> — đây là bug kinh điển.</li>
+<li><strong>Key = API key hoặc IP:</strong> demo này 1 bucket cho 1 key; production cần <code>Map&lt;key, bucket&gt;</code> hoặc Redis theo key.</li>
+<li><strong>Trả <code>retryAfterMs</code> để client retry đúng:</strong> client không cần đoán — ngủ đúng thời gian rồi thử lại (kèm jitter, xem PART 8).</li>
+</ol>
+
+<p><strong>Cách kiểm tra (verification):</strong></p>
+<ul>
+<li><strong>Kiểm tra thủ công:</strong> đếm số ALLOWED trong cửa sổ 10 giây phải ≤ <code>capacity + rate × 10</code> = 10 + 50 = <strong>60</strong>.</li>
+<li><strong>JUnit test bắn 100 thread × 100 lần</strong> (test đầy đủ ngay dưới): tổng acquire thành công phải = <code>capacity + rate × duration</code> (±1–2 cho sai số đo thời gian).</li>
+</ul>
+
+<pre><code class="language-java">// TokenBucketConcurrencyTest.java — JUnit 5
+@Test
+void totalAllowedMatchesCapacityPlusRate() throws Exception {
+    double rate = 50.0; long capacity = 100;
+    TokenBucketRateLimiter limiter = new TokenBucketRateLimiter(capacity, rate);
+    int threads = 100, perThread = 100;
+    AtomicInteger allowed = new AtomicInteger();
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    for (int t = 0; t &lt; threads; t++) {
+        pool.submit(() -&gt; {
+            try { start.await(); } catch (InterruptedException ignored) {}
+            for (int i = 0; i &lt; perThread; i++)
+                if (limiter.tryAcquire(1).allowed()) allowed.incrementAndGet();
+        });
+    }
+    long t0 = System.nanoTime();
+    start.countDown();
+    pool.shutdown(); pool.awaitTermination(30, TimeUnit.SECONDS);
+    double elapsedSec = (System.nanoTime() - t0) / 1e9;
+    long expected = (long) (capacity + rate * elapsedSec);
+    // tolerance ±2% hoặc ±5 request tùy môi trường
+    assertTrue(Math.abs(allowed.get() - expected) &lt;= Math.max(5, expected * 0.02),
+        "allowed=" + allowed.get() + " expected≈" + expected);
+}</code></pre>
+
+<h3 id="p3-2">3.2. TypeScript/Node.js — Express middleware rateLimit (~40 dòng)</h3>
+
+<pre><code class="language-typescript">// limiter.ts — Node.js 18+ / Express, fixed-window limiter tự viết
+// Cài: npm i express &amp;&amp; npm i -D ts-node @types/express @types/node
+// Chạy: npx ts-node limiter.ts
+// Test: for i in $(seq 1 15); do curl -si localhost:3000/api/search | head -1; sleep 0.1; done
+import express, { Request, Response, NextFunction } from 'express';
+
+interface RateLimitOptions {
+  windowMs: number;   // cửa sổ, vd 60_000 = 1 phút
+  max: number;        // số request tối đa / cửa sổ / key
+  keyGenerator?: (req: Request) =&gt; string;
+}
+
+interface WindowEntry { count: number; resetAt: number; }
+
+function rateLimit(opts: RateLimitOptions) {
+  const buckets = new Map&lt;string, WindowEntry&gt;();
+  const keyGen = opts.keyGenerator ?? ((req: Request) =&gt; req.ip ?? 'unknown');
+
+  // Dọn entry hết hạn định kỳ — nếu không Map phình vô hạn (memory leak)
+  const sweeper = setInterval(() =&gt; {
+    const now = Date.now();
+    for (const [k, v] of buckets) if (v.resetAt &lt;= now) buckets.delete(k);
+  }, opts.windowMs);
+  sweeper.unref?.();
+
+  return (req: Request, res: Response, next: NextFunction) =&gt; {
+    const key = keyGen(req);
+    const now = Date.now();
+
+    let entry = buckets.get(key);
+    if (!entry || entry.resetAt &lt;= now) {          // cửa sổ mới
+      entry = { count: 0, resetAt: now + opts.windowMs };
+      buckets.set(key, entry);
+    }
+    entry.count += 1;
+
+    const remaining = Math.max(0, opts.max - entry.count);
+    const resetSec = Math.ceil((entry.resetAt - now) / 1000);
+
+    // Chuẩn header (kiểu X-RateLimit-*; bản chuẩn IETF xem PART 4)
+    res.setHeader('X-RateLimit-Limit', String(opts.max));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+    res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+
+    if (entry.count &gt; opts.max) {
+      res.setHeader('Retry-After', String(resetSec));   // GIÂY, theo RFC 7231
+      res.status(429).json({ error: 'rate_limited', retryAfterSeconds: resetSec });
+      return;                                            // KHÔNG next() — chặn tại đây
+    }
+    next();
+  };
+}
+
+const app = express();
+// Quan trọng: tin X-Forwarded-For chỉ khi đứng sau proxy đáng tin
+app.set('trust proxy', 1);
+app.use('/api/search', rateLimit({ windowMs: 60_000, max: 10 }));
+app.get('/api/search', (_req, res) =&gt; res.json({ hits: [1, 2, 3] }));
+
+app.listen(3000, () =&gt; console.log('listening on :3000'));</code></pre>
+
+<p><strong>Cách chạy &amp; kiểm tra:</strong></p>
+
+<pre><code class="language-bash">npx ts-node limiter.ts &amp;
+# Gửi 15 lần trong cùng cửa sổ 60s:
+for i in $(seq 1 15); do curl -si localhost:3000/api/search | head -n1; done
+# Kỳ vọng: 10 dòng "HTTP/1.1 200 OK", 5 dòng "HTTP/1.1 429 Too Many Requests"
+# curl -si lần 11 để thấy header: Retry-After, X-RateLimit-Remaining: 0, X-RateLimit-Reset</code></pre>
+
+<p><strong>Giải thích từng bước:</strong> (1) key theo IP (production ưu tiên API key); (2) mỗi cửa sổ mới tạo <code>entry</code> với <code>resetAt = now + windowMs</code>; (3) <code>count++</code> rồi so với <code>max</code>; (4) trả <code>X-RateLimit-*</code> <strong>cho cả request thành công</strong> để client tự theo dõi quota; (5) vượt <code>max</code> → <code>429</code> + <code>Retry-After</code> (số giây) và <strong>không gọi handler</strong> — request bị chặn <strong>trước khi chạm DB</strong>.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+<p>Rate limiting là bài toán <strong>quota accounting phân tán trên trục thời gian</strong> — biến "lượng work được phép" thành <strong>tài nguyên hữu hạn</strong> và kiểm soát việc rút tài nguyên đó. Mọi thuật toán, dù đơn giản hay phức tạp, đều trả lời đúng <strong>3 câu</strong>:</p>
+<ol>
+<li><strong>Đếm cái gì?</strong> (requests / tokens / bytes / concurrency slots)</li>
+<li><strong>Trong cửa sổ nào?</strong> (fixed window, trượt, theo thời gian tích lũy)</li>
+<li><strong>Làm gì khi vượt?</strong> (429 / delay / queue / degrade)</li>
+</ol>
+
+<h3 id="p4-2">Internals từng thuật toán</h3>
+
+<p><strong>1. Fixed Window Counter</strong></p>
+<ul>
+<li>Key = <code>rl:{id}:{epochWindow}</code> (epoch = <code>now / windowMs</code>), dùng <code>INCR</code> + <code>EXPIRE</code>.</li>
+<li><strong>O(1) memory</strong>, 1 lệnh Redis — nhưng có <strong>boundary burst</strong>: client gửi 10 request ở giây 59.999 (cửa sổ cũ) + 10 request ở giây 60.001 (cửa sổ mới) = <strong>2× limit trong 2 giây</strong> quanh mép cửa sổ.</li>
+</ul>
+
+<p><strong>2. Sliding Window Log</strong></p>
+<ul>
+<li>Mỗi request một phần tử: <code>ZADD key now score</code> → <code>ZREMRANGEBYSCORE key -inf (now-window)</code> bỏ bản cũ → <code>ZCARD</code> đếm.</li>
+<li><strong>Chính xác tuyệt đối 100%</strong>, nhưng <strong>O(n) memory</strong>: 10.000 req/min × 1M client = 10 tỉ phần tử → <strong>ngốn bộ nhớ</strong>. Chi phí O(log n)/request (skiplist).</li>
+</ul>
+
+<p><strong>3. Sliding Window Counter (ước lượng có trọng số)</strong></p>
+<ul>
+<li>Giữ 2 counter: cửa sổ trước (<code>prev</code>) và cửa sổ hiện tại (<code>curr</code>):<br>
+<code>estimate = prev × (1 − elapsedRatio) + curr</code>, với <code>elapsedRatio = elapsed / window</code>.</li>
+<li><strong>O(1) memory</strong>, gần chính xác (sai số ≤ số request của cửa sổ trước bị pha trộn sai) — <strong>lựa chọn mặc định thực tế</strong> (Cloudflare khuyên dùng cho hầu hết production).</li>
+</ul>
+
+<p><strong>4. Token Bucket</strong></p>
+<ul>
+<li>Bucket bơm đều theo thời gian (<code>tokens = min(capacity, tokens + elapsed×rate)</code>), mỗi request rút 1 token; hết token → từ chối. <strong>Burst = capacity</strong> — cho phép bùng nổ có kiểm soát, vẫn giữ đúng <em>rate</em> trung bình. Kiểm soát <em>rate</em> nhưng <strong>vẫn cho burst</strong> — đây là lý nó phổ biến cho API.</li>
+</ul>
+
+<p><strong>5. Leaky Bucket &amp; GCRA</strong></p>
+<ul>
+<li><em>Leaky Bucket:</em> bucket rỗng đều theo tốc độ cố định — <strong>output luôn mịn</strong>, không cho burst. Dùng cho <strong>throttling</strong> (làm mịn lưu lượng ra), không dùng cho quota.</li>
+<li><em>GCRA (Generic Cell Rate Algorithm)</em> — chuẩn telecom (ATM): thay "số token" bằng <strong>"thời điểm ảo tiếp theo được phép" (<code>tat</code> — theoretical arrival time)</strong>, chỉ cần <strong>1 biến</strong>. <code>allowed = (tat − now ≤ tolerance)</code>; nếu cho phép thì <code>tat = max(tat, now) + interval</code> (kiểm tra trước, cập nhật sau). Chính xác như token bucket nhưng <strong>O(1) memory tối giản</strong> — redis-cell (module Redis) cài đặt chính xác GCRA.</li>
+</ul>
+
+<h3 id="p4-3">Lifecycle &amp; data flow của 1 request</h3>
+
+<pre><code class="language-text">Client → extract key (API key &gt; user ID &gt; IP)
+       → lookup bucket theo key
+       → refill / tính ước lượng theo thời gian
+       → ALLOW  → gắn header RateLimit-* → vào handler → (DB, downstream...)
+       → DENY   → 429 + Retry-After NGAY, không đụng handler, không đụng DB</code></pre>
+
+<p>Điểm mấu chốt: <strong>deny xảy ra sớm nhất có thể</strong> — chi phí của 1 request bị từ chối phải gần bằng 0 (1 lookup O(1) + 1 RTT Redis), nếu không limiter chính nó thành bottleneck.</p>
+
+<h3 id="p4-4">Memory &amp; Performance</h3>
+<ul>
+<li>1 lookup <strong>O(1)/request</strong> (hash map) hoặc O(log n) (sorted set).</li>
+<li>Chi phí thật trong distributed = <strong>1 RTT Redis/request</strong> — limiter QPS ≈ 2× traffic app (mỗi request 1-2 lệnh Redis).</li>
+<li><strong>Giả định (assumptions):</strong>
+<ul>
+<li>Clock <strong>monotonic</strong> (<code>System.nanoTime</code>) local; khi phân tán dùng <strong>Redis server time</strong> làm nguồn thời gian duy nhất.</li>
+<li>Client <strong>tôn trọng</strong> <code>Retry-After</code> + backoff (nếu không → retry storm, xem PART 8).</li>
+<li>Limit là <strong>ước lượng chấp nhận được</strong>, không phải accounting tài chính. Cần tuyệt đối chính xác → Sliding Window Log hoặc ghi log bất đồng bộ để đối chiếu.</li>
+</ul>
+</li>
+</ul>
+
+<h3 id="p4-5">Phân biệt 5 khái niệm dễ nhập nhầm</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Khái niệm</th><th>Kích hoạt ở đâu</th><th>Làm gì khi vượt</th><th>Ví dụ</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Rate limiting</strong></td><td>Cửa ngõ (gateway/filter)</td><td><strong>Từ chối</strong> (429) theo quota</td><td>100 req/phút per API key</td></tr>
+<tr><td><strong>Throttling</strong></td><td>Trong service / queue</td><td><strong>Làm chậm</strong> (delay, giảm tốc) — request vẫn được xử lý</td><td>Leaky bucket mịn hóa lưu lượng ra</td></tr>
+<tr><td><strong>Backpressure</strong></td><td>Từ downstream <strong>lên</strong> upstream</td><td>Kẹp tín hiệu "đừng gửi nữa"</td><td>DB chậm → app giảm batch size</td></tr>
+<tr><td><strong>Circuit Breaker</strong> (Bài 27)</td><td>Trước dependency</td><td><strong>Mở circuit</strong> khi lỗi tích lũy, fail nhanh</td><td>Payment service lỗi 50% → mở, trả fallback</td></tr>
+<tr><td><strong>DDoS protection</strong></td><td>Layer network (CDN/WAF)</td><td>Chặn theo IP/pattern ở edge</td><td>Cloudflare chặn SYN flood</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Rate limit trả lời <em>"bạn có <strong>quota</strong> không?"</em>; throttle trả lời <em>"bạn có quyền đi nhưng <strong>đi chậm lại</strong>"</em>; breaker trả lời <em>"dependency <strong>đang đau</strong>, đừng gửi nữa"</em>.</p>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1. Architecture — 3 tầng limiter</h3>
+
+<pre><code class="language-text">Edge (CDN/WAF: Cloudflare, Kong edge)
+  └─ chặn sớm, rẻ, theo IP — chặn bot/scan trước khi trả tiền RTT nội bộ
+API Gateway (Kong/Envoy/AWS API GW)
+  └─ limit theo API key + tier (free/pro/enterprise) + endpoint
+Application (filter/middleware)
+  └─ limit theo nghiệp vụ: user quota, merchant quota, per-downstream budget</code></pre>
+
+<p><strong>Quy tắc vàng:</strong> <em>limit tính ở tầng gần resource nhất mà nó bảo vệ.</em> Limit cho DB connection → đặt trước pool; limit cho downstream payment → đặt ở service gọi payment (per-downstream bucket), không đặt ở edge.</p>
+
+<p><strong>Dependency-aware limiting:</strong> mỗi downstream có <strong>bucket riêng</strong> (<code>rl:{caller}:payment</code>, <code>rl:{caller}:search</code>) — tránh 1 tenant "nuốt" hết quota gọi payment service trong khi search vẫn rảnh.</p>
+
+<h3 id="p5-2">5.2. Distributed correctness — phần cốt lõi của bài</h3>
+
+<p>10 instance × limiter in-memory = giới hạn <strong>sai ×10</strong> (mỗi instance cho 10 → tổng 100). Đây là bug âm thầm nhất: <strong>không crash, không log lỗi, chỉ sai số</strong>.</p>
+
+<p><strong>Cách 1 — <code>INCR</code> + <code>EXPIRE NX</code>:</strong> đơn giản cho fixed window, nhưng race nhẹ: <code>INCR</code> xong mới <code>EXPIRE</code> → nếu process chết giữa 2 lệnh, key sống vĩnh viễn (mất quota vĩnh viễn cho client đó). Fix: pipeline <code>INCR</code>+<code>PEXPIRE</code> (vẫn không atomic tuyệt đối) hoặc <code>SET key 1 NX EX</code> trước.</p>
+
+<p><strong>Cách 2 (chuẩn) — Lua script nguyên tử:</strong> đọc state → refill → quyết định → ghi, <strong>trong 1 script</strong>. Redis thực thi Lua <strong>đơn luồng, không xen kẽ</strong> → không cần distributed lock, chỉ <strong>1 RTT</strong>. Token bucket bằng Lua:</p>
+
+<pre><code class="language-lua">-- token_bucket.lua
+-- KEYS[1] = "rl:" .. clientId
+-- ARGV[1]=capacity, ARGV[2]=rate_per_sec, ARGV[3]=now_ms, ARGV[4]=permits
+local capacity = tonumber(ARGV[1])
+local rate     = tonumber(ARGV[2])
+local now      = tonumber(ARGV[3])
+local permits  = tonumber(ARGV[4])
+
+local b = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local tokens = tonumber(b[1])
+local ts     = tonumber(b[2])
+if tokens == nil then tokens = capacity; ts = now end
+
+local elapsed = math.max(0, now - ts) / 1000.0          -- giây
+tokens = math.min(capacity, tokens + elapsed * rate)
+ts = now
+
+local allowed, retry_ms = 0, 0
+if tokens &gt;= permits then
+  tokens = tokens - permits
+  allowed = 1
+else
+  retry_ms = math.ceil((permits - tokens) / rate * 1000)
+end
+
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', ts)
+-- TTL = 2× thời gian refill đầy bucket + đệm, tránh key tồn đọng
+redis.call('PEXPIRE', KEYS[1], math.ceil((capacity / rate) * 2000) + 60000)
+return {allowed, retry_ms, math.floor(tokens + 0.5)}</code></pre>
+
+<p>Gọi từ app (dùng <code>EVALSHA</code> sau khi <code>SCRIPT LOAD</code> — tiết kiệm băng thông so với gửi script mỗi lần):</p>
+
+<pre><code class="language-java">List&lt;Object&gt; result = redis.evalsha(sha, List.of("rl:" + apiKey),
+        List.of("100", "10", String.valueOf(System.currentTimeMillis()), "1"));
+// result = {allowed, retry_after_ms, remaining}</code></pre>
+
+<p>Sliding window counter bằng Lua (2 key prev/curr, có trọng số):</p>
+
+<pre><code class="language-lua">-- sliding_counter.lua
+-- KEYS[1]=prev window key, KEYS[2]=curr window key
+-- ARGV[1]=window_ms, ARGV[2]=now_ms, ARGV[3]=max
+local window = tonumber(ARGV[1])
+local now    = tonumber(ARGV[2])
+local max    = tonumber(ARGV[3])
+
+local prev = tonumber(redis.call('GET', KEYS[1]) or '0')  -- key hết hạn → 0
+local curr = tonumber(redis.call('GET', KEYS[2]) or '0')
+
+local windowStart = now - (now % window)
+local elapsedRatio = math.min(1, math.max(0, (now - windowStart) / window))
+local estimate = prev * (1 - elapsedRatio) + curr
+
+local allowed = 0
+if estimate &lt; max then
+  curr = curr + 1
+  redis.call('INCR', KEYS[2])
+  redis.call('PEXPIRE', KEYS[2], window * 2)
+  allowed = 1
+  estimate = estimate + 1
+end
+local reset_ms = windowStart + window
+return {allowed, math.floor(max - estimate + 0.5), reset_ms}</code></pre>
+
+<p><strong>Cách 3 — Redis Cell module (<code>CL.THROTTLE</code>):</strong> module redis-cell cài GCRA, <strong>1 lệnh</strong> là xong (<code>CL.THROTTLE key max_burst count_per_period period</code>, vd <code>CL.THROTTLE rl:m1 100 100 60</code> = tối đa 100 req / 60s, burst 100), trả <code>retry_after_ms</code>. Bất lợi: phải cài module trên mọi node Redis (managed Redis nhiều khi không cho cài).</p>
+
+<p><strong>Cách 4 — limiter local + đồng bộ async:</strong> mỗi instance tự limit ở mức <em>giảm</em> (vd limit/nodes × 0.8) rồi đồng bộ counter định kỳ. <strong>Chỉ dùng khi</strong> limit đủ lớn để sai số dung sai được — không dùng cho quota kiểm toán (payment).</p>
+
+<h3 id="p5-3">5.3. Concurrency</h3>
+<ul>
+<li><strong>CAS loop vs <code>synchronized</code> trong Java:</strong> <code>synchronized</code> serialize mọi thread trên 1 bucket → throughput giảm khi 8+ thread hot (Lab 1 đo thực tế). CAS retry chỉ tốn vài lần spin khi xung đột thấp. Nhược: livelock theoretical (giảm bằng backoff nhẹ), starvation hiếm với JMM.</li>
+<li><strong>Thundering herd tại reset window:</strong> 10.000 client cùng retry đúng giây reset → spike tự gây ra. <strong>Jitter Retry-After:</strong> <code>retryAfter + random(0, 200ms)</code>; client dùng exponential backoff + jitter (liên kết bài 27).</li>
+<li><strong>Atomicity: Lua vs MULTI/EXEC:</strong> <code>MULTI/EXEC</code> chỉ atomic <em>trong</em> transaction, nhưng cần <code>WATCH</code> để xử lý read-modify-write → client phải retry vòng lặp; Lua chạy <strong>server-side, không xen kẽ</strong> → read-modify-write xong trong 1 nhịp, không cần WATCH. Lua gọn và nhanh hơn (1 RTT, không vòng retry phía client).</li>
+</ul>
+
+<h3 id="p5-4">5.4. Scalability &amp; failure</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Vấn đề</th><th>Nguyên lý</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Redis SPOF</strong></td><td>Limiter phụ thuộc 1 Redis</td><td>Redis Sentinel/Cluster; fail strategy PART 8</td></tr>
+<tr><td><strong>Hot key</strong> (celebrity user, sale item)</td><td>1 key nhận hàng nghìn QPS → 1 shard Redis nóng</td><td>Local cache limit + eventual consistency (cho phép sai số ±few%); hoặc sharding key <code>rl:{user}:shard{n}</code></td></tr>
+<tr><td><strong>Memory exhaustion</strong></td><td>Sliding log: 1M client × 10k entries</td><td>TTL ngắn, chuyển counter-based, LRU</td></tr>
+<tr><td><strong>Clock skew</strong></td><td>Instance A nhanh 2s → refill sai lệch</td><td>Dùng <code>TIME</code> của Redis trong Lua làm nguồn thời gian duy nhất; local dùng <code>nanoTime</code> monotonic</td></tr>
+<tr><td><strong>Key collision / hashtag</strong></td><td>Redis Cluster hash key theo toàn bộ string → cùng user có thể khác slot</td><td>Dùng hashtag <code>rl:{user123}:window</code> để mọi key của user cùng 1 slot</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p5-5">5.5. Algorithms &amp; data structures — so sánh phức tạp</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Thuật toán</th><th>Cấu trúc dữ liệu</th><th>Thời gian /request</th><th>Memory /client</th></tr>
+</thead>
+<tbody>
+<tr><td>Fixed Window</td><td>String counter (INCR)</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td>Sliding Window Log</td><td>Sorted set (skiplist)</td><td>O(log n)</td><td><strong>O(n)</strong></td></tr>
+<tr><td>Sliding Window Counter</td><td>2 string counter</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td>Token Bucket</td><td>Hash {tokens, ts}</td><td>O(1)</td><td>O(1)</td></tr>
+<tr><td>Leaky Bucket / GCRA</td><td>1 scalar (tat)</td><td>O(1)</td><td><strong>O(1) — nhỏ nhất</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="p6-1">6.1. Cuộc đời một request bị rate limit (sequence)</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant G as Gateway / Filter
+    participant R as RateLimiter (Redis Lua)
+    participant B as Backend
+    participant D as DB / Downstream
+
+    C-&gt;&gt;G: GET /api/products (API key: sk_live_42)
+    G-&gt;&gt;G: extract key: API key &gt; user ID &gt; IP
+    G-&gt;&gt;R: EVALSHA token_bucket(rl:sk_live_42, permits=1)
+    alt tokens &gt;= 1 (ALLOW)
+        R--&gt;&gt;G: {allowed=1, remaining=7}
+        G-&gt;&gt;B: forward request + header RateLimit-Remaining
+        B-&gt;&gt;D: SELECT ...
+        D--&gt;&gt;B: rows
+        B--&gt;&gt;C: 200 OK
+    else tokens &lt; 1 (DENY)
+        R--&gt;&gt;G: {allowed=0, retry_after_ms=400}
+        G--&gt;&gt;C: 429 Too Many Requests + Retry-After: 1
+        Note over C,D: Request KHÔNG BAO GIỜ chạm Backend và DB
+        C-&gt;&gt;C: sleep(Retry-After + jitter 0-200ms)
+        C-&gt;&gt;G: retry request
+    end</pre>
+
+<p><strong>Giải thích:</strong> nhánh DENY kết thúc <strong>ngay tại Gateway</strong> — đó là toàn bộ ý nghĩa của "bảo vệ capacity": chi phí 1 request bị chặn ≈ 1 RTT Redis, không CPU app, không connection DB.</p>
+
+<h3 id="p6-2">6.2. State diagram — Token Bucket</h3>
+
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Full : khởi tạo capacity=10
+    Full --&gt; HasTokens : tryAcquire(1) ALLOW, tokens - 1
+    HasTokens --&gt; HasTokens : refill đồng thời: min(capacity, tokens + elapsed x rate)
+    HasTokens --&gt; Empty : tokens về 0
+    Empty --&gt; HasTokens : elapsed x rate &gt;= 1, refill thêm token
+    Empty --&gt; Denied : tryAcquire DENY + retryAfterMs
+    Denied --&gt; Empty : client chờ retryAfter rồi thử lại
+    HasTokens --&gt; Full : tokens chạm capacity (clamp)</pre>
+
+<p><strong>Giải thích:</strong> 2 tiến trình <strong>song song</strong>: (a) refill chạy theo đồng hồ, (b) spend chạy theo request. Hai tiến trình ghi cùng 1 state → phải nguyên tử (CAS ở Java, Lua ở Redis). <code>clamp capacity</code> chặn tích lũy vô hạn sau idle.</p>
+
+<h3 id="p6-3">6.3. So sánh visual: Fixed Window vs Sliding Window (boundary burst)</h3>
+
+<div style="font-family: monospace; line-height: 1.6; background: var(--bg-3); border:1px solid var(--border); border-radius:10px; padding:16px; margin:1em 0">
+<p><strong>Fixed Window (limit=10/s) — BURST 2× TẠI MÉP CỬA SỔ:</strong></p>
+<p>window N: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[........10 req đỏ........] window N+1:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↑ giây 59: 10 req &nbsp;↑ giây 60: 10 req ngay<br>
+<span style="color:#c0392b">██████████ ███████████</span> &nbsp;← 20 request trong ~0.2 giây quanh mép!</p>
+<p><strong>Sliding Window Log — mỗi request 1 điểm, cửa sổ trượt:</strong></p>
+<p>t=0s &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;t=60s (cửa sổ trượt [t-60s, t])<br>
+• • • &nbsp;• • &nbsp;&nbsp;&nbsp;|←———————————→|<br>
+mọi lúc nào cũng đếm đúng 60s gần nhất → KHÔNG burst kép</p>
+<p><strong>Sliding Window Counter — trọng số overlap:</strong></p>
+<p>prev window: ██████████ (10) &nbsp;&nbsp;curr: ████ (4)<br>
+estimate = 10 × (1 − 0.7) + 4 = 7 &nbsp;← ước lượng trung thực, O(1)</p>
+</div>
+
+<p><strong>Điều quan sát được:</strong> Fixed window "nhảm" nhất ở <strong>đúng 2 giây quanh boundary</strong> — và đó chính là lúc client (đặc biệt bot) <em>biết trước</em> window để maximize throughput. Sliding log chính xác tuyệt đối nhưng phải nhớ từng request. Counter là điểm cân bằng thực tế.</p>
+
+<h3 id="p6-4">6.4. Multi-tier rate limiting (architecture)</h3>
+
+<pre class="mermaid">graph TD
+    C[Client / Bot] --&gt; CDN[CDN / Edge limit&lt;br/&gt;key: IP — 50 req/10s&lt;br/&gt;chặn bot sớm]
+    CDN --&gt; GW[API Gateway limit&lt;br/&gt;key: API key + tier&lt;br/&gt;Free 10/s · Pro 100/s · Ent 1000/s]
+    GW --&gt; APP[App middleware limit&lt;br/&gt;key: user quota / merchant quota&lt;br/&gt;sliding window counter]
+    APP --&gt; DL1[Per-downstream: payment&lt;br/&gt;bucket riêng — budget N req/s]
+    APP --&gt; DL2[Per-downstream: search&lt;br/&gt;bucket riêng]
+    DL1 --&gt; DB[(DB / Payment Svc)]
+    DL2 --&gt; DB2[(Search Svc)]
+
+    style CDN fill:#1d3557,color:#fff
+    style GW fill:#1d3557,color:#fff
+    style APP fill:#2d6a4f,color:#fff
+    style DL1 fill:#6b4226,color:#fff
+    style DL2 fill:#6b4226,color:#fff</pre>
+
+<p><strong>Giải thích:</strong> mỗi tầng 1 bucket riêng, key khác nhau (IP → API key → user → downstream). Bot bị chặn ở edge (rẻ nhất); quota nghiệp vụ giữ ở app; <strong>per-downstream budget</strong> đảm bảo 1 tenant không nuốt sạch quota gọi payment.</p>
+
+<h3 id="p6-5">6.5. Quan hệ bài 27 / 28 / 29</h3>
+
+<pre class="mermaid">graph LR
+    RL[Rate Limit&lt;br/&gt;Bài 28] --&gt;|request qua được limit| CB[Circuit Breaker&lt;br/&gt;Bài 27]
+    CB --&gt;|dùng được dependency| H[Handler / DB]
+    H --&gt;|lỗi, cần thử lại| R[Retry + Backoff + Jitter&lt;br/&gt;client]
+    RL --&gt;|429 ratio, rate_limited_total| OB[Observability&lt;br/&gt;Bài 29]
+    OB --&gt;|tune limit theo data| RL
+
+    style RL fill:#1d3557,color:#fff
+    style CB fill:#6b4226,color:#fff
+    style OB fill:#2d6a4f,color:#fff</pre>
+
+<p><strong>Giải thích:</strong> limit chặn <em>trước</em>, breaker chặn <em>khi dependency đau</em>, observability <strong>đo cả hai</strong> để điều chỉnh — 429 ratio quá cao nghĩa là limit đặt sai hoặc keying sai; 429 ratio = 0 trong lúc saturation = limit chưa hoạt động.</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">Case 1 (chính): Payment API fintech — quota kiểm toán được</h3>
+<ul>
+<li><code>POST /v1/charges</code>: quota <strong>100 req/phút per merchant</strong> + <strong>daily cap 10.000</strong>; vượt → <code>429</code> + <strong>audit log</strong> (<code>merchant_id</code>, <code>limit</code>, <code>retry_after</code>, <code>request_id</code>).</li>
+<li>Keying theo <strong>merchant API key</strong>, không phải IP — IP đổi liên tục (mobile NAT), key không đổi. Đối chiếu thiết kế kiểu Stripe: quota theo từng API key, tách biệt live/test mode.</li>
+<li>Limit đặt <strong>ở tầng app, trước khi gọi fraud-check downstream</strong>, kèm <strong>per-downstream budget</strong> riêng cho fraud service — 1 merchant spam không làm hết quota fraud (isolation giữa tenant).</li>
+<li>Daily cap cần <strong>đối chiếu với ledger</strong> (không chỉ đếm request) → sliding window log hoặc counter kết hợp với ghi log bất đồng bộ để kiểm toán.</li>
+</ul>
+
+<h3 id="p7-2">Case 2: Flash-sale e-commerce — 2 tầng + admission control</h3>
+<ul>
+<li><strong>Edge:</strong> IP 50 req/10s (chặn bot sơ bộ, rẻ).</li>
+<li><strong>Inventory endpoint:</strong> token bucket <code>capacity=20, rate=5/s</code> — làm mịn, vẫn cho burst nhỏ khi sale vừa mở.</li>
+<li><strong>Admission control ở cart:</strong> số slot mua thực tế = 1.000 suất → <strong>queue</strong> với idempotency key, không phải rate limit thuần.</li>
+<li><strong>Bài học:</strong> rate limit ≠ capacity planning — limit chặn <em>quá tải</em>, queue xử lý <em>cung vượt cầu có kiểm soát</em>. Flash-sale 50k concurrent mua 1.000 suất cần <strong>cả hai</strong>.</li>
+</ul>
+
+<h3 id="p7-3">Case 3: Public API tiering — kinh doanh hóa quota</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tier</th><th>Rate</th><th>Burst (capacity)</th><th>Hỗ trợ</th></tr>
+</thead>
+<tbody>
+<tr><td>Free</td><td>10 req/s</td><td>20</td><td>Community</td></tr>
+<tr><td>Pro</td><td>100 req/s</td><td>200</td><td>Email</td></tr>
+<tr><td>Enterprise</td><td>1.000 req/s</td><td>2.000</td><td>Dedicated</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Header chuẩn <code>RateLimit-Limit / RateLimit-Remaining / RateLimit-Reset</code> để customer <strong>tự monitor</strong> quota (giảm support ticket "bị 429 sao?").</li>
+<li>Burst capacity khác nhau theo tier = token bucket capacity khác nhau, cùng refill rate.</li>
+</ul>
+
+<h3 id="p7-4">Config thật: limit lấy từ đâu?</h3>
+<ol>
+<li>Bắt đầu từ <code>downstream_capacity × safety_factor (0.7)</code> — vd DB chịu 2.000 req/s → limit hệ thống ≈ 1.400 req/s.</li>
+<li>Đo bằng load test (mô phỏng bot), không đoán.</li>
+<li>Alert khi <code>429_ratio &gt; 5%</code> kéo dài &gt; 5 phút → limit đang chặn khách hàng thật, cần tune hoặc raise tier.</li>
+<li>Thay đổi limit = <strong>thay đổi chính sách</strong> → có quy trình review, không commit tùy tiện.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Failure</th><th>Symptom / metric</th><th>Phát hiện</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><strong>Boundary burst (fixed window)</strong> — 2× limit quanh mép cửa sổ</td><td>Log timestamp tập trung ở giây 0/60; p99 spike định kỳ mỗi window</td><td>Phân bố timestamp request theo giây</td><td>Chuyển <strong>sliding window counter</strong> (PART 4.2)</td></tr>
+<tr><td>2</td><td><strong>Race condition phân tán</strong> — 2 instance cùng đọc count=99/100 rồi cả hai cho qua → 102 request</td><td>Tổng allow &gt; limit trong integration test đa-instance</td><td>Test 4+ instance bắn đồng thời, đếm 429</td><td><strong>Lua nguyên tử</strong> (PART 5.2); test tự động trong CI</td></tr>
+<tr><td>3</td><td><strong>Redis down / timeout</strong> — fail-open (cho qua → backend chết DDoS) vs fail-closed (từ chối tất cả → outage 100%)</td><td><code>redis_errors</code> tăng; hoặc traffic app spike bất thường</td><td>Circuit breaker quanh Redis client (bài 27); alert <code>limiter_failures</code></td><td><strong>Fallback in-memory với limit giảm mạnh</strong> (vd ×0.3) + alert — degrade nhưng vẫn chặn; chọn fail-open/closed theo PART 9 Bảng 3</td></tr>
+<tr><td>4</td><td><strong>Thundering herd tại reset</strong> — 10.000 client cùng retry đúng giây reset</td><td>Spike request mỗi window boundary, 429 burst</td><td>Timeline request theo giây</td><td><strong>Jitter</strong> vào Retry-After: <code>retryAfter + random(0,200ms)</code>; exponential backoff + jitter phía client</td></tr>
+<tr><td>5</td><td><strong>Memory exhaustion</strong> — sliding log 1M client × 10k entries → Redis OOM</td><td><code>used_memory</code> &gt; 80%, <code>evicted_keys</code> tăng</td><td>Redis <code>INFO memory</code>, key count theo pattern</td><td>TTL ngắn, chuyển counter-based, LRU cho key limiter</td></tr>
+<tr><td>6</td><td><strong>Clock skew</strong> — refill sai → "infinite token" hoặc "chặn vĩnh viễn"</td><td>Limit lệch giữa các instance; token đột ngột đầy/rỗng</td><td>So sánh <code>nanoTime</code>/server time giữa instances</td><td>Monotonic <code>nanoTime</code> local; <strong>Redis <code>TIME</code> tập trung</strong> khi phân tán (trong Lua)</td></tr>
+<tr><td>7</td><td><strong>Keying sai</strong> — limit theo IP → NAT/CGNAT cả văn phòng bị chung 1 quota; proxy không đọc <code>X-Forwarded-For</code> → attacker giả IP</td><td>Nhóm user "vô tội" bị 429 hàng loạt; hoặc attacker đổi IP trốn limit</td><td>Phân tích 429 theo key; log key + IP thật từ proxy</td><td>Ưu tiên <strong>API key &gt; user ID &gt; IP</strong> (lớp cuối); tin <code>X-Forwarded-For</code> chỉ từ proxy tin cậy (<code>trust proxy</code>)</td></tr>
+<tr><td>8</td><td><strong>429 không kèm Retry-After / client retry không backoff</strong> → retry storm</td><td>Traffic ngay sau 429 = traffic trước 429 (client retry ngay); cascade outage</td><td>Đo request rate post-429; audit response headers</td><td>Trả <code>Retry-After</code> <strong>bắt buộc</strong>; dùng chuẩn header IETF; client: exponential backoff + jitter; educate partner qua docs</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Mỗi failure kèm symptom metric + alert + mitigation</strong> — format incident review chuẩn Staff level.</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng 1 — Thuật toán</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Độ chính xác</th><th>Memory</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Fixed Window Counter</strong></td><td>O(1), 1 Redis call, đơn giản nhất</td><td>Burst 2× ở boundary</td><td>Thấp</td><td>Thấp (boundary)</td><td>O(1)</td><td>Logging/analytics không strict, limit lớn</td></tr>
+<tr><td><strong>Sliding Window Log</strong></td><td>Chính xác 100%</td><td>O(n) memory, đắt</td><td>Trung bình</td><td><strong>Cao nhất</strong></td><td>O(n)/client</td><td>Quota kiểm toán, limit nhỏ</td></tr>
+<tr><td><strong>Sliding Window Counter</strong></td><td>O(1), gần chính xác, xử lý được boundary</td><td>Ước lượng (sai số ≤ prev window)</td><td>Thấp</td><td>Trung bình-cao</td><td>O(1)</td><td><strong>Mặc định cho hầu hết production</strong></td></tr>
+<tr><td><strong>Token Bucket</strong></td><td>Burst có kiểm soát, O(1)</td><td>Phức tạp refill, burst khó giải thích với client</td><td>Trung bình</td><td>Cao</td><td>O(1)</td><td>API cần burst (upload, search, flash-sale)</td></tr>
+<tr><td><strong>Leaky Bucket / GCRA</strong></td><td>Output đều; GCRA 1 biến siêu rẻ</td><td>Không cho burst (leaky) / khó hình dung (GCRA)</td><td>Thấp</td><td>Cao (GCRA)</td><td>O(1)</td><td>Throttling mịn flow, telecom scheduling</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng 2 — Vị trí triển khai</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ chính xác</th><th>Độ trễ (RTT)</th><th>Operational cost</th><th>Failure mode</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>In-memory per-instance</strong></td><td>Nhanh nhất, không dependency</td><td><strong>Sai ×N instance</strong> — chỉ đúng khi 1 node</td><td>Thấp (phân mảnh)</td><td>~0</td><td>Thấp nhất</td><td>Giới hạn sai lặng lẽ</td></tr>
+<tr><td><strong>Redis centralized</strong></td><td>Đúng toàn cục, 1 RTT</td><td>Redis là SPOF/latency thêm</td><td>Cao (nếu Lua)</td><td>+1–5ms</td><td>Trung bình (Redis cluster)</td><td>Redis chết → fail open/closed</td></tr>
+<tr><td><strong>Gateway-managed (Kong/Envoy)</strong></td><td>Tập trung chính sách, filter có sẵn, nhiều route</td><td>Học curve, custom logic khó hơn</td><td>Cao</td><td>+proxy hop</td><td>Trung bình</td><td>Gateway restart → policy reload</td></tr>
+<tr><td><strong>Cloud-managed (AWS API GW, Cloudflare)</strong></td><td>Không ops, scale sẵn</td><td>Ít control, lock-in, chi phí theo request</td><td>Cao (theo vendor)</td><td>+edge hop</td><td>Thấp ops / cao theo usage</td><td>Thay đổi limit phụ thuộc vendor</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-3">Bảng 3 — Fail-open vs Fail-closed vs Degraded (fallback local)</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Strategy</th><th>Khi limiter lỗi</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Chọn khi nào</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Fail-open</strong></td><td>Cho qua tất cả</td><td>Không bao giờ chặn khách hàng thật</td><td>Backend có thể chết vì DDoS/overload</td><td>Content feed, blog, read-mostly không quan trọng</td></tr>
+<tr><td><strong>Fail-closed</strong></td><td>Từ chối tất cả</td><td>An toàn tối đa cho resource</td><td>Outage 100% khi Redis lỗi — self-DoS</td><td>Đặt cọc/withdrawal, admin API nguy hiểm</td></tr>
+<tr><td><strong>Degraded (fallback local)</strong></td><td>Chạy local limit <strong>giảm mạnh</strong> (×0.3) + alert</td><td>Vẫn chặn phần lớn, vẫn phục vụ</td><td>Giới hạn sai (±) trong lúc degrade</td><td><strong>Payment, e-commerce checkout — lựa chọn mặc định</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<strong>Quyết định này là quyết định rủi ro kinh doanh, không thuần kỹ thuật</strong> (Staff level): "30 giây Redis fail mà payment vẫn nhận 100% traffic bot" ai chịu? "30 giây Redis fail mà toàn bộ checkout bị 429" ai chịu? Cần chủ đích, có runbook.
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Token Bucket concurrency-safe (Java 17)</h3>
+
+<p><strong>Problem statement:</strong> API search cho phép <strong>10 req/s, burst 20</strong>, nhiều thread đồng thời gọi <code>tryAcquire</code>. Viết limiter thread-safe <strong>không dùng <code>synchronized</code> thô</strong>.</p>
+
+<p><strong>Requirements:</strong> thread-safe qua AtomicLong/CAS; trả <code>retryAfterMs</code>; dùng monotonic time.</p>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-java">public class SearchRateLimiter {
+    private final long capacity;          // = 20 (burst)
+    private final double refillPerNano;   // = 10 / 1e9
+    // TODO: AtomicReference&lt;State&gt; — State(tokens, lastRefillNanos)
+
+    public SearchRateLimiter(long capacity, double refillPerSecond) {
+        // TODO: validate + khởi tạo state đầy capacity
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    public record Result(boolean allowed, long retryAfterMs) {}
+
+    public Result tryAcquire(int permits) {
+        // TODO: (1) refill math: min(capacity, tokens + elapsed*rate)
+        //       (2) CAS loop: đủ → trừ &amp; allow; thiếu → deny + retryAfterMs
+        throw new UnsupportedOperationException("TODO");
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết refill math (clamp capacity, <code>nanoTime</code>).</li>
+<li>Viết CAS loop <code>tryAcquire</code> (state bất biến, 2 trường đổi cùng nhau).</li>
+<li>Test: <strong>8 threads × 1000 lần</strong> → tổng allow phải ≈ <code>capacity + rate × duration</code> (tolerance ±2%).</li>
+<li>Experiment: đổi sang <code>synchronized</code> method, đo throughput 2 phiên bản — giải thích vì sao CAS nhanh hơn (ÍT thread contention, không context-switch kernel).</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-java">@Test void burstNeverExceedsCapacity() {
+    // 1 thread, 100 call ngay lập tức → ALLOWED đúng capacity (20)
+}
+@Test void concurrentTotalAllowed() {
+    // 8 threads × 1000: |allowed - (20 + 10*elapsedSec)| &lt;= 2%
+}
+@Test void retryAfterMonotonicWhenDenied() {
+    // các lần DENY liên tiếp (không tiêu token): retryAfterMs KHÔNG TĂNG —
+    // bucket refill dần → deficit giảm → thời điểm đủ token đến gần hơn
+}</code></pre>
+
+<p><strong>Acceptance:</strong> test concurrency xanh; burst ≤ 20 trong mọi test; <code>retryAfterMs</code> đúng ±50ms.</p>
+
+<p><strong>Extension:</strong> hỗ trợ <code>permits &gt; 1</code> (1 request cần nhiều token — vd upload 5MB = 5 permits), retryAfter tính theo số token thiếu.</p>
+
+<h3 id="lab-2">Lab 2 — Rate limiter phân tán Redis + Express (TypeScript)</h3>
+
+<p><strong>Problem statement:</strong> 4 instance Node.js, mỗi instance limit 100 req/phút, nhưng <strong>tổng toàn hệ thống phải = 100</strong> (không phải 400).</p>
+
+<p><strong>Requirements:</strong> Lua script nguyên tử (<code>EVALSHA</code>); header <code>X-RateLimit-*</code> + <code>Retry-After</code>; key = API key; fallback <strong>fail-open có log</strong> khi Redis mất.</p>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// rateLimiterRedis.ts
+import { createClient } from 'redis';
+
+export interface LimitResult { allowed: boolean; remaining: number; retryAfterMs: number; }
+
+const TOKEN_BUCKET_LUA = `...`; // PART 5.2 — dán script vào đây
+
+export class RateLimiterRedis {
+  private sha?: string;
+  constructor(private client: ReturnType&lt;typeof createClient&gt;,
+              private capacity: number, private ratePerSec: number) {}
+
+  async init() { /* TODO: SCRIPT LOAD → lưu sha */ }
+
+  async tryAcquire(apiKey: string, permits = 1): Promise&lt;LimitResult&gt; {
+    // TODO: EVALSHA(sha, key=rl:{apiKey}, argv=[capacity, rate, nowMs, permits])
+    // TODO: Redis lỗi → fail-open: {allowed:true, remaining:-1} + console.warn
+    throw new Error('TODO');
+  }
+}
+
+// middleware.ts
+export function rateLimit(limiter: RateLimiterRedis) {
+  return async (req: any, res: any, next: () =&gt; void) =&gt; {
+    const key = req.header('x-api-key') ?? req.ip;
+    const r = await limiter.tryAcquire(key, 1);
+    res.setHeader('X-RateLimit-Remaining', String(r.remaining));
+    if (!r.allowed) {
+      res.setHeader('Retry-After', String(Math.ceil(r.retryAfterMs / 1000)));
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    next();
+  };
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết Lua token bucket (hoặc sliding counter) — dán từ PART 5.2, chỉnh TTL.</li>
+<li>Wrapper <code>RateLimiterRedis</code> (init SCRIPT LOAD, fail-open).</li>
+<li>Middleware Express gắn <code>/api/*</code>.</li>
+<li>Test: 4 worker (cluster/pm2) + autocannon <code>npx autocannon -c 50 -d 10 http://localhost:3000/api</code> → đếm <strong>429 tổng ≤ tolerance</strong> của 100 req/phút.</li>
+<li>Kill Redis (<code>docker stop redis</code>) → quan sát: log fail-open, traffic vẫn chạy.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>150 request đồng thời qua 4 instance → request qua được ≈ 100 (±2%).</li>
+<li>Header có mặt ở cả 200 và 429.</li>
+<li>Redis down → 100% request vẫn 200 + log warning (fail-open).</li>
+</ul>
+
+<p><strong>Acceptance:</strong> tổng request qua 4 instance đúng quota ±2%; script Lua chạy qua <code>EVALSHA</code> (không gửi lại script mỗi request); fail-open có log.</p>
+
+<p><strong>Extension:</strong> per-tier limits (free/pro) — 2 bucket khác nhau theo tier của API key.</p>
+
+<h3 id="lab-3">Lab 3 (gần production) — Multi-tier rate limiting cho Payment API</h3>
+
+<p><strong>Problem statement:</strong> Giới hạn cho <code>POST /charges</code>:</p>
+<ol>
+<li>Tier theo merchant: <strong>100 req/phút</strong> (sliding window counter).</li>
+<li>Per-IP anti-abuse: <strong>30 req/10s</strong> (token bucket — chống 1 IP bắn nhiều key).</li>
+<li>Daily cap: <strong>10.000 req/ngày</strong> per merchant.</li>
+<li><strong>Budget riêng cho downstream fraud-service</strong> (vd 50 req/s) — merchant này không nuốt hết quota fraud.</li>
+</ol>
+
+<p><strong>Requirements:</strong> 2 tầng limiter <strong>composition</strong> (middleware chain); sliding window counter cho tier; token bucket cho burst/IP; <strong>structured log khi deny</strong> (<code>merchant_id</code>, <code>limit</code>, <code>retry_after</code>, <code>request_id</code>) để audit; metrics counter in-memory; quyết định fail-open/closed <strong>có lý do viết trong runbook</strong>.</p>
+
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// rateLimitChain.ts — composition nhiều limiter, deny fail-fast
+export interface LimiterResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterMs: number;
+  name: string;                 // tên limiter để log audit
+}
+
+export interface Limiter {
+  name: string;
+  tryAcquire(key: string, permits?: number): Promise&lt;LimiterResult&gt;;
+}
+
+export class RateLimitChain {
+  // TODO: nhận danh sách Limiter theo thứ tự ưu tiên (tier → IP → daily → downstream)
+  constructor(private limiters: Limiter[]) {}
+
+  async check(key: string, meta: Record&lt;string, string&gt; = {}): Promise&lt;LimiterResult&gt; {
+    // TODO: chạy lần lượt; limiter nào deny → dừng ngay, không gọi limiter sau
+    // TODO: deny → structured log JSON: merchant_id, limit, retry_after, request_id, limiter name
+    throw new Error('TODO');
+  }
+}
+
+// dailyCap.ts — sliding window theo ngày (không phải cửa sổ trượt 60s)
+export class DailyCapLimiter implements Limiter {
+  name = 'daily_cap';
+  // TODO: key = rl:{merchant}:daily:{yyyy-mm-dd}; counter INCR + EXPIRE tới 48h
+  constructor(private maxPerDay: number) {}
+  async tryAcquire(merchantId: string): Promise&lt;LimiterResult&gt; {
+    throw new Error('TODO');
+  }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết <code>RateLimitChain</code> — chạy lần lượt các limiter, limiter nào deny thì dừng (fail-fast, không chạy limiter sau).</li>
+<li>Sliding window counter Redis (2 key prev/curr, weighted — PART 5.2).</li>
+<li>Per-downstream budget limiter (bucket <code>rl:{merchant}:fraud</code>).</li>
+<li>Unit test với <strong>fake clock</strong> (inject <code>now</code>) + integration test đa-instance.</li>
+<li>Viết runbook: <strong>"Redis chết thì sao?"</strong> — chọn degraded (fallback local ×0.3) cho payment, kèm alert.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-java">@Test void merchantSpamIsolated() {
+    // merchant A spam 500 req/phút → đúng ~100 qua, 400 bị 429
+    // merchant B gửi 50 req trong cùng lúc → 100% qua (isolation)
+}
+@Test void dailyCapEnforced() {
+    // fake clock nhảy sang ngày mới → counter daily reset
+}
+@Test void auditLogOnDeny() {
+    // mỗi 429 có log JSON đủ field: merchant_id, limit, retry_after, request_id
+}</code></pre>
+
+<p><strong>Acceptance:</strong> 1 merchant spam 500 req/phút → đúng 100 qua; merchant khác không ảnh hưởng (isolation); log audit đủ field; chain deny nhanh (không gọi limiter sau khi limiter trước deny).</p>
+
+<p><strong>Extension:</strong> thay <code>X-RateLimit-*</code> bằng header chuẩn IETF <code>RateLimit-Limit / RateLimit-Remaining / RateLimit-Reset</code> (draft-ietf-httpapi-ratelimit-headers) — dễ tích hợp SDK của partner hơn.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong></p>
+<ul>
+<li>Cài được limiter đúng thuật toán (token bucket, sliding counter), viết được test concurrency, đọc/ghi được header chuẩn, <strong>biết đặt limit từ capacity thật</strong>. Câu hỏi hay mà Senior tự hỏi: <em>"Limit này lấy từ số nào? Ai cho số đó?"</em> — nếu trả lời "sếp nói 100" thì chưa đủ.</li>
+</ul>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+<ul>
+<li><strong>Limit là chính sách kinh doanh</strong> — đàm phán với product (tier free/pro, quota enterprise), không phải hằng số kỹ thuật. Chọn sai <strong>keying</strong> = incident tổn thất khách hàng hàng loạt (NAT bị chặn chung).</li>
+<li><strong>Failure mode (fail-open/closed) là quyết định rủi ro kinh doanh</strong> — cần chủ đích, có runbook, có người chịu trách nhiệm ký.</li>
+<li><strong>Tuning limit cần data từ bài 29</strong> (429 ratio, saturation, downstream latency) — limit static sẽ sai khi business đổi.</li>
+<li><strong>Phân tích chi phí Redis:</strong> 1M key limiter, QPS limiter ≈ 2× traffic app → cân nhắc local+async khi nào (chỉ khi limit đủ lớn, sai số dung sai được).</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li>Rate limiting như <strong>admission control toàn platform</strong> — hợp nhất chính sách edge/app/downstream. Mỗi team tự viết 1 kiểu = không ai tune được, không ai trace được incident.</li>
+<li><strong>Standardize headers + client SDK</strong> để partner không retry bừa — hợp đồng kỹ thuật với hệ sinh thái developer.</li>
+<li>Quyết định <strong>"mua managed gateway vs tự build"</strong> theo total cost (license + team + on-call) và năng lực đội ngũ.</li>
+<li><strong>Ảnh hưởng đa-team:</strong> limit sai = support ticket hàng loạt → cần escalation path rõ (ticket → on-call → raise limit có review).</li>
+<li>Quan hệ <strong>capacity planning và FinOps</strong>: quota = đơn giá; limit policy quyết định unit economics của API.</li>
+</ul>
+
+<p>Không gán checklist cứng — <strong>Senior tối ưu code, Staff tối ưu chính sách + vận hành, Principal tối ưu chiến lược và alignment tổ chức.</strong></p>
+
+<p>Câu hỏi quyết định Principal hay đặt:</p>
+<blockquote class="socratic">
+<p><strong>"Nếu 3 team cùng muốn đổi limit cho cùng 1 endpoint, ai có quyền quyết, và trong bao lâu thì thay đổi có hiệu lực toàn platform?"</strong></p>
+</blockquote>
+<p>Nếu câu trả lời là "mỗi team tự deploy rồi tính" → chưa đủ maturity để gọi là platform admission control.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Lưu ý: KHÔNG có đáp án ở đây.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p>
+</blockquote>
+
+<h3 id="p12-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Fixed window cho <strong>burst 2×</strong> — giải thích cơ chế bằng timeline; sliding window counter khắc phục bằng cách nào (công thức trọng số)?</li>
+<li>So sánh <strong>O(n)</strong> của sliding log vs <strong>O(1)</strong> của sliding counter — vì sao counter chỉ "gần chính xác"? Sai số lớn nhất có thể là bao nhiêu?</li>
+<li>Token bucket: <strong>capacity</strong> và <strong>refill rate</strong> biểu thị điều gì <strong>khác nhau</strong> với client? Đổi từng cái thì hành vi client thay đổi ra sao?</li>
+<li>Vì sao <code>INCR</code> + <code>EXPIRE</code> <strong>không đủ nguyên tử</strong> cho token bucket, mà Lua script lại cần thiết? (Gợi ý: read-modify-write nhiều trường.)</li>
+<li>Phân biệt <strong>rate limiting, throttling, backpressure, circuit breaker</strong> — mỗi cơ chế <strong>kích hoạt ở đâu</strong> trong đường đi của 1 request?</li>
+</ol>
+
+<h3 id="p12-b">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>Limit 1000 req/min/user nhưng log thấy user dùng <strong>tối đa 400</strong> nhưng vẫn <strong>429 ở giây 59 và giây 60</strong> — chẩn đoán (thuật toán nào? cơ chế gì?) và đề xuất sửa.</li>
+<li>Bật rate limit ở <strong>3 gateway</strong>, 429 ratio chỉ <strong>0.1%</strong> nhưng <strong>payment success rate giảm 3%</strong> — phân tích 3 nguyên nhân có thể (keying, tier config, client retry) và cách đo phân biệt chúng.</li>
+<li><strong>Redis master failover 30s</strong> khi limiter đang chạy — so sánh 3 chiến lược fail (open/closed/degraded), đề xuất cho <strong>payment system</strong> kèm lý do.</li>
+</ol>
+
+<h3 id="p12-c">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Rate limiting cho <strong>platform API công khai 100k developer</strong>: quota theo key, tier, burst; phân tầng edge/app/downstream; headers; observability; và <strong>migration limit không downtime</strong> (đổi limit cũ → mới khi đang chạy).</li>
+<li><strong>Admission control cho flash-sale 50k concurrent mua 1.000 suất</strong> — kết hợp rate limit + queue + idempotency; giải thích vì sao <strong>rate limit không đủ</strong> (hint: capacity planning vs quota).</li>
+</ol>
+
+<h3 id="p12-d">D. Bài tổng hợp (1)</h3>
+<p>Viết <strong>design doc 1 trang</strong>: từ capacity thật (backend 2.000 req/s) → limit policy cho <strong>3 endpoint khác nhau</strong> (<code>/products</code> read-heavy, <code>/cart</code> write, <code>/checkout</code> heavy + payment), chọn thuật toán + vị trí + failure mode cho từng cái, kèm <strong>5 metric phải theo dõi</strong>.</p>
+
+<div class="callout tip">
+<strong>Rubric tự chấm:</strong> mỗi câu hiểu biết ≥ 3 ý chính (khái niệm + cơ chế + ví dụ) = pass; tình huống có metric + nguyên nhân + đề xuất đo lường; thiết kế có keying justification + tier + headers + failure strategy; bài tổng hợp có limit number xuất phát từ capacity + trade-off + 5 metric.
+</div>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">1. Token bucket khác gì fixed window ở khả năng burst?</div>
+  <div class="a">Fixed window burst tối đa 2× limit quanh mép cửa sổ (vô ý, không kiểm soát); token bucket burst = capacity, <strong>có kiểm soát</strong>, và burst xảy ra bất kỳ lúc nào client muốn — vẫn giữ đúng rate trung bình.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">2. Sliding window counter tính weighted overlap thế nào?</div>
+  <div class="a"><code>estimate = prevCount × (1 − elapsedRatio) + currCount</code>, với <code>elapsedRatio = elapsed / windowSize</code>. Trộn cửa sổ trước theo phần thời gian đã trôi qua cửa sổ hiện tại → ước lượng gần đúng, O(1).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">3. GCRA lưu những gì và vì sao O(1)?</div>
+  <div class="a">Chỉ lưu <strong>1 biến</strong>: <code>tat</code> (theoretical arrival time — thời điểm ảo tiếp theo được phép). Mỗi request: cho phép nếu <code>tat − now ≤ tolerance</code>; nếu cho thì <code>tat = max(tat, now) + interval</code>. Không lưu danh sách request → O(1) memory, chính xác như token bucket.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">4. Vì sao Lua trong Redis giải quyết race mà MULTI/EXEC không gọn?</div>
+  <div class="a">Lua chạy server-side <strong>không xen kẽ</strong> → read-modify-write nguyên tử trong 1 script, 1 RTT, không cần client retry. MULTI/EXEC cần <code>WATCH</code> + retry vòng lặp phía client khi value đổi giữa WATCH và EXEC — code phức tạp, nhiều RTT.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">5. Fail-open vs fail-closed — khi nào chọn cách nào?</div>
+  <div class="a">Fail-open khi resource dư, chặn nhầm khách hàng tệ hơn backend chết (content feed). Fail-closed khi resource cực kỳ nguy hiểm nếu tràn (đặt cọc, admin). Payment → <strong>degraded</strong> (fallback local limit giảm mạnh + alert).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">6. <code>Retry-After</code> và <code>X-RateLimit-Reset</code> khác nhau thế nào?</div>
+  <div class="a"><code>Retry-After</code> = <strong>số giây</strong> (đôi khi HTTP-date) client nên chờ trước khi retry — RFC 7231. <code>X-RateLimit-Reset</code> (và <code>RateLimit-Reset</code> của IETF) = <strong>thời điểm epoch / giây còn lại</strong> đến khi cửa sổ reset — client tự tính thời gian chờ.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">7. Vì sao phải jitter hóa thời điểm retry sau 429?</div>
+  <div class="a">Nếu mọi client retry cùng 1 giây reset → <strong>thundering herd</strong>, 10k request cùng lúc làm backend/Redis spike. Jitter (<code>retryAfter + random(0,200ms)</code> + exponential backoff) trải request ra theo thời gian.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">8. Hot key trong Redis limiter là gì và 3 cách xử lý?</div>
+  <div class="a">1 key (user/tenant hot) nhận QPS cao → 1 Redis shard nóng. 3 cách: (1) local cache limit + eventual consistency (cho sai số), (2) sharding key <code>rl:{user}:shard{n}</code> chia tải, (3) giảm precision (counter theo giây thay vì per-request) để giảm QPS limiter.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li><strong>Rate limit = quota accounting trên trục thời gian</strong> — mọi thuật toán trả lời 3 câu: đếm gì, cửa sổ nào, vượt thì làm gì.</li>
+<li><strong>5 thuật toán</strong> và điểm mạnh/yếu: Fixed Window (đơn giản, burst 2×), Sliding Log (chính xác, tốn memory), Sliding Counter (mặc định production), Token Bucket (burst có kiểm soát), Leaky Bucket/GCRA (mịn flow, 1 biến).</li>
+<li><strong>Phân tán cần nguyên tử</strong> — in-memory multi-instance sai ×N âm thầm; <strong>Lua script</strong> là cách chuẩn (1 RTT, không lock).</li>
+<li><strong>3 tầng triển khai</strong> — edge (IP, rẻ) → gateway (API key, tier) → app (quota nghiệp vụ + per-downstream budget).</li>
+<li><strong>429 + Retry-After + jitter là hợp đồng với client</strong> — không có nó = tự gây retry storm.</li>
+<li><strong>Failure mode phải là quyết định có chủ đích</strong> — fail-open/closed/degraded theo loại resource, có runbook.</li>
+</ul>
+
+<h3 id="p14-2">Takeaways (4 câu mang đi phỏng vấn)</h3>
+<ol>
+<li><strong>Sliding Window Counter làm mặc định, Token Bucket khi cần burst, Sliding Log khi cần tuyệt đối chính xác</strong> — đừng chọn thuật toán theo "nghe hay", chọn theo yêu cầu chính xác + memory budget.</li>
+<li><strong>Đừng bao giờ tin in-memory limiter trên multi-instance</strong> — limit sai ×N mà không crash, không log lỗi.</li>
+<li><strong>Limit xuất phát từ capacity thật × safety factor (0.7), không phải số đẹp</strong> — "100 req/s" phải giải thích được nó bảo vệ resource nào.</li>
+<li><strong>429 không kèm Retry-After / client không backoff = tự gây outage</strong> — rate limit thiếu hợp đồng client sẽ biến thành retry storm.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist">
+<li>Giải thích được <strong>burst 2× của fixed window</strong> cho đồng nghiệp bằng timeline + cách sliding counter khắc phục.</li>
+<li>Viết được <strong>token bucket thread-safe từ đầu</strong> (CAS hoặc Lua) — không copy-paste.</li>
+<li>Viết được <strong>Lua script limiter nguyên tử</strong> (token bucket hoặc sliding counter) và gọi qua <code>EVALSHA</code>.</li>
+<li>Chỉ ra <strong>3 vị trí đặt limiter</strong> (edge/gateway/app) và trade-off từng vị trí (độ chính xác, RTT, cost).</li>
+<li>Đề xuất được <strong>fail strategy</strong> cho payment (degraded) vs content API (open) kèm lý do kinh doanh.</li>
+<li>Hoàn thành <strong>3 lab</strong>: Lab 1 test concurrency xanh, Lab 2 tổng quota 4 instance ±2%, Lab 3 isolation merchant + audit log.</li>
+<li>Tự chấm <strong>≥80% PART 12</strong> mà không mở bài.</li>
+</ul>
+
+<hr>
+
+<h3 id="p14-4">Nguồn tham khảo</h3>
+<ul>
+<li>Cloudflare Blog — <em>What is Rate Limiting?</em> và <em>How we built rate limiting capable of scaling to millions of domains</em> (sliding window counter).</li>
+<li>Stripe API Docs — <em>Rate limits</em> (quota per API key, tiered limits).</li>
+<li>IETF Draft — <em>draft-ietf-httpapi-ratelimit-headers</em> (RateLimit-Limit / RateLimit-Remaining / RateLimit-Reset).</li>
+<li>RFC 6585 §4 — <em>429 Too Many Requests</em>; RFC 7231 — <em>Retry-After</em>.</li>
+<li>Redis Docs — <em>INCR</em>, <em>Lua scripting</em> (atomicity, EVALSHA), <em>redis-cell</em> module (GCRA, <code>CL.THROTTLE</code>).</li>
+<li>Bucket4j &amp; Resilience4j — <em>RateLimiter</em> documentation (reference implementations).</li>
+<li>Amazon Builders' Library — <em>Workload isolation using shuffle-shard</em>.</li>
+<li>Google SRE Book — <em>Handling Overload</em> (cho phép từ chối có kiểm soát thay vì cố xử lý tất cả).</li>
+<li>AWS API Gateway / Kong / Envoy — official throttling &amp; rate limit documentation.</li>
+</ul>
+
+<p><strong>Bài tiếp theo — Lesson 29: Monitoring, Logging, and Observability.</strong> Rate limit không có metrics = mù. Bài 29 cho bạn bộ công cụ đo <code>rate_limited_total</code>, 429 ratio, saturation để tune limit bằng data thay vì đoán.</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_27.html">
+    <span class="dir">← Bài trước</span>
+    Circuit Breakers and Fault Tolerance Patterns
+  </a>
+  <a class="next" href="lesson_29.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Monitoring, Logging, and Observability
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js" integrity="sha384-qnsmaXmSxuN1DguKvNsGsQFG1LyCwf1UaKmFgeac2/ssP3m7kDxtKmWTmOIkuOtE" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-28-done ===== */
+  var KEY = "lesson-28-done";
+  var cb = document.getElementById("lesson28done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

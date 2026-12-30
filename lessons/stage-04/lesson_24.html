@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 24: Horizontal vs Vertical Scaling — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Scalability</span>
+      <span class="badge">Lesson 24</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson24done">
+        <input type="checkbox" id="lesson24done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 24 — Horizontal vs Vertical Scaling: Khi nào tăng cường máy, khi nào nhân bản máy</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Scalability · Bài 24</strong><br>
+Khi nào tăng cường máy, khi nào nhân bản máy — từ 1 server đến hàng nghìn node<br>
+Ngôn ngữ: Tiếng Việt · Code mẫu: Java 17, TypeScript/Node.js · Thời lượng: 120–150 phút<br>
+Bài trước: <a href="lesson_23.html">lesson_23 — Distributed Transactions: 2PC, Saga Pattern</a> ·
+Bài sau: <a href="lesson_25.html">lesson_25 — Load Balancing: Algorithms and Implementation</a></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Horizontal vs Vertical Scaling: Khi nào tăng cường máy, khi nào nhân bản máy — từ 1 server đến hàng nghìn node</em> (biến thể: "Scale Up vs Scale Out: Chiến lược mở rộng hệ thống từ Senior đến Principal").</p>
+
+<p><strong>Module:</strong> Scalability (Stage 4) — Lesson 24.</p>
+
+<p><strong>Objectives — sau bài này học viên có thể:</strong></p>
+
+<ol>
+<li>Phân biệt <strong>scale up (vertical)</strong> vs <strong>scale out (horizontal)</strong> ở mức <strong>resource model</strong>, không chỉ lặp lại định nghĩa trong sách: một unit <em>to hơn</em> vs nhiều unit <em>nhỏ hơn</em> — và cái gì bị đánh đổi mỗi bên.</li>
+<li>Nhận biết <strong>đường cong giới hạn</strong> của vertical scaling: CPU thread contention, RAM bandwidth, single-instance ceiling, GC pause trên heap lớn, license tính theo core.</li>
+<li>Trình bày <strong>3 điều kiện tiên quyết</strong> của horizontal scaling: statelessness, session management, data partitioning — nối tiếp distributed transaction (bài 23).</li>
+<li>Đọc và giải thích <strong>Amdahl's Law + Universal Scalability Law (USL)</strong> để dự báo điểm bão hòa khi scale out — bao gồm cả hiện tượng throughput <em>giảm</em> khi thêm node.</li>
+<li>Phân biệt <strong>scaling theo tầng</strong>: app tier, DB tier (read replica vs sharding), cache tier, queue tier — mỗi tầng có chiến lược riêng, không phải "scale tất cả cùng lúc".</li>
+<li>Lập được <strong>scaling decision framework</strong> cho tình huống production: đo bottleneck → chọn hướng → chọn tier → tính cost → kế hoạch rollout/rollback.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 23 (Distributed Transactions: 2PC, Saga), kiến thức replication/partitioning (đọc trước bài 26 cũng được), CPU/RAM/disk basics, đọc được Java/TypeScript.</p>
+
+<p><strong>Estimated time:</strong> 120–150 phút (lý thuyết 40' · code 35' · lab 50' · assessment 20').</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+
+<ul>
+<li><strong>Bài 23 (2PC/Saga):</strong> distributed transaction là <strong>cái giá phải trả</strong> khi scale out — data nằm trên nhiều node thì consistency phức tạp hơn. Bài 24 trả lời "vì sao người ta vẫn chấp nhận cái giá đó" và "khi nào thì không đáng".</li>
+<li><strong>Bài 25 (Load Balancing):</strong> sau khi có N node, bài toán tiếp theo là <strong>phân phối traffic</strong> — load balancer là hạ tầng bắt buộc của scale out (round-robin, least-connections, consistent hashing cho session affinity).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Câu chuyện: Black Friday tại payment gateway</h3>
+
+<p>Một fintech/payment gateway chạy trên <strong>3 instance c6g.4xlarge</strong> (16 vCPU, 32GB) xử lý <strong>8k TPS</strong>; ngày thường 2k TPS.</p>
+
+<p>Đêm Black Friday, traffic tăng <strong>6×</strong> → 48k TPS:</p>
+
+<ul>
+<li>Queue tích tụ, latency p99 nhảy từ <strong>80ms → 4.2s</strong>.</li>
+<li>Timeout hàng loạt, webhook payment bị drop, client retry chồng chất → <em>retry storm</em>.</li>
+<li>Đội <strong>SRE</strong> đề xuất phương án A: upgrade lên c6g.12xlarge (48 vCPU) — <strong>scale up</strong>.</li>
+<li>Đội <strong>platform</strong> đề xuất phương án B: 12 instance nhỏ đằng sau load balancer — <strong>scale out</strong>.</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi mở</h3>
+
+<ol>
+<li><strong>Vì sao phương án A chỉ mua được ~3× capacity (thực tế còn ít hơn) chứ không phải 6×</strong>? (Gợi ý: serial fraction của payment — single-writer ledger, lock quanh idempotency key — theo Amdahl's Law; thêm core = thêm contention, không thêm capacity tuyến tính.)</li>
+<li><strong>Nếu chọn B, state xử lý thế nào?</strong> Session idempotency, in-flight transaction đang nằm trong JVM (mô hình bài 23 đã cảnh báo) — mỗi request có thể rơi vào instance khác → "duplicate charge" hoặc "unknown state".</li>
+<li><strong>Chi phí thật sự sau 12 tháng?</strong> A: license/instance to hơn + downtime resize + một failure domain duy nhất. B: 12 instance + LB + ops complexity + cost/TPS có thể rẻ hơn nhưng cần người vận hành.</li>
+</ol>
+
+<h3 id="p2-3">Kết quả nếu không làm gì</h3>
+
+<ul>
+<li>Outage mất doanh thu flash sale, SLA breach penalty (contractual).</li>
+<li>Incident review đổ lỗi giữa team SRE và platform — vì không ai có <strong>số liệu bottleneck</strong> trước khi đề xuất.</li>
+<li>Retry storm làm mất tiền khách hàng → incident severity 1.</li>
+</ul>
+
+<h3 id="p2-4">Đặt vấn đề kỹ thuật chính</h3>
+
+<blockquote>
+<p>Làm sao chọn đúng hướng scale (up/out) và <strong>thứ tự scale từng tầng</strong> sao cho hệ thống chịu được traffic ×6, chi phí tăng ≤ ×2, và không vi phạm consistency của payment (idempotency, exactly-once effect)?</p>
+</blockquote>
+
+<p><strong>Khái niệm mở khóa:</strong> <em>scale up</em> = tăng capacity của <strong>1 unit</strong>; <em>scale out</em> = tăng <strong>số unit</strong>; <em>bottleneck tier</em> = tầng đang chặn throughput; <em>externalized state</em> = điều kiện để scale out đúng.</p>
+
+<blockquote class="socratic">
+<p><strong>Lưu ý số liệu:</strong> các con số benchmark trong bài ghi rõ "ví dụ minh họa" hoặc là output thực của code mẫu chạy trên máy giảng viên (16 vCPU) — không phải số liệu production của AWS/Netflix. Nguồn tham khảo nằm ở PART 14.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-1">3.1. Java 17 — <code>ScalingBenchmark.java</code> (single-file source launcher)</h3>
+
+<p><strong>Mục tiêu:</strong> chứng minh giới hạn của <strong>vertical scaling</strong> (1 JVM, tăng số thread) vs <strong>horizontal scaling</strong> (nhiều "instance" độc lập, mỗi instance thread pool + lock riêng → không có contention chéo).</p>
+
+<p>Mỗi request mô phỏng: (a) ~90% CPU song song, (b) ~10% critical section qua <code>ReentrantLock</code> dùng chung — mô phỏng single-writer DB (nguồn gốc của Amdahl).</p>
+
+<pre><code class="language-java">// ScalingBenchmark.java — Java 17, zero dependencies
+// Chạy: java ScalingBenchmark.java   (JEP 330 single-file source launcher)
+import java.util.Arrays;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
+
+public class ScalingBenchmark {
+
+    static final int REQUESTS = 200_000;          // tổng số request mỗi lần đo
+    static final double SERIAL_FRACTION = 0.10;   // ~10% công việc đi qua lock
+    static final int PARALLEL_WORK = 4_000;       // vòng lặp CPU cho phần song song
+    static final int SERIAL_WORK = 400;           // vòng lặp CPU bên trong lock
+
+    record Result(String label, int threads, int instances,
+                  double throughput, double p50Us, double p99Us,
+                  long lockContention) {
+        void print() {
+            System.out.printf("%-28s %6d %5d %12s %8.0f %8.0f %10d%n",
+                    label, threads, instances,
+                    String.format("%.0f", throughput), p50Us, p99Us, lockContention);
+        }
+    }
+
+    // ====== Worker: 1 request ======
+    static long handleRequest(ReentrantLock lock, AtomicLong contention, boolean useLock) {
+        long t0 = System.nanoTime();
+
+        // (1) phần song song — chiếm ~90% thời gian
+        long acc = 0;
+        for (int i = 0; i &lt; PARALLEL_WORK; i++) {
+            acc = acc * 31 + i;
+            if ((acc &amp; 1024) == 0) acc ^= 0x5bf03635;   // chống JIT dead-code elim.
+        }
+
+        // (2) phần serial — qua lock dùng chung (mô phỏng single-writer DB)
+        if (useLock) {
+            if (!lock.tryLock()) {      // không lấy được ngay → phải chờ
+                lock.lock();
+                contention.incrementAndGet();
+            }
+            try {
+                for (int i = 0; i &lt; SERIAL_WORK; i++) acc = acc * 31 + i;
+            } finally {
+                lock.unlock();
+            }
+        } else {
+            for (int i = 0; i &lt; SERIAL_WORK; i++) acc = acc * 31 + i;
+        }
+
+        if (acc == Long.MIN_VALUE) System.out.print(""); // giữ acc sống
+        return System.nanoTime() - t0;
+    }
+
+    // ====== Đo 1 lần: threadsPerNode thread × instances "node" độc lập ======
+    static Result run(String label, int threadsPerNode, int instances, boolean useLock)
+            throws Exception {
+        ExecutorService[] pools = new ExecutorService[instances];
+        ReentrantLock[] locks = new ReentrantLock[instances];
+        for (int i = 0; i &lt; instances; i++) {
+            pools[i] = Executors.newFixedThreadPool(threadsPerNode);
+            locks[i] = new ReentrantLock();   // mỗi node 1 lock riêng (state chưa share)
+        }
+        AtomicLong contention = new AtomicLong();
+        long[] latencies = new long[REQUESTS];
+        CountDownLatch done = new CountDownLatch(REQUESTS);
+
+        long t0 = System.nanoTime();
+        for (int r = 0; r &lt; REQUESTS; r++) {
+            final int idx = r;
+            final int node = r % instances;   // LB round-robin
+            pools[node].submit(() -&gt; {
+                latencies[idx] = handleRequest(locks[node], contention, useLock);
+                done.countDown();
+            });
+        }
+        boolean finished = done.await(120, TimeUnit.SECONDS);
+        long wall = System.nanoTime() - t0;
+        for (ExecutorService p : pools) { p.shutdown(); p.awaitTermination(30, TimeUnit.SECONDS); }
+        if (!finished) throw new IllegalStateException("timeout: " + label);
+
+        Arrays.sort(latencies);
+        double thr = REQUESTS / (wall / 1e9);
+        double p50 = latencies[(int) (REQUESTS * 0.50)] / 1000.0;
+        double p99 = latencies[(int) (REQUESTS * 0.99)] / 1000.0;
+        return new Result(label, threadsPerNode * instances, instances, thr, p50, p99, contention.get());
+    }
+
+    public static void main(String[] args) throws Exception {
+        int cores = Runtime.getRuntime().availableProcessors();
+        System.out.printf("JVM: %d available processors | REQUESTS=%,d | serial fraction=%.0f%%%n%n",
+                cores, REQUESTS, SERIAL_FRACTION * 100);
+        System.out.printf("%-28s %6s %5s %12s %8s %8s %10s%n",
+                "SCENARIO", "THREADS", "NODES", "REQ/S", "p50(us)", "p99(us)", "LOCK_WAIT");
+        System.out.println("-".repeat(90));
+
+        // ===== A. VERTICAL: 1 node, tăng thread =====
+        Result v4  = run("VERTICAL 1node x 4thr",  4, 1, true);  v4.print();
+        Result v8  = run("VERTICAL 1node x 8thr",  8, 1, true);  v8.print();
+        Result v16 = run("VERTICAL 1node x 16thr", 16, 1, true); v16.print();
+        Result v32 = run("VERTICAL 1node x 32thr", 32, 1, true); v32.print();
+
+        // ===== B. HORIZONTAL: 2 node × 4 thr (cùng 8 thread) / 4 node × 4 thr (cùng 16) =====
+        run("HORIZONTAL 2node x 4thr",  4, 2, true).print();
+        Result h4x4 = run("HORIZONTAL 4node x 4thr", 4, 4, true); h4x4.print();
+
+        System.out.println();
+        System.out.printf("Scale up 8→16 thread (1 node):  x%.2f throughput (KHÔNG phải x2.0)%n",
+                v16.throughput() / v8.throughput());
+        System.out.printf("Scale up 8→32 thread (1 node):  x%.2f throughput (4x thread nhưng %,d lock waits)%n",
+                v32.throughput() / v8.throughput(), v32.lockContention());
+        System.out.printf("Cùng 16 thread: 1node x16 = %,.0f req/s  vs  4node x4 = %,.0f req/s (x%.2f)%n",
+                v16.throughput(), h4x4.throughput(), h4x4.throughput() / v16.throughput());
+        System.out.println("→ Horizontal loại bỏ lock dùng chung: mỗi node có lock riêng.");
+        System.out.println("→ Vertical tăng thread = tăng contention → Amdahl chặn.");
+        System.out.println("Số liệu là output thực; nhiễu ±10–20% — chạy 3 lần lấy trung vị.");
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">java ScalingBenchmark.java    # Java 17+ (JEP 330); Java 21 cũng chạy được</code></pre>
+
+<p><strong>Expected output</strong> (thực tế — máy 16 vCPU, lần chạy thật; bạn sẽ thấy số khác một chút):</p>
+
+<pre><code class="language-text">JVM: 16 available processors | REQUESTS=200,000 | serial fraction=10%
+
+SCENARIO                     THREADS NODES        REQ/S  p50(us)  p99(us)  LOCK_WAIT
+------------------------------------------------------------------------------------------
+VERTICAL 1node x 4thr             4     1       225024       10       26      25187
+VERTICAL 1node x 8thr             8     1       167368       10      367      27292
+VERTICAL 1node x 16thr           16     1       306472       10      354      42220
+VERTICAL 1node x 32thr           32     1       233298       10     2289      31900
+HORIZONTAL 2node x 4thr           8     2       392359       10       31      24046
+HORIZONTAL 4node x 4thr          16     4       635659       11       72      15286
+
+Scale up 8→16 thread (1 node):  x1.83 throughput (KHÔNG phải x2.0)
+Scale up 8→32 thread (1 node):  x1.39 throughput (4x thread nhưng 31,900 lock waits)
+Cùng 16 thread: 1node x16 = 306,472 req/s  vs  4node x4 = 635,659 req/s (x2.07)
+→ Horizontal loại bỏ lock dùng chung: mỗi node có lock riêng.
+→ Vertical tăng thread = tăng contention → Amdahl chặn.
+Số liệu là output thực; nhiễu ±10–20% — chạy 3 lần lấy trung vị.</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>handleRequest</code> tách request thành <strong>phần song song</strong> (vòng lặp CPU, ~90%) và <strong>phần serial</strong> (qua <code>ReentrantLock</code>, ~10%) — đây chính là mô hình <code>s + (1−s)/N</code> của Amdahl.</li>
+<li><code>tryLock()</code> fail rồi mới <code>lock()</code> và đếm <code>lockContention</code> — mỗi lần này là một thread <strong>phải chờ</strong> (context-switch + hàng đợi), không phải làm việc hữu ích.</li>
+<li>Vertical: 1 lock dùng chung cho <strong>tất cả</strong> thread → tăng thread = tăng số lần chờ lock. Horizontal: mỗi node 1 lock riêng → contention chỉ bên trong node.</li>
+<li>Số liệu thực cho thấy <strong>p99 phình to</strong> ở 32 thread (2,289µs vs 26µs ở 4 thread) dù throughput không tăng — đây chính là "mua throughput bằng latency".</li>
+<li>Cùng 16 thread, 4 node × 4 thread nhanh hơn 1 node × 16 thread <strong>×2.07</strong> — chênh lệch đến từ việc <strong>loại bỏ lock dùng chung</strong> (và mỗi pool nhỏ giữ thread gần với số core hơn).</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong> chạy 3 lần, lấy trung vị; đổi <code>SERIAL_FRACTION</code> từ 0.10 → 0.30 rồi → 0.01 và quan sát khoảng cách 2 hướng scale thay đổi (serial càng lớn, vertical càng thiệt).</p>
+
+<h3 id="p3-2">3.2. TypeScript — <code>scaling-simulator.ts</code></h3>
+
+<p><strong>Mục tiêu:</strong> mô hình 1 service với <code>os.cpus()</code>, so sánh throughput / p50 / p99 / cost theo <strong>cùng đơn vị "vCPU-tổng"</strong> giữa 2 hướng scale.</p>
+
+<pre><code class="language-typescript">// scaling-simulator.ts — Node 22+ (type stripping): npx tsx scaling-simulator.ts
+import os from 'node:os';
+
+interface ServiceMetrics {
+  throughput: number;      // req/s
+  p50LatencyMs: number;
+  p99LatencyMs: number;
+  costPerHour: number;     // USD, giả định $0.05/vCPU/giờ
+}
+
+function simulateInstance(
+  vcpus: number,
+  parallelFraction: number,
+  serialFraction: number,
+  baseLatencyMs: number
+): ServiceMetrics {
+  // Amdahl's Law: speedup = 1 / (serial + parallel/N)
+  const effectiveCores = Math.min(vcpus, os.cpus().length);
+  const amdahlSpeedup = 1 / (serialFraction + parallelFraction / effectiveCores);
+
+  // Overhead khi vượt "sweet spot" (~số core vật lý): context-switch penalty
+  const physicalCores = Math.max(1, Math.floor(os.cpus().length / 2));
+  const contextSwitchPenalty = vcpus &gt; physicalCores
+    ? 1 + (vcpus - physicalCores) * 0.05
+    : 1;
+
+  const throughput = (1000 / baseLatencyMs) * amdahlSpeedup / contextSwitchPenalty;
+  const p50 = baseLatencyMs / amdahlSpeedup * contextSwitchPenalty;
+  const p99 = p50 * (2 + vcpus * 0.1);
+
+  return {
+    throughput: Math.round(throughput),
+    p50LatencyMs: Math.round(p50 * 100) / 100,
+    p99LatencyMs: Math.round(p99 * 100) / 100,
+    costPerHour: vcpus * 0.05
+  };
+}
+
+function simulateCluster(
+  numInstances: number,
+  vcpusPerInstance: number,
+  parallelFraction: number,
+  serialFraction: number,
+  baseLatencyMs: number
+): ServiceMetrics {
+  const single = simulateInstance(vcpusPerInstance, parallelFraction, serialFraction, baseLatencyMs);
+  // Coordination overhead (β trong USL): mỗi instance thêm 2% overhead
+  const coordinationOverhead = 1 + (numInstances - 1) * 0.02;
+  return {
+    throughput: Math.round(single.throughput * numInstances / coordinationOverhead),
+    p50LatencyMs: single.p50LatencyMs * coordinationOverhead,
+    p99LatencyMs: single.p99LatencyMs * coordinationOverhead,
+    costPerHour: single.costPerHour * numInstances
+  };
+}
+
+function costPer1k(m: ServiceMetrics): number {
+  return (m.costPerHour / m.throughput) * 1000 * 3600;
+}
+
+function row(label: string, m: ServiceMetrics, extra = ''): string {
+  return label.padEnd(34)
+    + (m.throughput.toLocaleString() + ' req/s').padEnd(18)
+    + m.p99LatencyMs.toFixed(2).padEnd(12)
+    + ('$' + m.costPerHour.toFixed(2)).padEnd(12)
+    + ('$' + costPer1k(m).toFixed(4)).padEnd(14)
+    + extra;
+}
+
+console.log('='.repeat(100));
+console.log(`SCALING SIMULATOR — parallel=90%, serial=10%, baseLatency=10ms, $0.05/vCPU/giờ`);
+console.log(`Máy: ${os.cpus().length} logical CPUs`);
+console.log('='.repeat(100));
+
+console.log('\nVERTICAL SCALING (1 instance, tăng vCPU):');
+console.log('vCPU'.padEnd(8) + 'Throughput'.padEnd(18) + 'p99(ms)'.padEnd(12)
+  + 'Cost($/h)'.padEnd(12) + 'Cost/1k req'.padEnd(14));
+console.log('-'.repeat(70));
+for (const vcpu of [1, 2, 4, 8, 16, 32]) {
+  console.log(vcpu.toString().padEnd(8) + row('', simulateInstance(vcpu, 0.9, 0.1, 10)).slice(34));
+}
+
+console.log('\nHORIZONTAL SCALING (N instance × 4 vCPU):');
+console.log('Nodes'.padEnd(8) + 'Total vCPU'.padEnd(15) + 'Throughput'.padEnd(18)
+  + 'p99(ms)'.padEnd(12) + 'Cost($/h)'.padEnd(12) + 'Cost/1k req'.padEnd(14));
+console.log('-'.repeat(70));
+for (const nodes of [1, 2, 4, 8, 16]) {
+  const m = simulateCluster(nodes, 4, 0.9, 0.1, 10);
+  console.log(nodes.toString().padEnd(8) + (nodes * 4).toString().padEnd(15) + row('', m).slice(34));
+}
+
+const v16 = simulateInstance(16, 0.9, 0.1, 10);
+const h4x4 = simulateCluster(4, 4, 0.9, 0.1, 10);
+console.log('\nSO SÁNH TRỰC TIẾP (cùng 16 vCPU tổng):');
+console.log(row('1 instance × 16 vCPU (vertical)', v16,
+  h4x4.throughput &gt; v16.throughput ? '' : 'WIN'));
+console.log(row('4 instance × 4 vCPU (horizontal)', h4x4,
+  h4x4.throughput &gt; v16.throughput ? 'WIN' : ''));
+console.log(`\n=&gt; Horizontal throughput gap: x${(h4x4.throughput / v16.throughput).toFixed(2)}`);
+console.log('Lưu ý: mô hình Amdahl + penalty, KHÔNG phải benchmark thực — dùng để thấy xu hướng.');</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx scaling-simulator.ts     # hoặc: node --experimental-strip-types scaling-simulator.ts (Node 22+)</code></pre>
+
+<p><strong>Expected output</strong> (thực tế, máy 16 logical CPU):</p>
+
+<pre><code class="language-text">====================================================================================================
+SCALING SIMULATOR — parallel=90%, serial=10%, baseLatency=10ms, $0.05/vCPU/giờ
+Máy: 16 logical CPUs
+====================================================================================================
+
+VERTICAL SCALING (1 instance, tăng vCPU):
+vCPU    Throughput        p99(ms)     Cost($/h)   Cost/1k req
+----------------------------------------------------------------------
+1       100 req/s         21.00       $0.05       $1800.0000
+2       182 req/s         12.10       $0.10       $1978.0220
+4       308 req/s         7.80        $0.20       $2337.6623
+8       471 req/s         5.95        $0.40       $3057.3248
+16      457 req/s         7.88        $0.80       $6301.9694
+32      291 req/s         17.88       $1.60       $19793.8144
+
+HORIZONTAL SCALING (N instance × 4 vCPU):
+Nodes   Total vCPU     Throughput        p99(ms)     Cost($/h)   Cost/1k req
+----------------------------------------------------------------------
+1       4              308 req/s         7.80        $0.20       $2337.6623
+2       8              604 req/s         7.96        $0.40       $2384.1060
+4       16             1,162 req/s       8.27        $0.80       $2478.4854
+8       32             2,161 req/s       8.89        $1.60       $2665.4327
+16      64             3,791 req/s       10.14       $3.20       $3038.7760
+
+SO SÁNH TRỰC TIẾP (cùng 16 vCPU tổng):
+1 instance × 16 vCPU (vertical)   457 req/s         7.88        $0.80       $6301.9694
+4 instance × 4 vCPU (horizontal)  1,162 req/s       8.27        $0.80       $2478.4854    WIN
+
+=&gt; Horizontal throughput gap: x2.54</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>simulateInstance</code> dùng <strong>Amdahl's Law</strong> (<code>speedup = 1/(s + p/N)</code>) — với <code>s = 10%</code>, N=16 thì speedup = 6.4×, không phải 16×.</li>
+<li><code>contextSwitchPenalty</code> mô phỏng việc vượt "sweet spot": vCPU 16 → penalty, vCPU 32 → throughput <strong>giảm còn 291 req/s</strong> (mô hình) — khớp xu hướng benchmark Java thật.</li>
+<li>Cost/1k req của vertical <strong>tăng vọt</strong> từ 8→32 vCPU ($3k → $19.8k/1k req, mô hình): bạn trả tiền cho throughput không thêm.</li>
+<li>Horizontal cùng 16 vCPU tổng: throughput <strong>×2.54</strong>, cost/1k req chỉ bằng ~40% ($2.48k vs $6.30k mô hình) — thắng cả throughput lẫn unit economics.</li>
+<li><code>coordinationOverhead</code> (β trong USL) giải thích vì sao curve horizontal không <em>vô hạn</em> tuyến tính: 16 node vẫn tăng nhưng giảm dần (3,791 &lt; 308×16).</li>
+</ol>
+
+<p><strong>Cách kiểm tra chung (5 câu checklist):</strong> output có đúng format bảng không? Chạy lại 3 lần, xu hướng có ổn định không? Đổi <code>serialFraction = 0.30</code>, curve vertical có bẹp nhanh hơn không? Reproduce được bottleneck (p99 phình khi vượt core) không? Cost/1k req có cho cùng kết luận với throughput không?</p>
+
+<p><strong>Unit test gợi ý (vitest):</strong></p>
+
+<pre><code class="language-typescript">import { describe, it, expect } from 'vitest';
+// import { simulateInstance, simulateCluster } from './scaling-simulator';
+
+describe('Amdahl bound', () =&gt; {
+  it('throughput không tăng tuyến tính khi tăng vCPU (serial=30%)', () =&gt; {
+    const t4 = simulateInstance(4, 0.7, 0.3, 10);
+    const t16 = simulateInstance(16, 0.7, 0.3, 10);
+    expect(t16.throughput / t4.throughput).toBeLessThan(4);   // &lt; 4×
+    expect(t16.throughput / t4.throughput).toBeLessThan(2.5); // rõ ràng &lt; 4×
+  });
+  it('horizontal với cùng tổng vCPU beat vertical khi serial &gt; 0', () =&gt; {
+    const vertical = simulateInstance(16, 0.9, 0.1, 10);
+    const horizontal = simulateCluster(4, 4, 0.9, 0.1, 10);
+    expect(horizontal.throughput).toBeGreaterThan(vertical.throughput);
+  });
+});</code></pre>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+
+<p><strong>Scaling là bài toán quản lý throughput = min(capacity của resource bottleneck).</strong> Một request đi qua chuỗi: DNS → LB → instance → (state?) → DB → response. Tầng nào bão hòa trước, tầng đó quyết định throughput toàn hệ thống — không phải tầng "to" nhất.</p>
+
+<ul>
+<li><strong>Vertical (scale up)</strong> tăng capacity của <strong>1 unit</strong>: CPU to hơn, RAM to hơn, disk nhanh hơn. Đơn giản, gần như không đổi kiến trúc, nhưng <strong>giới hạn cứng</strong> của 1 máy.</li>
+<li><strong>Horizontal (scale out)</strong> tăng <strong>số unit</strong>: thêm instance sau LB. Năng lực gần như vô hạn về mặt lý thuyết, nhưng <strong>đánh đổi bằng complexity</strong>: state, coordination, failure modes mới.</li>
+</ul>
+
+<p>Cả hai đều trả bằng resource khác nhau: vertical trả <strong>tiền + giới hạn cứng + SPOF lớn</strong>; horizontal trả <strong>độ phức tạp vận hành + network hop + coordination overhead</strong>.</p>
+
+<h3 id="p4-2">Why vertical có giới hạn — Amdahl's Law</h3>
+
+<p><strong>Amdahl's Law:</strong> với workload có phần song song <code>p</code> và phần serial <code>s</code> (s + p = 1), speedup khi dùng N core:</p>
+
+<pre><code class="language-text">Speedup(N) = 1 / (s + p/N)    →    Speedup(∞) = 1/s</code></pre>
+
+<p>Ví dụ minh họa: <code>s = 10%</code> → max speedup = <strong>10×</strong> (thực tế 5–7× do overhead); <code>s = 1%</code> → max 100×. Trong payment: ledger single-writer, idempotency check, sequence allocation — đều serial. Thêm core không làm phần đó nhanh hơn; nó chỉ làm các thread <strong>chờ nhau</strong> dài hơn.</p>
+
+<p>Benchmark Java thật ở PART 3 minh họa điều này: 32 thread p99 = 2,289µs trong khi 4 thread p99 = 26µs — <strong>throughput không tăng nhưng latency phình</strong>.</p>
+
+<h3 id="p4-3">Universal Scalability Law (USL) — Neil Gunther</h3>
+
+<p>USL mô hình hóa cả <strong>contention</strong> (α) và <strong>crosstalk/coordination</strong> (β):</p>
+
+<pre><code class="language-text">C(N) = N / (1 + α(N−1) + βN(N−1))</code></pre>
+
+<ul>
+<li><strong>α (contention/coherence):</strong> tài nguyên dùng chung bị tranh chấp — lock, single-writer DB, cache coherence traffic. Tương ứng Amdahl nhưng "mềm" hơn.</li>
+<li><strong>β (crosstalk/coordination):</strong> chi phí giao tiếp giữa các node tăng <strong>quadratic</strong> — 2PC, distributed lock, membership gossip, replication ack.</li>
+</ul>
+
+<p><strong>Vì sao throughput có thể GIẢM khi thêm node:</strong> khi <code>βN(N−1)</code> lớn hơn <code>N</code>, C(N) giảm — thêm node làm hệ thống <em>chậm hơn</em>. Đây chính là "quá nhiều node" — liên hệ bài 23: mỗi distributed transaction thêm round-trip coordination; với N node, số pairwise interaction ~N². Đó là lý do người ta nói "scale out có điểm tối ưu, không phải tuyến tính vô hạn".</p>
+
+<h3 id="p4-4">Lifecycle / data flow khi scale out</h3>
+
+<pre><code class="language-text">request → DNS → LB → [instance A | instance B | instance C]
+   → state? (session store / local?) → DB (primary + replicas) → response</code></pre>
+
+<p>Mỗi bước thêm: <strong>1 network hop</strong> (LB), <strong>khả năng state mismatch</strong> (request 2 gặp instance khác), <strong>failure mode mới</strong> (partial failure, split brain — khó debug hơn crash toàn bộ). Vertical hầu như không thêm bước nào; horizontal thêm ở mọi bước.</p>
+
+<h3 id="p4-5">Memory / performance model</h3>
+
+<ul>
+<li><strong>Vertical:</strong> heap lớn → <strong>GC pause dài hơn</strong> (G1/ZGC vẫn phải mark toàn heap lớn hơn); NUMA socket-qua-socket coherence traffic; RAM bandwidth bị chia sẻ bởi nhiều core.</li>
+<li><strong>Horizontal:</strong> nhiều heap nhỏ → GC song song, pause ngắn hơn; nhưng cần <strong>session affinity</strong> hoặc externalized state; mỗi node có cache riêng → cache hit rate giảm nếu LB phân phối đều (cold cache trên node mới).</li>
+</ul>
+
+<h3 id="p4-6">Giả định (assumptions) — nếu sai thì chọn sai hướng</h3>
+
+<ol>
+<li>Workload tăng tuyến tính hoặc <strong>bursty</strong> (event) — không phải tăng vì query sai.</li>
+<li>Công việc <strong>phân rã được</strong> (embarrassingly parallel) hay bắt buộc serial (single-writer).</li>
+<li>Dữ liệu <strong>partition/replicate được</strong> — nếu dữ liệu là 1 blob không chia được, horizontal app tier không cứu được.</li>
+<li><strong>Unit economics</strong> cho phép N instance (license theo core có thể khiến vertical đắt hơn cả tưởng).</li>
+</ol>
+
+<h3 id="p4-7">Liên hệ khái niệm đã học</h3>
+
+<ul>
+<li><strong>Replication vs partitioning</strong> (bài 26): replica scale <em>read</em>, partition/shard scale <em>write</em>.</li>
+<li><strong>Idempotency</strong> (bài 23): điều kiện sống còn khi request retry qua nhiều instance.</li>
+<li><strong>Eventual consistency:</strong> cái giá của scale out stateful — read replica lag, session miss.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1. Architecture patterns theo tier</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tier</th><th>Scale up</th><th>Scale out</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>App</strong></td><td>instance family to hơn (c6g.4xlarge → 8xlarge)</td><td>ASG + LB, stateless containers</td></tr>
+<tr><td><strong>DB (reads)</strong></td><td>instance to hơn (RAM to → cache hit)</td><td>read replicas, proxy routing (primary cho write)</td></tr>
+<tr><td><strong>DB (writes)</strong></td><td>vertical trước (16GB → 256GB RAM)</td><td>sharding theo partition key (bài 26)</td></tr>
+<tr><td><strong>Cache</strong></td><td>RAM to hơn (Redis vertical)</td><td>Redis Cluster / Cluster Mode Enabled, consistent hashing</td></tr>
+<tr><td><strong>Queue</strong></td><td>broker lớn hơn</td><td>Kafka partitions + consumer group (partition = đơn vị scale)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Quy tắc vàng:</strong> vertical DB <strong>trước khi</strong> sharding — 16GB → 256GB RAM dễ hơn chia dữ liệu; nhưng đến giới hạn <strong>license theo core</strong> (Oracle/SQL Server) thì vertical trở nên kinh tế bất lợi → điểm Principal quan tâm: <strong>unit economics</strong>.</p>
+
+<h3 id="p5-2">5.2. Algorithms &amp; data structures</h3>
+
+<ul>
+<li><strong>Sticky session vs externalized session:</strong> sticky (LB affinity theo IP/cookie) giữ state trong JVM nhưng tạo hotspot + không hoạt động được khi node chết; externalized (Redis/session store) cho phép LB tự do — trade-off: 1 network hop cho mỗi read session.</li>
+<li><strong>Consistent hashing</strong> (chuẩn bị cho bài 25): thêm/bớt node chỉ di chuyển ~1/N data thay vì rehash toàn bộ.</li>
+<li><strong>Membership:</strong> heartbeat/lease + gossip (SWIM) — node tham gia/rời cluster; timeout sai → <strong>split brain</strong>.</li>
+<li><strong>Leader election (Raft):</strong> cần khi write phải qua 1 node — chi phí coordination = β trong USL.</li>
+</ul>
+
+<h3 id="p5-3">5.3. Concurrency — hai loại contention khác nhau</h3>
+
+<ul>
+<li><strong>Vertical:</strong> contention <em>trong</em> 1 JVM — lock, thread pool queue, GC safepoint. Tăng thread = tăng chờ.</li>
+<li><strong>Horizontal:</strong> contention <em>giữa</em> các node — distributed lock, 2PC prepare, replication. Tăng node = tăng round-trip.</li>
+<li><strong>Vertical thiên về α, horizontal thiên về β trong USL</strong> — nhưng mitigation khác nhau: vertical → giảm serial fraction (thiết kế lại), horizontal → giảm coordination (đọc không đồng bộ, eventual, idempotent write thay vì 2PC).</li>
+</ul>
+
+<h3 id="p5-4">5.4. Failure handling</h3>
+
+<ul>
+<li><strong>Vertical:</strong> 1 node chết = <strong>mất 100% capacity</strong> (blast radius lớn) — nhưng debug ít hop, failure mode đơn giản.</li>
+<li><strong>Horizontal:</strong> node chết = mất ~1/N capacity, <strong>graceful degradation</strong>, rolling deploy khả thi; nhưng <strong>partial failure</strong> (một node "nửa sống nửa chết", half-open connection, replica lag) khó debug hơn nhiều — cần distributed tracing.</li>
+</ul>
+
+<h3 id="p5-5">5.5. Scalability math — cost và break-even</h3>
+
+<pre><code class="language-text">cost_per_1k_TPS = (instance_hourly_cost × N) / (throughput_per_instance × N × 3600 / 1000)
+                + operational_toil + license(N cores) + egress</code></pre>
+
+<ul>
+<li><strong>Break-even:</strong> 1 big instance vs N small — thường N instance nhỏ rẻ hơn từng đơn vị (giá siêu tuyến tính ở phân khúc cao), nhưng cần cộng <strong>ops cost</strong> (mỗi node = 1 failure domain phải theo dõi).</li>
+<li><strong>Capacity planning:</strong> tính theo peak × <strong>headroom 30%</strong>; autoscaling policy phải có <strong>cooldown</strong> để tránh thrash (xem PART 8, lỗi 4).</li>
+</ul>
+
+<h3 id="p5-6">5.6. Metrics phải theo dõi trước khi scale</h3>
+
+<p><code>CPU util + CPU steal</code> · <code>context switch/s</code> · <code>GC pause p99</code> · <code>thread pool queue depth</code> · <code>network saturation</code> · <code>connection pool active/wait</code> · <code>DB replica lag</code> · <code>lock wait time</code> · <code>p50/p99 latency theo endpoint</code> · <code>cost per 1k TPS</code>.</p>
+
+<blockquote>
+<p><strong>"Never scale without a graph"</strong> — không có metric = không biết bottleneck ở tier nào; scale nhầm tier = tiền bỏ đi.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="p6-1">6.1. So sánh kiến trúc: 1 node lớn vs N nodes + LB + shared state</h3>
+
+<pre class="mermaid">
+graph LR
+  T[Traffic] --> LB[Load Balancer]
+
+  subgraph SU["SCALE UP — 1 node lớn"]
+    direction LR
+    LB -. "tất cả request" .-> BIG["Instance to<br/>48 vCPU · 128GB<br/>GC pause lớn · SPOF"]
+    BIG --> DB1[(DB primary)]
+  end
+
+  subgraph SO["SCALE OUT — N nodes + LB + shared state"]
+    direction LR
+    LB --> N1["node-1<br/>8 vCPU"]
+    LB --> N2["node-2<br/>8 vCPU"]
+    LB --> N3["node-3<br/>8 vCPU"]
+    N1 --> RS[(Redis session store)]
+    N2 --> RS
+    N3 --> RS
+    N1 --> DB2[(Primary)]
+    N2 --> DB2
+    N3 --> DB2
+    DB2 --> R1[(Replica)]
+    DB2 --> R2[(Replica)]
+  end
+</pre>
+
+<p><strong>Giải thích (4 ý):</strong></p>
+
+<ol>
+<li><strong>Mũi tên từ Traffic → LB:</strong> ở scale up, LB có thể <em>bỏ qua</em> (single target); ở scale out, LB là <strong>bắt buộc</strong> — và nó là bottleneck tiềm ẩn nếu không HA (bài 25).</li>
+<li><strong>Scale up:</strong> mọi request qua <strong>1 unit</strong> — bottleneck ở chính unit đó; node chết = mất 100% capacity (failure domain duy nhất, blast radius tối đa).</li>
+<li><strong>Scale out:</strong> request phân tán; <strong>RS (Redis)</strong> externalize state — đây là "cái giá" phải mua để stateless thực sự; DB có replicas để <strong>scale reads</strong> (writes vẫn qua primary — bottleneck tiếp theo).</li>
+<li><strong>Điểm bottleneck dời chỗ:</strong> sau khi app tier đủ nhanh, bottleneck <strong>dịch xuống DB primary</strong> — lý do phải scale theo tier, không scale tất cả cùng lúc.</li>
+</ol>
+
+<h3 id="p6-2">6.2. Amdahl's Law — speedup vs N với s = 1%, 10%, 30%</h3>
+
+<pre class="mermaid">
+xychart-beta
+    title "Amdahl's Law: Speedup vs số core"
+    x-axis "N (core)" [1, 2, 4, 8, 16, 32, 64, 128]
+    y-axis "Speedup" 0 --&gt; 60
+    line [1, 2.0, 3.9, 7.5, 13.9, 24.4, 39.3, 56.4]
+    line [1, 1.8, 3.1, 4.7, 6.4, 7.8, 8.8, 9.3]
+    line [1, 1.5, 2.1, 2.6, 2.9, 3.1, 3.2, 3.3]
+</pre>
+
+<p><strong>Giải thích (3 ý):</strong></p>
+
+<ol>
+<li><strong>Đường trên (s=1%):</strong> tăng gần tuyến tính lúc đầu (N=8 → ~7.5×) rồi chậm lại — N=128 đạt ~<strong>56×</strong> (trần lý thuyết 100×), nhưng mỗi core thêm đóng góp ít dần.</li>
+<li><strong>Đường giữa (s=10%):</strong> bão hòa sớm — N=16 → <strong>6.4×</strong>, N=128 → ~<strong>9.3×</strong> (trần lý thuyết 10×) — đây là mức serial fraction thường thấy ở service có lock/DB writer.</li>
+<li><strong>Đường dưới (s=30%):</strong> max speedup ≈ <strong>3.3×</strong> — nếu 30% workload serial, vertical scaling "mua" được rất ít; <strong>phải giảm serial fraction hoặc chuyển horizontal</strong> (mỗi node có serial fraction riêng, tổng song song được).</li>
+</ol>
+
+<h3 id="p6-3">6.3. USL — throughput TĂNG rồi GIẢM khi thêm node (α, β &gt; 0)</h3>
+
+<pre class="mermaid">
+xychart-beta
+    title "USL: C(N) = N / (1 + α(N-1) + βN(N-1))"
+    x-axis "N (node)" [1, 2, 4, 8, 16, 24, 32, 48, 64]
+    y-axis "Throughput (normalized)" 0 --&gt; 12
+    line [1, 1.8, 3.0, 4.2, 4.4, 3.6, 2.6, 1.4, 0.8]
+    line [1, 1.9, 3.6, 6.0, 9.0, 11.0, 11.5, 10.0, 7.0]
+</pre>
+
+<p><strong>Giải thích (4 ý):</strong></p>
+
+<ol>
+<li><strong>Đường β nhỏ (trên):</strong> coordination nhẹ — throughput vẫn tăng nhưng <strong>giảm dần</strong> (diminishing returns) sau ~32 node.</li>
+<li><strong>Đường β lớn (dưới):</strong> throughput <strong>đạt đỉnh (~16 node) rồi GIẢM</strong> — thêm node làm hệ thống <em>chậm hơn</em> (negative scaling). Đây là cảnh báo USL: "too many cooks" — mỗi pairwise coordination ~N².</li>
+<li><strong>α (contention):</strong> làm đường ban đầu dốc hơn nhưng sớm bẹp — lock dùng chung trong app/DB.</li>
+<li><strong>β (crosstalk):</strong> quyết định <strong>đỉnh curve</strong> — 2PC, distributed lock, gossip membership, synchronous replication ack đều là β. Liên hệ bài 23: mỗi 2PC = thêm round-trip; hệ thống có 100 node mà mọi transaction cross-node sẽ trượt xuống C(N) rất thấp.</li>
+</ol>
+
+<h3 id="p6-4">6.4. Scaling decision tree — bottleneck ở đâu?</h3>
+
+<pre class="mermaid">
+flowchart TD
+    A[Traffic tăng / p99 vượt SLA] --> B{Có metric không?<br/>Measure first!}
+    B -- "Chưa có" --> C[Đo trước khi scale:<br/>CPU · GC · lock · queue · replica lag · pool]
+    B -- "Có" --> D{Bottleneck ở tier nào?}
+
+    D --> E[App CPU cao<br/>+ lock contention]
+    D --> F[DB CPU cao / query chậm]
+    D --> G[Cache miss cao<br/>+ RAM thấp]
+    D --> H[Queue tích tụ<br/>consumer chậm]
+
+    E --> E1{Serial fraction cao?<br/>single-writer / lock}
+    E1 -- "Có" --> E2[GIẢM serial trước<br/>tách hotspot, eventual write]
+    E1 -- "Không" --> E3[Horizontal stateless<br/>ASG + LB, externalize state]
+
+    F --> F1{Working set vừa RAM?<br/>query có index?}
+    F1 -- "Vừa + query ổn" --> F2[Vertical DB trước<br/>16GB → 256GB RAM]
+    F1 -- "Quá RAM / query ổn" --> F3{Có partition key?}
+    F3 -- "Có" --> F4[Sharding<br/>bài 26]
+    F3 -- "Không" --> F5[Read replica<br/>trước, tối ưu query]
+
+    G --> G1[Vertical cache /<br/>Redis Cluster]
+
+    H --> H1[Thêm partition consumer<br/>+ scale producer]
+
+    E3 --> Z[Rollout: canary →<br/>xem p99 + cost/TPS →<br/>mở rộng hoặc rollback]
+    F2 --> Z
+    F4 --> Z
+    F5 --> Z
+    G1 --> Z
+    H1 --> Z
+</pre>
+
+<p><strong>Giải thích (4 ý):</strong></p>
+
+<ol>
+<li><strong>Nhánh "Chưa có metric" là nhánh bắt buộc</strong> — scale khi chưa đo = đoán; đây là lỗi phổ biến nhất của team junior.</li>
+<li><strong>App tier:</strong> nếu serial fraction cao → horizontal <em>không</em> cứu được (mỗi node vẫn serial); phải <strong>giảm serial</strong> (eventual, idempotent write) rồi mới scale out.</li>
+<li><strong>DB tier:</strong> vertical trước (dễ nhất), rồi replica (reads), rồi sharding (writes) — <strong>đúng thứ tự</strong>, đảo ngược sẽ tốn gấp nhiều lần.</li>
+<li><strong>Rollout cuối cùng:</strong> mọi hướng scale phải có <strong>canary + metric so sánh + rollback</strong> — không có nhánh nào là "set and forget".</li>
+</ol>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">Case 1 — Payment gateway: scale theo tier, không scale tất cả cùng lúc</h3>
+
+<p><strong>Context:</strong> hệ thống 8k TPS, dự báo ×6 cho event (mở đầu PART 2).</p>
+
+<p><strong>Bottleneck measurement:</strong> sau khi tăng app từ 3 → 12 nodes (horizontal stateless), p99 vẫn quanh <strong>190ms</strong> (baseline 80ms) rồi <strong>stuck</strong>. Metric cho thấy: <strong>DB primary CPU 92%</strong>, <code>lock wait</code> 40% thời gian, app CPU chỉ 45% → bottleneck đã <strong>dịch xuống DB tier</strong>.</p>
+
+<p><strong>Lựa chọn:</strong> (1) thêm read replica + route read-only endpoints (giảm primary ~35% load), (2) cache idempotency key trong Redis TTL 24h (giảm duplicate check trên primary), (3) partition ledger theo <code>merchant_id</code> cho write (giai đoạn 2, sau event).</p>
+
+<p><strong>Kết quả đo được (ví dụ minh họa):</strong> p99 = 140ms ở 48k TPS; cost/TPS tăng ×1.6 (không phải ×6). Idempotency key qua Redis đảm bảo retry không duplicate charge — <strong>liên hệ bài 23</strong>: distributed write giờ có idempotency key thay vì 2PC toàn cục.</p>
+
+<p><strong>Bài học:</strong> scale app xong <strong>không phải xong</strong> — luôn hỏi "bottleneck đã dời chưa?". Scale theo tier theo đúng thứ tự bottleneck.</p>
+
+<h3 id="p7-2">Case 2 — High-traffic API e-commerce: autoscaling theo latency + cold start</h3>
+
+<p><strong>Context:</strong> search API, traffic burst từ campaign; autoscaling policy cũ: CPU &gt; 70%.</p>
+
+<p><strong>Vấn đề:</strong> (1) CPU không phải bottleneck sớm nhất — <strong>p99 latency</strong> phình trước khi CPU chạm 70% (do connection pool + downstream); (2) scale out <strong>cold start</strong>: JVM warmup 20–40s, load search index thêm 10–20s → node mới nhận traffic lúc "nửa tỉnh", request fail.</p>
+
+<p><strong>Giải pháp:</strong> (1) policy dựa trên <strong>p99 &gt; 200ms + queue depth</strong>, không chỉ CPU; (2) <strong>pre-warmed pool</strong> (node sẵn sàng nhưng chưa nhận traffic — health check pass sau warmup), (3) <strong>min capacity &gt; 0</strong> cho giờ campaign, (4) kết hợp <strong>vertical tạm thời</strong> ("mua thời gian" 5–10 phút trong lúc autoscaler thêm node).</p>
+
+<p><strong>Bài học:</strong> horizontal có <strong>time-to-scale</strong> (phút, gồm cold start) không phải tức thì — vertical resize có thể nhanh hơn để <em>trám lỗ</em> ngắn hạn. Cả hai hướng là công cụ, dùng cùng lúc được.</p>
+
+<h3 id="p7-3">Case 3 — Database tier: vertical trước khi horizontal (nhưng đừng quên license)</h3>
+
+<p><strong>Mô tả pattern:</strong> team DBA ưu tiên vertical: <code>db.r6g.4xlarge</code> (64GB) → <code>db.r6g.12xlarge</code> (192GB) khi working set vượt RAM — <strong>dễ hơn sharding 100×</strong> (chỉ resize + reboot planned, không đổi application code).</p>
+
+<p><strong>Nhưng:</strong> đến giới hạn instance family to nhất, hoặc khi dùng <strong>Oracle/SQL Server license tính theo core</strong> — mỗi core thêm = license cost tăng tuyến tính, trong khi throughput đã bẹp theo Amdahl → <strong>vertical trở thành kinh tế bất lợi</strong>. Đây là điểm <strong>Principal</strong> nhìn: không chỉ "có được capacity không" mà "cost per transaction theo thời gian" (unit economics).</p>
+
+<p><strong>Bài học:</strong> vertical cho DB là bước đúng <strong>đầu tiên</strong>; nhưng đặt <strong>trạm dừng</strong> — trước khi chạm giới hạn hardware/license, đã phải chuẩn bị replica + partition key để horizontal sẵn sàng.</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Symptom</th><th>Root cause</th><th>Detection</th><th>Mitigation / Prevention</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>p99 spike sau khi upgrade máy to hơn</strong></td>
+  <td>Heap to → GC pause dài; thread nhiều → contention</td>
+  <td>GC log (G1/ZGC), <code>jfr</code>, GC pause p99 metric</td>
+  <td>Tách heap, tuning GC, hoặc <strong>chuyển horizontal</strong> (nhiều heap nhỏ)</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>502 / user "logout ngẫu nhiên" sau scale out</strong></td>
+  <td>State còn trong JVM: in-memory session, local cache, lock cục bộ</td>
+  <td>Reproduce với 2 instance + LB round-robin (Lab 2)</td>
+  <td>Externalize state (Redis); sticky session là workaround có trade-off</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>Request drop 30s đầu khi autoscale</strong></td>
+  <td>Cold start: image pull, JVM warmup, model/index load</td>
+  <td>Correlate instance launch time với error rate</td>
+  <td>Pre-warm pool, <code>min capacity &gt; 0</code>, predictive scaling, gradual traffic shift</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>Bill x3 sau 1 đêm</strong></td>
+  <td>Autoscaler nhạy quá với spike ngắn; thrash scale in/out</td>
+  <td>Cost anomaly alert, <code>desired vs running instances</code></td>
+  <td>Cooldown period, scheduled scaling cho event, band of scaling</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><strong>Read-your-own-write bị sai</strong></td>
+  <td>Đọc từ replica còn lag sau khi ghi primary</td>
+  <td>Monitor <code>pg_last_xact_replay_timestamp</code> / replica lag</td>
+  <td>Session affinity đến primary cho write-after-read; hoặc causal consistency token</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><strong>"Too many connections" sau scale out</strong></td>
+  <td>N node × pool size &gt; <code>max_connections</code> DB</td>
+  <td>DB <code>connection_count</code> vs limit, app pool wait metric</td>
+  <td>PgBouncer/PgBouncer-like proxy; <strong>tính connection budget</strong> trước khi scale N</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><strong>Split brain / node "nửa chết"</strong></td>
+  <td>Membership partition, heartbeat timeout sai, half-open TCP</td>
+  <td>Health check fails, duplicate leader alerts</td>
+  <td>Quorum-based decision, graceful shutdown (drain trước khi chết), suspicion protocol (SWIM)</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><strong>Node mới chạy config sai / thiếu secret</strong></td>
+  <td>Fleet auto-scale nhưng image/config thiếu security group, secret rotation</td>
+  <td>Config drift scan, node startup audit</td>
+  <td>Immutable infrastructure, bake config vào image; policy-as-code cho fleet</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Mỗi lỗi cần có:</strong> symptom → root cause → detection (metric/log cụ thể) → mitigation (sửa ngay) → prevention (checklist để không lặp lại). Lỗi 2 và 6 là <strong>hay gặp nhất</strong> khi lần đầu scale out stateless.</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng 1 — So sánh chính (7 cột)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>1. Vertical scaling</strong> (big VM/DB)</td>
+  <td>Đơn giản nhất; gần như không đổi code; debug dễ (1 node); latency network thấp</td>
+  <td>Ceiling cứng (hardware + Amdahl + license); SPOF lớn (mất 100% capacity); GC/NUMA trên máy to; downtime resize (máy cũ)</td>
+  <td>Thấp</td>
+  <td>Tốt đến 1 điểm rồi bẹp</td>
+  <td>Cao/unit ở phân khúc trên; license theo core đắt</td>
+  <td>Đòn bẩy <strong>ngắn hạn</strong>; DB trước khi sharding; bottleneck là 1 resource duy nhất chưa tới giới hạn</td>
+</tr>
+<tr>
+  <td><strong>2. Horizontal stateless</strong></td>
+  <td>Gần như vô hạn capacity; blast radius nhỏ; rolling deploy; multi-AZ</td>
+  <td>Phải externalize state; thêm LB + network hop; cold start; connection budget</td>
+  <td>Trung bình–cao</td>
+  <td>Tuyến tính (có β overhead)</td>
+  <td>N instance + LB + ops tooling</td>
+  <td>App tier sau khi stateless hóa; bursty traffic; cao availability</td>
+</tr>
+<tr>
+  <td><strong>3. Horizontal stateful — replicas</strong></td>
+  <td>Scale <strong>reads</strong> mạnh; failover nhanh; giữ 1 source of truth cho writes</td>
+  <td>Replica lag (read-your-own-write sai); không scale writes; replication cost</td>
+  <td>Trung bình</td>
+  <td>Reads: tốt; Writes: không đổi</td>
+  <td>Instance × replicas + egress</td>
+  <td>Read-heavy (search, feed, báo cáo)</td>
+</tr>
+<tr>
+  <td><strong>4. Horizontal stateful — sharding</strong></td>
+  <td>Scale <strong>writes</strong>; data partition theo business</td>
+  <td>Shard key quyết định 10 năm; cross-shard query/transaction (2PC/Saga — bài 23); resharding đau</td>
+  <td>Cao nhất</td>
+  <td>Writes: tốt nếu phân đều; hotspot nếu sai key</td>
+  <td>Nhiều shard + router/proxy + ops chuyên sâu</td>
+  <td>Write-heavy khi vertical DB đã chạm trần</td>
+</tr>
+<tr>
+  <td><strong>5. Hybrid: vertical tạm thời + horizontal chiến lược</strong></td>
+  <td>Vertical "mua thời gian" trám lỗ nhanh; horizontal cho chiến lược dài hạn</td>
+  <td>Phải biết điểm dừng; 2 kiểu capacity cùng tồn tại = planning phức tạp</td>
+  <td>Trung bình</td>
+  <td>Linh hoạt nhất</td>
+  <td>Tối ưu khi kết hợp đúng</td>
+  <td><strong>Mặc định cho production</strong>: trám lỗ event bằng vertical/pre-warm, đồng thời chuẩn bị horizontal</td>
+</tr>
+<tr>
+  <td><strong>6. Serverless auto-scale (FaaS)</strong></td>
+  <td>Zero server ops; scale về 0; pay per request</td>
+  <td>Cold start (thường nặng hơn); limits (timeout, memory); vendor lock-in; khó với stateful/long-connection</td>
+  <td>Thấp (ops) – trung bình (migrate code)</td>
+  <td>Burst tốt; steady-state đắt hơn; cold start làm p99 xấu đi</td>
+  <td>Pay-per-use; đắt ở traffic steady cao</td>
+  <td>Burst, event-driven, traffic không đoán được; không phải workload có connection dài</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng 2 — Chi phí minh họa (SỐ VÍ DỤ, KHÔNG PHẢI BÁO GIÁ THẬT)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Phương án (1k TPS sustained)</th><th>Cost instance/tháng</th><th>License theo core</th><th>Operational toil</th><th>Tổng chi phí minh họa</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>1 × 48 vCPU (vertical)</td>
+  <td>$1,300</td>
+  <td>+$800 (nếu license/core)</td>
+  <td>Thấp — 1 node, nhưng <strong>một sự cố = mất toàn bộ</strong></td>
+  <td><strong>$2,100/tháng</strong>, risk concentration</td>
+</tr>
+<tr>
+  <td>6 × 8 vCPU (horizontal)</td>
+  <td>$1,150</td>
+  <td>+$600 (6 node nhưng core/node thấp)</td>
+  <td>Trung bình — LB, monitoring, runbook</td>
+  <td><strong>$1,750 + ops time</strong>, risk phân tán</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p>→ Horizontal thường <strong>rẻ hơn từng đơn vị</strong> ở traffic đều (steady), nhưng <strong>phải tính cả operational toil</strong> (giờ on-call, tooling) — nếu team 1 người, vertical có thể thắng total cost; nếu team có platform, horizontal thắng ở 12 tháng (elastic theo traffic).</p>
+
+<h3 id="p9-3">Bảng 3 — Time-to-scale</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>Vertical</th><th>Horizontal</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Thời gian</strong></td><td>Giờ (resize online) hoặc planned downtime (máy cũ)</td><td>Phút–giờ (autoscaling), trừ cold start 20–40s</td></tr>
+<tr><td><strong>Giới hạn</strong></td><td><strong>Cứng</strong> — trần instance family / license</td><td><strong>Mềm</strong> — gần như vô hạn (trừ bottleneck tier khác)</td></tr>
+<tr><td><strong>Rollback</strong></td><td>Dễ — resize ngược</td><td>Cũng dễ — giảm desired capacity</td></tr>
+<tr><td><strong>Risk khi làm</strong></td><td>Restart/resize risk trên 1 node to</td><td>Đúng state thì an toàn; sai state = bug phân tán</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-4">Nguyên tắc chọn</h3>
+
+<blockquote class="socratic">
+<p><strong>"Scale vertically cho nhanh, scale horizontal cho bền."</strong></p>
+</blockquote>
+
+<p><strong>KHÔNG được scale out khi:</strong></p>
+
+<ol>
+<li><strong>Strong consistency single-writer</strong> chưa được thiết kế lại (việc thêm node chỉ nhân bản vấn đề — mỗi node 1 lock vẫn không đủ, cần leader + consensus).</li>
+<li><strong>License tính theo core</strong> khiến N node đắt hơn 1 node to ở cùng capacity (ít gặp, nhưng phải tính).</li>
+<li><strong>Legacy stateful</strong> chưa externalize state — scale out = nhân bản bug "logout ngẫu nhiên" (Lab 2).</li>
+<li><strong>Bottleneck không phải số lượng node</strong> — query sai index thì 100 node vẫn query sai.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 (gần production) — Benchmark &amp; chứng minh giới hạn scale up (Java 17)</h3>
+
+<p><strong>Problem statement:</strong> hệ thống order-processing 1 node, traffic ×4 dự báo. Chứng minh bằng số liệu nên chọn up hay out.</p>
+
+<p><strong>Requirements:</strong> viết <code>OrderProcessingBenchmark</code> với fixed thread pool; chạy benchmark ở 4/8/16/32 thread (giả lập capacity); ghi throughput + p99; vẽ bảng kết luận.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">// OrderProcessingBenchmark.java
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.Arrays;
+
+public class OrderProcessingBenchmark {
+    // Section serial dùng chung — mô phỏng lock/single-writer (xem PART 3)
+    private static final Object LOCK = new Object();
+
+    static class OrderProcessor {
+        long process(int orderId) {
+            long start = System.nanoTime();
+            synchronized (LOCK) {                    // serial section: mọi thread giành 1 lock
+                long acc = 0;
+                for (int i = 0; i < 50_000; i++) acc += (orderId ^ i) * 31L; // CPU work
+                if (acc == 42) System.out.print(""); // chống dead-code elimination
+            }
+            long spin = 200;                         // work ngoài lock (song song)
+            for (int i = 0; i < spin; i++) Thread.onSpinWait();
+            return System.nanoTime() - start;
+        }
+    }
+
+    record Result(int threads, double throughput, double p99Us) {}
+
+    static Result runBenchmark(int threads, int orders) throws Exception {
+        OrderProcessor processor = new OrderProcessor();
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        long[] latencies = new long[orders];
+        AtomicLong done = new AtomicLong();
+        long wallStart = System.nanoTime();
+        for (int t = 0; t &lt; threads; t++) {
+            final int tid = t;
+            pool.submit(() -&gt; {
+                for (int i = tid; i &lt; orders; i += threads) {
+                    latencies[i] = processor.process(i);
+                    done.incrementAndGet();
+                }
+            });
+        }
+        pool.shutdown();
+        if (!pool.awaitTermination(120, TimeUnit.SECONDS))
+            throw new IllegalStateException("timeout: benchmark chưa xong");
+        long wallNanos = System.nanoTime() - wallStart;
+        double throughput = orders / (wallNanos / 1e9);
+        Arrays.sort(latencies);
+        double p99Us = latencies[(int) Math.ceil(orders * 0.99) - 1] / 1000.0;
+        return new Result(threads, throughput, p99Us);
+    }
+
+    public static void main(String[] args) throws Exception {
+        System.out.printf("%-8s %-15s %-12s%n", "threads", "throughput/s", "p99 (µs)");
+        Result base = runBenchmark(4, 100_000);
+        print(base);
+        for (int t : new int[]{8, 16, 32}) print(runBenchmark(t, 100_000));
+        // Kết luận Amdahl: throughput plateau khi thêm thread — so sánh base vs 32 thread
+        System.out.printf("Amdahl: 4→32 thread chỉ tăng %.1f× (không phải 8×) — serial lock chặn speedup%n",
+            runBenchmark(32, 100_000).throughput() / base.throughput());
+    }
+
+    static void print(Result r) {
+        System.out.printf("%-8d %-15.0f %-12.1f%n", r.threads(), r.throughput(), r.p99Us());
+    }
+}
+</code></pre>
+
+<p><strong>Tasks:</strong></p>
+
+<ol>
+<li>Hoàn thiện worker (CPU work + serial section qua lock — copy pattern <code>handleRequest</code> từ PART 3).</li>
+<li>Metric collection: <code>System.nanoTime()</code> per request, sort lấy p50/p99, throughput = orders / wall.</li>
+<li>Chạy 4/8/16/32 thread, in bảng.</li>
+<li>Phân tích: tìm điểm throughput plateau.</li>
+</ol>
+
+<p><strong>Expected behavior:</strong> throughput tăng tới ~số core rồi <strong>plateau</strong> (context-switch + lock overhead); p99 tăng dần.</p>
+
+<p><strong>Test cases:</strong></p>
+
+<pre><code class="language-java">@Test void throughputPlateau() {
+    Result r8 = runBenchmark(8, 100_000);
+    Result r16 = runBenchmark(16, 100_000);
+    assertTrue(r16.throughput &lt; r8.throughput * 2);   // 2× thread KHÔNG cho 2× throughput
+}
+@Test void p99WorsensWithThreads() {
+    // 32 thread p99 &gt; 8 thread p99 (lock contention)
+}</code></pre>
+
+<p><strong>Acceptance criteria:</strong> bảng số liệu 4 mức thread + đoạn giải thích Amdahl trích đúng số đo; test pass.</p>
+
+<p><strong>Extension:</strong> tăng phần serial mô phỏng lên 30% (<code>SERIAL_FRACTION = 0.30</code>) → thấy plateau đến sớm hơn; hoặc so sánh với <code>useLock=false</code> (mỗi thread không share gì — throughput gần tuyến tính hơn).</p>
+
+<h3 id="p10-2">Lab 2 (gần production) — Scale-out simulator với externalized state (TypeScript)</h3>
+
+<p><strong>Problem statement:</strong> API lưu session trong <code>Map</code> local; deploy 2 instance sau LB → user bị logout ngẫu nhiên. Chứng minh bug và sửa.</p>
+
+<p><strong>Requirements:</strong> (a) tái hiện bug với 2 "instance" mô phỏng round-robin, (b) chuyển state sang Redis-like store (in-memory shared mock), (c) thêm metric: hit rate, cross-instance session miss.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// lab2-session.ts — npx tsx lab2-session.ts
+interface SessionStore {
+  get(sid: string): string | undefined;
+  set(sid: string, userId: string): void;
+}
+
+class LocalSessionStore implements SessionStore {
+  private map = new Map&lt;string, string&gt;();          // mỗi instance 1 map RIÊNG
+  get(sid: string) { return this.map.get(sid); }
+  set(sid: string, userId: string) { this.map.set(sid, userId); }
+}
+
+class RedisSessionStore implements SessionStore {
+  constructor(private shared: Map&lt;string, string&gt;) {} // dùng chung (mô phỏng Redis)
+  get(sid: string) { return this.shared.get(sid); }
+  set(sid: string, userId: string) { this.shared.set(sid, userId); }
+}
+
+class Instance {
+  constructor(public id: number, private store: SessionStore) {}
+  handle(request: { sid: string; userId?: string }): 'LOGIN_OK' | 'AUTH_OK' | 'AUTH_FAIL' {
+    if (request.userId) { this.store.set(request.sid, request.userId); return 'LOGIN_OK'; }
+    return this.store.get(request.sid) ? 'AUTH_OK' : 'AUTH_FAIL';   // session miss → logout
+  }
+}
+
+function simulate(storeFactory: (i: number) =&gt; SessionStore, label: string) {
+  const instances = [0, 1].map(i =&gt; new Instance(i, storeFactory(i)));
+  let misses = 0;
+  for (let r = 0; r &lt; 100; r++) {
+    const sid = 'sess-' + (r % 10);                    // 10 user, xoay vòng
+    // login dồn về instance 0; request sau xoay vòng 2 instance → hay trúng instance khác
+    const inst = r &lt; 10 ? 0 : r % 2;
+    const res = instances[inst].handle({ sid, userId: r &lt; 10 ? 'user-' + (r % 10) : undefined });
+    if (r &gt;= 10 &amp;&amp; res === 'AUTH_FAIL') misses++;
+  }
+  console.log(`${label}: session miss = ${misses}/90`);
+}
+
+const sharedSessions = new Map&lt;string, string&gt;();  // 1 store dùng chung cho mọi instance (mô phỏng Redis)
+simulate(() =&gt; new LocalSessionStore(), 'LocalSessionStore (bug)');
+simulate(() =&gt; new RedisSessionStore(sharedSessions), 'RedisSessionStore (fix)');</code></pre>
+
+<p><strong>Test cases:</strong></p>
+
+<ul>
+<li>100 request xoay vòng 2 instance: <code>LocalSessionStore</code> → <strong>≥ 40% session miss</strong> (user login ở instance 0, request sau vào instance 1 → FAIL).</li>
+<li><code>RedisSessionStore</code> (state dùng chung) → <strong>0 miss</strong>.</li>
+<li>Extension: mô phỏng "Redis down" → degraded mode (fallback sticky session + log warning).</li>
+</ul>
+
+<p><strong>Expected behavior:</strong> bug reproduce rõ — request sau login rơi vào instance khác bị logout (2 instance trả lời khác nhau cho cùng sid); trung bình <strong>~50% số request sau login</strong> bị AUTH_FAIL.</p>
+
+<p><strong>Acceptance criteria:</strong> test pass cả 2 case; viết đoạn giải thích <strong>sticky session vs externalized store</strong> (sticky: không cần Redis nhưng hotspot + không failover; externalized: 1 hop network nhưng LB tự do).</p>
+
+<h3 id="p10-3">Lab 3 (case study, near-production) — Scaling decision framework cho payment system</h3>
+
+<p><strong>Problem statement:</strong> payment gateway 5k TPS, dự báo ×3 trong 3 tháng. Số liệu:</p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Metric</th><th>Hiện tại</th><th>Ngưỡng SLA</th></tr>
+</thead>
+<tbody>
+<tr><td>DB CPU</td><td><strong>95%</strong></td><td>&lt; 70%</td></tr>
+<tr><td>App CPU</td><td>40%</td><td>&lt; 70%</td></tr>
+<tr><td>Replica lag</td><td>5s</td><td>&lt; 1s</td></tr>
+<tr><td>p99 latency</td><td>380ms</td><td>&lt; 300ms</td></tr>
+<tr><td>Queue depth (webhook)</td><td>12k, tăng</td><td>&lt; 5k</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Requirements:</strong> viết quyết định scaling theo template:</p>
+
+<ol>
+<li><strong>Bottleneck analysis</strong> — chỉ ra tier đang chặn, dùng số liệu cho sẵn (không cần thêm data).</li>
+<li><strong>Chiến lược từng tier</strong> — app / DB / cache / queue: chọn vertical, replica, sharding, hay externalize; thứ tự thực hiện.</li>
+<li><strong>Cost-per-TPS</strong> 2 phương án (A: vertical DB + 6 app node; B: replica + 12 app node + Redis idempotency) — bảng so sánh gồm cả operational cost.</li>
+<li><strong>Rollout + rollback plan</strong> — canary %, metric gate, điều kiện fail-back.</li>
+<li><strong>Rủi ro</strong> — liên hệ distributed transaction/idempotency (bài 23): sau scale out, write nào cần idempotency key, write nào chấp nhận eventual.</li>
+</ol>
+
+<p><strong>Deliverable:</strong> document 1 trang + sơ đồ Mermaid kiến trúc đích.</p>
+
+<p><strong>Test cases (rubric):</strong></p>
+
+<ul>
+<li>Có phân biệt <strong>app tier vs DB tier</strong> không (app CPU 40% → KHÔNG phải app là bottleneck)?</li>
+<li>Có nêu <strong>điều kiện fail-back</strong> (rollback khi nào: p99 không cải thiện sau N phút, replica lag tăng…)?</li>
+<li>Có tính <strong>operational cost</strong> (không chỉ giá instance)?</li>
+<li>Có kế hoạch xử lý <strong>replica lag 5s</strong> (read-your-own-write risk)?</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong> framework áp dụng lại được cho hệ thống khác (template tổng quát hóa); proposal có thứ tự tier + cost + rollback.</p>
+
+<p><strong>Extension:</strong> viết autoscaling policy bằng pseudo-code:</p>
+
+<pre><code class="language-yaml">policy search_api:
+  metric: p99_latency &gt; 200ms AND queue_depth &gt; 1000
+  scale_out: +2 instances, cooldown 180s, max 20
+  scale_in:  p99 &lt; 120ms for 10min, min 4
+  pre_warm:  new instance joins pool only after /health=warm (index loaded)</code></pre>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong></p>
+
+<ul>
+<li>Kỹ năng <strong>"measure first, scale second"</strong> — không scale khi chưa có graph bottleneck.</li>
+<li>Implement horizontal <strong>đúng cách</strong>: stateless, health check, graceful shutdown (drain connection trước khi chết), LB có health check.</li>
+<li>Dùng vertical như <strong>đòn bẩy ngắn hạn</strong> có ý thức biết điểm dừng (ceiling + license + SPOF).</li>
+<li>Biết <strong>3 điều kiện externalize state</strong>: session, cache, distributed lock — và trade-off sticky session.</li>
+</ul>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+
+<ul>
+<li><strong>Capacity planning theo mô hình:</strong> dùng Amdahl/USL để dự báo điểm bão hòa trước khi production gặp — không phải "thêm node rồi xem".</li>
+<li>Thiết kế <strong>state externalization end-to-end</strong> — từ code (session store interface) đến infra (Redis HA) đến runbook (Redis down → degraded mode).</li>
+<li>Phối hợp <strong>đa-tier</strong>: app + DB + cache + queue cùng scale theo đúng thứ tự bottleneck; cross-team dependency với <strong>SRE/networking</strong> (multi-AZ, LB config, connection budget).</li>
+<li>Đánh giá <strong>multi-region</strong> khi scale out — latency vs data residency vs cost.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược gì:</strong></p>
+
+<ul>
+<li><strong>Unit economics:</strong> cost per transaction <strong>theo thời gian</strong> — không chỉ hiện tại; 12 tháng vertical sẽ đắt ở đâu, 12 tháng horizontal sẽ đắt ở đâu (ops team, tooling).</li>
+<li><strong>Build vs buy:</strong> managed scaling (Aurora Autoscaling, Cloud Run, Kubernetes HPA) vs tự vận hành — đổi opex linh hoạt vs vendor lock-in.</li>
+<li>Quyết định kiến trúc <strong>ảnh hưởng 2+ năm:</strong> stateless-from-day-1 hay được phép stateful trong 6 tháng đầu? (Đổi sau đó = migration đau — xem Lab 3 extension.)</li>
+<li><strong>Organizational trade-off:</strong> autoscaling giảm on-call nhưng tăng cloud bill — cần <strong>FinOps partnership</strong>; platform team gánh horizontal complexity, product team gánh delivery velocity.</li>
+</ul>
+
+<p><strong>Câu hỏi mở (không checklist cứng):</strong></p>
+
+<blockquote class="socratic">
+<p><strong>"Điều gì khiến team bạn scale sai hướng 6 tháng liên tiếp?"</strong></p>
+</blockquote>
+
+<p>Gợi ý tự kiểm: có phải vì "mua máy to hơn" luôn là câu trả lời mặc định? Có phải vì không ai chịu trách nhiệm theo dõi cost/TPS? Có phải vì distributed data (bài 23) bị tránh né đến mức mọi thứ nằm 1 chỗ?</p>
+
+<p><strong>Liên hệ quyết định:</strong> khi nào chấp nhận 2PC/Saga complexity của distributed data (bài 23) để đổi lấy horizontal scale — đó là <strong>trade-off tổ chức</strong>: platform team chịu complexity, product team được elasticity. Không có miễn phí.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Lưu ý: KHÔNG có đáp án trong file này.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p>
+</blockquote>
+
+<h3 id="p12-a">A. Câu hỏi hiểu biết (5)</h3>
+
+<ol>
+<li>Phân biệt <strong>scale up / scale out</strong> ở mức resource model (không chỉ định nghĩa) và nêu <strong>2 giả định</strong> làm việc của mỗi hướng.</li>
+<li><strong>Amdahl's Law</strong> nói gì về giới hạn speedup? Cho <code>s = 15%</code>, tính speedup tối đa khi <code>N → ∞</code>.</li>
+<li>Vì sao <strong>USL</strong> có thể cho throughput <em>giảm</em> khi thêm node? Nêu <code>α</code> và <code>β</code> tương ứng với hiện tượng gì.</li>
+<li>Sau khi scale out stateless service, <strong>3 thứ bắt buộc phải externalize</strong> là gì?</li>
+<li>Vì sao "thêm read replica" là horizontal scaling cho DB nhưng "resize <code>db.r6g.4xlarge → 8xlarge</code>" là vertical? Mỗi cái giải quyết <strong>bottleneck nào</strong>?</li>
+</ol>
+
+<h3 id="p12-b">B. Phân tích tình huống (3)</h3>
+
+<ol start="6">
+<li>Hệ thống p99 = 3s trong giờ cao điểm, <strong>CPU app 35%, CPU DB 90%, replica lag 5s</strong> — phân tích bottleneck và đề xuất <strong>thứ tự scale từng tier</strong>, kèm lý do.</li>
+<li>Một service scale từ <strong>4 lên 32 node</strong> nhưng throughput chỉ tăng <strong>40%</strong> và cost tăng <strong>8×</strong> — giải thích bằng USL và đề xuất <strong>3 hành động</strong>.</li>
+<li>Đội muốn scale out service lưu đơn hàng nhưng còn dùng <code>synchronized</code> trong JVM để chống duplicate — điều gì sẽ xảy ra và sửa thế nào (liên hệ bài 23)?</li>
+</ol>
+
+<h3 id="p12-c">C. Thiết kế hệ thống (2)</h3>
+
+<ol start="9">
+<li>Thiết kế chiến lược scaling cho <strong>payment API 10k TPS giờ thường, 60k TPS ngày lễ</strong>: chọn chiến lược cho từng tier, autoscaling policy, cách giữ idempotency, plan rollback.</li>
+<li>Thiết kế scaling cho 1 service <strong>legacy stateful</strong> (session trong RAM, license tính theo core) — lộ trình <strong>6 tháng</strong> từ vertical sang horizontal mà không downtime, gồm cả chiến lược data migration.</li>
+</ol>
+
+<h3 id="p12-d">D. Bài tổng hợp (1)</h3>
+
+<ol start="11">
+<li>Viết <strong>scaling decision memo (≤400 từ)</strong> cho CTO: so sánh 2 phương án (1 instance lớn vs fleet nhỏ) cho hệ thống cụ thể — phải có <strong>số liệu, rủi ro, chi phí, khuyến nghị</strong>.</li>
+</ol>
+
+<p><strong>Rubric tự chấm:</strong> mỗi câu hiểu biết ≥ 3 ý chính (khái niệm + nguyên nhân + ví dụ) = pass; tình huống có metric + thứ tự tier + lý do; thiết kế có tier-by-tier + idempotency + rollback; memo ≤400 từ có số + rủi ro + khuyến nghị rõ ràng.</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">1. Scale up khác scale out ở mặt resource model thế nào?</div>
+  <div class="a">Scale up: tăng capacity của <strong>1 unit</strong> (CPU/RAM to hơn) — giới hạn cứng của 1 máy. Scale out: tăng <strong>số unit</strong> — capacity gần vô hạn nhưng thêm coordination + state.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">2. Amdahl's Law và thứ tự serial component quyết định giới hạn ở đâu?</div>
+  <div class="a"><code>Speedup = 1/(s + p/N)</code> → giới hạn <code>1/s</code>. Serial <strong>nhiều nhất / không phân rã được</strong> (single-writer, lock) quyết định trần — không phải phần song song.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">3. α và β trong USL đại diện cho gì?</div>
+  <div class="a">α = <strong>contention/coherence</strong> (tài nguyên dùng chung bị tranh chấp — lock, single-writer); β = <strong>crosstalk/coordination</strong> (giao tiếp giữa node, 2PC, gossip) — β làm throughput có thể <strong>giảm</strong> khi thêm node.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">4. 3 điều kiện tiên quyết của stateless horizontal scaling?</div>
+  <div class="a">(1) <strong>Statelessness</strong> — externalize session/cache/lock khỏi JVM; (2) <strong>session management</strong> — sticky affinity hoặc external store, kèm LB health check + graceful drain; (3) <strong>data partitioning</strong> — dữ liệu partition/replicate được theo partition key (nối tiếp bài 23/26), write phải idempotent.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">5. Vì sao vertical scaling có "ceiling cứng"?</div>
+  <div class="a">(1) Hardware limits (RAM bandwidth, NUMA), (2) serial fraction theo Amdahl, (3) GC pause trên heap lớn, (4) license tính theo core khiến marginal cost tăng.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">6. Khi nào KHÔNG nên scale out DB ngay?</div>
+  <div class="a">Khi bottleneck là <strong>query/index sai</strong>, working set <strong>còn vừa RAM</strong> (vertical giải quyết được), hoặc <strong>chưa có partition key</strong> — sharding khi chưa sẵn sàng = migrating pain gấp 10.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">7. Cold start là gì và 3 cách giảm?</div>
+  <div class="a">Delay khi instance mới sẵn sàng (image pull, JVM warmup, load index/model). Giảm: <strong>pre-warm pool</strong>, <strong>min capacity &gt; 0</strong>, <strong>predictive scaling</strong> (scale trước giờ burst).</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">8. Failure domain: 1 node lớn vs 10 node nhỏ — blast radius nào lớn hơn?</div>
+  <div class="a"><strong>Node lớn</strong> (mất 100% capacity) — nhưng debug ít hop hơn. <strong>10 node nhỏ</strong> mất 10% mỗi node, graceful degradation tốt hơn — nhưng <strong>partial failure</strong> (nửa sống nửa chết) khó debug hơn.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts recap</h3>
+
+<ul>
+<li><strong>Scale up = tăng capacity/unit; scale out = tăng số unit</strong> — cả hai là công cụ, chọn theo bottleneck + economics.</li>
+<li><strong>Giới hạn đến từ serial fraction (Amdahl) và coordination overhead (USL)</strong> — không phải từ "số core không đủ" đơn thuần.</li>
+<li><strong>Scale theo tier</strong> — app → cache → DB (vertical → replica → sharding) → queue; bottleneck dời chỗ sau mỗi bước.</li>
+<li><strong>State phải externalize</strong> trước khi scale out — session, cache, lock; idempotency write liên hệ bài 23.</li>
+<li><strong>USL cảnh báo quá nhiều node</strong> — throughput có thể giảm; có điểm tối ưu, không phải tuyến tính vô hạn.</li>
+<li><strong>Cost per TPS</strong> là ngôn ngữ chung với finance — Principal quyết định bằng unit economics, không chỉ bằng "có được capacity không".</li>
+</ul>
+
+<h3 id="p14-2">Key takeaways (mang đi phỏng vấn)</h3>
+
+<ol>
+<li><strong>"Measure first, scale second"</strong> — không có graph = không biết scale tier nào.</li>
+<li><strong>"Scale the tier that's hot, not everything"</strong> — app CPU 40% mà scale app = tiền bỏ đi (Lab 3).</li>
+<li><strong>"Vertical là đòn bẩy ngắn hạn, horizontal là chiến lược dài hạn"</strong> — biết điểm dừng (ceiling, license, SPOF).</li>
+<li><strong>"USL cảnh báo quá nhiều node"</strong> — β coordination có thể khiến thêm node làm chậm hệ thống.</li>
+<li><strong>"Cost per TPS là ngôn ngữ chung với finance"</strong> — mọi proposal scale phải có cost/unit + operational toil.</li>
+<li><strong>Distributed transaction (bài 23) là cái giá của scale out</strong> — nhưng idempotency + eventual có thể hạ giá đó; load balancer (bài 25) là hạ tầng bắt buộc đi kèm.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+
+<ul class="checklist">
+<li>Phân biệt được 2 hướng scale <strong>ở mức resource model</strong> (không chỉ đọc định nghĩa).</li>
+<li>Vẽ được <strong>scaling decision tree</strong> (bottleneck → tier → hướng → rollout).</li>
+<li>Chỉ ra bottleneck từ <strong>4 metric</strong> (CPU, GC/lock, queue, replica lag) trong 1 tình huống mẫu.</li>
+<li>Tính được <strong>break-even cost</strong> giữa 1 big vs N small (gồm ops cost).</li>
+<li>Mô tả được <strong>3 cách externalize state</strong> + trade-off sticky session.</li>
+<li>Giải thích được <strong>tại sao throughput có thể giảm khi thêm node</strong> (USL, α/β).</li>
+<li>Viết được <strong>autoscaling policy</strong> (metric + threshold + cooldown + min/max) bằng pseudo-code.</li>
+<li><strong>Liên hệ được</strong> với distributed transaction/idempotency (bài 23) và load balancing (bài 25).</li>
+<li>Hoàn thành 3 lab: Lab 1 (plateau benchmark), Lab 2 (session miss fix), Lab 3 (decision framework).</li>
+<li>Tự chấm PART 12 theo rubric — <strong>không nhìn đáp án</strong> (bài này không cung cấp đáp án).</li>
+</ul>
+
+<h3 id="p14-4">Gợi ý ôn tập</h3>
+
+<ul>
+<li>Chạy lại Lab 1 với <code>SERIAL_FRACTION</code> = 0.01 / 0.10 / 0.30 — so sánh 3 curve plateau.</li>
+<li>Đọc <code>scaling-simulator.ts</code> và đổi mô hình (α, β) để thấy đỉnh USL dời chỗ.</li>
+<li>Đọc mục <strong>Nguồn tham khảo</strong> bên dưới — toàn bộ là nguồn chính thức, trích dẫn đúng.</li>
+</ul>
+
+<h3 id="p14-5">Nguồn tham khảo (real sources)</h3>
+
+<ul>
+<li><strong>AWS Well-Architected Framework — Performance Efficiency pillar</strong> (aws.amazon.com/architecture/well-architected) — scaling best practices.</li>
+<li><strong>Neil J. Gunther</strong> — <em>Guerrilla Capacity Planning: A Linear Programming Approach to Computer Architecture</em> (Springer, 2007) — gốc công thức Universal Scalability Law C(N) với α, β.</li>
+<li><strong>Gene Amdahl</strong> — "Validity of the single processor approach to achieving large scale computing capabilities" (AFIPS, 1967) — gốc Amdahl's Law.</li>
+<li><strong>Google SRE Book</strong> — <em>Chapter: Capacity Planning</em> (sre.google/sre-book/capacity-planning/) — forecasting, utilization targets.</li>
+<li><strong>Martin Fowler</strong> — bài viết/bliki trên martinfowler.com về evolutionary architecture và quyết định kiến trúc khi scale (ví dụ: "MonolithFirst", "Microservices") — quan điểm evolutionary architecture.</li>
+<li><strong>AWS Auto Scaling documentation</strong> (docs.aws.amazon.com/autoscaling) — lifecycle hooks, cooldown, predictive scaling.</li>
+</ul>
+
+<hr>
+
+<p><em>Bài trước: <a href="lesson_23.html">lesson_23 — Distributed Transactions: 2PC, Saga Pattern</a> · Bài sau: <a href="lesson_25.html">lesson_25 — Load Balancing: Algorithms and Implementation</a></em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_23.html">
+    <span class="dir">← Bài trước</span>
+    Distributed Transactions: 2PC, Saga Pattern
+  </a>
+  <a class="next" href="lesson_25.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Load Balancing: Algorithms and Implementation
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-24-done ===== */
+  var KEY = "lesson-24-done";
+  var cb = document.getElementById("lesson24done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

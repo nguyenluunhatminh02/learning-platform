@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 20 — Message Queues: RabbitMQ, Kafka và SQS</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content { min-width: 0; }
+.content h1 {
+  font-size: 1.9rem;
+  line-height: 1.3;
+  margin: 0 0 .6rem;
+  letter-spacing: -.01em;
+}
+.content h2 {
+  font-size: 1.4rem;
+  margin: 2.6rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--border);
+}
+.content h3 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  color: var(--accent);
+}
+.content h4 { font-size: 1rem; margin: 1.4rem 0 .6rem; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .92rem;
+  margin-bottom: 1.4rem;
+}
+.meta-line strong { color: var(--text); }
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 3rem 0 1.5rem;
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  max-width: 48%;
+  font-size: .9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+.lesson-nav .label { display: block; font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Progress checkbox */
+.progress-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  margin: 2rem 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.progress-box input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer;
+}
+.progress-box label { cursor: pointer; font-weight: 600; }
+.progress-box .status { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+/* Callouts */
+.callout {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: 1.2rem 0;
+}
+.callout.warning { border-left-color: var(--yellow); }
+.callout.danger { border-left-color: var(--red); }
+.callout.tip { border-left-color: var(--green); }
+.callout.note { border-left-color: var(--purple); }
+.callout-title {
+  font-weight: 700;
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: .35rem;
+  color: var(--accent);
+}
+.callout.warning .callout-title { color: var(--yellow); }
+.callout.danger .callout-title { color: var(--red); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.note .callout-title { color: var(--purple); }
+blockquote {
+  background: var(--bg-soft);
+  border-left: 4px solid var(--accent);
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .92rem;
+  background: var(--bg-soft);
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: .55rem .75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-elev); font-weight: 700; }
+tr:nth-child(even) td { background: rgba(127,127,127,.04); }
+/* Lists */
+.content ol, .content ul { padding-left: 1.4rem; }
+.content li { margin: .3rem 0; }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem; right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .75rem;
+  padding: .2rem .6rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+  font-family: inherit;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.2rem 0;
+  text-align: center;
+  overflow-x: auto;
+}
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; }
+  .toc {
+    position: static; max-height: none;
+    order: -1;
+  }
+  .content h1 { font-size: 1.5rem; }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 3</span>
+      <span class="chip">Module: Message Queues</span>
+      <span class="chip">Lesson 20</span>
+      <span>Message Queues: RabbitMQ, Kafka và SQS</span>
+    </nav>
+    <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 20 — Message Queues: RabbitMQ, Kafka và SQS — Chọn, Thiết kế và Vận hành Hệ thống Async cho Production</h1>
+    <p class="meta-line">
+      <strong>Stage 3 · Module Message Queues · Lesson 20/20 · Estimated time: 120–150 phút</strong><br>
+      Bài trước: <a href="lesson_19.html">Cache Invalidation Strategies and Pitfalls</a> ·
+      Bài sau: <a href="../stage-04/lesson_21.html">Distributed Systems Fundamentals and CAP Theorem</a>
+    </p>
+
+<hr>
+
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài</strong>: Message Queues: RabbitMQ, Kafka và SQS — Chọn, Thiết kế và Vận hành Hệ thống Async cho Production</p>
+
+<p><strong>Module</strong>: Message Queues (Lesson 20 — bài tổng hợp & so sánh ba hệ thống)</p>
+
+<p><strong>Objectives</strong> — dẫn bằng câu hỏi Socratic: <em>"Vì sao gọi API đồng bộ có thể sập cả hệ thống?"</em></p>
+
+<ol>
+<li>Phân biệt triết lý thiết kế: <strong>broker routing (RabbitMQ)</strong> vs <strong>distributed log (Kafka)</strong> vs <strong>managed queue (SQS)</strong> — mỗi bên giải quyết bài toán gì, và <em>không</em> giải quyết gì.</li>
+<li>Đọc & giải thích internals: RabbitMQ (exchange/queue/binding, Erlang processes, publisher confirm, quorum queues), Kafka (partition, offset, ISR, exactly-once semantics với transaction + idempotency), SQS (Standard vs FIFO, visibility timeout, at-least-once, DLQ).</li>
+<li>Đọc được code production: producer/consumer Java 17 (Spring AMQP, kafka-clients, AWS SDK v3 SQS) và TypeScript (amqplib, kafkajs, @aws-sdk/client-sqs).</li>
+<li>Nhận diện failure modes: message loss, duplicate, poison message, head-of-line blocking, consumer lag, out-of-order, broker down.</li>
+<li>Đưa ra quyết định kiến trúc có lập luận trade-off: throughput vs ordering vs operational cost vs vendor lock-in.</li>
+</ol>
+
+<p><strong>Prerequisites</strong>: Lesson 19 (Cache Invalidation Strategies and Pitfalls), kiến thức REST/HTTP, mạng cơ bản, Docker; nên đã đọc module distributed caching ở stage-02.</p>
+
+<p><strong>Estimated time</strong>: 120–150 phút (đọc 40' + lab 60' + assessment 30').</p>
+
+<p><strong>Liên hệ</strong>:</p>
+
+<ul>
+<li>Bài trước (Cache Invalidation) → cache chống hotspot và giảm tải đọc; nhưng cache không giải quyết được <em>điều phối work</em> bất đồng bộ — đó chính là chỗ MQ bước vào.</li>
+<li>Bài sau (CAP Theorem) → message queue là cơ chế eventual consistency trong partition; message loss/rebalance chính là một dạng "partition tolerance" cần lên kế hoạch.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+
+<h3 id="kch-bn-production-shopnhanh-sp-trong-black-friday">Kịch bản production: "ShopNhanh" sập trong Black Friday</h3>
+
+<p>Hệ thống e-commerce ShopNhanh có endpoint <code>POST /orders</code> gọi <strong>đồng bộ 5 dịch vụ downstream</strong>: payment, inventory, notification, shipping, analytics. Mỗi downstream trung bình 300ms.</p>
+
+<pre><code class="language-none">5000 rps × 5 downstream × 300ms ≈ 7500 concurrent downstream calls</code></pre>
+
+<p>Black Friday, traffic ×20. Payment gateway (bên thứ ba) timeout 3s. Web container/thread pool cạn kiệt — và <strong>toàn bộ API sập dây chuyền</strong>, kể cả <code>GET /products</code> vốn không liên quan gì đến payment. Một dependency chậm đã biến thành một incident cấp 1.</p>
+
+<h3 id="cu-hi-socratic-m-bi">Câu hỏi Socratic mở bài</h3>
+
+<ol>
+<li>Nếu tách <code>POST /orders</code> thành "ghi nhận đơn" (nhớ nhanh, trả 202 Accepted) và "xử lý hậu kỳ" (payment, inventory, shipping...), bạn cần gì để truyền dữ liệu giữa hai phần <strong>mà không mất đơn hàng</strong>?</li>
+<li>Redis <code>LPUSH</code>/<code>BRPOP</code> có được không? (Được — nhưng: không có ack semantics, không có retry/DLQ, fan-out thủ công, không có backpressure.)</li>
+<li>DB polling (<code>SELECT ... FOR UPDATE SKIP LOCKED</code>) có được không? (Được — nhưng: polling cost, locking contention, không fan-out, schema của "queue" trộn vào domain DB.)</li>
+<li><strong>Vì sao industry vẫn có 3 công nghệ "queue" khác nhau mà không hợp nhất thành 1?</strong> — Vì mỗi bài toán đòi hỏi guarantee khác nhau: routing phức tạp, replay/retention, hay "không muốn quản broker".</li>
+</ol>
+
+<h3 id="v-sao-cn-mq">Vì sao cần MQ</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Khái niệm</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Decoupling</strong></td>
+<td>Producer không biết consumer tồn tại, không biết có bao nhiêu consumer</td>
+</tr>
+<tr>
+<td><strong>Buffering / absorb burst</strong></td>
+<td>Peak 20× được tiêu thụ dần ở tốc độ consumer xử lý được, không đẩy backpressure về web tier</td>
+</tr>
+<tr>
+<td><strong>Retry + backoff pattern</strong></td>
+<td>Transient failure được retry có kiểm soát thay vì retry trong request thread</td>
+</tr>
+<tr>
+<td><strong>Fan-out</strong></td>
+<td>1 event → N services (notification, analytics, search index) mà producer không đổi code</td>
+</tr>
+<tr>
+<td><strong>Parallelism</strong></td>
+<td>Scale consumers độc lập với producers</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="preview-3-case-study-s-gii-quyt">3 case study sẽ giải quyết trong bài</h3>
+
+<ol>
+<li><strong>RabbitMQ</strong> — routing phức tạp: <code>order.created</code> → exchange topic → binding <code>order.*</code> → queue notification/email/inventory.</li>
+<li><strong>Kafka</strong> — event streaming: clickstream, CDC, cần replay và retention dài.</li>
+<li><strong>SQS</strong> — queue đơn giản serverless: team nhỏ, AWS-native, không muốn vận hành broker.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+
+<h3 id="code-a-typescript-so-snh-3-broker-trn-cng-bi-ton-n-hng">Code A — TypeScript: so sánh 3 broker trên cùng bài toán "đơn hàng"</h3>
+
+<h4 id="chun-b-docker-composeyml">Chuẩn bị (docker-compose.yml)</h4>
+
+<pre><code class="language-yaml"># docker-compose.yml
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports: [&quot;5672:5672&quot;, &quot;15672:15672&quot;]
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      - KAFKA_CFG_NODE_ID=0
+      - KAFKA_CFG_PROCESS_ROLES=controller,broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9093
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+    ports: [&quot;9092:9092&quot;]
+  localstack:
+    image: localstack/localstack:3
+    ports: [&quot;4566:4566&quot;]
+    environment:
+      - SERVICES=sqs</code></pre>
+
+<pre><code class="language-bash">docker compose up -d
+npm i amqplib kafkajs @aws-sdk/client-sqs
+npx tsx order-flow.ts rabbit   # hoặc: kafka / sqs</code></pre>
+
+<h4 id="order-flowts">order-flow.ts</h4>
+
+<pre><code class="language-typescript">// order-flow.ts — chạy: npx tsx order-flow.ts rabbit   (hoặc: kafka / sqs)
+import amqp from &quot;amqplib&quot;;
+import { Kafka, Partitioners, logLevel } from &quot;kafkajs&quot;;
+import {
+  SQSClient,
+  CreateQueueCommand,
+  SendMessageCommand,
+  ReceiveMessageCommand,
+  DeleteMessageCommand,
+} from &quot;@aws-sdk/client-sqs&quot;;
+
+interface MessageBus {
+  publish(msg: OrderEvent): Promise&lt;void&gt;;
+  subscribe(handler: (msg: OrderEvent, meta: any) =&gt; Promise&lt;void&gt;): Promise&lt;void&gt;;
+}
+
+interface OrderEvent {
+  messageId: string;      // idempotency key
+  correlationId: string;  // trace end-to-end
+  type: string;           // order.created | order.paid
+  orderId: string;
+  payload: Record&lt;string, unknown&gt;;
+  attempt: number;
+}
+
+// ─────────────────────────────────────────────
+// 1) RabbitMQ: topic exchange + DLX + confirms
+// ─────────────────────────────────────────────
+class RabbitBus implements MessageBus {
+  private conn!: amqp.ChannelModel;
+  private ch!: amqp.ConfirmChannel;
+
+  async connect() {
+    this.conn = await amqp.connect(&quot;amqp://localhost&quot;);
+    this.ch = await this.conn.createConfirmChannel(); // publisher confirms (phải là ConfirmChannel mới có waitForConfirms)
+    await this.ch.assertExchange(&quot;orders.topic&quot;, &quot;topic&quot;, { durable: true });
+    // Poison message → DLQ
+    await this.ch.assertExchange(&quot;orders.dlx&quot;, &quot;direct&quot;, { durable: true });
+    await this.ch.assertQueue(&quot;orders.dlq&quot;, { durable: true });
+    await this.ch.bindQueue(&quot;orders.dlq&quot;, &quot;orders.dlx&quot;, &quot;poison&quot;);
+  }
+
+  async publish(e: OrderEvent) {
+    // publish với confirm: trả về khi broker đã nhận (durable store)
+    this.ch.publish(&quot;orders.topic&quot;, `order.${e.type.split(&quot;.&quot;)[1]}`,
+      Buffer.from(JSON.stringify(e)),
+      { persistent: true, messageId: e.messageId, contentType: &quot;application/json&quot; });
+    await this.ch.waitForConfirms(); // ← await ack từ broker
+    console.log(`[rabbit] published ${e.messageId} key=order.${e.type.split(&quot;.&quot;)[1]}`);
+  }
+
+  async subscribe(handler: (m: OrderEvent, meta: any) =&gt; Promise&lt;void&gt;) {
+    const q = &quot;orders.inventory&quot;;
+    await this.ch.assertQueue(q, {
+      durable: true,
+      arguments: {
+        &quot;x-dead-letter-exchange&quot;: &quot;orders.dlx&quot;,
+        &quot;x-dead-letter-routing-key&quot;: &quot;poison&quot;,
+      },
+    });
+    await this.ch.bindQueue(q, &quot;orders.topic&quot;, &quot;order.*&quot;);
+    await this.ch.prefetch(10); // back-pressure: chỉ 10 message in-flight
+    await this.ch.consume(q, async (raw) =&gt; {
+      if (!raw) return;
+      const m = JSON.parse(raw.content.toString());
+      try {
+        await handler(m, { ack: () =&gt; this.ch.ack(raw), nack: () =&gt; this.ch.nack(raw, false, false) });
+        this.ch.ack(raw);
+      } catch (err) {
+        console.error(`[rabbit] fail ${m.messageId}:`, (err as Error).message);
+        // requeue=false → rơi vào DLQ nếu quá số lần (hoặc nack với requeue tùy chiến lược)
+        this.ch.nack(raw, false, false);
+      }
+    });
+    console.log(`[rabbit] consuming ${q}`);
+  }
+}
+
+// ─────────────────────────────────────────────
+// 2) Kafka: key=orderId → cùng partition → ordering theo entity
+// ─────────────────────────────────────────────
+class KafkaBus implements MessageBus {
+  private kafka = new Kafka({ clientId: &quot;shopnhanh&quot;, brokers: [&quot;localhost:9092&quot;], logLevel: logLevel.NOTHING });
+  private producer = this.kafka.producer({
+    createPartitioner: Partitioners.DefaultPartitioner,
+    allowAutoTopicCreation: true,
+  });
+  private consumer = this.kafka.consumer({ groupId: &quot;inventory-service&quot; });
+
+  async publish(e: OrderEvent) {
+    await this.producer.send({
+      topic: &quot;orders&quot;,
+      acks: -1, // -1 = all ISR phải ghi
+      messages: [
+        {
+          key: e.orderId, // ← cùng orderId → cùng partition → giữ thứ tự
+          value: JSON.stringify(e),
+          headers: { &quot;x-correlation-id&quot;: e.correlationId, &quot;x-idempotency-key&quot;: e.messageId },
+        },
+      ],
+    });
+    console.log(`[kafka] published ${e.messageId} key=${e.orderId}`);
+  }
+
+  async subscribe(handler: (m: OrderEvent, meta: any) =&gt; Promise&lt;void&gt;) {
+    // Tạo topic trước: consumer.subscribe KHÔNG trigger auto-create (chỉ producer mới có)
+    const admin = this.kafka.admin();
+    await admin.connect();
+    await admin.createTopics({ topics: [{ topic: &quot;orders&quot;, numPartitions: 1 }], waitForLeaders: true })
+      .catch(() =&gt; {}); // đã tồn tại thì bỏ qua
+    await admin.disconnect();
+    await this.consumer.connect();
+    await this.consumer.subscribe({ topic: &quot;orders&quot;, fromBeginning: true });
+    // consumer.run() không bao giờ resolve khi còn đang chạy → KHÔNG await
+    this.consumer.run({
+      autoCommit: false, // ← tự control commit, tránh mất/lặp khi crash
+      eachMessage: async ({ topic, partition, message }) =&gt; {
+        const m = JSON.parse(message.value!.toString());
+        const lagInfo = `offset=${message.offset}`;
+        try {
+          await handler(m, { lagInfo });
+          // commit SAU khi xử lý xong → at-least-once
+          await this.consumer.commitOffsets([
+            { topic, partition, offset: (BigInt(message.offset) + 1n).toString() },
+          ]);
+        } catch (err) {
+          console.error(`[kafka] fail ${m.messageId} @${lagInfo}:`, (err as Error).message);
+          // KHÔNG commit → message sẽ được đọc lại (duplicate) → consumer phải idempotent
+        }
+      },
+    }).catch(console.error);
+    console.log(&quot;[kafka] consuming group=inventory-service&quot;);
+  }
+}
+
+// ─────────────────────────────────────────────
+// 3) SQS: Standard (at-least-once, duplicate) + FIFO variant
+// ─────────────────────────────────────────────
+class SqsBus implements MessageBus {
+  private client = new SQSClient({
+    region: &quot;us-east-1&quot;,
+    endpoint: &quot;http://localhost:4566&quot;, // LocalStack
+    credentials: { accessKeyId: &quot;test&quot;, secretAccessKey: &quot;test&quot; },
+  });
+  private url = &quot;&quot;;
+  private fifo = false;
+
+  async init(fifo = false) {
+    this.fifo = fifo;
+    const name = fifo ? &quot;orders.fifo&quot; : &quot;orders&quot;;
+    const base = name.replace(&quot;.fifo&quot;, &quot;&quot;);
+    const dlqName = fifo ? `${base}_dlq.fifo` : `${base}_dlq`; // SQS chỉ cho alphanumeric/-/_ (dot chỉ hợp lệ ở hậu tố .fifo)
+    // DLQ phải TỒN TRƯỚC khi set RedrivePolicy (AWS validate deadLetterTargetArn)
+    await this.client.send(new CreateQueueCommand({
+      QueueName: dlqName,
+      Attributes: fifo ? { FifoQueue: &quot;true&quot;, ContentBasedDeduplication: &quot;false&quot; } : {},
+    }));
+    const out = await this.client.send(new CreateQueueCommand({
+      QueueName: name,
+      Attributes: {
+        ...(fifo ? { FifoQueue: &quot;true&quot;, ContentBasedDeduplication: &quot;false&quot; } : {}),
+        VisibilityTimeout: &quot;30&quot;, // 30s để xử lý; hết hạn → message quay lại
+        MessageRetentionPeriod: &quot;345600&quot;, // 4 ngày (tối đa 14 ngày)
+        RedrivePolicy: JSON.stringify({
+          deadLetterTargetArn: `arn:aws:sqs:us-east-1:000000000000:${dlqName}`,
+          maxReceiveCount: 3, // sau 3 lần receive fail → DLQ
+        }),
+      },
+    }));
+    this.url = out.QueueUrl!;
+  }
+
+  async publish(e: OrderEvent) {
+    await this.client.send(new SendMessageCommand({
+      QueueUrl: this.url,
+      MessageBody: JSON.stringify(e),
+      // MessageDeduplicationId/MessageGroupId chỉ hợp lệ với FIFO —
+      // MessageDeduplicationId áp dụng CHỈ cho FIFO queue (gửi kèm Standard bị từ chối)
+      ...(this.fifo ? {
+        MessageDeduplicationId: e.messageId, // FIFO: dedup trong cửa sổ 5 phút
+        MessageGroupId: e.orderId,           // FIFO: cùng orderId → xử lý tuần tự
+      } : {}),
+      MessageAttributes: {
+        correlationId: { DataType: &quot;String&quot;, StringValue: e.correlationId },
+      },
+    }));
+    console.log(`[sqs] published ${e.messageId}`);
+  }
+
+  async subscribe(handler: (m: OrderEvent, meta: any) =&gt; Promise&lt;void&gt;) {
+    console.log(&quot;[sqs] long-polling...&quot;);
+    for (;;) {
+      const res = await this.client.send(new ReceiveMessageCommand({
+        QueueUrl: this.url,
+        MaxNumberOfMessages: 10,
+        WaitTimeSeconds: 20, // long polling: giảm 80% so với short polling
+        VisibilityTimeout: 30,
+      }));
+      for (const msg of res.Messages ?? []) {
+        const m = JSON.parse(msg.Body!);
+        try {
+          await handler(m, { receipt: msg.ReceiptHandle });
+          // XÓA sau khi xử lý — KHÔNG xóa = message quay lại sau VisibilityTimeout → duplicate
+          await this.client.send(new DeleteMessageCommand({
+            QueueUrl: this.url, ReceiptHandle: msg.ReceiptHandle!,
+          }));
+          console.log(`[sqs] processed+deleted ${m.messageId}`);
+        } catch (err) {
+          console.error(`[sqs] fail ${m.messageId} (sẽ tái xuất hiện sau 30s):`, (err as Error).message);
+          // không Delete → chờ VisibilityTimeout hết hạn
+        }
+      }
+    }
+  }
+}
+
+// ─────────────────────────────────────────────
+// Runner
+// ─────────────────────────────────────────────
+const kind = process.argv[2] ?? &quot;rabbit&quot;;
+const order: OrderEvent = {
+  messageId: `msg_${Date.now()}`,
+  correlationId: `corr_${Date.now()}`,
+  type: &quot;order.created&quot;,
+  orderId: &quot;order_123&quot;,
+  payload: { sku: &quot;SKU-999&quot;, qty: 2 },
+  attempt: 0,
+};
+
+// poison message giả lập (payload không parse được bởi consumer logic)
+const poison: OrderEvent = { ...order, messageId: `poison_${Date.now()}`, payload: { corrupt: true } };
+
+async function main() {
+  let bus: MessageBus;
+  if (kind === &quot;rabbit&quot;) { const b = new RabbitBus(); await b.connect(); bus = b; }
+  else if (kind === &quot;kafka&quot;) { const b = new KafkaBus(); await b.producer.connect(); bus = b; }
+  else { const b = new SqsBus(); await b.init(false); bus = b; }
+
+  const handler = async (m: OrderEvent) =&gt; {
+    if ((m.payload as any).corrupt) throw new Error(&quot;Poison message: không parse được&quot;);
+    console.log(`  ✓ consumer handled ${m.messageId} (correlation=${m.correlationId})`);
+  };
+
+  // SQS subscribe() là vòng long-polling VÔ HẠN → chạy nền, KHÔNG await
+  // (nếu await, main bị chặn mãi và không bao giờ publish)
+  if (kind === &quot;sqs&quot;) bus.subscribe(handler).catch(console.error);
+  else await bus.subscribe(handler);
+
+  await bus.publish(order);
+  await bus.publish(poison);
+  console.log(&quot;Đã publish 1 order + 1 poison. Ctrl+C để dừng consumer.&quot;);
+}
+
+main().catch((e) =&gt; { console.error(e); process.exit(1); });</code></pre>
+
+<h4 id="cch-chy-expected-output">Cách chạy & kết quả mong đợi</h4>
+
+<pre><code class="language-bash">docker compose up -d
+npm i amqplib kafkajs @aws-sdk/client-sqs tsx typescript
+npx tsx order-flow.ts rabbit</code></pre>
+
+<p><strong>Kết quả mong đợi (RabbitMQ):</strong></p>
+
+<pre><code class="language-bash">[rabbit] consuming orders.inventory
+[rabbit] published msg_1734... key=order.created
+[rabbit] published poison_1734... key=order.created
+  ✓ consumer handled msg_1734... (correlation=corr_1734...)
+[rabbit] fail poison_1734...: Poison message: không parse được</code></pre>
+
+<p>→ Sau đó mở <code>http://localhost:15672</code> (guest/guest) → tab Queues → thấy <code>orders.dlq</code> có depth = 1.</p>
+
+<p><strong>Kết quả mong đợi (Kafka):</strong></p>
+
+<pre><code class="language-bash">[kafka] published msg_... key=order_123
+[kafka] published poison_... key=order_123
+  ✓ consumer handled msg_...
+[kafka] fail poison_... @offset=1: Poison message...</code></pre>
+
+<p>→ Offset của poison KHÔNG được commit → restart consumer sẽ đọc lại (minh họa at-least-once + cần skip-offset strategy).</p>
+
+<p><strong>Kết quả mong đợi (SQS):</strong></p>
+
+<pre><code class="language-bash">[sqs] published msg_...
+[sqs] published poison_...
+  ✓ consumer handled msg_...
+[sqs] processed+deleted msg_...
+[sqs] fail poison_... (sẽ tái xuất hiện sau 30s)</code></pre>
+
+<p>→ Sau 3 lần receive fail → poison rơi vào <code>orders_dlq</code> (RedrivePolicy maxReceiveCount=3). Publish 2 lần cùng <code>MessageDeduplicationId</code> (FIFO) → chỉ 1 lần xử lý.</p>
+
+<h3 id="code-b-java-17-spring-boot-3">Code B — Java 17 (Spring Boot 3)</h3>
+
+<pre><code class="language-java">// RabbitMQ: listener với retry interceptor + DLQ
+// pom: spring-boot-starter-amqp
+@Configuration @Slf4j
+public class RabbitConfig {
+    @Bean public ConnectionFactory cf() { return new CachingConnectionFactory(&quot;localhost&quot;); }
+
+    @Bean public TopicExchange ordersExchange() {
+        return new TopicExchange(&quot;orders.topic&quot;, true, false);
+    }
+
+    @Bean public Queue ordersQueue() {
+        return QueueBuilder.durable(&quot;orders.payment&quot;)
+            .withArgument(&quot;x-dead-letter-exchange&quot;, &quot;orders.dlx&quot;)
+            .withArgument(&quot;x-dead-letter-routing-key&quot;, &quot;poison&quot;)
+            .build();
+    }
+
+    @Bean public Queue retryQueue() { // TTL retry → requeue sau 5s
+        return QueueBuilder.durable(&quot;orders.payment.retry&quot;)
+            .withArgument(&quot;x-message-ttl&quot;, 5000)
+            .withArgument(&quot;x-dead-letter-exchange&quot;, &quot;orders.topic&quot;)
+            .withArgument(&quot;x-dead-letter-routing-key&quot;, &quot;order.created&quot;)
+            .build();
+    }
+
+    @Bean public Binding binding(Queue ordersQueue, TopicExchange ordersExchange) {
+        return BindingBuilder.bind(ordersQueue).to(ordersExchange).with(&quot;order.*&quot;);
+    }
+
+    @Bean public RetryInterceptor retryInterceptor(AmqpTemplate amqpTemplate) {
+        return new RetryOperationsInterceptorBuilder.stateless()
+            .retryPolicy(new MaxAttemptsRetryPolicy(3)) // 3 lần → DLQ
+            .backOffPolicy(new ExponentialBackOffPolicy() {{ setInitialInterval(500); setMultiplier(2); setMaxInterval(5000); }})
+            .recoverer((msg, ex) -&gt; amqpTemplate.convertAndSend(&quot;orders.dlx&quot;, &quot;poison&quot;, msg))
+            .build();
+    }
+
+    // tên tham số = tên bean (ordersQueue) để tránh NoUniqueBeanDefinitionException (có retryQueue cùng type)
+    @Bean public SimpleMessageListenerContainer container(
+            ConnectionFactory cf, Queue ordersQueue, RetryInterceptor retry) {
+        var c = new SimpleMessageListenerContainer(cf);
+        c.setQueues(ordersQueue);
+        c.setPrefetchCount(10);            // back-pressure
+        c.setAcknowledgeMode(AcknowledgeMode.AUTO);
+        c.setAdviceChain(retry);
+        c.setErrorHandler(t -&gt; log.error(&quot;unhandled&quot;, t));
+        return c;
+    }
+}
+
+@Service @Slf4j
+public class PaymentConsumer {
+    @RabbitListener(queues = &quot;orders.payment&quot;)
+    public void onOrder(OrderEvent e, @Header(name=&quot;x-correlation-id&quot;, required=false) String corr) {
+        log.info(&quot;payment processing {} corr={}&quot;, e.messageId(), corr);
+        if (e.payload().get(&quot;amount&quot;) == null) {
+            throw new IllegalArgumentException(&quot;thiếu amount → retry → DLQ&quot;); // poison
+        }
+        // thanh toán thực sự; nếu OK → message ack và biến mất khỏi queue
+    }
+}
+
+// Kafka: ackMode=RECORD + ErrorHandlingDeserializer
+// pom: spring-kafka
+@KafkaListener(
+    topics = &quot;orders&quot;,
+    groupId = &quot;payment-service&quot;,
+    containerFactory = &quot;kafkaListenerContainerFactory&quot;
+)
+public void onKafka(OrderEvent e, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+                     @Header(KafkaHeaders.OFFSET) long offset) {
+    log.info(&quot;kafka order {} offset={}&quot;, e.messageId(), offset);
+}
+
+@Bean
+public Map&lt;String, Object&gt; consumerProps() {
+    return Map.of(
+        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, &quot;localhost:9092&quot;,
+        ConsumerConfig.GROUP_ID_CONFIG, &quot;payment-service&quot;,
+        ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,      // tự commit
+        ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 500,
+        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, &quot;earliest&quot;,
+        // không crash cả container khi value hỏng:
+        ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class,
+        &quot;spring.deserializer.value.delegate.class&quot;, JsonDeserializer.class,
+        JsonDeserializer.TRUSTED_PACKAGES, &quot;com.shopnhanh.*&quot;
+    );
+}
+
+// SQS: AWS SDK v3
+// pom: software.amazon.awssdk:sqs
+@Slf4j
+public class SqsWorker {
+    private final SqsAsyncClient client = SqsAsyncClient.builder()
+            .endpointOverride(URI.create(&quot;http://localhost:4566&quot;)) // LocalStack
+            .region(Region.US_EAST_1)
+            .credentialsProvider(StaticCredentialsProvider.create(
+                    AwsBasicCredentials.create(&quot;test&quot;, &quot;test&quot;)))
+            .build();
+
+    public void run() throws Exception {
+        String url = client.getQueueUrl(GetQueueRequest.builder().queueName(&quot;orders&quot;).build()).queueUrl();
+        while (true) {
+            ReceiveMessageResponse res = client.receiveMessage(ReceiveMessageRequest.builder()
+                    .queueUrl(url)
+                    .maxNumberOfMessages(10)
+                    .waitTimeSeconds(20)          // long polling
+                    .visibilityTimeout(30)
+                    .messageAttributeNames(&quot;correlationId&quot;)
+                    .build()).get();
+            for (Message m : res.messages()) {
+                try {
+                    OrderEvent e = new ObjectMapper().readValue(m.body(), OrderEvent.class);
+                    handle(e);                    // business logic
+                    client.deleteMessage(DeleteMessageRequest.builder()
+                            .queueUrl(url).receiptHandle(m.receiptHandle()).build()).get();
+                } catch (Exception ex) {
+                    // KHÔNG delete → sau 30s message quay lại; quá maxReceiveCount → DLQ
+                    log.error(&quot;SQS xử lý thất bại, sẽ retry: {}&quot;, ex.getMessage());
+                }
+            }
+        }
+    }
+    private void handle(OrderEvent e) { /* payment logic */ }
+}</code></pre>
+
+<h4 id="gii-thch-tng-bc">Giải thích từng bước</h4>
+
+<ol>
+<li><strong>Connection setup</strong>: RabbitMQ tách <em>connection</em> (TCP, đắt) vs <em>channel</em> (logical, dùng lại). Kafka producer/consumer duy trì metadata + socket tới broker. SQS hoàn toàn stateless — mỗi call là HTTP request.</li>
+<li><strong>Serialize</strong>: JSON qua Jackson (Java) hoặc <code>JSON.stringify</code> (TS). Production nên có schema registry (Kafka) hoặc JSON Schema validation.</li>
+<li><strong>Publish</strong>: RabbitMQ <code>waitForConfirms()</code> = broker xác nhận đã ghi durable; Kafka <code>acks=-1</code> = tất cả ISR ghi xong; SQS trả <code>MessageId</code> = đã ghi (multi-AZ).</li>
+<li><strong>Ack policy</strong>: RabbitMQ <code>ack</code> thủ công/auto; Kafka <code>commitOffsets</code> sau xử lý; SQS <code>DeleteMessage</code> sau xử lý. Cả 3 đều là <strong>at-least-once</strong> theo mặc định an toàn.</li>
+<li><strong>Error handler</strong>: retry có giới hạn → DLQ. Retry <em>không</em> giới hạn = poison message quay vòng vĩnh viễn.</li>
+</ol>
+
+<h4 id="cch-kim-tra">Cách kiểm tra</h4>
+
+<pre><code class="language-java">// Testcontainers (JUnit 5) — mỗi test spin broker thật
+@Testcontainers
+class OrderFlowIT {
+    @Container static RabbitMQContainer rabbit = new RabbitMQContainer(&quot;rabbitmq:3-management&quot;);
+    @Container static KafkaContainer kafka = new KafkaContainer(&quot;confluentinc/cp-kafka:7.6.0&quot;);
+    @Container static LocalStackContainer localstack = new LocalStackContainer(DockerImageName.parse(&quot;localstack/localstack:3&quot;))
+            .withServices(LocalStackService.SQS);
+    // ... assert message qua lại, retry rơi DLQ, duplicate bị idempotency filter
+}</code></pre>
+
+<pre><code class="language-bash"># Xem queue depth bằng management API
+curl -u guest:guest http://localhost:15672/api/queues | jq '.[] | {name, messages, messages_unacknowledged}'
+# Kafka lag:
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group inventory-service</code></pre>
+
+<hr>
+
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+
+<h3 id="bn-cht">Bản chất</h3>
+
+<p>MQ là <strong>hàng rào buffer bất đồng bộ</strong> giữa producer và consumer. Nó biến <em>"gọi hàm"</em> thành <em>"ghi sự kiện"</em>.</p>
+
+<p>Câu hỏi tự kiểm chứng: <strong>vì sao không dùng DB table làm queue?</strong></p>
+
+<ul>
+<li>Polling cost: <code>SELECT ... LIMIT</code> mỗi 100ms = load vô nghĩa, cần index riêng.</li>
+<li>Locking: <code>FOR UPDATE</code> trên cùng row → contention khi nhiều workers.</li>
+<li>Không fan-out: 1 row chỉ 1 worker đọc được → không phục vụ được N services.</li>
+<li>Không ack semantics: không có "đang xử lý nhưng chưa xong" (visibility), không có DLQ, không có TTL.</li>
+<li>Bloat: queue row lẫn vào domain DB → backup/retention/permission lẫn lộn.</li>
+</ul>
+
+<p><em>(Điều đó không có nghĩa DB queue không dùng được — Transactional Outbox chính là pattern dùng DB table làm queue một cách an toàn, sẽ nói ở PART 7.)</em></p>
+
+<h3 id="internal-comparison-chi-tit">So sánh chi tiết bên trong từng hệ thống</h3>
+
+<h4 id="rabbitmq-erlangotp-m-hnh-amqp-0-9-1">RabbitMQ — Erlang/OTP, mô hình AMQP 0-9-1</h4>
+
+<ul>
+<li><strong>Đường đi</strong>: Producer → <strong>Exchange</strong> (quyết định route) → <strong>Binding</strong> (rule: routing key match pattern nào) → <strong>Queue</strong> (buffer) → Consumer.</li>
+<li><strong>4 loại exchange</strong>: <code>direct</code> (exact match), <code>topic</code> (pattern <code>order.<em></code>, <code></em>.paid</code>), <code>fanout</code> (broadcast), <code>headers</code> (match header, hiếm dùng).</li>
+<li><strong>Routing strategies</strong> cho phép 1 message rơi vào nhiều queue (fan-out) hoặc 0 queue (không match — "message dropped silently" nếu không có DLX cho unroutable).</li>
+<li><strong>Connection vs channel</strong>: connection = TCP; channel = session logic. 1 channel trên nhiều thread là không an toàn (AMQP không thread-safe) — pattern đúng: 1 channel per thread/actor.</li>
+<li><strong>Prefetch (<code>basic.qos</code>)</strong>: số message tối đa broker đẩy cho consumer mà chưa ack. Quá lớn → over-delivery → consumer chết vì OOM; quá nhỏ → under-utilization.</li>
+<li><strong>Consumer acks</strong>: <code>ack</code> (xóa), <code>nack(requeue=true)</code> (trở lại đầu queue — cẩn thận: poison message loop), <code>nack(requeue=false)</code> (rơi DLX nếu cấu hình).</li>
+<li><strong>Transient vs durable</strong>: queue/transient mất khi broker restart; durable được ghi disk. Message cần <code>persistent</code> delivery mode.</li>
+<li><strong>Classic vs Quorum queues</strong>: classic replicate qua <em>mirrored queues</em> (deprecated); <strong>quorum queue</strong> dùng <strong>Raft</strong> — cần majority node sống, throughput thấp hơn nhưng chịu lỗi node an toàn. RabbitMQ 3.9+ còn có <strong>streams</strong> (append-only log kiểu Kafka, retention dài).</li>
+<li><strong>Back-pressure</strong>: Erlang credit flow — broker tự làm chậm producer khi memory cao (<code>watermark</code>), thay vì OOM.</li>
+</ul>
+
+<h4 id="kafka-distributed-commit-log">Kafka — Distributed commit log</h4>
+
+<ul>
+<li><strong>Bản chất</strong>: mỗi topic = 1 <strong>log append-only</strong> chia thành các <strong>partition</strong>. Partition là <strong>đơn vị song song hóa VÀ ordering</strong>.</li>
+<li><strong>Offset</strong>: vị trí đơn điệu tăng dần trong partition. Consumer tự lưu offset → có thể <strong>replay</strong> bằng cách reset về <code>earliest</code>.</li>
+<li><strong>Segment files + sparse index</strong>: dữ liệu ghi vào file segment theo thứ tự (sequential I/O — nhanh ngay cả trên disk thường); index offset → byte position dạng thưa, tìm bằng <strong>binary search</strong> thay vì scan.</li>
+<li><strong>Producer batching</strong>: gom message theo <code>linger.ms</code> (chờ thêm để gom) và <code>batch.size</code>; nén (<code>compression.type=lz4/zstd</code>) → giảm I/O. Trade-off: tăng latency vài ms để đổi lấy throughput hàng chục lần.</li>
+<li><strong>ISR (In-Sync Replicas)</strong>: replica đang "đồng bộ" với leader. <code>acks=all</code> + <code>min.insync.replicas=2</code> → leader phải ghi + ít nhất 2 replica xác nhận trước khi ack producer → chịu lỗi 1 node mà không mất data.</li>
+<li><strong>Consumer group + heartbeat</strong>: mỗi partition chỉ thuộc <strong>1 consumer</strong> trong group (parallelism = min(partitions, consumers)). Heartbeat định kỳ; <code>session.timeout.ms</code> hết hạn → coi là chết → <strong>rebalance</strong>. <code>max.poll.interval.ms</code> = thời gian tối đa giữa 2 lần <code>poll()</code> — xử lý lâu hơn bị kick khỏi group.</li>
+<li><strong>KRaft</strong>: Kafka 3.3+ chạy controller trên Raft nội bộ, <strong>bỏ ZooKeeper</strong> (bớt 1 thành phần phải vận hành).</li>
+<li><strong>Exactly-once transactional API</strong>: <code>transactional.id</code> cố định + <code>initTransactions</code>/<code>beginTransaction</code>/<code>sendOffsetsToTransaction</code>/<code>commitTransaction</code>, consumer đọc <code>isolation.level=read_committed</code> → <strong>exactly-once processing</strong> (không phải exactly-once delivery).</li>
+</ul>
+
+<h4 id="sqs-aws-managed-queue">SQS — AWS managed queue</h4>
+
+<ul>
+<li><strong>Standard</strong>: at-least-once, <strong>best-effort ordering</strong> (thứ tự gần như đúng nhưng KHÔNG guarantee), throughput hàng triệu msg/s.</li>
+<li><strong>FIFO</strong>: exactly-once <em>processing</em> với <strong>content-based dedup</strong> (SHA-256 hash body, cửa sổ <strong>5 phút</strong>) hoặc <code>MessageDeduplicationId</code> do bạn chỉ định; thứ tự trong cùng <code>MessageGroupId</code>. Throughput 3000 msg/s khi batch (300 TPS không batch); bật <strong>high-throughput mode</strong> → region quota cao hơn nhiều (vd. us-east-1: 70k TPS, batched tới 700k msg/s).</li>
+<li><strong>Visibility timeout</strong>: sau khi <code>ReceiveMessage</code>, message bị "ẩn" trong N giây (default 30s). Xử lý xong → <code>DeleteMessage</code>. Hết hạn mà chưa delete → <strong>message quay lại</strong> (nguồn duplicate kinh điển). Xử lý lâu hơn timeout → phải <code>ChangeMessageVisibility</code> gia hạn.</li>
+<li><strong>Long polling</strong> (<code>WaitTimeSeconds=20</code>): kết nối treo chờ đến 20s có message → giảm ~80% số request vô ích so với short polling.</li>
+<li><strong>1 MiB/message</strong> (1.048.576 bytes; trước đây là 256KB): vượt → dùng Extended Client Library đẩy payload vào S3 (tối đa 2GB), SQS chỉ chứa pointer.</li>
+<li><strong>DLQ redrive</strong>: <code>maxReceiveCount</code> (vd 5) → message chuyển sang DLQ tự động.</li>
+<li><strong>Không có server</strong>: AWS quản multi-AZ, bạn không thấy infra. SLA 99.9% (queue API).</li>
+</ul>
+
+<h3 id="data-flow-lifecycle">Data flow / vòng đời message</h3>
+
+<pre><code class="language-none">Publish → Persist (disk/replicated log) → Deliver (push/pull) → Process → Ack/Delete → Retention → Purge
+                                        ↘ Fail → Retry (backoff) → DLQ → Requeue/Alert</code></pre>
+
+<p><strong>Delayed messages</strong>:</p>
+
+<ul>
+<li>RabbitMQ: plugin <code>rabbitmq-delayed-message-exchange</code> (mặc định KHÔNG có native delay).</li>
+<li>SQS: <code>DelaySeconds</code> tối đa <strong>15 phút</strong> mỗi message khi <code>SendMessage</code>; delay dài hơn phải đặt <strong>cấp queue</strong> (attribute <code>DelaySeconds</code> tối đa <strong>14 ngày</strong> cho toàn bộ message mới vào queue).</li>
+<li>Kafka: <strong>không có native delay</strong> → dùng topic <code>_retry</code> riêng với timestamp check, hoặc scheduled consumer.</li>
+</ul>
+
+<h3 id="memoryperformance-c-lng-ty-payload-hardware">Memory/performance (ước lượng — tùy payload & hardware)</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Hệ thống</th>
+<th>Throughput ước lượng</th>
+<th>Ghi chú</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RabbitMQ (topic, classic)</td>
+<td>~50k msg/s/node (payload nhỏ)</td>
+<td>Quorum queue thấp hơn (nhu cầu Raft)</td>
+</tr>
+<tr>
+<td>Kafka</td>
+<td>hàng trăm nghìn msg/s/broker</td>
+<td>Sequential disk + batching; CPU nén là bottleneck</td>
+</tr>
+<tr>
+<td>SQS Standard</td>
+<td>hàng triệu msg/s</td>
+<td>AWS lo; FIFO 3000 msg/s (batch) — high-throughput mode: us-east-1 tới 70k TPS / 700k msg/s batched</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="gi-nh-limits">Giả định & giới hạn</h3>
+
+<ul>
+<li><strong>Message size</strong>: Kafka record batch default max <strong>1MB</strong> (<code>max.request.size</code>); SQS <strong>1 MiB</strong> (1.048.576 bytes; giới hạn cũ 256KB đã được nâng); RabbitMQ message giới hạn bởi frame (default 128KB, nâng được).</li>
+<li><strong>Retention</strong>: Kafka configurable (tuần/tháng, thậm chí là vĩnh viễn với <code>-1</code>); RabbitMQ xóa ngay khi ack; SQS tối đa <strong>14 ngày</strong>.</li>
+<li><strong>Ordering scope</strong>: RabbitMQ <strong>per-queue</strong> (nhưng nhiều consumers trên 1 queue → thứ tự xử lý không bảo đảm); Kafka <strong>per-partition</strong>; SQS <strong>per MessageGroupId</strong> (FIFO).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="architecture">Architecture</h3>
+
+<p><strong>RabbitMQ cluster</strong>: các node cùng Erlang cluster; queue <em>thuộc về</em> 1 node (classic) hoặc replicate qua Raft (quorum). Client kết nối qua node bất kỳ, traffic tự route tới node sở hữu queue. Management plugin exposes metrics/HTTP API.</p>
+
+<p><strong>Kafka cluster</strong>: </p>
+
+<ul>
+<li><strong>Broker</strong>: lưu partition, serve fetch/produce.</li>
+<li><strong>Controller</strong> (KRaft: 1 trong các node được election qua Raft): quản metadata, leader election cho partition.</li>
+<li>Leader partition + follower replicas (ISR). Leader nhận write, follower replicate.</li>
+<li><strong>ZooKeeper (cũ)</strong> / <strong>KRaft (mới)</strong>: cluster membership, controller election.</li>
+</ul>
+
+<p><strong>SQS</strong>: managed, multi-AZ dưới hood, <strong>không visible infra</strong>. Bạn chỉ thấy queue URL. Không có "node" nào để bạn login — đây vừa là lợi thế (zero-ops) vừa là giới hạn (không tune internals).</p>
+
+<h3 id="algorithms-data-structures">Algorithms & data structures</h3>
+
+<ol>
+<li><strong>Kafka log segment + sparse index</strong>: mỗi partition có nhiều segment (file <code>0000...log</code> + <code>0000...index</code>). Index lưu <code>(offset → file_position)</code> mỗi N offset (default 4KB) → tra offset bằng binary search trong index, rồi seek file. Xóa segment cũ theo retention (time/size) → <code>delete</code> file (compaction thì khác, xem dưới).</li>
+<li><strong>Kafka partitioner</strong>: có key → <code>murmur2(key) % numPartitions</code> (sticky, tránh chuyển partition liên tục); không key → round-robin/gần đây hơn.</li>
+<li><strong>Consumer rebalance</strong>:</li>
+</ol>
+
+<ul>
+<li>Eager (cũ): revoke ALL partitions rồi assign lại → pause xử lý toàn bộ.</li>
+<li><strong>CooperativeSticky</strong> (KIP-392): chỉ revoke partition thực sự đổi chủ → giảm pause.</li>
+<li><strong>KIP-848</strong> (next-gen): group coordinator mới, incremental rebalance, hỗ trợ static membership tốt hơn.</li>
+</ul>
+
+<ol>
+<li><strong>RabbitMQ quorum queue</strong>: log Raft replicates across nodes; write cần majority ack. Mất majority → queue unavailable (từ chối write) thay vì mất dữ liệu.</li>
+<li><strong>SQS FIFO dedup</strong>: dùng <code>MessageDeduplicationId</code> bạn chỉ định (hoặc, nếu bật content-based dedup, SQS tự sinh ID bằng <strong>SHA-256 hash của body</strong>) → dedup store trong cửa sổ 5 phút. Trùng → broker bỏ, KHÔNG báo lỗi (coi như đã gửi).</li>
+</ol>
+
+<h3 id="concurrency">Concurrency</h3>
+
+<ul>
+<li><strong>RabbitMQ prefetch vs Kafka max.poll.records</strong>:</li>
+<li>RabbitMQ <code>prefetch=32</code>: broker đẩy tối đa 32 msg chưa ack → nếu consumer crash, 32 msg quay lại (duplicate potential).</li>
+<li>Kafka <code>max.poll.records=500</code>: mỗi lần poll lấy tối đa 500 record; nhưng <strong>processing time giữa 2 poll</strong> phải < <code>max.poll.interval.ms</code> (default 5 phút) nếu không bị kick → rebalance.</li>
+<li><strong>Parallelism</strong> = số partitions (Kafka) hoặc số queues (RabbitMQ). Thêm consumer vượt quá partitions → consumer rảnh rỗi, không tăng throughput.</li>
+<li><strong>Poison message</strong>:</li>
+<li>RabbitMQ: <code>nack(requeue=false)</code> → DLX → DLQ.</li>
+<li>Kafka: không có DLQ native → skip offset (commit tiếp) + log/alert, hoặc ghi sang topic <code>orders.dlt</code> rồi commit.</li>
+<li>SQS: để message quay lại → quá <code>maxReceiveCount</code> → DLQ tự động.</li>
+</ul>
+
+<h3 id="failure-handling">Failure handling</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>RabbitMQ</th>
+<th>Kafka</th>
+<th>SQS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broker/node crash</td>
+<td>durable + publisher confirms; quorum queue tự elect leader mới</td>
+<td>replication (ISR), leader election controller</td>
+<td>AWS multi-AZ, SLA</td>
+</tr>
+<tr>
+<td>Network partition</td>
+<td>Erlang partition → split-brain cần xử lý cẩn thận</td>
+<td>controller/broker thấy node mất qua heartbeat</td>
+<td>AWS lo</td>
+</tr>
+<tr>
+<td>Producer retry</td>
+<td><code>retry</code> plugin / client retry; <strong>duplicate nếu publish lại sau confirm timeout</strong></td>
+<td><code>enable.idempotence=true</code> (sequence number per partition → broker dedup)</td>
+<td>SQS standard có thể duplicate → cần idempotency</td>
+</tr>
+<tr>
+<td>Duplicate</td>
+<td>at-least-once khi nack requeue</td>
+<td>rebalance + auto-commit sớm</td>
+<td>visibility timeout hết hạn</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Exactly-once semantics (EOS)</strong>: </p>
+
+<ul>
+<li>"Exactly-once <strong>delivery</strong>" = không khả thi (mạng không tin cậy, sender không biết receiver đã nhận hay chưa — đây là một dạng Two Generals Problem).</li>
+<li>"Exactly-once <strong>processing</strong>" = khả thi: <strong>at-least-once + idempotent consumer</strong>.</li>
+<li>Kafka native: transactional producer (<code>transactional.id</code>) + <code>sendOffsetsToTransaction</code> + consumer <code>read_committed</code> → EOS trên mặt phẳng log.</li>
+<li>RabbitMQ/SQS: không có transaction cross-queue → tự dựng idempotency (Redis SETNX, DB unique constraint).</li>
+</ul>
+
+<h3 id="scalability">Scalability</h3>
+
+<ul>
+<li><strong>Vertical vs horizontal</strong>: RabbitMQ vertical trước (memory/CPU); Kafka horizontal bằng cách thêm broker + partition (nhưng <strong>migrate partition sang broker khác</strong> khó, và <strong>tăng partition</strong> làm thay đổi hash key → thứ tự key có thể đổi — chỉ an toàn khi key mới/hot key mới).</li>
+<li><strong>RabbitMQ sharding plugin</strong>: chia 1 logical queue thành nhiều physical shard, mỗi shard 1 consumer group — tăng throughput nhưng mất global ordering.</li>
+<li><strong>SQS</strong>: auto-scale vô hạn về mặt logic — bạn không tune gì, AWS lo.</li>
+</ul>
+
+<h3 id="delivery-semantics-bng-so-snh">Delivery semantics — bảng so sánh</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Semantics</th>
+<th>Định nghĩa</th>
+<th>Cơ chế</th>
+<th>Chi phí</th>
+<th>Ứng dụng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>At-most-once</strong></td>
+<td>Không bao giờ xử lý >1 lần; CÓ THỂ mất</td>
+<td>ack ngay khi gửi (Kafka <code>acks=0</code>, RabbitMQ no-confirm, SQS không có)</td>
+<td>Rất nhanh, mất message</td>
+<td>Metrics/logging không quan trọng</td>
+</tr>
+<tr>
+<td><strong>At-least-once</strong></td>
+<td>Không bao giờ mất; CÓ THỂ xử lý >1 lần</td>
+<td>ack SAU khi xử lý xong (mặc định an toàn của cả 3)</td>
+<td>Cần idempotent consumer</td>
+<td>Hầu hết production</td>
+</tr>
+<tr>
+<td><strong>Exactly-once (processing)</strong></td>
+<td>Xử lý đúng 1 lần</td>
+<td>at-least-once + idempotency (hoặc Kafka EOS transaction)</td>
+<td>Đắt hơn (transaction, dedup store)</td>
+<td>Payment, ledger</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<blockquote>
+<p><strong>Tự kiểm chứng</strong>: "exactly-once" trong marketing của Kafka nghĩa là <em>exactly-once trên mặt phẳng log</em> (record được ghi 1 lần vào log & commit 1 lần). Nếu consumer side-effect (gọi HTTP, ghi DB) thì vẫn cần idempotency — vì consumer có thể crash giữa "ghi side-effect" và "commit offset".</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+
+<h3 id="61-topology-rabbitmq-topic-exchange-binding-dlq">6.1 — Topology RabbitMQ: topic exchange + binding + DLQ</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart LR
+    P[Producer&lt;br/&gt;order-service] --&gt;|&quot;publish order.created&lt;br/&gt;routing key=order.created&quot;| EX[Topic Exchange&lt;br/&gt;orders.topic]
+    EX --&gt;|&quot;binding: order.*&quot;| Q1[Queue&lt;br/&gt;orders.notification]
+    EX --&gt;|&quot;binding: order.*&quot;| Q2[Queue&lt;br/&gt;orders.inventory]
+    EX --&gt;|&quot;binding: order.paid&quot;| Q3[Queue&lt;br/&gt;orders.payment]
+    Q1 --&gt; C1[Consumer&lt;br/&gt;notification-service]
+    Q2 --&gt; C2[Consumer&lt;br/&gt;inventory-service]
+    Q3 --&gt; C3[Consumer&lt;br/&gt;payment-service]
+    C2 -.-&gt;|&quot;nack requeue=false&lt;br/&gt;(poison)&quot;| DLX[DLX orders.dlx]
+    DLX --&gt; DLQ[(Queue&lt;br/&gt;orders.dlq)]
+    DLQ --&gt; ALERT[Alert / Reconciler]</code></pre>
+
+<p><strong>Cách đọc (giải thích cho junior):</strong></p>
+
+<ul>
+<li>Producer <strong>không biết</strong> có bao nhiêu consumer — nó chỉ nói "đây là <code>order.created</code>".</li>
+<li>Exchange là "bưu cục": binding <code>order.*</code> bắt mọi routing key bắt đầu <code>order.</code>; binding <code>order.paid</code> chỉ bắt <code>order.paid</code>. Một message <code>order.paid</code> rơi vào <strong>cả 3 queue</strong> (notification, inventory, payment đều nhận).</li>
+<li>Nếu consumer xử lý thất bại vĩnh viễn → <code>nack(requeue=false)</code> → message đi tới DLX → DLQ. DLQ depth > 0 = có việc phải xử lý tay (alert).</li>
+</ul>
+
+<h3 id="62-kafka-acksall-vi-isr-consumer-rebalance">6.2 — Kafka: acks=all với ISR & consumer rebalance</h3>
+
+<pre class="mermaid"><code class="language-mermaid">sequenceDiagram
+    participant P as Producer
+    participant L as Broker Leader (p0)
+    participant F1 as Follower (ISR)
+    participant F2 as Follower (ISR)
+    participant C as Consumer Group
+
+    P-&gt;&gt;L: send(key=orderId, acks=all)
+    L-&gt;&gt;F1: replicate
+    L-&gt;&gt;F2: replicate
+    F1--&gt;&gt;L: ack
+    F2--&gt;&gt;L: ack
+    L--&gt;&gt;P: ack (đủ min.insync.replicas)
+    Note over P,L: Nếu F2 chậm → bị loại khỏi ISR&lt;br/&gt;acks=all vẫn OK với F1 (min.insync=1) — nhưng an toàn hơn khi min=2
+
+    Note over C: Consumer mới join group
+    C-&gt;&gt;C: Rebalance: partition p0 chuyển từ C1 sang C
+    Note over C: Offset đã commit giữ nguyên&lt;br/&gt;không mất message; nhưng nếu auto-commit&lt;br/&gt;trước khi xử lý xong → có thể xử lý lại (duplicate)</code></pre>
+
+<p><strong>Cách đọc</strong>: <code>acks=all</code> + <code>min.insync.replicas=2</code> nghĩa là <strong>ít nhất 2 broker phải ghi xong</strong> trước khi producer được báo thành công. Trade-off: an toàn hơn nhưng latency cao hơn (<code>acks=1</code> chỉ cần leader). Rebalance = đổi chủ partition; offset đã commit là "vạch mốc" — nếu commit <em>trước</em> xử lý → mất, nếu commit <em>sau</em> xử lý → có thể lặp.</p>
+
+<h3 id="63-message-lifecycle-chung-cho-c-3">6.3 — Message lifecycle chung cho cả 3</h3>
+
+<pre class="mermaid"><code class="language-mermaid">stateDiagram-v2
+    [*] --&gt; Published: producer send
+    Published --&gt; Available: broker persist
+    Available --&gt; Inflight: consumer receive
+    Inflight --&gt; Acked: ack / delete / commit
+    Inflight --&gt; Available: retry (requeue / visibility hết hạn / offset chưa commit)
+    Available --&gt; Retry: fail × N
+    Retry --&gt; Available: backoff hết hạn
+    Retry --&gt; DLQ: quá maxReceiveCount
+    DLQ --&gt; Available: requeue tay (replay)
+    DLQ --&gt; Purged: archive &amp; delete
+    Available --&gt; Purged: retention hết hạn
+    Acked --&gt; [*]</code></pre>
+
+<p><strong>Cách đọc</strong>: Cả 3 hệ thống đều đi qua vòng Published → Available → Inflight. Điểm khác nhau chỉ ở <em>cơ chế</em>: RabbitMQ <code>ack</code>, SQS <code>DeleteMessage</code>, Kafka <code>commit offset</code>. "Inflight nhưng chưa ack" là trạng thái <strong>không an toàn nếu broker chết</strong> — đó chính là lý do cần durable + replication.</p>
+
+<h3 id="64-so-snh-3-m-hnh-svgcss-style">6.4 — So sánh 3 mô hình (SVG/CSS-style)</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart TB
+    subgraph RMQ[&quot;RabbitMQ — Broker Routing&quot;]
+        direction LR
+        E[Exchange] --&gt;|binding| Q[Queue&lt;br/&gt;đơn vị ordering = per-queue] --&gt; Cons[1 consumer/queue prefetch]
+    end
+    subgraph KFK[&quot;Kafka — Distributed Log&quot;]
+        direction LR
+        T[Topic] --&gt; P1[Partition 0&lt;br/&gt;ordering = per-partition]
+        T --&gt; P2[Partition 1&lt;br/&gt;ordering = per-partition]
+        T --&gt; P3[Partition 2&lt;br/&gt;...]
+        P1 --&gt; G[Consumer Group&lt;br/&gt;1 consumer per partition]
+    end
+    subgraph SQS2[&quot;SQS — Managed Queue&quot;]
+        direction LR
+        S[Standard Queue&lt;br/&gt;best-effort order] 
+        F[FIFO Queue&lt;br/&gt;MessageGroupId = đơn vị ordering]
+        F --&gt; W[Worker]
+    end</code></pre>
+
+<p><strong>Đơn vị ordering (điểm hay bị nhầm nhất):</strong></p>
+
+<ul>
+<li>RabbitMQ: <strong>per-queue</strong> — nhưng nếu có N consumers trên cùng queue, thứ tự <em>xử lý</em> không bảo đảm (msg 2 có thể xong trước msg 1). Muốn order → chỉ 1 consumer, hoặc chia queue theo key (sharding).</li>
+<li>Kafka: <strong>per-partition</strong> — cùng key → cùng partition → 1 consumer xử lý tuần tự. Muốn order theo entity → đặt key = entity id.</li>
+<li>SQS FIFO: <strong>per MessageGroupId</strong> — cùng group xử lý tuần tự; khác group song song. Standard: không guarantee.</li>
+</ul>
+
+<h3 id="65-retry-dlq-vi-exponential-backoff">6.5 — Retry + DLQ với exponential backoff</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart LR
+    C[Consumer] --&gt;|fail 1| R[Retry Queue / Delay]
+    R --&gt;|backoff 500ms| C
+    C --&gt;|fail 2| R2[Retry 2&lt;br/&gt;1s]
+    R2 --&gt; C
+    C --&gt;|fail 3| R3[Retry 3&lt;br/&gt;2s]
+    R3 --&gt; C
+    C --&gt;|fail 4 = max| DLQ[(DLQ)]
+    DLQ --&gt; OPS[&quot;Alert ops@&lt;br/&gt;depth &gt; 0&quot;]
+    DLQ --&gt; MANUAL[Replay thủ công&lt;br/&gt;sau khi fix bug]</code></pre>
+
+<ul>
+<li><strong>RabbitMQ</strong>: retry queue có <code>x-message-ttl</code> + <code>x-dead-letter-exchange</code> quay về main queue (pattern "retry with TTL" — delay từng bước bằng nhiều queue TTL khác nhau, hoặc delayed-exchange plugin).</li>
+<li><strong>SQS</strong>: redrive policy <code>maxReceiveCount</code> → DLQ; <code>DelaySeconds</code> cho delay cố định.</li>
+<li><strong>Kafka</strong>: KHÔNG có native retry → tạo topic <code>orders_retry</code> (hoặc <code>orders.dlt</code>), consumer ghi sang đó rồi commit offset; scheduler đọc <code>orders_retry</code> với backoff dựa trên timestamp.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+
+<h3 id="scenario-1-payment-pipeline-fintech-khng-c-mt-transaction">Scenario 1 — Payment pipeline (fintech): không được mất transaction</h3>
+
+<p><strong>Kiến trúc:</strong></p>
+
+<pre><code class="language-none">order-service
+   │ publish order.created (persistent, publisher confirm)
+   ▼
+RabbitMQ topic exchange &quot;orders.topic&quot;
+   │ binding order.created
+   ▼
+quorum queue &quot;payments.process&quot; (durable, Raft replication)
+   │
+   ▼
+payment-service (prefetch=5, confirm mode)
+   ├─ OK → publish payment.captured → orders.kafka (sau đó ack)
+   └─ FAIL transient → retry queue TTL 2s,5s,10s → quay lại
+        └─ FAIL permanent (thiếu amount) → DLQ &quot;payments.dlq&quot;
+                                                  │
+                                                  ▼
+                              reconciliation-job (đọc DLQ định kỳ 5')
+                              → audit log + alert Slack + re-publish tay</code></pre>
+
+<p><strong>Config cụ thể:</strong></p>
+
+<ul>
+<li>Producer: <code>confirm</code> mode, <code>persistent=true</code>, exchange/queue <code>durable=true</code>.</li>
+<li>Consumer: <code>prefetch=5</code>, quorum queue (chịu lỗi 1 node), retry TTL ladder 2s/5s/10s.</li>
+<li><strong>Không bao giờ ack trước khi payment gateway trả kết quả cuối.</strong></li>
+</ul>
+
+<p><strong>Metrics theo dõi</strong>: <code>rabbitmq_queue_messages</code> (depth), <code>rabbitmq_queue_messages_unacknowledged</code>, DLQ depth, <code>payment.success_latency</code> (histogram), confirm timeout rate.</p>
+
+<p><strong>Failure đã xảy ra (typical)</strong>: team từng set <code>requeue=true</code> cho mọi lỗi → poison message quay vòng, queue depth phình 200k, RAM broker OOM. Fix: phân biệt transient (retry TTL) vs permanent (DLQ không requeue).</p>
+
+<h3 id="scenario-2-event-streaming-e-commerce-analytics">Scenario 2 — Event streaming (e-commerce analytics)</h3>
+
+<ul>
+<li>Topic <code>clickstream</code>, <strong>key = userId</strong> (cùng user → cùng partition → giữ thứ tự phiên), retention <strong>7 ngày</strong>.</li>
+<li>Consumer group <code>profile-builder</code> build projection <code>user-profile</code> từ nhiều event.</li>
+<li>Topic <code>user-preferences</code> dùng <strong>log compaction</strong>: giữ <em>bản ghi mới nhất cho mỗi key</em> → thành "state topic", có thể rebuild snapshot bất cứ lúc nào (khác retention theo time/size).</li>
+<li><strong>Kafka Connect</strong> đọc CDC từ Postgres (<code>debezium</code>) → topic <code>orders.cdc</code> → downstream không cần đổi code khi DB đổi.</li>
+</ul>
+
+<p><strong>Metric</strong>: consumer lag (<code>records-lag-max</code>), <code>bytes-in/out</code>, under-replicated partitions.</p>
+
+<p><strong>Failure đã xảy ra</strong>: team thêm partition 4→16 khi topic đang có dữ liệu → hash key đổi → thứ tự per-user không còn được guarantee trên dữ liệu cũ. Fix: viết lại topic với key mới (dual-topic + migrate), hoặc chấp nhận reorder với version field trong payload.</p>
+
+<h3 id="scenario-3-serverless-notification-aws">Scenario 3 — Serverless notification (AWS)</h3>
+
+<ul>
+<li><strong>SQS FIFO</strong> với <code>MessageGroupId = userId</code> → notification của 1 user luôn đúng thứ tự (OTP trước welcome).</li>
+<li><strong>Lambda concurrency limit</strong> (default 1000) quá thấp cho peak → SQS buffer tự nhiên, Lambda poll theo batch (<code>batchSize=10</code>).</li>
+<li><strong>DLQ</strong> cho message fail 5 lần → Step Functions re-process cuối ngày.</li>
+<li>SNS → SQS fan-out cho broadcast (1 message → nhiều queue).</li>
+</ul>
+
+<p><strong>Config</strong>: <code>VisibilityTimeout</code> = 6× timeout Lambda; <code>maxReceiveCount=5</code>; Alarm <code>ApproximateNumberOfMessagesVisible > 10000</code>.</p>
+
+<p><strong>Failure đã xảy ra</strong>: <code>VisibilityTimeout=30s</code> nhưng Lambda xử lý 45s → message "tái xuất hiện" khi đang xử lý → <strong>duplicate SMS gửi cho user</strong>. Fix: <code>VisibilityTimeout ≥ 6 × function timeout</code> (AWS khuyến nghị), và idempotency bằng <code>messageId</code> trong DB.</p>
+
+<hr>
+
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+
+<h3 id="1-message-loss">1. Message loss</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: RabbitMQ queue không <code>durable</code> + broker restart; message không <code>persistent</code>; Kafka <code>acks=0</code> (broker không ack) hoặc <code>acks=1</code> với leader chết trước khi follower replicate; consumer commit offset <em>trước</em> khi xử lý.</li>
+<li><strong>Phát hiện</strong>: audit/sequence number bị hở; so sánh count publish vs count consume.</li>
+<li><strong>Xử lý</strong>: durable + publisher confirms + <code>acks=all</code>/<code>min.insync.replicas≥2</code> + commit sau xử lý.</li>
+</ul>
+
+<h3 id="2-duplicate-at-least-once">2. Duplicate / at-least-once</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: SQS visibility timeout hết hạn; RabbitMQ nack requeue; Kafka rebalance với auto-commit sớm; producer retry sau khi broker đã nhận nhưng ack bị mất.</li>
+<li><strong>Phát hiện</strong>: metrics duplicate rate (idempotency key đếm >1).</li>
+<li><strong>Xử lý</strong>: <strong>idempotency key</strong> (<code>messageId</code>) — Redis <code>SETNX</code> với TTL, hoặc DB <code>UNIQUE(messageId)</code> trên inbox table. Pattern <strong>Outbox/Inbox</strong>: side-effect ghi vào DB cùng transaction → không còn dual-write DB+MQ.</li>
+</ul>
+
+<h3 id="3-poison-message-crash-loop">3. Poison message → crash loop</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: message hỏng (JSON sai, field null) làm consumer throw; nack requeue=true → quay lại ngay → crash lặp lại vô hạn.</li>
+<li><strong>Phát hiện</strong>: cùng messageId lặp lại trong log N lần; CPU spin.</li>
+<li><strong>Xử lý</strong>: phân loại lỗi transient vs permanent; DLQ (RabbitMQ DLX, SQS maxReceiveCount, Kafka DLT topic); <strong>không bao giờ requeue vô hạn</strong>.</li>
+</ul>
+
+<h3 id="4-head-of-line-blocking">4. Head-of-line blocking</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: 1 message xử lý 30s chặn cả queue — RabbitMQ prefetch lớn với 1 consumer; Kafka 1 partition chứa nhiều key "hot" (1 user gửi 100k event).</li>
+<li><strong>Phát hiện</strong>: queue depth 1 consumer xử lý chậm, các consumer khác rảnh; per-partition lag lệch nhau.</li>
+<li><strong>Xử lý</strong>: tăng partitions/queues; tách slow path sang queue riêng; giới hạn prefetch; tách hot key (salting key, chấp nhận reorder + reassemble).</li>
+</ul>
+
+<h3 id="5-consumer-lag">5. Consumer lag</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: throughput consumer < throughput producer; poison; DB downstream chậm.</li>
+<li><strong>Phát hiện</strong>: Kafka <code>kafka-consumer-groups.sh --describe</code> (LAG column); RabbitMQ <code>messages_ready</code> tăng đều; alert khi lag > threshold trong N phút.</li>
+<li><strong>Xử lý</strong>: scale consumers (≤ partitions); tối ưu xử lý (batch); tăng partitions (cẩn thận với ordering); back-pressure (RabbitMQ prefetch nhỏ hơn).</li>
+</ul>
+
+<h3 id="6-out-of-order">6. Out-of-order</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: Kafka rebalance đang xử lý; RabbitMQ nhiều consumers + retry không đều (msg fail được retry về sau nhưng msg khác đã xử lý); SQS standard.</li>
+<li><strong>Phát hiện</strong>: kiểm tra sequence/version trong payload; business invariant sai (payment trước order).</li>
+<li><strong>Xử lý</strong>: version/sequence number trong payload → idempotent reordering (chỉ apply nếu version > đã thấy); hoặc thiết kế lại để không cần global order (mỗi entity 1 partition/key/group).</li>
+</ul>
+
+<h3 id="7-resource-exhaustion">7. Resource exhaustion</h3>
+
+<ul>
+<li><strong>RabbitMQ</strong>: channel/connection leak (1 channel dùng chung nhiều thread → corruption; hoặc mở connection không close) → file descriptor exhaustion.</li>
+<li><strong>Kafka</strong>: disk full do retention không giới hạn + traffic cao → broker từ chối write.</li>
+<li><strong>SQS</strong>: <code>ThrottlingException</code> khi burst quá quota (hàng đợi không lỗi nhưng client retry 429).</li>
+<li><strong>Phát hiện</strong>: fd usage, disk usage, error rate 429/507.</li>
+<li><strong>Xử lý</strong>: connection pool, retention policy + alarm disk, SDK retry with exponential backoff + jitter.</li>
+</ul>
+
+<h3 id="8-network-partition-timeout">8. Network partition / timeout</h3>
+
+<ul>
+<li><strong>Nguyên nhân</strong>: producer gửi xong nhưng ack mất trên đường về → producer không biết broker đã nhận → retry → duplicate. Hoặc timeout quá ngắn → false negative.</li>
+<li><strong>Phát hiện</strong>: log "timeout" nhưng message thực tế đã được consume.</li>
+<li><strong>Xử lý</strong>: idempotency (luôn là câu trả lời cuối); tune <code>request.timeout.ms</code> < <code>delivery.timeout.ms</code> (Kafka); RabbitMQ confirm timeout hợp lý; chấp nhận duplicate là mặc định.</li>
+</ul>
+
+<h3 id="9-security">9. Security</h3>
+
+<ul>
+<li>Credentials trong payload (không bao giờ gửi secret qua MQ); TLS cho kết nối broker; ACL:</li>
+<li>RabbitMQ: user/permission per vhost, RBAC.</li>
+<li>Kafka: ACL per principal (read/write/create topic).</li>
+<li>SQS: IAM policy (<code>sqs:SendMessage</code>, <code>sqs:ReceiveMessage</code>) — mạnh nhất vì AWS native.</li>
+<li>Poison message chứa secret → DLQ phải được audit access chặt.</li>
+</ul>
+
+<h3 id="10-observability-gap">10. Observability gap</h3>
+
+<ul>
+<li>Không log message ID end-to-end → không trace được 1 order qua 5 services.</li>
+<li><strong>Xử lý</strong>: <strong>correlation ID</strong> propagate qua headers: RabbitMQ <code>x-correlation-id</code>, Kafka message header, SQS <code>MessageAttribute</code>. Dùng OpenTelemetry traceparent trong header. Log structured: <code>{messageId, correlationId, orderId, attempt}</code>.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="bng-so-snh-ln">Bảng so sánh lớn</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>RabbitMQ</th>
+<th>Kafka</th>
+<th>SQS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mô hình</strong></td>
+<td>Broker routing (exchange → binding → queue)</td>
+<td>Distributed append-only log</td>
+<td>Managed queue (AWS)</td>
+</tr>
+<tr>
+<td><strong>Ordering guarantee</strong></td>
+<td>Per-queue (1 consumer để chắc chắn)</td>
+<td>Per-partition (key = entity id)</td>
+<td>FIFO: per MessageGroupId; Standard: best-effort</td>
+</tr>
+<tr>
+<td><strong>Delivery semantics</strong></td>
+<td>At-least-once (confirm + ack); không có EOS native</td>
+<td>At-least-once; EOS qua transaction API</td>
+<td>At-least-once (standard & FIFO với dedup)</td>
+</tr>
+<tr>
+<td><strong>Throughput (ước lượng)</strong></td>
+<td>~50k msg/s/node topic (payload nhỏ)</td>
+<td>Hàng trăm nghìn msg/s/broker</td>
+<td>Standard: hàng triệu; FIFO: 3000 (batch) — high-throughput: us-east-1 70k TPS</td>
+</tr>
+<tr>
+<td><strong>Retention / replay</strong></td>
+<td>Xóa ngay khi ack (purge); không replay</td>
+<td>Replay được (reset offset); retention tuần–tháng</td>
+<td>Tối đa 14 ngày; không "replay" chủ động</td>
+</tr>
+<tr>
+<td><strong>Routing / fan-out</strong></td>
+<td><strong>Mạnh nhất</strong>: topic pattern, fanout, headers</td>
+<td>Fan-out bằng nhiều consumer group</td>
+<td>Fan-out qua SNS → nhiều SQS</td>
+</tr>
+<tr>
+<td><strong>Delay message</strong></td>
+<td>Plugin delayed exchange / TTL queue</td>
+<td>Không native → topic retry</td>
+<td><code>DelaySeconds</code>: ≤ 15 phút/message; delay dài hơn đặt ở cấp queue (≤ 14 ngày)</td>
+</tr>
+<tr>
+<td><strong>Operational cost</strong></td>
+<td>Self-managed (cluster, upgrade, monitor) hoặc CloudAMQP</td>
+<td>Self-managed nặng (hoặc MSK/Confluent)</td>
+<td>Pay-per-use, zero-ops</td>
+</tr>
+<tr>
+<td><strong>Vendor lock-in</strong></td>
+<td>Không (open source)</td>
+<td>Không (open source)</td>
+<td><strong>Cao</strong> (AWS only)</td>
+</tr>
+<tr>
+<td><strong>Ecosystem</strong></td>
+<td>delayed plugin, shovel, management UI</td>
+<td>Kafka Connect, Streams, ksqlDB, Schema Registry</td>
+<td>SNS/S3/Lambda/EventBridge tích hợp sẵn</td>
+</tr>
+<tr>
+<td><strong>Monitoring</strong></td>
+<td>rabbitmqctl, management API, Prometheus exporter</td>
+<td>JMX exporter, <code>kafka-consumer-groups.sh</code>, Burrow</td>
+<td>CloudWatch (<code>ApproximateAgeOfOldestMessage</code>, <code>NumberOfMessagesVisible</code>)</td>
+</tr>
+<tr>
+<td><strong>Skill cần</strong></td>
+<td>AMQP model, Erlang ops nhẹ</td>
+<td>Partition/ISR/rebalance, JVM tuning</td>
+<td>AWS IAM, Lambda semantics</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="when-to-use">Khi nào nên dùng</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Chọn khi...</th>
+<th>Hệ thống</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Command/task queue, routing phức tạp (fan-out theo pattern), latency thấp, team nhỏ–vừa</td>
+<td><strong>RabbitMQ</strong></td>
+</tr>
+<tr>
+<td>Event sourcing, CDC, streaming analytics, cần replay/retention dài, nhiều consumer group cùng dữ liệu</td>
+<td><strong>Kafka</strong></td>
+</tr>
+<tr>
+<td>Team nhỏ, AWS-native, serverless (Lambda), không muốn quản broker, queue đơn giản</td>
+<td><strong>SQS</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="bng-nh-delivery-semantics">Bảng nhỏ: Delivery semantics</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>At-most-once</th>
+<th>At-least-once</th>
+<th>Exactly-once (processing)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Định nghĩa</strong></td>
+<td>Có thể mất, không lặp</td>
+<td>Không mất, có thể lặp</td>
+<td>Không mất, không lặp</td>
+</tr>
+<tr>
+<td><strong>Cơ chế</strong></td>
+<td>ack ngay khi gửi</td>
+<td>ack sau khi xử lý</td>
+<td>at-least-once + idempotency (hoặc Kafka EOS)</td>
+</tr>
+<tr>
+<td><strong>Chi phí</strong></td>
+<td>Thấp nhất</td>
+<td>Duplicate handling</td>
+<td>Đắt nhất (dedup/transaction)</td>
+</tr>
+<tr>
+<td><strong>Ứng dụng</strong></td>
+<td>Logs, metrics</td>
+<td>Hầu hết production</td>
+<td>Payment, ledger, billing</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1-order-pipeline-vi-rabbitmq-dlq-gn-production">Lab 1 — Order pipeline với RabbitMQ + DLQ (gần production)</h3>
+
+<p><strong>Problem</strong>: Xây <code>order-service</code> publish <code>order.created</code>; <code>payment-service</code> consume, fail 3 lần → dead-letter queue; có monitoring queue depth.</p>
+
+<p><strong>Requirements</strong>:</p>
+
+<ul>
+<li>Durable queue + publisher confirms + <code>prefetch=10</code></li>
+<li>Retry exponential backoff (TTL queue + DLX pattern)</li>
+<li>JSON schema với <code>messageId</code> + <code>correlationId</code></li>
+<li>Idempotency bằng Redis</li>
+</ul>
+
+<p><strong>Starter code</strong>:</p>
+
+<pre><code class="language-yaml"># lab1/docker-compose.yml
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports: [&quot;5672:5672&quot;, &quot;15672:15672&quot;]
+  redis:
+    image: redis:7-alpine
+    ports: [&quot;6379:6379&quot;]</code></pre>
+
+<pre><code class="language-typescript">// lab1/src/publisher.ts
+import amqp from &quot;amqplib&quot;;
+
+export async function publishOrder(conn: amqp.ChannelModel, order: any) {
+  const ch = await conn.createConfirmChannel();
+  await ch.assertExchange(&quot;orders.topic&quot;, &quot;topic&quot;, { durable: true });
+  ch.publish(&quot;orders.topic&quot;, &quot;order.created&quot;, Buffer.from(JSON.stringify(order)), {
+    persistent: true,
+    messageId: order.messageId,
+    headers: { &quot;x-correlation-id&quot;: order.correlationId },
+  });
+  await ch.waitForConfirms();
+  console.log(`published ${order.messageId}`);
+  await ch.close();
+}</code></pre>
+
+<pre><code class="language-typescript">// lab1/src/consumer.ts
+import amqp from &quot;amqplib&quot;;
+import Redis from &quot;ioredis&quot;;
+
+const redis = new Redis();
+class PaymentDeclinedError extends Error {}
+
+export async function startConsumer(conn: amqp.ChannelModel) {
+  const ch = await conn.createConfirmChannel();
+  await ch.assertExchange(&quot;orders.topic&quot;, &quot;topic&quot;, { durable: true });
+  await ch.assertExchange(&quot;orders.dlx&quot;, &quot;direct&quot;, { durable: true });
+  await ch.assertQueue(&quot;orders.dlq&quot;, { durable: true });
+  await ch.bindQueue(&quot;orders.dlq&quot;, &quot;orders.dlx&quot;, &quot;poison&quot;);
+
+  // retry queue: TTL 2s → quay về exchange chính
+  await ch.assertQueue(&quot;orders.retry&quot;, {
+    durable: true,
+    arguments: {
+      &quot;x-message-ttl&quot;: 2000,
+      &quot;x-dead-letter-exchange&quot;: &quot;orders.topic&quot;,
+      &quot;x-dead-letter-routing-key&quot;: &quot;order.created&quot;,
+    },
+  });
+
+  await ch.assertQueue(&quot;orders.payment&quot;, {
+    durable: true,
+    arguments: {
+      &quot;x-dead-letter-exchange&quot;: &quot;orders.dlx&quot;,
+      &quot;x-dead-letter-routing-key&quot;: &quot;poison&quot;,
+    },
+  });
+  await ch.bindQueue(&quot;orders.payment&quot;, &quot;orders.topic&quot;, &quot;order.created&quot;);
+  await ch.prefetch(10);
+
+  await ch.consume(&quot;orders.payment&quot;, async (raw) =&gt; {
+    if (!raw) return;
+    const m = JSON.parse(raw.content.toString());
+    const headerAttempts = Number(raw.properties.headers?.[&quot;x-attempts&quot;] ?? 0);
+
+    // idempotency: chỉ LỌC khi messageId đã được xử lý THÀNH CÔNG trước đó
+    // (không set key trước khi xử lý — nếu không, retry sẽ bị coi là duplicate và bị ack bỏ qua)
+    const already = await redis.get(`idem:${m.messageId}`);
+    if (already) {
+      console.log(`duplicate filtered: ${m.messageId}`);
+      ch.ack(raw);
+      return;
+    }
+
+    try {
+      if (m.payload?.amount == null) throw new PaymentDeclinedError(&quot;thiếu amount&quot;);
+      // ... payment logic
+      // ghi idempotency key SAU khi xử lý thành công (TTL 24h)
+      await redis.set(`idem:${m.messageId}`, &quot;1&quot;, &quot;EX&quot;, 86400);
+      console.log(`paid ${m.messageId} corr=${m.correlationId}`);
+      ch.ack(raw);
+    } catch (err) {
+      if (headerAttempts &gt;= 3) {
+        // đã retry đủ → DLQ (nack requeue=false)
+        console.log(`DLQ ${m.messageId} sau ${headerAttempts} lần: ${(err as Error).message}`);
+        ch.nack(raw, false, false);
+      } else {
+        // re-publish vào retry queue với tăng attempts
+        ch.sendToQueue(&quot;orders.retry&quot;, raw.content, {
+          persistent: true,
+          messageId: m.messageId,
+          headers: { ...raw.properties.headers, &quot;x-attempts&quot;: headerAttempts + 1,
+                     &quot;x-correlation-id&quot;: m.correlationId },
+        });
+        ch.ack(raw);
+      }
+    }
+  });
+  console.log(&quot;payment-service consuming...&quot;);
+}</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+
+<ol>
+<li>Cấu hình exchange/queue/binding <strong>bằng code</strong> (không click UI).</li>
+<li>Implement retry-to-DLQ (3 lần → <code>orders.dlq</code>).</li>
+<li>Thêm idempotency bằng Redis (filter duplicate).</li>
+<li>Viết test Jest chứng minh duplicate bị lọc.</li>
+</ol>
+
+<p><strong>Expected behavior</strong>: sau 3 lần fail → message trong <code>orders.dlq</code>, log có correlationId; consumer không crash.</p>
+
+<p><strong>Test cases</strong>:</p>
+
+<ul>
+<li>Happy path: publish 1 order hợp lệ → paid, queue rỗng.</li>
+<li>Transient error: mock fail 1 lần → retry từ <code>orders.retry</code> → lần 2 thành công.</li>
+<li>Permanent error: thiếu <code>amount</code> → sau 3 attempts rơi DLQ.</li>
+<li>Broker restart: message durable vẫn còn (publish rồi restart container → vẫn consume được).</li>
+<li>Duplicate: publish cùng <code>messageId</code> 2 lần → chỉ xử lý 1.</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>: </p>
+
+<ul>
+<li><input type="checkbox"  disabled> DLQ depth = 1 khi poison, = 0 khi happy path.</li>
+<li><input type="checkbox"  disabled> Duplicate bị filter (log "duplicate filtered").</li>
+<li><input type="checkbox"  disabled> Test Jest xanh, chạy bằng <code>docker compose up -d && npx jest</code>.</li>
+</ul>
+
+<p><strong>Hints</strong>: dùng <code>x-attempts</code> header để đếm retry thay vì đếm trong memory (consumer có thể chết giữa chừng). <strong>Extension</strong>: quorum queue (<code>x-queue-type: quorum</code>), delayed retry 5s, alert khi DLQ depth > 0 (Prometheus <code>rabbitmq_queue_messages</code>).</p>
+
+<hr>
+
+<h3 id="lab-2-kafka-consumer-group-ordering">Lab 2 — Kafka consumer group & ordering</h3>
+
+<p><strong>Problem</strong>: Producer gửi 1000 message với key = userId (10 users), consumer in ra thứ tự per-user phải đúng.</p>
+
+<p><strong>Starter</strong>:</p>
+
+<pre><code class="language-typescript">// lab2/producer.ts
+import { Kafka, Partitioners } from &quot;kafkajs&quot;;
+const kafka = new Kafka({ clientId: &quot;lab2&quot;, brokers: [&quot;localhost:9092&quot;] });
+const producer = kafka.producer({ createPartitioner: Partitioners.DefaultPartitioner });
+
+async function main() {
+  await producer.connect();
+  for (let u = 1; u &lt;= 10; u++) {
+    const userId = `user_${u}`;
+    for (let i = 0; i &lt; 100; i++) {
+      await producer.send({
+        topic: &quot;lab2-orders&quot;,
+        acks: -1,                    // (1) acks=all
+        messages: [{
+          key: userId,                // cùng user → cùng partition
+          value: JSON.stringify({ userId, seq: i }),
+        }],
+      });
+    }
+  }
+  await producer.disconnect();
+  console.log(&quot;sent 1000 messages&quot;);
+}
+main();
+
+// lab2/consumer.ts — mỗi user phải in seq 0..99 đúng thứ tự
+import { Kafka } from &quot;kafkajs&quot;;
+const kafka = new Kafka({ clientId: &quot;lab2&quot;, brokers: [&quot;localhost:9092&quot;] });
+const consumer = kafka.consumer({ groupId: &quot;lab2-group&quot; });
+const lastSeq = new Map&lt;string, number&gt;();
+
+async function main() {
+  await consumer.connect();
+  await consumer.subscribe({ topic: &quot;lab2-orders&quot;, fromBeginning: true });
+  await consumer.run({
+    autoCommit: false,
+    eachMessage: async ({ topic, partition, message }) =&gt; {
+      const m = JSON.parse(message.value!.toString());
+      const prev = lastSeq.get(m.userId);
+      if (prev !== undefined &amp;&amp; m.seq !== prev + 1) {
+        console.error(`ORDER VIOLATION ${m.userId}: ${prev} → ${m.seq}`);
+      }
+      lastSeq.set(m.userId, m.seq);
+      await consumer.commitOffsets([{ topic, partition, offset: (BigInt(message.offset) + 1n).toString() }]);
+      if (m.seq === 99) console.log(`✓ ${m.userId} hoàn tất 0..99 đúng thứ tự (partition=${partition})`);
+    },
+  });
+}
+main();</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+
+<ol>
+<li>Cấu hình <code>acks=all</code>, <code>min.insync.replicas=2</code>, <code>enable.idempotence=true</code> (broker config + producer config).</li>
+<li>Thêm consumer thứ 2 vào group <code>lab2-group</code> → quan sát <strong>rebalance</strong> (log <code>Assigning partitions</code>).</li>
+<li>Mô phỏng poison message (value rác) → skip offset (commit tiếp) + log thay vì crash.</li>
+<li>Đo lag: <code>kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group lab2-group</code>.</li>
+<li>Replay: <code>kafka-consumer-groups.sh ... --reset-offsets --to-earliest --execute</code> rồi chạy lại consumer.</li>
+</ol>
+
+<p><strong>Kết quả mong đợi</strong>: 10 users × 100 msg in đúng thứ tự 0..99; rebalance không mất message; lag về 0 sau khi scale.</p>
+
+<p><strong>Acceptance criteria</strong>:</p>
+
+<ul>
+<li><input type="checkbox"  disabled> Không có log <code>ORDER VIOLATION</code>.</li>
+<li><input type="checkbox"  disabled> Thêm consumer thứ 2 → rebalance xảy ra, tổng số message xử lý vẫn 1000.</li>
+<li><input type="checkbox"  disabled> Lag = 0 sau khi chạy xong.</li>
+</ul>
+
+<p><strong>Hints</strong>: <code>min.insync.replicas</code> phải set ở <strong>broker</strong> (<code>server.properties</code>) và <code>acks=-1</code> ở producer — thiếu 1 trong 2 không có tác dụng. <strong>Extension</strong>: bật KRaft mode; log compaction cho topic state (<code>lab2-state</code>).</p>
+
+<hr>
+
+<h3 id="lab-3-sqs-fifo-vi-localstack">Lab 3 — SQS FIFO với LocalStack</h3>
+
+<p><strong>Problem</strong>: Notification service — FIFO queue, <code>MessageGroupId=userId</code>, <code>MessageDeduplicationId=messageId</code>; worker Node simulate xử lý; redrive tới DLQ sau 5 lần.</p>
+
+<p><strong>Tasks</strong>:</p>
+
+<ol>
+<li>Tạo queue bằng AWS SDK (<code>CreateQueue</code> attributes) — hoặc Terraform:</li>
+</ol>
+
+<pre><code class="language-hcl"># lab3/queue.tf
+resource &quot;aws_sqs_queue&quot; &quot;notif&quot; {
+  name                        = &quot;notifications.fifo&quot;
+  fifo_queue                  = true
+  content_based_deduplication = false
+  visibility_timeout_seconds  = 30
+  message_retention_seconds   = 345600
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.notif_dlq.arn
+    maxReceiveCount     = 5
+  })
+}
+resource &quot;aws_sqs_queue&quot; &quot;notif_dlq&quot; {
+  name       = &quot;notifications_dlq.fifo&quot;
+  fifo_queue = true
+}</code></pre>
+
+<ol>
+<li>Publish 2 message <strong>trùng</strong> <code>MessageDeduplicationId</code> → xác nhận chỉ 1 được xử lý:</li>
+</ol>
+
+<pre><code class="language-typescript">// lab3/publish.ts
+const client = new SQSClient({ endpoint: &quot;http://localhost:4566&quot;, region: &quot;us-east-1&quot;,
+  credentials: { accessKeyId: &quot;test&quot;, secretAccessKey: &quot;test&quot; } });
+const url = (await client.send(new GetQueueCommand({ QueueName: &quot;notifications.fifo&quot; }))).QueueUrl!;
+for (let i = 0; i &lt; 2; i++) {
+  await client.send(new SendMessageCommand({
+    QueueUrl: url,
+    MessageBody: JSON.stringify({ userId: &quot;u1&quot;, text: &quot;OTP 1234&quot; }),
+    MessageGroupId: &quot;u1&quot;,
+    MessageDeduplicationId: &quot;msg-001&quot;,   // TRÙNG cả 2 lần
+  }));
+}
+// → ReceiveMessage chỉ trả về 1 message trong cửa sổ 5 phút</code></pre>
+
+<ol>
+<li>Cấu hình <code>VisibilityTimeout=30</code> và chứng minh message "tái xuất hiện" khi <strong>không</strong> Delete: nhận message, sleep 35s, nhận lại → cùng <code>MessageId</code> quay lại.</li>
+<li>Đo chi phí: giá SQS ~$0.40/million request (us-east-1, tier đầu) → 10M msg/ngày ≈ $4/ngày ≈ $120/tháng. So sánh self-host RabbitMQ 3 node: ~3× EC2 t3.medium (~$100/tháng) + thời gian SRE.</li>
+</ol>
+
+<p><strong>Acceptance criteria</strong>:</p>
+
+<ul>
+<li><input type="checkbox"  disabled> Dedup hoạt động (chỉ 1 lần xử lý cho 2 lần send cùng ID).</li>
+<li><input type="checkbox"  disabled> DLQ nhận message sau đúng 5 lần receive fail (không Delete).</li>
+<li><input type="checkbox"  disabled> Document được 3 khác biệt Standard vs FIFO (ordering, dedup, throughput).</li>
+</ul>
+
+<p><strong>Extension</strong>: SQS + SNS fan-out; S3 event notification → SQS.</p>
+
+<hr>
+
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong> Vận hành được <strong>một</strong> broker: deploy, backup, upgrade; đọc được metrics (queue depth, unacked, lag); debug được consumer lag trong 30 phút; viết được code retry + idempotent. Biết chạy <code>docker compose</code> local và tra management API.</p>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+
+<ul>
+<li><strong>Capacity planning</strong>: tính throughput/latency budget cho hệ thống. <em>"1 partition ≈ 10MB/s — tại sao không 100 partitions cho 1 service?"</em> — vì rebalance lâu hơn, controller pressure, file handle, và <strong>ordering granularity mịn hơn nhưng migration đắt hơn</strong>. Partition sizing = f(throughput, consumer parallelism, hot-key distribution), không phải càng nhiều càng tốt.</li>
+<li><strong>Multi-team ownership</strong>: ai sở hữu schema? Chính sách breaking change → <strong>Schema Registry</strong> với compatibility BACKWARD/FORWARD (Kafka); RabbitMQ thì dùng versioned payload + tolerant reader.</li>
+<li><strong>Migration strategy</strong>: dual-write + CDC sang Kafka mà không downtime; outbox để đảm bảo DB và MQ nhất quán (xem PART 7).</li>
+<li><strong>Cost modeling</strong>: SQS pay-per-use vs self-managed cluster 3 nodes + SRE time. Staff phải đưa ra con số, không phải cảm tính.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược gì:</strong></p>
+
+<ul>
+<li>Message bus như <strong>sản phẩm nội bộ</strong>: chọn 1 công nghệ làm chuẩn hay đa-broker theo use case? (Đa-broker = training cost ×N, nhưng tránh 1 tool sai cho mọi việc.)</li>
+<li><strong>Build-vs-buy</strong>: self-host Kafka vs Confluent Cloud/MSK — tính cả on-call load.</li>
+<li><strong>Compliance/audit</strong>: event sourcing làm nguồn sự thật cho ledger → retention = legal requirement.</li>
+<li><strong>Organizational coupling</strong>: giới hạn blast radius; tránh "distributed monolith" (event contracts rõ ràng, mỗi team owns schema của mình).</li>
+<li><strong>Avoid over-engineering</strong>: SQS cho startup; <strong>đừng</strong> tự dựng Kafka cluster 6 node khi 100 msg/giây.</li>
+</ul>
+
+<p><strong>Quyết định kiến trúc</strong>:</p>
+
+<ul>
+<li><strong>Standard vs FIFO</strong>: chỉ cần order theo 1 nhóm nhỏ (user) → FIFO; toàn cục → Kafka key partition.</li>
+<li><strong>Event vs command</strong>: MQ tốt cho <strong>command</strong> (làm gì đó); <strong>event</strong> (đã xảy ra gì đó) cần log/replay → Kafka/EventBridge.</li>
+<li><strong>Outbox pattern</strong> thay vì dual-write DB+MQ: ghi event vào table <code>outbox</code> cùng transaction với business row → CDC poller publish → không bao giờ có DB ghi mà MQ miss (hoặc ngược lại).</li>
+</ul>
+
+<p><strong>Trade-offs tổ chức</strong>:</p>
+
+<ul>
+<li>Ai chịu on-call khi broker sự cố? (Nếu team trả lời "team khác" → incentive sai, sẽ có outage kéo dài.)</li>
+<li>Chi phí training: RabbitMQ dễ vào, Kafka cần training thật (partition/rebalance/EOS).</li>
+<li>Standardized observability: OpenTelemetry correlation ID truyền qua message header <strong>bắt buộc</strong> trong standard nội bộ.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>KHÔNG hiện đáp án.</strong> Tự làm trước, rồi đối chiếu với kiến thức đã học.</p>
+</blockquote>
+
+<p><strong>5 câu hiểu biết</strong></p>
+
+<ol>
+<li>Phân biệt 3 mô hình: exchange/binding, partition/offset, visibility timeout — mỗi khái niệm thuộc hệ nào và <strong>tại sao</strong>?</li>
+<li>Vì sao Kafka <strong>không có</strong> native "delayed message" còn SQS có <code>DelaySeconds</code>, RabbitMQ cần TTL queue / plugin delayed-exchange?</li>
+<li>Giải thích tại sao "exactly-once <strong>delivery</strong>" không khả thi nhưng "exactly-once <strong>processing</strong>" khả thi — cơ chế cụ thể ở từng hệ thống?</li>
+<li>Publisher confirm của RabbitMQ khác gì với <code>acks=all</code> của Kafka và với cách ack của SQS?</li>
+<li>Khi nào chọn FIFO SQS thay vì Kafka với key-based partitioning để giữ thứ tự?</li>
+</ol>
+
+<p><strong>3 phân tích tình huống</strong></p>
+
+<ol>
+<li>Consumer xử lý 2s/message, queue nhận 100 msg/s → lag tích lũy. Nêu <strong>4 nguyên nhân có thể</strong> và cách chẩn đoán từng nguyên nhân bằng metric/logs.</li>
+<li>Sau khi thêm consumer thứ 2, hệ thống phát hiện <strong>duplicate xử lý thanh toán</strong>. Phân tích root cause có thể và thiết kế idempotency.</li>
+<li>Team chuyển từ RabbitMQ sang Kafka cho cùng bài toán order. Liệt kê <strong>5 rủi ro migration</strong> và chiến lược giảm rủi ro cho từng rủi ro.</li>
+</ol>
+
+<p><strong>2 thiết kế hệ thống</strong></p>
+
+<ol>
+<li>Thiết kế notification pipeline (email/SMS/push) cho <strong>5M user/ngày</strong> trên AWS: chọn SQS/SNS, DLQ, rate limit, ordering theo user, idempotency, monitoring, estimated cost.</li>
+<li>Thiết kế <strong>event sourcing cho payment ledger</strong> với Kafka: topic design (key, partition, retention), schema registry, snapshotting, exactly-once với transactional outbox, replay strategy, PII masking.</li>
+</ol>
+
+<p><strong>1 bài tổng hợp</strong></p>
+
+<ol>
+<li>So sánh toàn diện 3 hệ thống cho 3 use case — <strong>task queue cho image processing, event stream cho clickstream, work queue cho email serverless</strong> — lập bảng chọn, giải thích trade-off, nêu <strong>2 anti-pattern mỗi hệ thống</strong>.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Q</th>
+<th>A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>AMQP model gồm những thành phần gì?</td>
+<td>Producer → Exchange → Binding → Queue → Consumer (+ack, prefetch, DLX).</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Kafka partition dùng để làm gì?</td>
+<td>Đơn vị song song hóa & ordering; nhiều partition = nhiều consumer song song, nhưng chỉ 1 consumer per partition trong group.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Visibility timeout trong SQS?</td>
+<td>Khoảng thời gian message bị "ẩn" sau khi receive để xử lý; hết hạn mà không delete → message quay lại (nguồn duplicate).</td>
+</tr>
+<tr>
+<td>4</td>
+<td>DLQ là gì và khi nào dùng?</td>
+<td>Dead Letter Queue chứa message không xử lý được sau N lần; dùng với poison message; alert ngay khi depth > 0.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Consumer rebalance là gì?</td>
+<td>Kafka redistribute partitions khi thêm/rút consumer; có thể gây pause xử lý & duplicate nếu commit không đúng.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Quorum queue trong RabbitMQ?</td>
+<td>Queue replicas bằng Raft (thay mirrored queue), chịu lỗi node, cần majority quorum sống; throughput thấp hơn classic.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Log compaction trong Kafka?</td>
+<td>Giữ bản ghi mới nhất cho mỗi key (state topic), không xóa theo time — dùng cho CDC/snapshot; khác retention theo size/time.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>3 failure mode kinh điển của MQ?</td>
+<td>Message loss (không durable/acks thấp), duplicate (at-least-once/rebalance), poison message (crash loop → DLQ).</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary & Completion Criteria</h2>
+
+<h3 id="core-concepts">Khái niệm cốt lõi</h3>
+
+<ol>
+<li><strong>3 mô hình</strong>: broker routing (RabbitMQ) vs distributed log (Kafka) vs managed queue (SQS) — không có cái "tốt nhất", chỉ có cái <strong>phù hợp bài toán</strong>.</li>
+<li><strong>Ordering scope</strong>: per-queue / per-partition / per-MessageGroupId — thiết kế key/group từ đầu, không sửa sau.</li>
+<li><strong>Delivery semantics</strong>: mọi hệ thống đều mặc định <strong>at-least-once</strong> ở mức nào đó → <strong>thiết kế idempotent ngay từ đầu</strong>, không phải "sửa sau".</li>
+<li><strong>DLQ + correlation ID + lag/depth metric</strong> = baseline production, không phải optional.</li>
+<li><strong>exactly-once processing = at-least-once + idempotent consumer</strong> (Kafka EOS transaction chỉ giúp phần log, không thay thế idempotency cho side-effect).</li>
+</ol>
+
+<h3 id="takeaways">Điểm đúc kết</h3>
+
+<ol>
+<li>Không có hệ thống nào "tốt nhất" — chỉ phù hợp bài toán.</li>
+<li>Mọi MQ đều có thể duplicate → idempotency key (<code>messageId</code>) + inbox/unique constraint.</li>
+<li>DLQ + correlation ID + lag/depth metric là baseline production.</li>
+<li>Đừng tự quản broker nếu team chưa đủ kỹ năng — SQS/MQaaS là lựa chọn chính đáng, không phải "yếu kém".</li>
+<li>Retry phải có <strong>giới hạn</strong> và <strong>phân loại lỗi</strong> — retry vô hạn = poison loop.</li>
+</ol>
+
+<h3 id="checklist-t-nh-gi-tick-c-nm">Checklist tự đánh giá (tick được = đã nắm)</h3>
+
+<ul>
+<li><input type="checkbox"  disabled> Giải thích được 3 khác biệt cốt lõi: routing / log / managed queue.</li>
+<li><input type="checkbox"  disabled> Chạy được 3 biến thể code (rabbit | kafka | sqs) và đọc được expected output.</li>
+<li><input type="checkbox"  disabled> Thiết kế được retry + DLQ + idempotency cho 1 service bất kỳ.</li>
+<li><input type="checkbox"  disabled> Chọn được broker cho 1 scenario có lập luận trade-off (không phải "quen dùng cái nào").</li>
+<li><input type="checkbox"  disabled> Chỉ ra được 5 failure modes và cách phát hiện bằng metric (lag, depth, unacked, duplicate rate, DLQ count).</li>
+</ul>
+
+<h3 id="lin-h-bi-sau">Liên hệ bài sau</h3>
+
+<p><strong>Lesson 21 — Distributed Systems Fundamentals and CAP Theorem</strong>: MQ giúp hệ thống chọn <strong>AP / eventual consistency</strong> khi partition xảy ra — message được buffer ở broker thay vì fail ngay. Message loss/rebalance chính là một dạng <strong>partition tolerance</strong> cần kế hoạch. CAP sẽ cho ta ngôn ngữ chính thức để nói về những trade-off mà PART 9 của bài này mới chỉ mô tả bằng từ ngữ kỹ thuật.</p>
+
+<hr>
+
+<h3 id="ti-liu-tham-kho-ngun-tht">Tài liệu tham khảo (nguồn thật)</h3>
+
+<ul>
+<li>RabbitMQ Docs — Quorum Queues, Publisher Confirms, TTL & Dead Letter Exchanges: https://www.rabbitmq.com/docs/quorum-queues, https://www.rabbitmq.com/docs/confirms, https://www.rabbitmq.com/docs/dlx</li>
+<li>Apache Kafka Docs — Producer/Consumer configs, Exactly-Once Semantics (KIP-98), KRaft: https://kafka.apache.org/documentation/#producerconfigs, https://kafka.apache.org/documentation/#consumerconfigs, https://kafka.apache.org/documentation/#eos</li>
+<li>AWS SQS Developer Guide — Visibility Timeout, FIFO Deduplication, DLQ Redrive: https://docs.aws.amazon.com/AmazonSQS/latest/dg/visibility-timeout.html, https://docs.aws.amazon.com/AmazonSQS/latest/dg/fifo-queues.html, https://docs.aws.amazon.com/AmazonSQS/latest/dg/sqs-dead-letter-queues.html</li>
+<li>Confluent Blog & engineering blogs (Netflix/LinkedIn) về Kafka operations.</li>
+<li>Số liệu throughput trong bài là <strong>ước lượng, tùy payload/hardware</strong> — phải benchmark trên workload thật trước khi cam kết capacity.</li>
+</ul>
+
+
+    <!-- Progress checkbox -->
+    <div class="progress-box">
+      <input type="checkbox" id="lesson20-done">
+      <label for="lesson20-done">Đã hoàn thành bài này</label>
+      <span class="status" id="lesson20-status">Chưa hoàn thành</span>
+    </div>
+
+    <!-- Prev / Next -->
+    <nav class="lesson-nav">
+      <a class="prev" href="lesson_19.html">
+        <span class="label">Bài trước</span>
+        Cache Invalidation Strategies and Pitfalls
+      </a>
+      <a class="next" href="../stage-04/lesson_21.html">
+        <span class="label">Bài sau</span>
+        Distributed Systems Fundamentals and CAP Theorem
+      </a>
+    </nav>
+
+  </main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-hcl.min.js"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-20-done ===== */
+(function () {
+  var KEY = "lesson-20-done";
+  var box = document.getElementById("lesson20-done");
+  var status = document.getElementById("lesson20-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    if (box.checked) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+    render();
+  });
+  render();
+})();
+
+/* ===== Mermaid CDN (mermaid@10) ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+  s.onload = function () {
+    try {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark"
+      });
+    } catch (e) {}
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
+</body>
+</html>

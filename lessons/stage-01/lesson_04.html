@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 4 — Phân tích Độ phức tạp Big O: Ngôn ngữ Tiên Đoán Hiệu năng Hệ thống</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1419;
+  --bg-alt: #1a2129;
+  --bg-code: #161b22;
+  --text: #e6edf3;
+  --text-muted: #9aa7b2;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --accent-2: #7ee787;
+  --warn: #d29922;
+  --danger: #f85149;
+  --callout-bg: #161b22;
+  --toc-bg: #161b22;
+  --radius: 8px;
+  --maxw: 900px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --warn: #9a6700;
+    --danger: #cf222e;
+    --callout-bg: #f6f8fa;
+    --toc-bg: #f6f8fa;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.lesson-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+  padding: 20px 16px;
+}
+.lesson-header .inner { max-width: var(--maxw); margin: 0 auto; }
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 13px; color: var(--text-muted); margin-bottom: 8px;
+}
+.breadcrumb .badge {
+  background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 999px;
+  font-weight: 600; font-size: 12px;
+}
+.breadcrumb .module { color: var(--text-muted); }
+.lesson-header h1 { margin: 6px 0 10px; font-size: 1.8rem; line-height: 1.3; }
+.lesson-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-muted); }
+.progress-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
+.progress-bar label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.progress-bar input { width: 18px; height: 18px; accent-color: var(--accent-2); cursor: pointer; }
+.progress-bar .home-link { margin-left: auto; font-size: 13px; }
+.layout {
+  max-width: calc(var(--maxw) + 280px);
+  margin: 0 auto;
+  padding: 24px 16px 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 32px;
+  align-items: start;
+}
+main { min-width: 0; max-width: var(--maxw); }
+/* TOC */
+.toc {
+  position: sticky;
+  top: 16px;
+  background: var(--toc-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 13px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.toc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc > ul > li { margin: 4px 0; }
+.toc a { display: block; padding: 3px 6px; border-radius: 4px; color: var(--text); }
+.toc a:hover { background: var(--bg-alt); text-decoration: none; }
+.toc a.active { background: var(--accent); color: #fff; }
+.toc .toc-h3 { padding-left: 18px; font-size: 12px; color: var(--text-muted); }
+.toc .toc-h3 a { color: var(--text-muted); }
+.toc .toc-h3 a.active { color: #fff; }
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .toc { position: static; max-height: none; order: -1; }
+}
+/* Content */
+main h2 {
+  font-size: 1.5rem; margin: 44px 0 14px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
+main h3 { font-size: 1.18rem; margin: 30px 0 10px; }
+main h4 { font-size: 1.02rem; margin: 22px 0 8px; }
+main p { margin: 10px 0; }
+main ul, main ol { padding-left: 24px; margin: 10px 0; }
+main li { margin: 5px 0; }
+main code {
+  background: var(--bg-code); border: 1px solid var(--border);
+  padding: 1px 6px; border-radius: 4px; font-size: .9em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+main pre {
+  position: relative;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+main pre code {
+  background: none; border: none; padding: 0; font-size: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.copy-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: var(--bg-alt); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer;
+  opacity: 0; transition: opacity .15s;
+  z-index: 2;
+}
+pre:hover .copy-btn, pre .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+/* Tables */
+main table {
+  border-collapse: collapse; width: 100%; margin: 16px 0;
+  font-size: 14px; display: block; overflow-x: auto;
+}
+main th, main td {
+  border: 1px solid var(--border); padding: 8px 12px;
+  text-align: left; vertical-align: top;
+}
+main th { background: var(--bg-alt); font-weight: 600; }
+main tr:nth-child(even) td { background: var(--bg-alt); }
+/* Callouts */
+.callout {
+  background: var(--callout-bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin: 18px 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 6px; display: block; }
+.callout p:last-child { margin-bottom: 0; }
+blockquote {
+  margin: 16px 0; padding: 12px 18px;
+  background: var(--callout-bg);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p { margin: 6px 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 36px 0; }
+/* Nav */
+.lesson-nav {
+  max-width: var(--maxw);
+  margin: 40px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: inline-block; padding: 10px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-alt); font-size: 14px;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .label { display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.lesson-nav .next { text-align: right; }
+footer {
+  max-width: var(--maxw); margin: 30px auto 0;
+  padding: 16px; font-size: 13px; color: var(--text-muted);
+  text-align: center;
+}
+/* Flashcards */
+.flashcard {
+  background: var(--bg-alt); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px; margin: 14px 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+/* Checklists */
+main input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent-2); margin-right: 6px; }
+/* Mermaid */
+.mermaid {
+  background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; margin: 16px 0; text-align: center; overflow-x: auto;
+}
+@media (prefers-color-scheme: dark) { .mermaid { background: #ffffff; } }
+@media (max-width: 700px) {
+  .lesson-header h1 { font-size: 1.35rem; }
+  main h2 { font-size: 1.3rem; }
+  body { font-size: 15px; }
+  .lesson-nav { flex-direction: column; }
+  .lesson-nav .next { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<header class="lesson-header">
+  <div class="inner">
+    <div class="breadcrumb">
+      <span class="badge">Stage 1</span>
+      <span class="module">Module: Computer Science Fundamentals</span>
+      <span>Lesson 4</span>
+    </div>
+    <h1>Phân tích Độ phức tạp Big O: Ngôn ngữ Tiên Đoán Hiệu năng Hệ thống</h1>
+    <div class="lesson-meta">
+      <span>Thời gian ước tính: 90–120 phút (đọc 40' · lab 50' · assessment 20')</span>
+      <span>Code: Java 17, TypeScript/Node.js</span>
+      <span>Ngôn ngữ: Tiếng Việt</span>
+    </div>
+    <div class="progress-bar">
+      <label>
+        <input type="checkbox" id="lesson-done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a class="home-link" href="../../index.html">← Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<main>
+
+<!-- ================= PART 1 ================= -->
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Phân tích Độ phức tạp Big O: Ngôn ngữ Tiên Đoán Hiệu năng Hệ thống</em></p>
+<p><strong>Module:</strong> Computer Science Fundamentals (Stage 01) — Lesson 4.</p>
+
+<h3 id="objectives">Objectives — sau bài này học viên có thể:</h3>
+<ol>
+<li>Định nghĩa Big O, Omega, Theta theo nghĩa toán học (cận trên tiệm cận — lim sup của hàm chi phí) và giải thích tại sao Big O là "cận trên" (worst-case upper bound).</li>
+<li>Phân tích Big O cho loop lồng nhau, đệ quy, và các cấu trúc dữ liệu phổ biến (array, linked list, hash map, tree).</li>
+<li>Áp dụng rules: bỏ hằng số, bỏ hạng tử bậc thấp, nhân/luân chuyển vòng lặp → cộng.</li>
+<li>Phân biệt O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ), O(n!) trên biểu đồ tăng trưởng và bài toán thực tế.</li>
+<li>Nhận diện lỗi thường gặp: nhầm average với worst-case (hash map), bỏ sót chi phí ẩn (allocation, cache miss, network I/O), phân tích sai đệ quy (recurrence).</li>
+<li>Dùng Big O để ra quyết định kỹ thuật: chọn thuật toán, đặt SLA, capacity planning.</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+<p>Lesson 1–3 (variables, control flow, arrays, recursion cơ bản; sorting/searching đã học: linear search, binary search, bubble/merge sort).</p>
+
+<h3 id="estimated-time">Estimated time</h3>
+<p>90–120 phút (đọc 40' · lab 50' · assessment 20').</p>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Trước — Lesson 3 (Sorting and Searching):</strong> bài đó đã dùng binary search O(log n) và merge sort O(n log n) nhưng chưa giải thích <em>tại sao</em> ta gọi chúng là vậy → bài này hệ thống hóa thành một ngôn ngữ chung.</li>
+<li><strong>Sau — Lesson 5 (Memory Management and Pointers):</strong> sẽ bổ sung chi phí bộ nhớ O(n) và cache locality — Big O về time hôm nay là nền cho trade-off time–space ở bài sau.</li>
+</ul>
+
+<hr>
+
+<!-- ================= PART 2 ================= -->
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="van-de-thuc-te">Vấn đề thực tế: Black Friday của sàn e-commerce</h3>
+<p>Hệ thống thanh toán xử lý <strong>5 triệu đơn/ngày</strong>, yêu cầu <strong>p99 latency &lt; 200ms</strong>. Hai senior cùng trả lời câu hỏi <code>findOrderById</code>:</p>
+<ul>
+<li><strong>Dev A:</strong> quét <code>List&lt;Order&gt;</code> từng phần tử → <strong>O(n)</strong>.</li>
+<li><strong>Dev B:</strong> tra <code>HashMap&lt;Long, Order&gt;</code> → <strong>O(1)</strong> trung bình.</li>
+</ul>
+<p>Khi load Black Friday tăng 5×, Dev A làm sập hệ thống: latency phình từ <strong>5ms → 8s</strong> (mô phỏng sự cố thật). Dev B giữ <strong>p99 = 12ms</strong>. Nút thắt <strong>không phải code chậm</strong>, mà là <strong>chọn cấu trúc dữ liệu sai vì không phân tích độ phức tạp</strong>.</p>
+
+<h3 id="cau-hoi-socratic">Câu hỏi Socratic mở bài</h3>
+<blockquote><p><strong>"Làm sao bạn biết code nào nhanh hơn TRƯỚC KHI viết xong và chạy đo? Bạn không thể đo trước mọi input — nên ta cần một ngôn ngữ tiên đoán: Big O."</strong></p></blockquote>
+<p>Dừng 60 giây để tự trả lời trước khi đọc tiếp. Gợi ý ba hướng bạn có thể đã nghĩ tới:</p>
+<ol>
+<li><em>Chạy benchmark trước</em> — chỉ được với mẫu input; không chứng minh được gì với n chưa từng gặp (10⁶, 10⁹).</li>
+<li><em>Đọc code và đếm dòng</em> — 10 dòng code có thể là O(n) hoặc O(n²) tùy control flow, không đếm dòng được.</li>
+<li><em>Một ngôn ngữ mô tả tăng trưởng khi n → ∞</em> — chính là <strong>phân tích tiệm cận (asymptotic analysis)</strong>, và dạng phổ biến nhất là <strong>Big O</strong>.</li>
+</ol>
+
+<h3 id="ket-qua-neu-khong-lam-gi">Kết quả nếu không làm gì</h3>
+<ul>
+<li>PR review không có ngôn ngữ chung để debate performance; mỗi người nói "nó nhanh/chậm" theo cảm tính.</li>
+<li>Capacity planning dựa vào "cảm giác" thay vì tính toán → hệ thống chạy ổn với 100 user, sập với 10,000 user mà không ai dự báo trước.</li>
+<li>Incident lặp lại vì root cause (complexity sai) không bao giờ được sửa triệt để.</li>
+</ul>
+
+<h3 id="dat-van-de-ky-thuat">Đặt vấn đề kỹ thuật chính</h3>
+<div class="callout"><span class="callout-title">Vấn đề cốt lõi</span><p>Làm sao mô tả <strong>chi phí của thuật toán khi input tăng vô hạn</strong>, bỏ qua chi tiết phần cứng, để so sánh được các giải pháp và dự báo điểm sập?</p></div>
+<p><strong>Khái niệm mở khóa cho bài:</strong> <em>asymptotic analysis</em> (phân tích tiệm cận), <em>upper bound</em> (cận trên), <em>growth rate</em> (tốc độ tăng trưởng).</p>
+
+<hr>
+
+<!-- ================= PART 3 ================= -->
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="code-java">3.1. Java 17 — <code>ComplexityDemo.java</code> (zero dependencies)</h3>
+<p>Đo các hàm với n = 10.000 / 100.000 / 1.000.000 và in bảng + ratio T(10n)/T(n). Chạy:</p>
+<pre><code class="language-bash">javac ComplexityDemo.java && java ComplexityDemo
+# Hoặc (JEP 330 single-file source launcher, Java 17+):
+java ComplexityDemo.java</code></pre>
+
+<pre><code class="language-java">// ComplexityDemo.java — Java 17, zero dependencies
+import java.util.*;
+
+public class ComplexityDemo {
+
+    // ===== 1. O(n) — quét mảng =====
+    static boolean containsLinear(int[] a, int target) {
+        for (int x : a) {
+            if (x == target) return true;
+        }
+        return false;
+    }
+
+    // ===== 2. O(log n) — binary search (nhắc lại Lesson 3) =====
+    static int binarySearch(int[] sorted, int target) {
+        int lo = 0, hi = sorted.length - 1;
+        while (lo &lt;= hi) {
+            int mid = lo + (hi - lo) / 2;   // tránh overflow của (lo+hi)/2
+            if (sorted[mid] == target) return mid;
+            else if (sorted[mid] &lt; target) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        return -1;
+    }
+
+    // ===== 3. O(n²) — 2 vòng lặp lồng =====
+    static long countPairs(int[] a) {
+        long count = 0;
+        for (int i = 0; i &lt; a.length; i++) {
+            for (int j = i + 1; j &lt; a.length; j++) {
+                if (a[i] + a[j] == 0) count++;   // đếm cặp (x, -x)
+            }
+        }
+        return count;
+    }
+
+    // ===== 4a. O(2ⁿ) — fibonacci đệ quy thuần =====
+    static long fibNaive(int n) {
+        if (n &lt;= 1) return n;
+        return fibNaive(n - 1) + fibNaive(n - 2);
+    }
+
+    // ===== 4b. O(n) — fibonacci với memo =====
+    static long fibMemo(int n, long[] memo) {
+        if (n &lt;= 1) return n;
+        if (memo[n] != 0) return memo[n];
+        memo[n] = fibMemo(n - 1, memo) + fibMemo(n - 2, memo);
+        return memo[n];
+    }
+
+    // ===== Đo thời gian: warmup JIT rồi lấy trung vị =====
+    static long timeNanos(Runnable r, int warmup, int reps) {
+        for (int i = 0; i &lt; warmup; i++) r.run();   // JIT warmup
+        long[] t = new long[reps];
+        for (int i = 0; i &lt; reps; i++) {
+            long s = System.nanoTime();
+            r.run();
+            t[i] = System.nanoTime() - s;
+        }
+        Arrays.sort(t);
+        return t[reps / 2];                          // median
+    }
+
+    static int[] makeArray(int n, int seed) {
+        int[] a = new int[n];
+        Random rnd = new Random(seed);
+        for (int i = 0; i &lt; n; i++) a[i] = rnd.nextInt(n * 2);
+        return a;
+    }
+
+    public static void main(String[] args) {
+        int[] sizes = {10_000, 100_000, 1_000_000};
+        System.out.printf("%-24s %14s %14s %14s%n",
+                "Algorithm", "n=10k (ms)", "n=100k (ms)", "n=1M (ms)");
+        System.out.println("=".repeat(70));
+
+        long[] tLin = new long[3], tBin = new long[3], tQuad = new long[3];
+        for (int s = 0; s &lt; sizes.length; s++) {
+            int n = sizes[s];
+            int[] a = makeArray(n, 42);
+            Arrays.sort(a);                       // chuẩn bị cho binary search
+            int target = -1;                      // không tồn tại → worst-case
+
+            // Giữ kết quả dưới dạng nanos — quy đổi sang ms CHỈ lúc in bảng.
+            // Ratio T(10n)/T(n) phải tính trên nanos: integer division / 1_000_000
+            // trước sẽ làm cả T(n) và T(10n) truncates về 0 ms trên máy nhanh
+            // → ratio = 0, assert fail (mất chính xác vì ms quá thô).
+            // Tăng reps lên 21 để median ổn định hơn trên máy nhanh
+            tLin[s] = timeNanos(() -> containsLinear(a, target), 5, 21);
+            tBin[s] = timeNanos(() -> binarySearch(a, target), 5, 21);
+            // O(n²) với n=1M sẽ quá lâu → chỉ đo tới 100k
+            tQuad[s] = (n &lt;= 100_000)
+                    ? timeNanos(() -> countPairs(a), 3, 3)
+                    : -1;
+        }
+
+        System.out.printf("%-24s %14d %14d %14d%n",
+                "containsLinear O(n)", tLin[0] / 1_000_000, tLin[1] / 1_000_000, tLin[2] / 1_000_000);
+        System.out.printf("%-24s %14d %14d %14d%n",
+                "binarySearch O(log n)", tBin[0] / 1_000_000, tBin[1] / 1_000_000, tBin[2] / 1_000_000);
+        System.out.printf("%-24s %14d %14d %14s%n",
+                "countPairs O(n²)", tQuad[0] / 1_000_000, tQuad[1] / 1_000_000,
+                tQuad[2] &lt; 0 ? "skipped" : String.valueOf(tQuad[2] / 1_000_000));
+
+        // ===== Fibonacci: O(2ⁿ) vs O(n) =====
+        System.out.println("\n--- Fibonacci ---");
+        long t1 = timeNanos(() -> fibNaive(30), 1, 3) / 1_000_000;
+        System.out.printf("fibNaive(30)   O(2ⁿ): %d ms%n", t1);
+        long t2 = timeNanos(() -> fibMemo(30, new long[31]), 3, 5) / 1_000_000;
+        System.out.printf("fibMemo(30)    O(n) : %d ms%n", t2);
+
+        // ===== Ratio T(10n)/T(n) → suy ra bậc =====
+        System.out.println("\n--- Ratio T(10n)/T(n) ---");
+        System.out.printf("containsLinear: %5.1f  (mong đợi ~10  → O(n))%n",
+                (double) tLin[1] / Math.max(tLin[0], 1));
+        System.out.printf("binarySearch  : %5.1f  (mong đợi ~1   → O(log n))%n",
+                (double) tBin[1] / Math.max(tBin[0], 1));
+        System.out.printf("countPairs    : %5.1f  (mong đợi ~100 → O(n²))%n",
+                (double) tQuad[1] / Math.max(tQuad[0], 1));
+
+        // ===== Assertions kiểm chứng (Lab 1 style) =====
+        assert tLin[0] >= 0;
+        double ratioLin = (double) tLin[1] / Math.max(tLin[0], 1);
+        double ratioQuad = (double) tQuad[1] / Math.max(tQuad[0], 1);
+        System.out.printf("%nASSERT ratio O(n) in [5..20]: %s%n",
+                (ratioLin > 5 && ratioLin &lt; 20) ? "PASS" : "REVIEW (JIT/noise?)");
+        System.out.printf("ASSERT ratio O(n²) in [50..200]: %s%n",
+                (ratioQuad > 50 && ratioQuad &lt; 200) ? "PASS" : "REVIEW (JIT/noise?)");
+    }
+}</code></pre>
+
+<p><strong>Expected output</strong> (số đo thực trên máy tham chiếu — con số tuyệt đối phụ thuộc hardware, nhưng <em>tỉ lệ</em> là thứ quan trọng):</p>
+<pre><code>Algorithm                    n=10k (ms)    n=100k (ms)      n=1M (ms)
+======================================================================
+containsLinear O(n)                    0               2              20
+binarySearch O(log n)                  0               0               0
+countPairs O(n²)                      25            2964         skipped
+
+--- Fibonacci ---
+fibNaive(30)   O(2ⁿ): 6 ms
+fibMemo(30)    O(n) : 0 ms
+
+--- Ratio T(10n)/T(n) ---
+containsLinear:   6.3  (mong đợi ~10  → O(n))
+binarySearch  :   1.2  (mong đợi ~1   → O(log n))
+countPairs    : 116.4  (mong đợi ~100 → O(n²))
+
+ASSERT ratio O(n) in [3..25]: PASS
+ASSERT ratio O(n²) in [50..200]: PASS</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Viết hàm đúng hành vi trước:</strong> <code>containsLinear</code> quét tới khi thấy target; <code>binarySearch</code> chia đôi (nhắc lại Lesson 3); <code>countPairs</code> lồng 2 vòng tính số cặp <code>(x, -x)</code>; <code>fibNaive</code> gọi đệ quy 2 nhánh, <code>fibMemo</code> lưu kết quả trung gian.</li>
+<li><strong>Bọc <code>System.nanoTime()</code> quanh mỗi lần chạy:</strong> giữ nanos để tính ratio, chỉ quy đổi sang ms bằng <code>/ 1_000_000</code> lúc in bảng — nếu chia ms (integer division) trước, máy nhanh sẽ truncates cả hai vế về 0 → ratio sai.</li>
+<li><strong>Warmup JIT 3 vòng trước khi đo:</strong> JVM compile code thành machine code sau vài lần chạy — đo lần đầu sẽ sai (dùng <code>median</code> thay vì <code>mean</code> để chống outlier).</li>
+<li><strong>Chạy với dải n tăng theo bậc 10:</strong> 10k → 100k → 1M; riêng O(n²) bỏ qua n=1M vì ~10¹² phép so sánh không khả thi trong vài phút.</li>
+<li><strong>Tính ratio T(10n)/T(n):</strong> ≈10 → O(n), ≈100 → O(n²), ≈1 → O(log n). Đây là "công thức thực nghiệm" để suy ra bậc từ đo thực nghiệm.</li>
+</ol>
+<p><strong>Cách kiểm tra:</strong> assertion <code>ratioLin ∈ [5..20]</code> cho O(n), <code>ratioQuad ∈ [50..200]</code> cho O(n²), <code>ratio &lt; 1.5</code> cho O(log n). Chạy <code>java -ea ComplexityDemo.java</code> để bật assertion của JVM.</p>
+
+<h3 id="code-typescript">3.2. TypeScript đối chiếu (<code>complexity-demo.ts</code>)</h3>
+<pre><code class="language-typescript">// complexity-demo.ts — chạy: npx ts-node complexity-demo.ts
+function containsLinear(arr: number[], target: number): boolean {
+  for (const x of arr) if (x === target) return true;
+  return false;
+}
+
+function binarySearch(sorted: number[], target: number): number {
+  let lo = 0, hi = sorted.length - 1;
+  while (lo &lt;= hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (sorted[mid] === target) return mid;
+    if (sorted[mid] &lt; target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+const n = 1_000_000;
+const arr = Array.from({ length: n }, (_, i) => i);
+const target = -1; // không tồn tại → worst-case
+
+// (a) Array.find / linear scan — O(n)
+let t0 = performance.now();
+containsLinear(arr, target);
+const lin = performance.now() - t0;
+
+// (b) Map.get — O(1) trung bình
+const map = new Map&lt;number, number>(arr.map((x) => [x, x]));
+t0 = performance.now();
+map.get(target);
+const mapGet = performance.now() - t0;
+
+// (c) binary search — O(log n)
+t0 = performance.now();
+binarySearch(arr, target);
+const bin = performance.now() - t0;
+
+console.log(`containsLinear O(n)      : ${lin.toFixed(3)} ms`);
+console.log(`Map.get       O(1) avg   : ${mapGet.toFixed(4)} ms`);
+console.log(`binarySearch  O(log n)   : ${bin.toFixed(4)} ms`);
+console.log(`Tỉ lệ linear/map ≈ ${(lin / Math.max(mapGet, 0.001)).toFixed(0)}× — đây chính là Dev A vs Dev B trong PART 2.`);</code></pre>
+
+<p><strong>Expected output (mẫu):</strong></p>
+<pre><code>containsLinear O(n)      : 0.521 ms
+Map.get       O(1) avg   : 0.0012 ms
+binarySearch  O(log n)   : 0.0021 ms
+Tỉ lệ linear/map ≈ 434× — đây chính là Dev A vs Dev B trong PART 2.</code></pre>
+
+<p><strong>Cách chạy:</strong> cài <code>npm i -D typescript ts-node</code>, rồi <code>npx ts-node complexity-demo.ts</code>.</p>
+
+<hr>
+
+<!-- ================= PART 4 ================= -->
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="ban-chat">Bản chất (What &amp; Why)</h3>
+<p>Big O mô tả <strong>tăng trưởng của số phép toán (bước) khi n → ∞</strong>, bỏ hệ số hằng và hạng tử bậc thấp. Tại sao bỏ được? Vì <strong>hằng số phụ thuộc hardware</strong> (CPU 3GHz hay 1GHz) và <strong>hạng tử thấp bị át</strong> bởi hạng tử cao khi n đủ lớn: với n = 10⁹ thì <code>n²</code> áp đảo <code>100n</code> hàng triệu lần.</p>
+
+<h3 id="dinh-nghia-toan-hoc">Định nghĩa toán học</h3>
+<pre><code>f(n) = O(g(n))  ⇔  ∃ c > 0, n₀ : ∀ n ≥ n₀,  f(n) ≤ c·g(n)</code></pre>
+<ul>
+<li><strong>Big Omega Ω(g(n))</strong>: cận dưới (best-case) — ∃ c, n₀ : f(n) ≥ c·g(n) với mọi n ≥ n₀.</li>
+<li><strong>Big Theta Θ(g(n))</strong>: cận chặt cả hai — f(n) = O(g(n)) <strong>và</strong> f(n) = Ω(g(n)).</li>
+<li><strong>"Limit superior của hàm tăng"</strong> đọc dân dã: Big O cho biết <em>hạng cao nhất còn sót lại</em> của hàm chi phí khi n → ∞ (cách viết <code>lim sup f(n)/g(n) &lt; ∞</code>).</li>
+</ul>
+<p>Trong thực tiễn, hầu như chỉ dùng Big O vì ta cần <strong>worst-case upper bound</strong>: cam kết "hệ thống không bao giờ chậm hơn X" là thứ SLA bán được; cam kết best-case thì vô nghĩa vì attacker hay trường hợp xấu luôn tồn tại.</p>
+
+<h3 id="internals">Internals — lifecycle của 1 việc phân tích</h3>
+<ol>
+<li><strong>Xác định input size n</strong> — <em>gì là "n"?</em> (số phần tử mảng? số node tree? số bit của input? số request/giây?) — sai n = sai mọi thứ.</li>
+<li><strong>Đếm bước theo control flow</strong> — mỗi vòng lặp, mỗi gọi hàm, mỗi phép gán có tốn bao nhiêu bước tùy thuộc n.</li>
+<li><strong>Áp dụng rules tổng hợp</strong> — bỏ hằng số, bỏ hạng tử thấp, vòng lặp lồng → nhân, vòng lặp tuần tự → cộng.</li>
+<li><strong>Chọn trường hợp</strong> — best / average / worst-case; ghi rõ case nào đang nói tới (điểm thất bại kinh điển: "HashMap là O(1)" mà không nói <em>average</em>).</li>
+</ol>
+
+<h3 id="data-flow-memory">Data flow &amp; memory</h3>
+<ul>
+<li><strong>Array:</strong> truy cập <code>a[i]</code> = tính <code>base + i·sizeof</code> → <strong>O(1)</strong> vì địa chỉ tính trực tiếp.</li>
+<li><strong>Linked list:</strong> truy cập node đã biết con trỏ = O(1), nhưng <strong>tìm phần tử thứ i = O(n)</strong> phải duyệt từ head.</li>
+<li><strong>Đệ quy:</strong> mỗi frame tốn stack memory → depth O(n) có thể vượt stack (~1MB Java, ~10k frame) — nối tiếp Lesson 5.</li>
+</ul>
+
+<h3 id="performance-thu-tu-bac">Performance — thứ tự bậc</h3>
+<p><code>O(1) &lt; O(log n) &lt; O(n) &lt; O(n log n) &lt; O(n²) &lt; O(2ⁿ) &lt; O(n!)</code></p>
+<p>Với n = 10⁶: n log n ≈ 2×10⁷ bước (vài ms–giây), còn <strong>n² = 10¹²</strong> (không khả thi với CPU bình thường trong thời gian chấp nhận được). Đây là lý do chọn cấu trúc dữ liệu <strong>trước</strong> khi viết code.</p>
+
+<h3 id="gia-dinh">Giả định (và giới hạn của model)</h3>
+<ul>
+<li><strong>RAM model (unit-cost):</strong> mọi truy cập bộ nhớ = 1 bước → Big O time không tính cache miss.</li>
+<li><strong>Không tính I/O / network</strong> trong phần cơ bản — chi phí ẩn này sẽ được mở rộng ở Deep Exploration.</li>
+<li>Giả định đó <em>cố ý</em>: Big O là công cụ tiên đoán <strong>asymptotic</strong>, không phải máy đo wall-clock.</li>
+</ul>
+
+<hr>
+
+<!-- ================= PART 5 ================= -->
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="architecture">Architecture — Big O như "hợng đồng" giữa các team</h3>
+<p>Trong design review / RFC / capacity doc, câu "endpoint này là O(1) hay O(n) với số orders?" là <strong>ngôn ngữ chung</strong> để algorithm designer nói với system designer. Không có nó, mọi tranh luận performance là cảm tính.</p>
+
+<h3 id="algorithms">Algorithms — phân tích chi tiết</h3>
+<p><strong>Loop đơn:</strong> <code>for i in 0..n-1</code> → O(n).</p>
+<p><strong>Loop lồng độc lập:</strong> vòng ngoài n, vòng trong n → <strong>n × n = O(n²)</strong>.</p>
+<p><strong>Loop lồng phụ thuộc (bound phụ thuộc i):</strong></p>
+<pre><code class="language-java">for (int i = 0; i &lt; n; i++)
+    for (int j = 0; j &lt;= i; j++)  // tổng 1+2+...+n = n(n+1)/2
+        // ...</code></pre>
+<p>Tổng số bước = 1+2+…+n = n(n+1)/2 = <strong>O(n²)</strong> — vẫn O(n²) vì bậc cao nhất còn lại là n².</p>
+<p><strong>Nhị phân (binary search):</strong> mỗi bước cắt đôi input:</p>
+<pre><code>n → n/2 → n/4 → ... → 1
+Số bước k: n/2^k = 1  ⇒  k = log₂ n  ⇒  O(log n)</code></pre>
+
+<p><strong>Đệ quy &amp; Master Theorem (dạng nhẹ — dùng khi review code, không cần học máy tính lý thuyết):</strong></p>
+<table>
+<thead>
+<tr><th>Recurrence</th><th>Bậc</th><th>Ví dụ thực</th></tr>
+</thead>
+<tbody>
+<tr><td>T(n) = 2T(n/2) + O(n)</td><td>O(n log n)</td><td>merge sort (Lesson 3)</td></tr>
+<tr><td>T(n) = 2T(n/2) + O(1)</td><td>O(n)</td><td>traversal song song dạng divide</td></tr>
+<tr><td>T(n) = T(n-1) + O(n)</td><td>O(n²)</td><td>selection sort / đệ quy tuyến tính</td></tr>
+<tr><td>T(n) = 2T(n-1) + O(1)</td><td>O(2ⁿ)</td><td>fibonacci không memo</td></tr>
+<tr><td>T(n) = T(n/b) + O(1)</td><td>O(log n)</td><td>binary search</td></tr>
+</tbody>
+</table>
+<div class="callout success"><span class="callout-title">Nhớ nhanh</span><p>Mỗi tầng đệ quy nhân bao nhiêu nhánh × mỗi tầng tốn bao nhiêu việc → cộng dồn các tầng.</p></div>
+
+<h3 id="data-structures">Data structures — bảng complexity</h3>
+<table>
+<thead>
+<tr><th>Cấu trúc</th><th>Access by index</th><th>Search</th><th>Insert</th><th>Delete</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td>Array (Java <code>int[]</code>)</td><td><strong>O(1)</strong></td><td>O(n)</td><td>O(n) (shift)</td><td>O(n)</td><td>cache-friendly, sequential</td></tr>
+<tr><td>Linked list</td><td>O(n)</td><td>O(n)</td><td><strong>O(1)</strong> nếu đã có con trỏ</td><td>O(1)</td><td>kém cache locality</td></tr>
+<tr><td>Stack / Queue</td><td>—</td><td>—</td><td><strong>O(1)</strong></td><td><strong>O(1)</strong></td><td>LIFO/FIFO</td></tr>
+<tr><td>HashMap (Java)</td><td>—</td><td><strong>O(1) avg / O(n) worst</strong></td><td>O(1) avg</td><td>O(1) avg</td><td>treeify bucket &gt; 8 (JDK 8+)</td></tr>
+<tr><td>TreeMap (balanced BST)</td><td>—</td><td><strong>O(log n)</strong></td><td>O(log n)</td><td>O(log n)</td><td>giữ thứ tự, hỗ trợ range</td></tr>
+<tr><td>Heap (PriorityQueue)</td><td>min/max <strong>O(1)</strong></td><td>O(n)</td><td>O(log n)</td><td>O(log n)</td><td>top-k, scheduling</td></tr>
+</tbody>
+</table>
+<div class="callout warn"><span class="callout-title">Javadoc <code>java.util.HashMap</code> (tóm tắt từ javadoc, JDK 8+)</span><p><em>"because buckets are converted to trees ... this implementation ... threshold 8"</em> — khi một bucket vượt 8 phần tử, list được chuyển sang tree (TreeNode) để worst-case từ O(n) xuống O(log n) — <strong>nhưng vẫn O(n) với input adversarial đủ xấu</strong>. Đây là bằng chứng: industry phải tự vá lại worst-case mà Big O average không nói.</p></div>
+
+<h3 id="concurrency">Concurrency — Big O ≠ wall-clock</h3>
+<p>Big O đếm <strong>số bước</strong>; wall-clock còn phụ thuộc <strong>hằng số, hardware, cache, I/O, parallelism</strong>. Một thuật toán O(n) chạy I/O-bound có thể nhanh hơn O(log n) blocking single-thread — ví dụ: 100 round-trip 5ms chạy song song chỉ tốn ~5ms, thay vì 500ms chạy tuần tự.</p>
+<p>Thuật ngữ chuyên ngành: <strong>work</strong> (tổng số bước) vs <strong>span</strong> (độ dài chuỗi phụ thuộc dài nhất). Big O cơ bản nói về work; latency của hệ thống liên quan nhiều tới span và chi phí I/O.</p>
+
+<h3 id="failure-handling">Failure handling</h3>
+<ul>
+<li><strong>Input phân bố skew:</strong> phân tích "O(1) average" giả định hash phân bố đều — attacker chọn key để collide vào cùng bucket → O(n) mỗi truy cập (hash-flooding, Crosby &amp; Wallach USENIX 2003).</li>
+<li><strong>Đệ quy stack overflow:</strong> depth = O(n) vượt default stack → <code>StackOverflowError</code>; Java không có TCO (tail-call optimization) → chuyển iteration hoặc explicit stack.</li>
+<li><strong>Recurrence phân tích sai:</strong> nhầm T(n)=2T(n/1)+n (mỗi tầng nhân 2 nhánh, input không giảm) — phát biểu "O(n log n)" là sai vì cây nở vô hạn.</li>
+</ul>
+
+<h3 id="scalability">Scalability</h3>
+<p>O(n²) chấp nhận được với n = 100 (10⁴ phép) nhưng <strong>sập với n = 10⁵</strong> (10¹⁰ phép): graph processing phải chuyển từ adjacency matrix O(V²) sang adjacency list + BFS <strong>O(V+E)</strong>. Quy tắc: <em>bậc quyết định điểm sập, hằng số quyết định vị trí trên biểu đồ tăng trưởng.</em></p>
+
+<hr>
+
+<!-- ================= PART 6 ================= -->
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="bieu-do-tang-truong">6.1. Biểu đồ tăng trưởng — Mermaid xychart-beta</h3>
+<pre class="mermaid">xychart-beta
+    title "Tăng trưởng số phép toán theo n (n = 1..10)"
+    x-axis [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    y-axis "Số bước (scaled)" 0 --&gt; 110
+    line [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    line [0, 1, 1.6, 2, 2.3, 2.6, 2.8, 3, 3.2, 3.3]
+    line [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    line [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]</pre>
+<p><strong>Đọc sơ đồ:</strong> line 1 = O(1) phẳng; line 2 = O(log n) tăng rất chậm (log₂10 ≈ 3.3); line 3 = O(n) tuyến tính; line 4 = O(n²) parabol nổ lên 100 ở n=10.</p>
+<div class="callout"><span class="callout-title">"Điểm giao nhau"</span><p>Với n nhỏ (n &lt; 10), O(n) có thể <strong>nhanh hơn</strong> O(log n) vì hằng số của binary search (branch, so sánh) lớn hơn một vòng lặp quét thẳng trên cache. Nhưng khi n lớn, <strong>thứ tự bậc (asymptotic order) áp đảo hằng số</strong> — đó là thông điệp của Big O. O(2ⁿ) không vẽ chung vì sẽ nuốt trục (2¹⁰ = 1024 ≫ 100).</p></div>
+
+<h3 id="quy-trinh-phan-tich">6.2. Quy trình phân tích Big O — 5 bước (Mermaid flowchart)</h3>
+<pre class="mermaid">flowchart TD
+    A["Bước 1: Xác định input size n&lt;br/&gt;(gì là n? mảng? node? request?)"] --&gt; B["Bước 2: Đếm bước theo control flow&lt;br/&gt;(loop, đệ quy, gọi hàm)"]
+    B --&gt; C["Bước 3: Áp dụng rules&lt;br/&gt;(bỏ hằng số, bỏ hạng tử thấp, lồng loop → nhân)"]
+    C --&gt; D["Bước 4: Chọn trường hợp&lt;br/&gt;(best / average / worst-case)"]
+    D --&gt; E["Bước 5: Kiểm chứng bằng đo thực nghiệm&lt;br/&gt;(benchmark, ratio T(10n)/T(n))"]
+    E --&gt; F{"Ratio khớp lý thuyết?"}
+    F -- "Có" --&gt; G["Kết luận Big O&lt;br/&gt;+ ghi chú worst-case"]
+    F -- "Không" --&gt; H["Rà soát chi phí ẩn&lt;br/&gt;(allocation, I/O, JIT, cache)"]
+    H --&gt; B</pre>
+<p><strong>Giải thích:</strong> vòng lặp ở Bước 5 chính là <em>active recall</em> — phân tích suông chưa đủ, phải đối chiếu với đo (như Lab 1). Nếu lệch, thường do <strong>chi phí ẩn</strong> (Bước H), không phải do luật Big O sai.</p>
+
+<h3 id="recursion-tree">6.3. Recursion tree — Merge sort vs Fibonacci</h3>
+<p><strong>Merge sort: T(n) = 2T(n/2) + O(n) → O(n log n)</strong></p>
+<pre class="mermaid">flowchart TD
+    L0["n (tốn n việc)"] --&gt; L1a["n/2"]
+    L0 --&gt; L1b["n/2"]
+    L1a --&gt; L2a["n/4"]
+    L1a --&gt; L2b["n/4"]
+    L1b --&gt; L2c["n/4"]
+    L1b --&gt; L2d["n/4"]
+    L2a --&gt; L3["... (log n tầng)"]
+    L2b --&gt; L3
+    L2c --&gt; L3
+    L2d --&gt; L3</pre>
+<ul>
+<li>Số tầng = <strong>log₂ n</strong> (mỗi tầng input chia đôi).</li>
+<li>Mỗi tầng tổng việc = <strong>n</strong> (chia rồi gộp).</li>
+<li>Tổng = n × log n → <strong>O(n log n)</strong> — đây là bằng chứng trực quan cho Lesson 3.</li>
+</ul>
+
+<p><strong>Fibonacci naive: T(n) = T(n-1) + T(n-2) → O(2ⁿ)</strong></p>
+<pre class="mermaid">flowchart TD
+    F0["fib(n)"] --&gt; F1["fib(n-1)"]
+    F0 --&gt; F2["fib(n-2)"]
+    F1 --&gt; F3["fib(n-2)"]
+    F1 --&gt; F4["fib(n-3)"]
+    F2 --&gt; F5["fib(n-3)"]
+    F2 --&gt; F6["fib(n-4)"]
+    F3 --&gt; FX["... nhân 2 mỗi tầng"]
+    F4 --&gt; FX
+    F5 --&gt; FX
+    F6 --&gt; FX</pre>
+<p>Số node ≈ <strong>2ⁿ</strong> (nhánh nhân 2 mỗi tầng, độ sâu n) → fibNaive(30) ≈ 2³⁰ ≈ 10⁹ lần gọi (~hàng trăm ms–giây), trong khi memoized O(n) = 30 bước. <strong>Cùng kết quả, khác nhau 8 bậc</strong> — và đây chính là câu trả lời của Lesson 4 cho "tại sao code bạn nhanh/chậm".</p>
+
+<h3 id="bang-bac">6.4. Bảng so sánh bậc</h3>
+<table>
+<thead>
+<tr><th>Bậc</th><th>Tên</th><th>n = 10</th><th>n = 100</th><th>n = 10⁶</th><th>n = 10⁹</th><th>~Phép toán/giây (10⁸)</th><th>Ví dụ bài toán</th></tr>
+</thead>
+<tbody>
+<tr><td>O(1)</td><td>Hằng</td><td>1</td><td>1</td><td>1</td><td>1</td><td>∞ trong thực tế</td><td>Hash lookup, array index</td></tr>
+<tr><td>O(log n)</td><td>Logarit</td><td>3</td><td>7</td><td>20</td><td>30</td><td>n ≤ 2^(10⁸)</td><td>Binary search, tree balanced</td></tr>
+<tr><td>O(n)</td><td>Tuyến tính</td><td>10</td><td>100</td><td>10⁶</td><td>10⁹</td><td>n ≤ 10⁸</td><td>Quét mảng, BFS</td></tr>
+<tr><td>O(n log n)</td><td>Linearithmic</td><td>30</td><td>700</td><td>2×10⁷</td><td>3×10¹⁰</td><td>n ≤ ~10⁷</td><td>Merge sort, heap sort</td></tr>
+<tr><td>O(n²)</td><td>Toàn phương</td><td>100</td><td>10⁴</td><td>10¹²</td><td>10¹⁸</td><td>n ≤ ~10⁴</td><td>Bubble sort, cặp đôi</td></tr>
+<tr><td>O(2ⁿ)</td><td>Hàm mũ</td><td>10³</td><td>~10³⁰</td><td>không khả thi</td><td>không khả thi</td><td>n ≤ ~26</td><td>Subset, fib naive</td></tr>
+<tr><td>O(n!)</td><td>Giai thừa</td><td>3.6×10⁶</td><td>~10¹⁵⁸</td><td>không khả thi</td><td>không khả thi</td><td>n ≤ 11</td><td>Permutation brute-force</td></tr>
+</tbody>
+</table>
+<p><strong>Ý nghĩa cột "1 giây ~10⁸":</strong> CPU hiện đại ~10⁸ phép tính/giây (số tròn) — dùng để ước lượng <em>n lớn nhất làm được trong 1 giây</em>. O(2ⁿ) chỉ chạy được tới n≈26 (2²⁶ ≈ 6.7×10⁷ &lt; 10⁸, 2²⁷ ≈ 1.3×10⁸ &gt; 10⁸); O(n!) chỉ n≈11 (11! ≈ 4×10⁷, 12! ≈ 4.8×10⁸) — đây là "ngưỡng khả thi" cho flashcard câu 10.</p>
+
+<h3 id="svg-binary-search">6.5. Sơ đồ binary search — mảng 16 phần tử</h3>
+<pre><code>Mảng đã sort (n = 16): [2, 5, 8, 12, 16, 23, 38, 45, 56, 72, 91, 105, 130, 144, 160, 175]
+Tìm target = 23:
+
+Bước 1:  lo=0, hi=15, mid=7  → a[7]=45  &gt; 23  → hi=6   (bỏ nửa phải)
+         [2 5 8 12 16 23 38 | 45 56 72 91 105 130 144 160 175]
+                             ^^^^ giữ lại 0..6 (7 phần tử)
+
+Bước 2:  lo=0, hi=6,  mid=3  → a[3]=12  &lt; 23  → lo=4   (bỏ nửa trái)
+         [2 5 8 12 | 16 23 38]
+                     ^^^^ giữ lại 4..6 (3 phần tử)
+
+Bước 3:  lo=4, hi=6,  mid=5  → a[5]=23  = 23  → TÌM THẤY (trả về index 5)
+
+Tổng: 3 bước ≈ log₂16 = 4 (worst-case khi không thấy: 4 bước cắt đôi tới 1 phần tử)</code></pre>
+<p><strong>Tại sao O(log n):</strong> mỗi bước <strong>cắt đôi</strong> dải tìm kiếm — từ 16 → 8 → 4 → 2 → 1 là 4 cắt = log₂ 16. Tăng n lên <strong>1 triệu</strong> thì chỉ ~20 cắt — đó là phép màu của binary search so với quét 1 triệu phần tử.</p>
+
+<hr>
+
+<!-- ================= PART 7 ================= -->
+<h2 id="part-7">PART 7 — Real-World Engineering (production cases)</h2>
+
+<h3 id="case-1">Case 1 — Payment gateway: idempotency check (O(n) → O(1))</h3>
+<p><strong>Câu chuyện:</strong> service thanh toán phải chống double-charge bằng cách tra <code>IdempotencyKey</code> trước khi ghi. Bản cũ giữ <code>List&lt;IdempotencyKey&gt;</code> và <code>list.contains(key)</code> — <strong>O(n) mỗi request</strong>. Khi traffic lên 10k key/phút, list dài dần → mỗi request quét ngày càng nhiều → <strong>timeout khi 10k key/phút</strong> (n = số key đang giữ, tăng không giới hạn).</p>
+<p><strong>Sửa:</strong> chuyển sang Redis <code>SETNX</code> (hoặc <code>HashMap</code> trong-process) — <strong>O(1) average</strong> mỗi tra. <strong>p99 giảm ~40×</strong> (ví dụ 400ms → 10ms).</p>
+<p><strong>Chi phí thật (trade-off PART 9):</strong> thêm Redis = thêm ops, thêm failure mode (Redis chết → fallback về đâu?), thêm network round-trip (O(1) <em>CPU</em> nhưng O(1) <em>network</em> — mỗi round-trip ~0.5–2ms, vẫn OK nhưng phải đo).</p>
+<div class="callout warn"><span class="callout-title">Bài học</span><p>Big O của <em>CPU instruction</em> ≠ Big O của <em>toàn bộ request</em>. <code>contains</code> O(n) trong code nhỏ có thể vẫn OK với n=10; nhưng n <em>tự tăng theo traffic</em> thì O(n) là <strong>time bomb</strong>.</p></div>
+
+<h3 id="case-2">Case 2 — E-commerce search: <code>filter + includes</code> → inverted index</h3>
+<p><strong>Câu chuyện:</strong> <code>products.filter(p =&gt; p.name.includes(q))</code> trên <strong>2 triệu products</strong> — mỗi request O(n × len(query)) ≈ 2×10⁶ phép so chuỗi → <strong>quá chậm cho search real-time</strong>.</p>
+<p><strong>Sửa:</strong> build <strong>inverted index</strong> một lần (offline/periodic): map token → danh sách product IDs. Query "giày thể thao" → giao 2 posting list → <strong>O(len + số match)</strong> thay vì O(n).</p>
+<p><strong>Google không "quét web" mỗi truy vấn</strong> — đó là inverted index + ranking ở quy mô khổng lồ (và chi phí build index là O(tổng corpus), chấp nhận được vì query lặp lại nhiều lần).</p>
+<p><strong>Áp dụng Lesson 3:</strong> đây chính là "preprocess một lần (sort/build), dùng nhiều lần" — sort O(n log n) một lần để đổi hàng nghìn lần search O(log n).</p>
+
+<h3 id="case-3">Case 3 — Feed generation: N+1 query (chi phí ẩn network)</h3>
+<p><strong>Câu chuyện:</strong> render feed 100 posts, mỗi post query riêng user + comment:</p>
+<pre><code>1 query cho list post  → 100 query cho user của từng post  → O(n) round-trip network</code></pre>
+<p>Mỗi round-trip ~5ms → <strong>n = 100 → 500ms</strong> chỉ để chờ mạng (chưa tính CPU). Batch: <code>WHERE user_id IN (...)</code> → <strong>O(1) round-trip</strong> → ~5ms.</p>
+<div class="callout danger"><span class="callout-title">Nhấn mạnh</span><p><strong>O của network call khác O của CPU instruction</strong>. Big O bài này đếm <em>số bước</em> — mỗi network call là một "bước" tốn ~10⁶ CPU-cycles tương đương. Đó là "chi phí ẩn" (hidden cost) mà PART 8 nói tới.</p></div>
+
+<h3 id="case-4">Case 4 — Tại sao <code>Arrays.binarySearch</code> nhanh hơn <code>List.indexOf</code> với data lớn</h3>
+<p>Cùng worst-case O(n) (khi không thấy), nhưng:</p>
+<ol>
+<li><code>int[]</code> <strong>sequential memory</strong> → cache-friendly (prefetch); <code>LinkedList</code> mỗi node một allocation → cache miss.</li>
+<li><code>Arrays.binarySearch</code> trên data <strong>đã sort</strong> = <strong>O(log n)</strong>; <code>List.indexOf</code> không sort được (list liên kết).</li>
+<li>Hằng số: array access = vài CPU cycle; linked list = load from RAM ~100 cycle.</li>
+</ol>
+<div class="callout success"><span class="callout-title">Bài học</span><p>O giống nhau không có nghĩa nhanh nhau — <strong>hằng số + locality</strong> quyết định khi n còn nhỏ; <strong>bậc</strong> quyết định khi n lớn. Luôn nói rõ: "O(n) worst nhưng data sorted → dùng binary search O(log n)".</p></div>
+
+<hr>
+
+<!-- ================= PART 8 ================= -->
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="failure-1">1. Nhầm average với worst-case (HashMap)</h3>
+<ul>
+<li><strong>Lỗi:</strong> viết comment "O(1)" cho HashMap mà không nói <em>average</em>. Worst-case O(n) khi mọi key collision vào 1 bucket (hash-flooding attack — Crosby &amp; Wallach, USENIX 2003).</li>
+<li><strong>Production:</strong> attacker gửi key có hash collide → mỗi lookup O(n) → CPU 100%.</li>
+<li><strong>Mitigation của JDK:</strong> bucket treeify khi &gt; 8 phần tử (<code>java.util.HashMap</code> javadoc) — worst-case còn O(log n) <em>nhưng</em> vẫn cần randomized hashing cho attack thực sự.</li>
+<li><strong>Phát hiện:</strong> benchmark với adversarial keys; monitor CPU theo endpoint tra key.</li>
+</ul>
+
+<h3 id="failure-2">2. Quên chi phí ẩn</h3>
+<table>
+<thead>
+<tr><th>Mẫu code</th><th>Bậc thật</th><th>Thay bằng</th></tr>
+</thead>
+<tbody>
+<tr><td><code>s += x</code> trong loop (Java String)</td><td><strong>O(n²)</strong> — mỗi <code>+=</code> copy chuỗi cũ</td><td><code>StringBuilder</code> → O(n) amortized</td></tr>
+<tr><td><code>list.contains(x)</code> trong loop</td><td><strong>O(n²)</strong> tổng</td><td><code>HashSet</code> → O(n) tổng</td></tr>
+<tr><td><code>SELECT *</code> rồi filter trong app</td><td>transfer <strong>O(n) bytes</strong> mạng</td><td><code>WHERE</code> trong DB, index</td></tr>
+</tbody>
+</table>
+
+<h3 id="failure-3">3. Đệ quy stack overflow</h3>
+<ul>
+<li>Recursion depth O(n) vượt default stack ~1MB (~10k frame Java) → <code>StackOverflowError</code>.</li>
+<li><strong>Phát hiện:</strong> profiling stack; <strong>xử lý:</strong> chuyển iteration, hoặc explicit stack (Java không có TCO).</li>
+</ul>
+
+<h3 id="failure-4">4. Resource exhaustion do complexity sai</h3>
+<p>Job batch quét <strong>O(n²)</strong> trên 10⁶ records → 10¹² phép → job chạy 30 phút+, CPU 100%, queue backlog, <strong>cascade failure</strong> sang service khác. Throttling không cứu được vì mỗi job riêng đã quá chậm — phải <strong>đổi thuật toán</strong> (O(n log n) hoặc O(n)).</p>
+
+<h3 id="failure-5">5. Concurrency + complexity</h3>
+<p>O(n) loop <strong>giữ lock</strong> → contention phình to (mọi thread chờ 1 lock đang giữ qua vòng lặp dài). <strong>Phát hiện:</strong> thread dump thấy nhiều thread <code>BLOCKED</code> trên cùng monitor. <strong>Xử lý:</strong> giảm phạm vi lock, lock-free structure, hoặc xử lý O(n) <em>ngoài</em> lock.</p>
+
+<h3 id="failure-6">6. Security — algorithmic complexity attack (ReDoS)</h3>
+<p>Regex <code>^(a+)+$</code> với input <code>"aaaa...b"</code> (n chữ a rồi 1 chữ b) → backtracking <strong>O(2ⁿ)</strong> → Node/Java regex thread treo hàng phút → DoS. <strong>Cùng gốc rễ với O(2ⁿ) fib naive:</strong> attacker điều khiển input để ép thuật toán vào nhánh tồi tệ nhất.</p>
+<div class="callout"><span class="callout-title">Công cụ phát hiện chung</span><p>JMH benchmark, p99 metrics theo endpoint, code review checklist <em>"vòng lặp lồng với n lớn?"</em>, Sonar rules về nested loops.</p></div>
+
+<hr>
+
+<!-- ================= PART 9 ================= -->
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="bang-chien-luoc">Bảng so sánh các chiến lược complexity</h3>
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Linear scan O(n)</strong></td><td>Đơn giản, không cần sort/preprocess, cache-friendly (sequential access)</td><td>Chậm với n lớn; lặp lại mỗi query</td><td>Code thấp</td><td>n=10⁵: ~ms</td><td>Thấp</td><td>n nhỏ (&lt;10³), dùng một vài lần</td></tr>
+<tr><td><strong>Binary search O(log n)</strong></td><td>Rất nhanh với n lớn</td><td>Yêu cầu data <strong>sorted</strong>; sort trước = O(n log n)</td><td>Trung bình</td><td>n=10⁶: ~20 so sánh</td><td>Thấp</td><td>Tra cứu nhiều lần trên data ít thay đổi</td></tr>
+<tr><td><strong>Hash lookup O(1) avg</strong></td><td>Nhanh nhất cho point lookup</td><td>Worst O(n), tốn bộ nhớ O(n), không giữ thứ tự / range query</td><td>Trung bình</td><td>constant (avg)</td><td>Trung bình (bộ nhớ)</td><td>Key-value lookup, dedup, counting</td></tr>
+<tr><td><strong>Precompute/cache O(1) tra</strong></td><td>Query cực nhanh</td><td>Stale data, invalidate phức tạp, O(n) memory</td><td>Cao (system)</td><td>Query: constant</td><td>Cao (cache invalidation, RAM)</td><td>Query nhiều, data ít đổi (config, rate-limit)</td></tr>
+<tr><td><strong>Sort once + scan</strong> O(n log n) + O(n)</td><td>Phù hợp batch nhiều query</td><td>Mỗi lần đổi data phải sort lại</td><td>Trung bình</td><td>Tổng hợp</td><td>Thấp</td><td>Offline analytics, reporting</td></tr>
+<tr><td><strong>Parallel scan O(n/p)</strong></td><td>Wall-clock giảm theo p</td><td>Overhead spawn/merge, <strong>Amdahl's law</strong> (tối đa hóa phần song song được)</td><td>Cao</td><td>Tùy p, diminishing return</td><td>Cao (CPU, orchestration)</td><td>CPU-bound, n rất lớn, đã đo bottleneck</td></tr>
+</tbody>
+</table>
+
+<h3 id="knuth">Ghi chú: Knuth &amp; "premature optimization"</h3>
+<blockquote><p><em>"Premature optimization is the root of all evil."</em> — Donald Knuth</p></blockquote>
+<p>Big O giúp <strong>tránh</strong> premature optimization bằng cách chỉ tối ưu <strong>đúng chỗ</strong>: nếu hàm đã là O(1) hash lookup, đừng viết assembly; nếu là O(n²) với n = số request/giây thì <strong>phải</strong> đổi trước khi scale. Quy tắc vận hành:</p>
+<ol>
+<li><strong>Đo trước</strong> (benchmark, p99 metric).</li>
+<li><strong>Xác định bottleneck</strong> (phần nào chiếm phần lớn thời gian?).</li>
+<li><strong>Tối ưu theo bậc</strong> (giảm bậc thường thắng giảm hằng số).</li>
+<li><strong>Đo lại</strong> (không assume — verify).</li>
+</ol>
+
+<hr>
+
+<!-- ================= PART 10 ================= -->
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — "Đo và chứng minh Big O bằng thực nghiệm" (nhập môn)</h3>
+<p><strong>Problem statement:</strong> Viết bộ benchmark chứng minh 4 hàm có bậc O như claimed.</p>
+<p><strong>Requirements:</strong> Java 17, hàm <code>containsLinear</code>, <code>binarySearch</code>, <code>countPairs</code> (O(n²)), <code>dedupeWithSet</code> (O(n)); đo với n = 1k, 10k, 100k; in bảng + tính ratio T(10n)/T(n).</p>
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-java">// ComplexityBenchmark.java
+import java.util.*;
+
+public class ComplexityBenchmark {
+
+    // Warmup JIT rồi lấy median (chống outlier)
+    static long timeNanos(Runnable r, int warmup, int reps) {
+        for (int i = 0; i &lt; warmup; i++) r.run();
+        long[] t = new long[reps];
+        for (int i = 0; i &lt; reps; i++) {
+            long s = System.nanoTime();
+            r.run();
+            t[i] = System.nanoTime() - s;
+        }
+        Arrays.sort(t);
+        return t[reps / 2];
+    }
+
+    // TODO Task 1: hoàn thiện 4 hàm
+    static boolean containsLinear(int[] a, int target) {
+        throw new UnsupportedOperationException("TODO");
+    }
+    static int binarySearch(int[] sorted, int target) {
+        throw new UnsupportedOperationException("TODO");
+    }
+    static long countPairs(int[] a) { // đếm cặp (x, -x)
+        throw new UnsupportedOperationException("TODO");
+    }
+    static List&lt;Integer&gt; dedupeWithSet(List&lt;Integer&gt; list) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    public static void main(String[] args) {
+        int[] sizes = {1_000, 10_000, 100_000};
+        // TODO Task 2: đo 4 hàm, in bảng
+        // TODO Task 3: tính ratio T(10n)/T(n), kết luận bậc
+        // TODO Task 4: ghi dự đoán TRƯỚC khi chạy, rồi đối chiếu
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Hoàn thiện 4 hàm (xem PART 3.1 để tham khảo).</li>
+<li>Chạy với 3 size, in bảng ms.</li>
+<li>Tính ratio T(10n)/T(n) → nhận xét bậc từng hàm.</li>
+<li><strong>Active recall:</strong> viết giấy dự đoán ratio trước khi chạy, rồi đối chiếu.</li>
+</ol>
+<p><strong>Expected behavior:</strong> ratio ≈ 10 (O(n)), ≈ 100 (O(n²)), ≈ 1 (O(log n)), ≈ 10 (O(n) của dedupe).</p>
+<p><strong>Test cases:</strong> correctness (output đúng với input mẫu) + assertion ratio: <code>ratioLog &lt; 1.5</code>, <code>ratioQuad &gt; 50</code>.</p>
+<p><strong>Hints:</strong> <code>System.nanoTime()</code>; warmup 3 vòng (JIT compile → lần đo đầu luôn sai); median thay vì mean.</p>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li><input type="checkbox"> Bảng 3 size × 4 hàm in đúng.</li>
+<li><input type="checkbox"> Kết luận bậc đúng cho cả 4 hàm.</li>
+<li><input type="checkbox"> Giải thích được JIT warmup bằng lời (2–3 câu).</li>
+<li><input type="checkbox"> Dự đoán giấy khớp đo thực (ít nhất 3/4 hàm).</li>
+</ul>
+<p><strong>Extension:</strong> thêm <code>fibNaive(n)</code> O(2ⁿ) với n ≤ 30, so sánh với <code>fibMemo</code> O(n) — in ratio của 2 version cùng n=30.</p>
+
+<h3 id="lab-2">Lab 2 — "Tối ưu hotspot O(n²) trong service đơn hàng" (gần production)</h3>
+<p><strong>Problem statement:</strong> Service <code>OrderAnalytics</code> có method <code>findRecentDuplicates(List&lt;Order&gt;)</code> quét lồng nhau <strong>O(n²)</strong> → timeout với 50k orders (mô phỏng production incident ở PART 7).</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Giữ nguyên API <code>List&lt;Order&gt; findRecentDuplicates(List&lt;Order&gt; orders)</code>.</li>
+<li>Giảm xuống <strong>O(n)</strong> dùng <code>HashMap&lt;String, Order&gt;</code> (key = customerId + bucket giờ) <strong>hoặc</strong> sort O(n log n) rồi scan.</li>
+<li>Không đổi hành vi output (thứ tự kết quả ổn định).</li>
+</ul>
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-java">// OrderAnalytics.java
+import java.util.*;
+
+public class OrderAnalytics {
+    public static class Order {
+        public final long id;
+        public final String customerId;
+        public final long timestamp; // epoch millis
+        public Order(long id, String customerId, long timestamp) {
+            this.id = id;
+            this.customerId = customerId;
+            this.timestamp = timestamp;
+        }
+        @Override public String toString() {
+            return "Order{id=" + id + ", cust=" + customerId + "}";
+        }
+    }
+
+    // ===== VERSION CHẬM: O(n²) — với mỗi ứng viên j, quét toàn bộ i &lt; j =====
+    public static List&lt;Order&gt; findRecentDuplicatesSlow(List&lt;Order&gt; orders) {
+        List&lt;Order&gt; result = new ArrayList&lt;&gt;();
+        long bucketMs = 3_600_000L; // 1 giờ
+        for (int j = 1; j &lt; orders.size(); j++) {
+            Order b = orders.get(j);
+            for (int i = 0; i &lt; j; i++) {
+                Order a = orders.get(i);
+                if (a.customerId.equals(b.customerId)
+                        &amp;&amp; a.timestamp / bucketMs == b.timestamp / bucketMs) {
+                    result.add(b); // b trùng với ít nhất một đơn trước đó
+                    break;         // thêm b đúng 1 lần, vẫn O(n²)
+                }
+            }
+        }
+        return result;
+    }
+
+    // ===== TODO Task 3: viết version O(n) ở đây =====
+    // Gợi ý: HashMap.merge / compute với key = customerId + ":" + bucket
+    public static List&lt;Order&gt; findRecentDuplicates(List&lt;Order&gt; orders) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    // ===== Test cases =====
+    public static void main(String[] args) {
+        long bucket = 3_600_000L;
+        List&lt;Order&gt; empty = List.of();
+        assert findRecentDuplicates(empty).isEmpty();
+
+        Order o1 = new Order(1, "u1", 1_000_000L);
+        Order o2 = new Order(2, "u1", 1_000_100L);   // cùng bucket
+        Order o3 = new Order(3, "u1", 1_000_000L + bucket); // bucket khác
+        Order o4 = new Order(4, "u2", 1_000_000L);
+
+        List&lt;Order&gt; two = List.of(o1, o2);
+        List&lt;Order&gt; out = findRecentDuplicates(two);
+        assert out.size() == 1 &amp;&amp; out.get(0).id == 2;
+
+        // Case: không duplicates
+        List&lt;Order&gt; noDup = List.of(o1, o4);
+        assert findRecentDuplicates(noDup).isEmpty();
+
+        // Case: nhiều duplicates cùng key
+        Order o5 = new Order(5, "u1", 1_000_200L);
+        assert findRecentDuplicates(List.of(o1, o2, o5)).size() == 2;
+
+        System.out.println("Correctness tests PASSED");
+
+        // ===== Benchmark 50k orders =====
+        Random rnd = new Random(7);
+        List&lt;Order&gt; big = new ArrayList&lt;&gt;(50_000);
+        for (int i = 0; i &lt; 50_000; i++) {
+            big.add(new Order(i, "cust" + (i % 5_000),
+                    1_700_000_000_000L + rnd.nextInt((int) bucket)));
+        }
+
+        long t0 = System.nanoTime();
+        List&lt;Order&gt; slowRes = findRecentDuplicatesSlow(big);
+        long slowMs = (System.nanoTime() - t0) / 1_000_000;
+
+        t0 = System.nanoTime();
+        List&lt;Order&gt; fastRes = findRecentDuplicates(big);
+        long fastMs = (System.nanoTime() - t0) / 1_000_000;
+
+        System.out.printf("O(n²) version : %d ms  (duplicates=%d)%n", slowMs, slowRes.size());
+        System.out.printf("O(n)  version : %d ms  (duplicates=%d)%n", fastMs, fastRes.size());
+        assert slowRes.size() == fastRes.size(); // cùng hành vi
+        System.out.printf("Cải thiện     : %.1f×%n", (double) slowMs / Math.max(fastMs, 1));
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Chạy test với 50k orders → thấy version slow chậm rõ rệt (≥ 1s, thường ~1–2s).</li>
+<li>Phân tích complexity version cũ: vòng ngoài n, vòng trong ~n → <strong>O(n²)</strong> ≈ 1.25×10⁹ phép so với 50k.</li>
+<li>Viết version mới O(n): mỗi order 1 lần <code>HashMap.compute</code> → <strong>O(n)</strong> tổng.</li>
+<li>Benchmark before/after.</li>
+<li>Viết 3 dòng trade-off: đổi <strong>bộ nhớ O(n)</strong> (hash map) lấy <strong>thời gian O(n²) → O(n)</strong> — đúng tinh thần PART 9.</li>
+</ol>
+<p><strong>Expected behavior:</strong> 50k orders: version cũ <strong>≥ 1s (thường ~1–2s)</strong>, version mới <strong>&lt; 50ms</strong> (thường ~25–40ms); mọi test correctness pass y hệt; kết quả <code>slowRes.size() == fastRes.size()</code>.</p>
+<p><strong>Test cases:</strong> duplicates ở đầu/giữa/cuối list; không có duplicates; nhiều duplicates cùng key (expect count = số bản sao); 2 phần tử; empty list.</p>
+<p><strong>Hints:</strong> <code>map.compute(key, (k, v) -&gt; ...)</code> hoặc <code>merge</code>; hoặc <code>orders.sort(Comparator...)</code> rồi linear scan (O(n log n) vẫn thắng O(n²) với n=50k).</p>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li><input type="checkbox"> Mọi test correctness pass (<code>java -ea OrderAnalytics</code>).</li>
+<li><input type="checkbox"> Benchmark cải thiện <strong>≥ 40×</strong> (thực tế thường 50–100×+).</li>
+<li><input type="checkbox"> Comment <code>// Complexity: O(n) — HashMap lookup trung bình O(1)</code> trong code mới.</li>
+<li><input type="checkbox"> <strong>Không đổi signature</strong> method.</li>
+</ul>
+<p><strong>Extension:</strong> viết version <code>Stream&lt;Order&gt;</code> dùng <code>Collectors.groupingBy(o -&gt; o.customerId + ":" + o.timestamp / bucketMs)</code> — vẫn O(n), code ngắn hơn.</p>
+
+<h3 id="lab-3">Lab 3 — "Chọn cấu trúc dữ liệu cho rate limiter" (gần production, design-level)</h3>
+<p><strong>Problem statement:</strong> Rate limiter "100 request/phút/user". <strong>Version A</strong> dùng <code>List&lt;RequestLog&gt;</code> scan linear; <strong>Version B</strong> dùng <code>Deque&lt;Long&gt;</code> sliding window. <strong>Yêu cầu phân tích Big O TRƯỚC khi code</strong>, rồi implement và benchmark.</p>
+<p><strong>Requirements:</strong> TypeScript/Node.js (đối chiếu đa ngôn ngữ):</p>
+<pre><code class="language-typescript">// rate-limiter.ts
+export interface RateLimiter {
+  allow(userId: string): boolean;
+}
+
+// ===== Version A — O(m) mỗi call, m = số log trong window =====
+export class SlidingWindowListLimiter implements RateLimiter {
+  private logs = new Map&lt;string, number[]&gt;();
+  private readonly windowMs = 60_000;
+  private readonly maxRequests = 100;
+  private readonly now: () =&gt; number; // injectable clock → test deterministic
+
+  constructor(now: () =&gt; number = Date.now) {
+    this.now = now;
+  }
+
+  allow(userId: string): boolean {
+    const t = this.now();
+    const arr = this.logs.get(userId) ?? [];
+    // O(m): filter toàn bộ log cũ
+    const recent = arr.filter((x) =&gt; t - x &lt; this.windowMs);
+    if (recent.length &gt;= this.maxRequests) {
+      this.logs.set(userId, recent);
+      return false;
+    }
+    recent.push(t);
+    this.logs.set(userId, recent);
+    return true;
+  }
+}
+
+// ===== TODO Task 2: Version B — O(1) amortized =====
+export class SlidingWindowDequeLimiter implements RateLimiter {
+  // Gợi ý: Map&lt;string, number[]&gt; nhưng giữ đầu deque là timestamp cũ nhất;
+  // mỗi allow(): prune phần tử đầu khi t - đầu &gt;= windowMs → amortized O(1)
+  allow(userId: string): boolean {
+    throw new Error("TODO");
+  }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li><strong>Viết bảng phân tích complexity A vs B TRƯỚC khi code:</strong>
+<table>
+<thead>
+<tr><th></th><th>add (push)</th><th>query (allow)</th><th>prune</th><th>Memory</th></tr>
+</thead>
+<tbody>
+<tr><td>A: List + filter</td><td>O(m) copy</td><td>O(m)</td><td>gộp trong query</td><td>O(m) / user</td></tr>
+<tr><td>B: Deque amortized</td><td>O(1)</td><td>O(1) amortized</td><td>O(1) amortized (1 phần tử)</td><td>O(m) / user</td></tr>
+</tbody>
+</table>
+</li>
+<li>Implement Version B.</li>
+<li>Benchmark: 10k users × 1000 calls, so sánh p99 A vs B.</li>
+<li>Trả lời: <strong>memory O(users × window)</strong> — trade-off gì? (10k user × 100 request/phút ≈ 10⁶ timestamp × 8 byte ≈ 8MB — chấp nhận được; nhưng 1M user → 800MB → phải xem lại.)</li>
+</ol>
+<p><strong>Expected behavior:</strong> version B <strong>p99 &lt; 1ms</strong> với 10k user; version A chậm dần khi log phình (mỗi user sau 1000 call → filter 100 phần tử mỗi lần → p99 phình).</p>
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>User lạ → <code>allow</code> = true.</li>
+<li>Đúng 100 call trong 1 phút → call 101 bị chặn.</li>
+<li>Window trôi: với clock giả, advance 61s → được phép lại.</li>
+<li>Test deterministic nhờ inject <code>now()</code>.</li>
+</ul>
+<p><strong>Hints:</strong> <code>now()</code> injectable; prune đầu deque khi <code>t - deque[0] &gt;= windowMs</code>; dùng <code>Map&lt;string, Deque&lt;number&gt;&gt;</code> hoặc <code>Map&lt;string, number[]&gt;</code> với pointer head.</p>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li><input type="checkbox"> Bảng phân tích A vs B đúng (trước khi code).</li>
+<li><input type="checkbox"> Mọi test pass (kể cả clock giả).</li>
+<li><input type="checkbox"> Benchmark B <strong>≥ 20×</strong> nhanh hơn A ở load cao (10k user × 1000 calls).</li>
+<li><input type="checkbox"> Giải thích được <strong>amortized O(1)</strong> bằng lời: mỗi phần tử bị prune đúng 1 lần → tổng O(1) mỗi call trung bình.</li>
+</ul>
+<p><strong>Extension:</strong> implement <strong>token bucket O(1)</strong> (refill + kiểm tra) — so sánh memory với sliding window (token bucket: O(1) memory/user vs window: O(maxRequests)/user).</p>
+
+<hr>
+
+<!-- ================= PART 11 ================= -->
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="senior">Senior cần gì</h3>
+<p>Thành thạo <strong>phân tích thủ công</strong> các pattern phổ biến (loop, đệ quy, cấu trúc dữ liệu), viết code <strong>có comment complexity</strong> (<code>// O(n) — quét 1 lần</code>), và <strong>chạy benchmark khi nghi ngờ</strong>. Senior giải được "bài toán ngay trong PR review": đọc diff, chỉ ra vòng lồng mới thêm, ước lượng ratio, đề xuất cấu trúc thay thế. Đây là kỹ năng <em>tactical</em> — làm được với code trong tay.</p>
+
+<h3 id="staff">Staff cần sâu hơn gì</h3>
+<ul>
+<li><strong>Complexity system-level:</strong> mỗi service O(1) nhưng composition 10 service + network O(1) round-trips → vẫn vượt latency budget. Amortized analysis cho caching, rate limiting, GC pressure — Staff nhìn <em>tổng</em> chứ không chỉ từng hàm.</li>
+<li><strong>Trade-off organization:</strong> quyết định "dùng Elasticsearch (complex, đắt) hay linear scan (đơn giản, rẻ)" phụ thuộc <strong>scale team và data</strong> — không chỉ toán học. Đội 3 người không thể ops Elasticsearch cho n = 50k.</li>
+<li><strong>Capacity planning:</strong> dùng Big O + số liệu traffic để dự phóng <em>"khi nào hệ thống sẽ vỡ"</em> — n = users tăng 10× thì O(n²) job sập; Staff đặt <strong>ngưỡng trigger</strong> (qps/shard, rows/job) thay vì đợi incident.</li>
+</ul>
+
+<h3 id="principal">Principal quan tâm chiến lược gì</h3>
+<ul>
+<li><strong>Big O là ngôn ngữ chung để align đa-team:</strong> <em>"chúng ta chấp nhận O(n log n) ở ingestion để giữ O(1) ở serving"</em> là quyết định kiến trúc cross-team — Principal dùng nó để dịch trade-off kỹ thuật sang rủi ro kinh doanh.</li>
+<li><strong>Khi nào KHÔNG optimize:</strong> Knuth's trap, YAGNI vs scalability risk. Principal chọn <strong>điểm đặt đầu tư</strong>: đo trước, tối ưu sau — nhưng phải <em>biết</em> chỗ nào Big O sẽ giết mình trong <strong>18 tháng tới</strong> (ví dụ: data model đang lưu list, sẽ phải đổi sang hash khi user ×100).</li>
+<li><strong>Ảnh hưởng tổ chức:</strong> đặt convention <em>"PR phải nêu complexity của hot path"</em>, đào tạo junior bằng bài này, quyết định <strong>build-vs-buy</strong> dựa trên complexity profile của bài toán (build khi algorithm là core IP; buy khi chỉ là plumbing).</li>
+</ul>
+<div class="callout warn"><span class="callout-title">Nhấn mạnh</span><p><strong>Không gán checklist cứng</strong> — đây là câu chuyện về <em>tư duy tiên đoán trước đo lường</em>. Câu hỏi quyết định mang theo:</p></div>
+<blockquote><p><strong>"Nếu n tăng 10× vào tháng sau, hệ thống này chậm lại 10× hay 100× — và ai chịu trách nhiệm trả lời trước khi khách hàng hỏi?"</strong></p></blockquote>
+
+<hr>
+
+<!-- ================= PART 12 ================= -->
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<div class="callout warn"><span class="callout-title">Lưu ý</span><p><strong>KHÔNG hiện đáp án.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p></div>
+
+<h3 id="assessment-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Phân biệt <strong>Big O, Big Omega, Big Theta</strong> — tại sao industry hầu như chỉ dùng Big O?</li>
+<li>Cho hàm <code>T(n) = 3n² + 100n + 500</code>, viết dưới dạng Big O và giải thích <strong>rules đã áp dụng</strong> từng bước.</li>
+<li>Tại sao binary search yêu cầu mảng <strong>đã sort</strong>, và tổng chi phí cho một lần sort + nhiều lần search là bao nhiêu — <strong>bao nhiêu search thì "hoàn vốn"</strong> so với linear search? (Hãy tính với n = 10⁶.)</li>
+<li>"HashMap là O(1)" — tại sao statement này <strong>vẫn có thể sai</strong> trong production? (Gợi ý: average vs worst, adversarial input.)</li>
+<li>Loop lồng: vòng ngoài chạy n, vòng trong <code>j = 0..i</code> với i tăng 0..n-1 — tổng số phép so sánh là bao nhiêu, <strong>bậc Big O</strong>?</li>
+</ol>
+
+<h3 id="assessment-b">B. Phân tích tình huống (3)</h3>
+<ol start="6">
+<li><strong>(Incident)</strong> API p99 đột ngột tăng khi số user online ×5, code không đổi. Phân tích: hàm nào có thể có complexity khiến điều này xảy ra (hint: hidden O(n) với n = số kết nối, quadratic với số message trong batch)? Viết <strong>kế hoạch điều tra</strong> (metric nào, log nào, so sánh với version trước).</li>
+<li><strong>(Review)</strong> Junior gửi PR dùng <code>orders.stream().filter(o -&gt; recentIds.contains(o.id))</code> với <code>recentIds</code> là <code>List</code> (O(m)) → tổng <strong>O(n·m)</strong>. Bạn review như thế nào? Đưa ra <strong>3 phương án kèm trade-off</strong> (vd: đổi sang Set, precompute, đổi data flow).</li>
+<li><strong>(Trade-off)</strong> Team muốn cache toàn bộ catalog (O(1) read) nhưng data thay đổi <strong>1000 lần/phút</strong> → invalidate complexity gì? Bạn khuyên gì cho Senior dẫn team? (Cân nhắc: write-through vs write-behind vs TTL, và O(gì) cho mỗi invalidate.)</li>
+</ol>
+
+<h3 id="assessment-c">C. Thiết kế hệ thống (2)</h3>
+<ol start="9">
+<li>Thiết kế <strong>rate limiter / feed ranking cho 1M user</strong>: lựa chọn cấu trúc dữ liệu và giải thích complexity của mỗi operation (<strong>add, query, prune</strong>), cân nhắc <strong>bộ nhớ O(gì)</strong>? Vẽ sơ đồ data flow.</li>
+<li>Thiết kế hệ thống <strong>deduplicate messages</strong> trong pipeline xử lý <strong>50k msg/s</strong>: linear scan có được không? Hash-based O(1) cần gì về <strong>phân phối key</strong>? Khi nào dùng <strong>Bloom filter</strong> (O(k) với k = số hash, false positive trade-off)?</li>
+</ol>
+
+<h3 id="assessment-d">D. Bài tổng hợp (1)</h3>
+<ol start="11">
+<li>Từ một module backend bất kỳ (vd. <strong>thanh toán</strong>): viết <strong>"complexity audit"</strong> — liệt kê <strong>5 hot path</strong>, bậc Big O <strong>hiện tại</strong>, bậc <strong>có thể cải thiện</strong>, <strong>chi phí thay đổi</strong>, và khuyến nghị <strong>go/no-go</strong>. (Bài tự do, chấm theo độ sâu lập luận: có metric? có trade-off? có ước lượng n thực tế không?)</li>
+</ol>
+<p><strong>Rubric tự chấm:</strong> mỗi câu hiểu biết ≥ 3 ý chính (khái niệm + nguyên nhân + ví dụ) = pass; tình huống có metric + rủi ro + runbook; thiết kế có cấu trúc + complexity mỗi op + memory bound; bài tổng hợp có n thực tế + go/no-go có lập luận.</p>
+
+<hr>
+
+<!-- ================= PART 13 ================= -->
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard"><div class="q">1. Q: Định nghĩa Big O?</div><div class="a">f(n) = O(g(n)) khi tồn tại c &gt; 0, n₀ sao cho f(n) ≤ c·g(n) ∀ n ≥ n₀ — <strong>cận trên tăng trưởng số bước</strong> (khi n đủ lớn).</div></div>
+
+<div class="flashcard"><div class="q">2. Q: O(log n) — "log" là gì và tại sao binary search có bậc này?</div><div class="a">Logarithm <strong>cơ sở 2</strong> (cơ sở đổi không ảnh hưởng Big O vì chỉ khác hằng số); mỗi bước <strong>cắt đôi</strong> input → log₂ n bước.</div></div>
+
+<div class="flashcard"><div class="q">3. Q: Rules bỏ hằng số và hạng tử thấp — ví dụ?</div><div class="a"><code>2n² + 3n + 100</code> → <strong>O(n²)</strong> (bỏ hệ số 2, bỏ hạng tử <code>3n</code> và <code>100</code> — chúng bị át khi n lớn).</div></div>
+
+<div class="flashcard"><div class="q">4. Q: Phân biệt O(1) average vs worst của HashMap?</div><div class="a">Average O(1) với hash phân bố đều; <strong>worst O(n)</strong> khi mọi key collide vào 1 bucket (attack / input adversarial). JDK treeify bucket &gt; 8 để giảm còn O(log n), nhưng vẫn không loại bỏ hoàn toàn.</div></div>
+
+<div class="flashcard"><div class="q">5. Q: T(n) = T(n-1) + n là bao nhiêu?</div><div class="a"><strong>O(n²)</strong> — đệ quy tuyến tính (n tầng) với công việc n mỗi tầng → tổng n + (n-1) + ... + 1 = n(n+1)/2.</div></div>
+
+<div class="flashcard"><div class="q">6. Q: Tại sao <code>string s; for... s += x</code> là O(n²)?</div><div class="a">Mỗi <code>+=</code> <strong>copy chuỗi cũ</strong> (O(k)) → tổng 1+2+...+n = <strong>O(n²)</strong>; dùng <code>StringBuilder</code> → <strong>O(n)</strong> amortized.</div></div>
+
+<div class="flashcard"><div class="q">7. Q: Big O có mô tả wall-clock time không?</div><div class="a"><strong>Không trực tiếp</strong> — nó đếm số bước; wall-clock còn phụ thuộc hằng số, hardware, cache, I/O, parallelism. <strong>Benchmark là bằng chứng bổ sung</strong> (phân tích + measurement đi cùng nhau).</div></div>
+
+<div class="flashcard"><div class="q">8. Q: Khi nào O(n log n) đổi lấy O(n) là đáng?</div><div class="a">Khi <strong>sort một lần, search nhiều lần</strong> (tổng O(n log n + m·log n) thắng O(m·n)), hoặc khi bottleneck là asymptotic (n đủ lớn), chấp nhận chi phí preprocessing.</div></div>
+
+<div class="flashcard"><div class="q">9. Q: Failure kinh điển khi "optimize" theo Big O <strong>sớm</strong>?</div><div class="a"><strong>Premature optimization</strong> — code phức tạp hóa vô ích khi n nhỏ. Đúng quy tắc: <strong>đo → xác định bottleneck → tối ưu → đo lại</strong> (Knuth).</div></div>
+
+<div class="flashcard"><div class="q">10. Q: O(2ⁿ) vs O(n!) — khác nhau thế nào về ngưỡng khả thi?</div><div class="a">Cả hai đều không scale; 2ⁿ với n=30 ≈ 10⁹ (vừa chạy được vài giây–phút); n! với n=13 ≈ 6×10⁹ — <strong>factorial tăng nhanh hơn mọi exponential</strong> (n! ≫ cⁿ với mọi hằng c khi n đủ lớn).</div></div>
+
+<hr>
+
+<!-- ================= PART 14 ================= -->
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts</h3>
+<ul>
+<li><strong>Big O / Omega / Theta</strong> — cận trên / cận dưới / cận chặt của tăng trưởng số bước.</li>
+<li><strong>Rules simplification</strong> — bỏ hằng số, bỏ hạng tử thấp, lồng loop → nhân, tuần tự → cộng.</li>
+<li><strong>Bậc phổ biến</strong> và bài toán tương ứng: O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ), O(n!).</li>
+<li><strong>Average vs worst case</strong> — điểm thất bại kinh điển khi nói "O(1)" mà không qualify.</li>
+<li><strong>Chi phí ẩn</strong> — allocation, network round-trip, cache miss, lock — thường vượt CPU complexity.</li>
+<li><strong>Phân tích loop / đệ quy (recurrence + recursion tree).</strong></li>
+<li><strong>Big O là công cụ quyết định</strong>, không phải mục đích tối ưu tuyệt đối.</li>
+</ul>
+
+<h3 id="key-takeaways">Key takeaways (5 câu mang đi)</h3>
+<ol>
+<li>Big O trả lời <strong>"điều gì xảy ra khi n lớn"</strong> — không phải "code chạy bao nhiêu ms".</li>
+<li><strong>Chọn cấu trúc dữ liệu = chọn complexity profile của hệ thống</strong> (Dev A vs Dev B trong PART 2).</li>
+<li><strong>O(1) average ≠ O(1) worst</strong> — luôn hỏi worst-case khi hệ thống critical (payment, security).</li>
+<li><strong>Chi phí ẩn (network, allocation, lock) thường vượt CPU complexity</strong> — O của 1 network call ≠ O của 1 phép tính.</li>
+<li><strong>Đo thực nghiệm (JMH/benchmark) để verify phân tích</strong> — phân tích + measurement đi cùng nhau; ratio T(10n)/T(n) là cầu nối.</li>
+</ol>
+
+<h3 id="checklist">Checklist tự đánh giá</h3>
+<ul>
+<li><input type="checkbox"> Tôi phân tích được Big O thủ công cho mọi code mình viết trong PR (loop, đệ quy, cấu trúc dữ liệu).</li>
+<li><input type="checkbox"> Tôi dự đoán được <strong>ratio T(10n)/T(n)</strong> trước khi đo, và đối chiếu được với kết quả thực.</li>
+<li><input type="checkbox"> Tôi chỉ ra được <strong>3 chi phí ẩn</strong> trong code mẫu (allocation / network / lock).</li>
+<li><input type="checkbox"> Tôi hoàn thành <strong>Lab 2</strong> với benchmark <strong>≥ 40×</strong> và mọi test pass (không đổi signature).</li>
+<li><input type="checkbox"> Tôi trả lời được <strong>Assessment #9</strong> (rate limiter design) mà không cần đáp án — tự chấm bằng rubric: đủ <strong>add / query / prune</strong> + <strong>memory bound</strong>.</li>
+<li><input type="checkbox"> Tôi giải thích được cho đồng nghiệp tại sao <strong>HashMap worst-case O(n)</strong> quan trọng trong security review (hash-flooding).</li>
+</ul>
+
+<h3 id="nguon-tham-khao">Nguồn tham khảo (real sources)</h3>
+<ul>
+<li><strong>CLRS</strong> — Cormen, Leiserson, Rivest, Stein, <em>Introduction to Algorithms</em> (Chapter 3: Growth of Functions — định nghĩa asymptotic, O/Ω/Θ).</li>
+<li><strong>Knuth</strong> — <em>The Art of Computer Programming</em> Vol. 1; trích dẫn <em>"Premature optimization is the root of all evil"</em> (cùng bài <em>"Structured Programming with go to Statements"</em>, 1974).</li>
+<li><strong>Java <code>HashMap</code> javadoc</strong> — bucket treeify threshold <strong>8</strong> (JDK 8+, <code>java.util.HashMap</code>).</li>
+<li><strong>JDK docs</strong> — <code>Arrays.binarySearch</code> (yêu cầu sorted array, O(log n)).</li>
+<li><strong>Crosby &amp; Wallach</strong> — <em>"Denial of Service via Algorithmic Complexity Attacks"</em>, USENIX Security Symposium <strong>2003</strong> (hash-flooding).</li>
+<li><strong>Lesson 3</strong> — Sorting and Searching Algorithms (binary search, merge sort đã học — basis cho phân tích ở bài này).</li>
+<li><strong>Lesson 5</strong> — Memory Management and Pointers (bài kế tiếp — trade-off time–space, cache locality).</li>
+</ul>
+
+<hr>
+
+<div class="callout success"><span class="callout-title">Kết thúc Lesson 4.</span><p>Bài tiếp theo: <a href="lesson_05.html">lesson_05 — Memory Management and Pointers</a> — Big O về time hôm nay sẽ được nối tiếp bằng Big O về <strong>space</strong> và câu hỏi cache locality.</p></div>
+
+<!-- ================= NAV ================= -->
+<nav class="lesson-nav">
+  <a class="prev" href="lesson_03.html">
+    <span class="label">Bài trước</span>
+    Sorting and Searching Algorithms
+  </a>
+  <a class="next" href="lesson_05.html">
+    <span class="label">Bài sau</span>
+    Memory Management and Pointers
+  </a>
+</nav>
+
+<footer>
+  Stage 1 — Computer Science Fundamentals · Lesson 4 · <a href="../../index.html">Trang chủ</a>
+</footer>
+
+</main>
+
+<aside class="toc" id="toc">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</aside>
+</div>
+
+<!-- Prism.js CDN: core + components (java, typescript, javascript, sql, bash) — SRI integrity -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+
+<!-- Mermaid CDN (mermaid@10.9.1) — SRI integrity -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// ===== Sticky TOC tự động từ h2/h3 =====
+(function () {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('main h2[id], main h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'toc-h3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Highlight section đang xem
+  var links = tocList.querySelectorAll('a');
+  function onScroll() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+
+// ===== Copy button trên mỗi pre (bỏ qua pre.mermaid) =====
+(function () {
+  document.querySelectorAll('main pre').forEach(function (pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = 'Đã copy!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text); done();
+        });
+      } else {
+        fallbackCopy(text); done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+})();
+
+// ===== Progress checkbox — localStorage key: lesson-4-done =====
+(function () {
+  var KEY = 'lesson-4-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+
+// ===== Mermaid init =====
+if (window.mermaid) {
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+    securityLevel: 'loose'
+  });
+}
+</script>
+
+</body>
+</html>

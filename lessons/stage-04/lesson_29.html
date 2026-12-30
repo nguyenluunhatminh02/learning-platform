@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 29: Monitoring, Logging, and Observability — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Reliability</span>
+      <span class="badge">Lesson 29</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson29done">
+        <input type="checkbox" id="lesson29done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 29 — Monitoring, Logging, and Observability</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Reliability · Bài 29</strong><br>
+Giám sát, Logging và Observability: Xây Dựng Hệ Thống Production-Grade Từ Zero đến Hero</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Monitoring, Logging, and Observability<br>
+<strong>Module:</strong> Reliability (Stage 4)<br>
+<strong>Thời gian ước tính:</strong> 4–5 giờ</p>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Hiểu rõ 3 trụ cột của Observability: Logs, Metrics, Traces — và trade-off giữa chúng.</li>
+<li>Thiết kế chiến lược <strong>structured logging</strong> có correlation cho distributed systems.</li>
+<li>Triển khai <strong>distributed tracing</strong> với OpenTelemetry (context propagation, span, sampling).</li>
+<li>Xây dựng monitoring dashboard và alerting strategy theo <strong>SLO</strong>, tránh alert fatigue.</li>
+<li>Phân biệt <strong>monitoring vs observability</strong> và biết khi nào cần cái gì.</li>
+<li>Implement production-grade observability stack (Prometheus, Grafana, ELK/Loki, Jaeger/Tempo).</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 28 (Rate Limiting) — bạn đã biết bảo vệ hệ thống, giờ cần <em>nhìn thấy</em> hệ thống.</li>
+<li>Kiến thức distributed systems cơ bản (Bài 21–25): service boundary, network call, partial failure.</li>
+<li>Docker cơ bản: <code>docker compose up</code>.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Rate Limiting giúp bảo vệ system trước traffic xấu — nhưng khi system <em>vẫn</em> gặp sự cố (bug, downstream timeout, database slow query), bạn cần observability để debug và recover trong vài phút thay vì vài giờ.</p>
+
+<p><strong>Liên hệ bài sau:</strong> Microservices Architecture Patterns (Bài 30) sẽ càng cần observability — khi 50 service gọi nhau, "service nào làm chậm request này?" là câu hỏi không trả lời được nếu không có trace.</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="p2-1">Tình huống mở đầu</h3>
+<p>Bạn là Staff Engineer của một nền tảng thương mại điện tử đang chạy đợt <strong>Black Friday sale</strong>. Lúc 2 giờ sáng, số khiếu nại của khách hàng tăng đột biến: checkout chậm, thanh toán timeout, đơn hàng bị nhân đôi.</p>
+<p>Thực tế tồi tệ hơn bạn tưởng:</p>
+<ul>
+<li>Log nằm rải rác trên <strong>50 service</strong>, mỗi service ghi theo định dạng riêng, <strong>không có correlation ID</strong>.</li>
+<li>Không biết request đi qua những service nào — chỉ biết "checkout chậm".</li>
+<li>Metrics chỉ hiển thị CPU/memory — không có <strong>business metrics</strong> (tốc độ đơn hàng, tỷ lệ thanh toán thành công).</li>
+<li>Hệ thống alert gửi 200 tin nhắn Slack trong 10 phút, 95% là false positive, team đã <em>tắt</em> kênh Slack.</li>
+</ul>
+<p>Bạn có <strong>30 phút</strong> để tìm root cause trước khi doanh thu mất hàng triệu USD. Bạn sẽ làm gì?</p>
+
+<h3 id="p2-2">Vấn đề kỹ thuật cốt lõi</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Vấn đề</th><th>Biểu hiện</th><th>Hậu quả</th></tr>
+</thead>
+<tbody>
+<tr><td>Lack of visibility into distributed transactions</td><td>Request đi qua 8 service, không biết step nào chậm</td><td>Debug bằng đoán mò</td></tr>
+<tr><td>Debugging production without observability</td><td>"Chạy lại trên staging thì không reproduce"</td><td>MTTR đo bằng giờ</td></tr>
+<tr><td>Correlating logs across services</td><td>50 file log, không join được</td><td>Không thấy bức tranh toàn cảnh</td></tr>
+<tr><td>Understanding behavior under load</td><td>Biết CPU 90% nhưng không biết <em>tại sao</em></td><td>Capacity planning mù</td></tr>
+<tr><td>Detecting issues before customers report</td><td>Alert muộn hơn user complaint</td><td>Mất niềm tin + doanh thu</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p2-3">Câu hỏi dẫn dắt</h3>
+<blockquote class="socratic">
+<p><strong>Làm sao để "nhìn thấy" bên trong hệ thống distributed mà không cần deploy code mới?</strong></p>
+</blockquote>
+<p>Đó chính là định nghĩa của observability: hiểu trạng thái <strong>bên trong</strong> hệ thống từ các <strong>outputs</strong> bên ngoài (logs, metrics, traces) — với câu hỏi mới, không phải với dashboard đã được viết sẵn.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<p>Ba ví dụ dưới đây chạy được thật sự. Cài đặt chung trước:</p>
+
+<pre><code class="language-bash">mkdir observability-lab &amp;&amp; cd observability-lab
+npm init -y
+npm i express pino pino-pretty prom-client \
+  @opentelemetry/api @opentelemetry/sdk-node \
+  @opentelemetry/exporter-trace-otlp-http \
+  @opentelemetry/auto-instrumentations-node \
+  @opentelemetry/resources @opentelemetry/semantic-conventions
+npm i -D typescript tsx @types/express @types/node
+npx tsc --init</code></pre>
+
+<h3 id="p3-1">Ví dụ 1 — Structured Logging với correlation (TypeScript / Pino)</h3>
+
+<p><strong>File <code>logging-example.ts</code>:</strong></p>
+
+<pre><code class="language-typescript">import pino from "pino";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import express from "express";
+
+interface RequestContext {
+  correlationId: string;
+  userId?: string;
+}
+
+// Context store sống qua các boundary bất đồng bộ (async/await, EventEmitter)
+const storage = new AsyncLocalStorage&lt;RequestContext&gt;();
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? "info",
+  base: { service: "checkout-api", env: process.env.NODE_ENV ?? "dev" },
+  timestamp: pino.stdTimeFunctions.isoTime,
+  formatters: { level: (label) =&gt; ({ level: label }) }, // level dạng string, dễ query
+  redact: {
+    paths: ["req.headers.authorization", "body.password", "body.cardNumber"],
+    censor: "[REDACTED]",
+  },
+});
+
+function ctxLog(): pino.Logger {
+  const ctx = storage.getStore();
+  return ctx
+    ? logger.child({ correlationId: ctx.correlationId, userId: ctx.userId })
+    : logger;
+}
+
+const app = express();
+app.use(express.json());
+
+// 1) Middleware: tạo correlation ID, chạy toàn bộ request handler trong context
+app.use((req, res, next) =&gt; {
+  const correlationId =
+    (req.headers["x-correlation-id"] as string | undefined) ?? randomUUID();
+  const userId = req.headers["x-user-id"] as string | undefined;
+  const start = process.hrtime.bigint();
+
+  storage.run({ correlationId, userId }, () =&gt; {
+    ctxLog().info({ method: req.method, path: req.path }, "request started");
+    res.on("finish", () =&gt; {
+      const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+      ctxLog().info(
+        { status: res.statusCode, durationMs: Number(durationMs.toFixed(2)) },
+        "request finished"
+      );
+    });
+    next();
+  });
+});
+
+// 2) Business handler: log có cấu trúc, KHÔNG nhúng context thủ công
+app.post("/checkout", (req, res) =&gt; {
+  const log = ctxLog();
+  log.info({ orderId: req.body.orderId }, "processing checkout");
+
+  if (!req.body.orderId) {
+    log.error({ reason: "missing_order_id" }, "checkout failed");
+    return res.status(400).json({ error: "orderId required" });
+  }
+  // Mô phỏng xử lý
+  log.info({ amount: req.body.amount ?? 0 }, "payment authorized");
+  res.status(201).json({ ok: true, orderId: req.body.orderId });
+});
+
+app.listen(3000, () =&gt; console.error("listening on :3000"));</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx logging-example.ts
+# terminal khác:
+curl -s -X POST http://localhost:3000/checkout \
+  -H 'content-type: application/json' \
+  -H 'x-correlation-id: cf-001' \
+  -H 'x-user-id: user-42' \
+  -d '{"orderId":"ORD-9","amount":199000}'</code></pre>
+
+<p><strong>Expected output (stdout là JSON, mỗi dòng một object):</strong></p>
+
+<pre><code class="language-json">{"level":"info","time":"2026-12-21T10:00:00.123Z","service":"checkout-api","env":"dev","correlationId":"cf-001","userId":"user-42","method":"POST","path":"/checkout","msg":"request started"}
+{"level":"info","time":"2026-12-21T10:00:00.130Z","service":"checkout-api","env":"dev","correlationId":"cf-001","userId":"user-42","orderId":"ORD-9","msg":"processing checkout"}
+{"level":"info","time":"2026-12-21T10:00:00.145Z","service":"checkout-api","env":"dev","correlationId":"cf-001","userId":"user-42","amount":199000,"msg":"payment authorized"}
+{"level":"info","time":"2026-12-21T10:00:00.147Z","service":"checkout-api","env":"dev","correlationId":"cf-001","userId":"user-42","status":201,"durationMs":24.1,"msg":"request finished"}</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>AsyncLocalStorage.run()</code> mở một scope context — mọi <code>await</code> bên trong đều giữ correlationId, kể cả khi nhảy qua callback.</li>
+<li><code>logger.child()</code> kế thừa context một lần, handler gọi <code>ctxLog()</code> là có đủ field — không truyền tay.</li>
+<li><code>redact</code> chặn secret ở tầng logger, an toàn hơn hy vọng mọi caller tự mask.</li>
+<li><code>res.on("finish")</code> log duration thật — không dùng <code>setTimeout</code> đoán.</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong></p>
+
+<pre><code class="language-bash"># Self-contained: chạy server, gửi request, rồi kiểm tra
+npx tsx logging-example.ts &gt; /tmp/checkout.ndjson 2&gt;/dev/null &amp;
+PID=$!
+sleep 1
+curl -s -X POST http://localhost:3000/checkout \
+  -H 'content-type: application/json' \
+  -H 'x-correlation-id: cf-001' -H 'x-user-id: user-42' \
+  -d '{"orderId":"ORD-9","amount":199000}' &gt; /dev/null
+sleep 1
+kill $PID 2&gt;/dev/null
+
+# Mọi log của một request phải cùng correlationId
+jq -r 'select(.correlationId=="cf-001") | .msg' /tmp/checkout.ndjson
+# Phải ra đúng 4 dòng: request started → processing checkout → payment authorized → request finished
+
+# Mỗi dòng phải là JSON hợp lệ (parse không lỗi)
+jq -e . /tmp/checkout.ndjson &gt; /dev/null &amp;&amp; echo "ALL VALID JSON"</code></pre>
+
+<h3 id="p3-2">Ví dụ 2 — Metrics collection với Prometheus client</h3>
+
+<p><strong>File <code>metrics-example.ts</code>:</strong></p>
+
+<pre><code class="language-typescript">import {
+  Registry,
+  Counter,
+  Gauge,
+  Histogram,
+  collectDefaultMetrics,
+} from "prom-client";
+import express from "express";
+
+const registry = new Registry();
+collectDefaultMetrics({ register: registry }); // CPU, heap, event loop lag...
+
+// COUNTER: tăng tích lũy, không bao giờ giảm — dùng cho "số sự kiện đã xảy ra"
+const httpRequestsTotal = new Counter({
+  name: "http_requests_total",
+  help: "Total HTTP requests by method/route/status",
+  labelNames: ["method", "route", "status"] as const,
+  registers: [registry],
+});
+
+// HISTOGRAM: phân phối latency theo bucket — dùng cho percentiles (p50/p95/p99)
+const httpDuration = new Histogram({
+  name: "http_request_duration_seconds",
+  help: "HTTP request duration in seconds",
+  labelNames: ["method", "route", "status"] as const,
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5],
+  registers: [registry],
+});
+
+// GAUGE: giá trị tăng/giảm tùy thời điểm — dùng cho "đang có bao nhiêu"
+const activeConnections = new Gauge({
+  name: "active_connections",
+  help: "Currently open connections",
+  registers: [registry],
+});
+
+// Business metric: đơn hàng theo trạng thái
+const ordersTotal = new Counter({
+  name: "orders_total",
+  help: "Orders by status",
+  labelNames: ["status"] as const,
+  registers: [registry],
+});
+
+const app = express();
+
+app.use((req, res, next) =&gt; {
+  const end = httpDuration.startTimer({ method: req.method, route: req.path });
+  activeConnections.inc();
+  res.on("finish", () =&gt; {
+    activeConnections.dec();
+    const labels = {
+      method: req.method,
+      route: req.path,
+      status: String(res.statusCode),
+    };
+    httpRequestsTotal.inc(labels);
+    end(labels); // ghi duration vào histogram với đúng label
+    if (req.path === "/api/orders" &amp;&amp; res.statusCode === 201) {
+      ordersTotal.inc({ status: "created" });
+    }
+  });
+  next();
+});
+
+app.get("/api/orders", (_req, res) =&gt; {
+  res.status(201).json({ ok: true });
+});
+
+// Endpoint scrape cho Prometheus
+app.get("/metrics", async (_req, res) =&gt; {
+  res.set("Content-Type", registry.contentType);
+  res.end(await registry.metrics());
+});
+
+app.listen(3100, () =&gt; console.log("listening on :3100"));</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx metrics-example.ts
+# terminal khác — generate traffic:
+for i in $(seq 1 20); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/api/orders; done
+curl -s http://localhost:3100/metrics | grep -E 'http_requests_total|http_request_duration|orders_total|active_connections'</code></pre>
+
+<p><strong>Expected output (trích):</strong></p>
+
+<pre><code class="language-bash"># HELP http_requests_total Total HTTP requests by method/route/status
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/api/orders",status="201"} 20
+# HELP http_request_duration_seconds HTTP request duration in seconds
+# TYPE http_request_duration_seconds histogram
+http_request_duration_seconds_bucket{method="GET",route="/api/orders",status="201",le="0.01"} 19
+http_request_duration_seconds_bucket{method="GET",route="/api/orders",status="201",le="+Inf"} 20
+http_request_duration_seconds_sum{method="GET",route="/api/orders",status="201"} 0.0421
+http_request_duration_seconds_count{method="GET",route="/api/orders",status="201"} 20
+# HELP orders_total Orders by status
+# TYPE orders_total counter
+orders_total{status="created"} 20</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Counter</strong> chỉ tăng → tính rate bằng <code>rate(http_requests_total[5m])</code>.</li>
+<li><strong>Histogram</strong> cộng dồn theo bucket → tính p99 bằng <code>histogram_quantile(0.99, ...)</code>. Đó là lý do phải chọn bucket đúng ngay từ đầu (xem PART 5).</li>
+<li><strong>Gauge</strong> cho giá trị snapshot: connection đang mở, queue depth, RSS memory.</li>
+<li>Label phải <strong>low-cardinality</strong> — không bao giờ dùng <code>user_id</code>, <code>request_id</code> làm label (xem PART 8, Lỗi 1).</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong> <code>curl localhost:3100/metrics</code> phải chứa 4 metric family sau (bên cạnh metric mặc định của process/nodejs từ <code>collectDefaultMetrics</code>); counter sau 20 request phải đúng <code>20</code>, không phải <code>20</code> × số endpoint.</p>
+
+<h3 id="p3-3">Ví dụ 3 — Distributed Tracing với OpenTelemetry</h3>
+
+<p><strong>File <code>tracing-setup.ts</code> (phải import TRƯỚC mọi module khác):</strong></p>
+
+<pre><code class="language-typescript">import { NodeSDK } from "@opentelemetry/sdk-node";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
+import {
+  Resource,
+  resourceFromAttributes,
+} from "@opentelemetry/resources";
+import {
+  ATTR_SERVICE_NAME,
+  ATTR_SERVICE_VERSION,
+} from "@opentelemetry/semantic-conventions";
+
+const exporter = new OTLPTraceExporter({
+  url: "http://localhost:4318/v1/traces", // OTLP/HTTP (Jaeger collector)
+});
+
+const sdk = new NodeSDK({
+  resource: resourceFromAttributes({
+    [ATTR_SERVICE_NAME]: "order-service",
+    [ATTR_SERVICE_VERSION]: "1.4.0",
+  }),
+  traceExporter: exporter,
+  instrumentations: [getNodeAutoInstrumentations()], // auto: http, express, pg...
+});
+
+sdk.start();
+process.on("SIGTERM", () =&gt; sdk.shutdown().then(() =&gt; process.exit(0)));</code></pre>
+
+<p><strong>File <code>tracing-example.ts</code>:</strong></p>
+
+<pre><code class="language-typescript">import "./tracing-setup"; // luôn đứng đầu
+import { trace, SpanKind, SpanStatusCode, context, propagation } from "@opentelemetry/api";
+import express from "express";
+
+const tracer = trace.getTracer("order-service", "1.4.0");
+const app = express();
+app.use(express.json());
+
+// Manual span cho business logic mà auto-instrumentation không hiểu
+async function reserveInventory(orderId: string): Promise&lt;void&gt; {
+  return tracer.startActiveSpan(
+    "inventory.reserve",
+    { kind: SpanKind.INTERNAL, attributes: { "order.id": orderId } },
+    async (span) =&gt; {
+      try {
+        await new Promise((r) =&gt; setTimeout(r, 40)); // mô phỏng call inventory service
+        span.setAttribute("inventory.reserved", true);
+      } catch (err) {
+        span.recordException(err as Error);
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        throw err;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
+app.post("/orders", async (req, res) =&gt; {
+  // Trace context từ header W3C (traceparent) đã được SDK tự đọc khi có auto-instrumentation.
+  // startActiveSpan đặt span làm ACTIVE → span con (reserveInventory) và propagation.inject
+  // đều nối đúng vào create_order. startSpan đơn thuần KHÔNG set active context,
+  // nên child span sẽ attach nhầm (sibling của create_order thay vì con của nó).
+  await tracer.startActiveSpan(
+    "create_order",
+    { kind: SpanKind.SERVER, attributes: { "order.id": req.body.orderId } },
+    async (span) =&gt; {
+      // Inject trong scope của create_order → traceparent mang spanId của span này
+      const headers: Record&lt;string, string&gt; = {};
+      propagation.inject(context.active(), headers);
+
+      try {
+        await reserveInventory(req.body.orderId);
+        // Giả lập gọi payment-service (headers chứa traceparent → nối trace liên service)
+        console.log("[outgoing headers]", headers);
+        span.setStatus({ code: SpanStatusCode.OK });
+        res.status(201).json({ ok: true, orderId: req.body.orderId });
+      } catch (err) {
+        span.recordException(err as Error);
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        res.status(500).json({ error: "internal" });
+      } finally {
+        span.end();
+      }
+    }
+  );
+});
+
+app.listen(3200, () =&gt; console.log("order-service on :3200"));</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># 1) Khởi động Jaeger (all-in-one, có OTLP receiver)
+docker run -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one:1.57
+
+# 2) Chạy service
+npx tsx tracing-example.ts
+
+# 3) Gọi request
+curl -s -X POST http://localhost:3200/orders \
+  -H 'content-type: application/json' -d '{"orderId":"ORD-42"}'
+
+# 4) Mở UI (truy cập http://localhost:16686 trên trình duyệt)
+#    tìm service "order-service" → Find Traces</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<ul>
+<li>Terminal: <code>[outgoing headers] { traceparent: '00-&lt;32 hex traceId&gt;-&lt;16 hex spanId&gt;-01' }</code></li>
+<li>Jaeger UI: 1 trace gồm span <code>create_order</code> (≈45ms) + child span <code>inventory.reserve</code> (≈40ms) — có thể kèm span http server phía trên do auto-instrumentation — waterfall đúng thứ tự.</li>
+</ul>
+
+<p><strong>Cách kiểm tra:</strong></p>
+<ul>
+<li>TraceId trong <code>traceparent</code> header == TraceId hiển thị trong Jaeger.</li>
+<li>Span <code>inventory.reserve</code> là <strong>child</strong> của <code>create_order</code> (parent spanId khớp).</li>
+<li>Duration của parent ≥ duration của child.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất của Observability</h3>
+
+<p><strong>Định nghĩa chính thức:</strong> Observability là <strong>property của hệ thống</strong> — khả năng hiểu trạng thái bên trong từ bên ngoài thông qua outputs — không phải tên của một công cụ hay một dashboard.</p>
+
+<p>Khái niệm này đến từ <strong>control theory</strong> (Kalman, 1960): một hệ thống được gọi là <em>observable</em> nếu trạng thái nội bộ có thể suy ra từ quan sát đầu ra trong thời gian hữu hạn. Trong software: nếu bạn có thể trả lời <strong>câu hỏi mới mà không deploy code mới</strong>, hệ thống của bạn observable. Nếu phải thêm log rồi deploy rồi chờ, bạn có <em>monitoring</em>, chưa đủ observability.</p>
+
+<p><strong>Monitoring vs Observability:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>Monitoring</th><th>Observability</th></tr>
+</thead>
+<tbody>
+<tr><td>Câu hỏi</td><td>"Có gì đó sai?"</td><td>"Tại sao nó sai?"</td></tr>
+<tr><td>Bản chất</td><td>Biết <strong>khi nào</strong> có vấn đề</td><td>Hiểu <strong>tại sao</strong> có vấn đề</td></tr>
+<tr><td>Kiểu câu hỏi</td><td>Đã biết trước (threshold)</td><td>Chưa biết trước (exploratory)</td></tr>
+<tr><td>Output</td><td>Alert, dashboard cố định</td><td>Query tùy ý trên logs/metrics/traces</td></tr>
+<tr><td>Phụ thuộc</td><td>Bạn phải đoán scenario</td><td>Hệ thống tự phơi bày state</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Monitoring là tập con của observability. Không thể có observability nếu không có monitoring, nhưng có monitoring chưa chắc đã đủ để có observability.</p>
+
+<h3 id="p4-2">Three Pillars — bản chất từng trụ cột</h3>
+
+<p><strong>1. Logs — discrete events</strong></p>
+<ul>
+<li>Bản chất: chuỗi sự kiện rời rạc, ghi <em>what happened</em>, thường kèm ngữ cảnh đầy đủ.</li>
+<li>Ưu: cao nhất về <strong>chi tiết</strong> (cardinality cao — mỗi request một dòng riêng), dễ grep.</li>
+<li>Nhược: đắt ở scale — 1000 services × 1GB/ngày = 1TB/ngày (~30TB/tháng); không aggregate được; query full-text tốn kém.</li>
+<li>Structured vs unstructured: JSON/key-value → machine-parseable; plain text → dễ đọc người nhưng khó query. Production bắt buộc structured.</li>
+<li>Log levels: <code>error</code> (cần hành động), <code>warn</code> (sắp xảy ra vấn đề), <code>info</code> (business milestone), <code>debug</code> (chi tiết kỹ, tắt khi production), <code>trace</code> (mỗi dòng code).</li>
+</ul>
+
+<p><strong>2. Metrics — aggregated time-series</strong></p>
+<ul>
+<li>Bản chất: số liệu aggregate theo thời gian, <em>how much / how often</em>, cardinality thấp.</li>
+<li>Ưu: rất rẻ — 1 label set = 1 series; giữ được 1–2 năm; cho phép alert bằng toán (<code>rate()</code>, <code>histogram_quantile()</code>).</li>
+<li>Nhược: mất ngữ cảnh chi tiết — biết p99 cao nhưng không biết request nào chậm.</li>
+<li>4 loại: <strong>Counter</strong> (tích lũy), <strong>Gauge</strong> (snapshot tăng/giảm), <strong>Histogram</strong> (phân phối theo bucket), <strong>Summary</strong> (phân phối tính phía client, không aggregate được giữa instances).</li>
+<li>Push vs Pull: Prometheus <em>pull</em> (scrape <code>/metrics</code>), StatsD/OTLP <em>push</em>. Chi tiết ở PART 5.</li>
+</ul>
+
+<p><strong>3. Traces — request lifecycle</strong></p>
+<ul>
+<li>Bản chất: theo dõi 1 request xuyên qua nhiều service, cho thấy <strong>causality</strong> (tại sao cái này chạy sau cái kia).</li>
+<li>Cấu trúc: Trace = tập hợp Spans; Span = 1 operation có start/end, spanId, parentSpanId, attributes, events, status.</li>
+<li>Context propagation: traceId + spanId được mang theo HTTP header (<code>traceparent</code> theo W3C Trace Context) qua service boundaries.</li>
+<li>Sampling: 100% trace rất đắt; thường 1–10% + 100% cho lỗi.</li>
+</ul>
+
+<p><strong>Ba trụ cột bổ sung cho nhau:</strong> Metrics phát hiện <em>rằng</em> có sự cố (nhanh, rẻ) → Traces chỉ ra <em>chỗ nào</em> trong call chain (causality) → Logs cho <em>chi tiết</em> tại thời điểm đó (correlationId join với traceId). Không trụ nào thay thế được trụ khác.</p>
+
+<h3 id="p4-3">Internals</h3>
+
+<p><strong>Metrics collection:</strong> Prometheus scrape mỗi <code>scrape_interval</code> (mặc định 15s) → dữ liệu ghi vào TSDB local (WAL trước, sau đó compact thành blocks 2h) → retention (mặc định 15 ngày). <strong>Downsampling</strong> (aggregate 5m, 1h) không có trong Prometheus vanilla — thường làm bằng recording rules hay Thanos/Mimir để query nhanh trên range dài.</p>
+
+<p><strong>Log aggregation:</strong> App ghi file/stdout → <strong>shipper</strong> (Filebeat/Fluent Bit) đọc, thêm metadata (pod, node) → <strong>ingest</strong> (Logstash/Vector) parse, filter, enrich → <strong>index/store</strong> (Elasticsearch/Loki/ClickHouse) → query (KQL/LogQL/SQL) → visualization.</p>
+
+<p><strong>Distributed tracing:</strong> SDK tạo span → context (traceId, spanId) được <strong>inject</strong> vào outgoing headers → service downstream <strong>extract</strong> → tạo child span → spans được batch export qua OTLP → collector xử lý, sampling, routing → backend assemble trace theo traceId → UI vẽ waterfall.</p>
+
+<h3 id="p4-4">Data flow (chuẩn)</h3>
+
+<pre><code class="language-text">Application (SDK/agent)
+  → in-memory buffering + batching (không ghi đồng bộ từng event)
+  → compression (gzip/zstd)
+  → Collector (OpenTelemetry Collector / Prometheus / Filebeat)
+  → Backend (Jaeger, Prometheus, Elasticsearch)
+  → Storage (block storage, object storage)
+  → Query engine
+  → Visualization (Grafana, Kibana, Jaeger UI)</code></pre>
+
+<p><strong>Backpressure:</strong> khi backend chậm, buffer đầy → hệ thống phải chọn: <em>drop telemetry</em> (giữ app sống) hay <em>block app</em> (giữ telemetry, kill performance). Production chọn drop có kiểm soát + alert "đang drop".</p>
+
+<h3 id="p4-5">Memory / Performance</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Signal</th><th>Overhead CPU (định tính)</th><th>Memory</th><th>Network</th><th>Storage</th></tr>
+</thead>
+<tbody>
+<tr><td>Metrics</td><td>Thấp (counter++ / histogram observe)</td><td>~vài KB/metric family</td><td>Rất thấp (scrape định kỳ)</td><td>Rất thấp (MB–GB/tháng)</td></tr>
+<tr><td>Structured logs</td><td>Trung bình (serialize JSON)</td><td>Buffer theo batch</td><td>Cao nhất</td><td>Cao nhất (GB–TB/ngày)</td></tr>
+<tr><td>Traces</td><td>Trung bình (tạo span, context)</td><td>Theo số span đang mở</td><td>Trung bình (batch export)</td><td>Trung bình–cao</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Instrumentation overhead thực tế: auto-instrumentation HTTP + DB thường &lt; 2–5% CPU. Nhưng <strong>cardinality explosion</strong> có thể biến mọi thứ thành thảm họa (PART 8).</p>
+
+<h3 id="p4-6">Giả định (assumptions — chỗ hay vỡ nhất)</h3>
+<ol>
+<li><strong>Clock synchronization (NTP):</strong> span start/end dựa vào wall clock. Nếu 2 server lệch 200ms → span "âm", latency sai. Cần chrony + monitoring clock skew.</li>
+<li><strong>Network reliability cho telemetry export:</strong> giả định export thành công; thực tế hay partition. Phải có retry + buffer.</li>
+<li><strong>Storage capacity cho retention:</strong> 7 ngày log khác 7 năm log — retention policy phải là quyết định có chủ đích.</li>
+<li><strong>Query performance:</strong> cardinality cao → query timeout. Phải budget được.</li>
+<li><strong>Context propagation hoàn chỉnh:</strong> nếu 1 service không truyền header → trace đứt gãy, mọi giả định còn lại vô nghĩa.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture patterns</h3>
+
+<p><strong>Agent-based vs Agentless:</strong></p>
+<ul>
+<li><em>Agent-based</em> (sidecar/daemonset: Filebeat, OTel Collector): control cao, enrich metadata (pod, node), tốn resource per-node. Chuẩn cho Kubernetes.</li>
+<li><em>Agentless</em> (app push thẳng lên SaaS): đơn giản, ít thành phần, phụ thuộc network path từ app → vendor.</li>
+</ul>
+
+<p><strong>Centralized vs Decentralized aggregation:</strong></p>
+<ul>
+<li>Centralized: 1 pipeline cho tất cả — dễ quản trị nhưng thành điểm lỗi chung (single point of failure).</li>
+<li>Decentralized (per-team pipeline): resilient hơn, nhưng mỗi team tự vận hành → drift về mặt chuẩn.</li>
+</ul>
+
+<p><strong>Push vs Pull cho metrics:</strong></p>
+<ul>
+<li><em>Pull</em> (Prometheus): target discovery qua service discovery (K8s, Consul), health check miễn phí (down = target down), khó qua firewall NAT.</li>
+<li><em>Push</em> (StatsD, Pushgateway, OTLP): đi xuyên NAT/firewall, tốt cho batch jobs ngắn ngủi, nhưng collector phải sống và discovery khó hơn.</li>
+</ul>
+
+<p><strong>Sync vs Async log shipping:</strong></p>
+<ul>
+<li>Sync (write trực tiếp lên network): an toàn dữ liệu, nhưng network chậm → block event loop → <em>observability làm sập chính service được observability</em>.</li>
+<li>Async (buffer local → ship): app không block, rủi ro mất log khi crash trước khi flush.</li>
+</ul>
+
+<h3 id="p5-2">Algorithms</h3>
+
+<p><strong>Sampling strategies:</strong></p>
+<ul>
+<li><strong>Head-based:</strong> quyết định <em>ngay khi trace bắt đầu</em> (probabilistic 1%). Đơn giản, overhead thấp, nhưng trace hiếm/đau lòng (lỗi, slow request) có thể bị bỏ.</li>
+<li><strong>Tail-based:</strong> chờ trace hoàn thành rồi mới quyết định dựa trên tổng duration/status/error. Giữ đúng "interesting traces", nhưng cần collector buffer đủ trace (memory cao, latency cao hơn).</li>
+<li><strong>Adaptive:</strong> đổi rate theo load — cao khi traffic thấp, giảm khi peak. Tối ưu cost/visibility, tuning phức tạp.</li>
+</ul>
+
+<p><strong>Rate limiting telemetry:</strong> token bucket phía SDK — khi vượt quota, drop log/trace nhưng <strong>vẫn giữ metric counter</strong> <code>telemetry_dropped_total</code> để biết mình đang mù.</p>
+
+<p><strong>Compression:</strong> gzip (phổ biến, CPU trung bình), zstd (ratio tốt hơn, nhanh hơn), snappy (rất nhanh, ratio kém hơn) — dùng cho OTLP/HTTP và log batch.</p>
+
+<p><strong>Time-series compression:</strong> Prometheus dùng Gorilla-style XOR delta encoding cho giá trị float; <strong>delta-of-delta</strong> cho timestamp — kết quả ~1–2 byte/point. Đây là lý do metrics rẻ hơn logs nhiều bậc.</p>
+
+<h3 id="p5-3">Data structures</h3>
+<ul>
+<li><strong>Ring buffer</strong> cho in-memory metric aggregation: O(1) update, cố định memory, không GC pressure.</li>
+<li><strong>Bloom filter</strong> cho log deduplication (phát hiện log lặp do retry) — false positive chấp nhận được.</li>
+<li><strong>Skip list / LSM-tree</strong> (LevelDB, RocksDB) cho time-series index: append nhanh, range query tốt.</li>
+<li><strong>Columnar storage</strong> (ClickHouse, Parquet): query <code>avg(latency)</code> trên 1TB chỉ đọc cột cần — nhanh hơn row-based 10–100×.</li>
+</ul>
+
+<h3 id="p5-4">Concurrency considerations</h3>
+<ul>
+<li><strong>Thread-safe metric updates:</strong> Node.js single-threaded nên counter++ an toàn về race, nhưng Prometheus client vẫn cần atomic khi có worker threads. Java dùng <code>LongAdder</code> thay vì <code>AtomicLong</code> khi contention cao.</li>
+<li><strong>Async log writing + backpressure:</strong> logger phải có bounded queue; đầy thì drop-and-count, không được grow vô hạn (memory leak).</li>
+<li><strong>Context propagation trong async/await:</strong> Node <code>AsyncLocalStorage</code> giữ context qua <code>await</code>; mất ALS → log mất correlationId. Đây là lỗi phổ biến nhất khi refactor sang worker threads hoặc callback style cũ.</li>
+<li><strong>Race conditions trong trace context:</strong> <code>context.active()</code> phải được đọc <em>trong</em> span scope; extract/inject sai thứ tự → trace đứt.</li>
+</ul>
+
+<h3 id="p5-5">Failure handling</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Scenario</th><th>Hệ quả</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td>Collector down</td><td>Telemetry tích tụ</td><td>Local buffer + retry có giới hạn, alert pipeline health</td></tr>
+<tr><td>Buffer overflow</td><td>Mất dữ liệu</td><td>Drop policy: drop debug trước, giữ error; ghi counter mất mát</td></tr>
+<tr><td>Network partition</td><td>Partial blind spot</td><td>Multi-region collector, graceful degradation</td></tr>
+<tr><td>Storage full</td><td>Query fails, ingest fails</td><td>Retention policy tự động, volume alert trước 70%</td></tr>
+<tr><td>Clock skew</td><td>Trace sai thứ tự</td><td>NTP monitoring + logical clock cho ordering</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Data loss vs data delay:</strong> một số hệ thống chấp nhận delay (buffer 30s) để batch cho rẻ; hệ thống compliance (payment audit) không chấp nhận mất — phải sync-write cho log audit riêng, tách khỏi log debug.</p>
+
+<h3 id="p5-6">Scalability</h3>
+<ul>
+<li><strong>Horizontal scaling collectors:</strong> stateless → thêm replica; OTel Collector supports load balancing exporter (theo traceId hash) để trace của cùng request về cùng backend.</li>
+<li><strong>Sharding TSDB:</strong> Prometheus vertical có giới hạn → Thanos/Cortex/Mimir sharding theo tenant/series hash.</li>
+<li><strong>Log indexing at petabyte:</strong> Elasticsearch sharding theo index; hoặc bỏ index (Loki) — "index chỉ metadata, query bằng grep" — chi phí giảm 10× nhưng query chậm.</li>
+<li><strong>Trace storage:</strong> Giữ span hot 1–3 ngày, sau đó aggregate thành service-dependency graph (không cần span chi tiết để vẽ service map).</li>
+</ul>
+
+<h3 id="p5-7">Advanced topics</h3>
+<ul>
+<li><strong>OpenTelemetry + OTLP:</strong> protocol thống nhất cho logs/metrics/traces, protobuf hoặc JSON over HTTP/gRPC. Collector có receiver → processor (batch, filter, memory limiter) → exporter.</li>
+<li><strong>Metric cardinality management:</strong> pre-aggregation tại app, recording rules tại Prometheus, metric relabeling để drop label nguy hiểm.</li>
+<li><strong>W3C Trace Context:</strong> header chuẩn <code>traceparent: 00-{traceId}-{spanId}-{flags}</code> — interop giữa mọi vendor.</li>
+<li><strong>Continuous profiling:</strong> eBPF (Parca, Pyroscope) và async-profiler — tìm hot code path mà metrics không chỉ ra được. Đây là "pillars thứ 4".</li>
+<li><strong>RUM (Real User Monitoring):</strong> đo latency từ trình duyệt user thật — khác với synthetic monitoring (probe chủ động từ ngoài vào).</li>
+<li><strong>Synthetic monitoring:</strong> kiểm tra availability định kỳ từ nhiều region — phát hiện sự cố <em>trước khi</em> user phàn nàn, ngay cả khi traffic bằng 0.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="p6-1">Sơ đồ 1 — Three Pillars of Observability</h3>
+
+<pre class="mermaid">
+flowchart TB
+    subgraph Q["Câu hỏi cần trả lời"]
+        Q1["CÓ sự cố không? (nhanh, rẻ)"]
+        Q2["Ở ĐÂU / tại sao? (causality)"]
+        Q3["CHI TIẾT lúc đó? (context)"]
+    end
+
+    subgraph P["Ba trụ cột"]
+        M["METRICS<br/>aggregated time-series<br/>counter/gauge/histogram<br/>cardinality THẤP"]
+        T["TRACES<br/>request lifecycle<br/>span + traceId + parent<br/>cho thấy causality"]
+        L["LOGS<br/>discrete events<br/>structured JSON<br/>cardinality CAO"]
+    end
+
+    Q1 --> M
+    Q2 --> T
+    Q3 --> L
+
+    M -->|"p99 tăng, alert fire"| T
+    T -->|"trace tìm ra service chậm"| L
+    L -->|"correlationId/traceId join"| T
+    L -->|"error rate tăng -> metric"| M
+
+    style M fill:#1f6feb,color:#fff
+    style T fill:#d29922,color:#000
+    style L fill:#3fb950,color:#000
+</pre>
+
+<p><strong>Giải thích:</strong> Metrics là <em>đèn báo</em> — nhanh nhất, rẻ nhất, nhưng chỉ nói "đèn đỏ". Traces là <em>bản đồ đường đi</em> — chỉ ra service nào làm chậm. Logs là <em>hồ sơ chi tiết</em> — cho biết biến gì xảy ra trong span đó. Chúng <em>nối với nhau</em> qua ID chung (traceId nằm trong log, metric label có thể mang route).</p>
+
+<h3 id="p6-2">Sơ đồ 2 — Observability Data Flow</h3>
+
+<pre class="mermaid">
+flowchart LR
+    A["Application<br/>SDK / Agent"] -->|"batch + compress"| B["Local Buffer<br/>bounded queue"]
+    B -->|"retry khi lỗi"| C["Collector<br/>OTel / Prometheus / Filebeat"]
+    C -->|"processing:<br/>batch · filter · memory-limiter"| D["Backend"]
+    D --> E["Storage<br/>TSDB / ES / S3"]
+    E --> F["Query Engine<br/>PromQL / LogQL / SQL"]
+    F --> G["Dashboard & Alert<br/>Grafana / Kibana"]
+
+    B -.->|"buffer FULL"| H["Drop policy<br/>+ telemetry_dropped_total"]
+    C -.->|"collector DOWN"| B
+    H -.-> G
+</pre>
+
+<p><strong>Giải thích điểm failure:</strong> (1) buffer đầy → drop nhưng phải <em>đếm</em> được drop; (2) collector chết → buffer giữ tạm, hết hạn thì mất; (3) mọi arrow đều là network — mỗi nơi là một nơi có thể partition. Design phải có retry + alert cho chính pipeline observability ("đang mù thì phải biết mình đang mù").</p>
+
+<h3 id="p6-3">Sơ đồ 3 — Distributed Trace Example</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant G as API Gateway
+    participant A as Order Service
+    participant B as Payment Service
+    participant D as Database
+
+    U->>G: POST /checkout (traceparent: T1)
+    activate G
+    G->>A: POST /orders (trace T1, span S1→S2)
+    activate A
+    A->>D: SELECT inventory
+    activate D
+    D-->>A: 12ms
+    deactivate D
+    A->>B: authorize payment (span S2→S3)
+    activate B
+    B-->>A: OK (85ms)
+    deactivate B
+    A-->>G: 201 (total 130ms)
+    deactivate A
+    G-->>U: 201
+    deactivate G
+
+    Note over A,B: traceId T1 xuyên suốt;<br/>mỗi arrow là 1 span có parent-child
+</pre>
+
+<p><strong>Cách đọc waterfall trong Jaeger:</strong> width của mỗi span = duration; span cha ≥ span con; khoảng trống giữa 2 span con = time "nghỉ" của cha (queue, serialization, retry). Latency 130ms = 12 (DB) + 85 (payment) + ~33 (còn lại) — <em>đó</em> là root cause visibility.</p>
+
+<h3 id="p6-4">Sơ đồ 4 — Monitoring Architecture (Prometheus + Alertmanager + Grafana)</h3>
+
+<pre class="mermaid">
+flowchart TB
+    subgraph Targets["Scrape Targets"]
+        S1["Service A :3000/metrics"]
+        S2["Service B :3000/metrics"]
+        S3["Node Exporter"]
+        S4["Kubernetes pods"]
+    end
+
+    Targets -->|"scrape every 15s (pull)"| P["Prometheus TSDB<br/>WAL → blocks 2h<br/>retention 15d"]
+
+    P --> RR["Recording rules<br/>pre-aggregate: avg_over_time"]
+    P --> AR["Alerting rules<br/>expr: rate(errors[5m]) > 0.05"]
+
+    RR --> G["Grafana<br/>dashboards · SLO · burn-rate"]
+    AR --> AM["Alertmanager<br/>grouping · dedup · silencing<br/>routing: Slack / PagerDuty"]
+    AM --> On["On-call Engineer"]
+
+    subgraph DR["Multi-region / HA"]
+        P2["Prometheus replica"]
+        T["Thanos / Mimir<br/>object storage + query fan-out"]
+    end
+    P --> T
+    P2 --> T
+    T --> G
+</pre>
+
+<p><strong>Giải thích:</strong> <em>Pull</em> nghĩa là Prometheus chủ động gọi — target chết = scrape fail = alert. <em>Recording rules</em> chuyển query phức tạp thành series đã tính sẵn (dashboard load nhanh). <em>Alertmanager</em> xử lý grouped/dedup/silence — đây là vũ khí chống alert fatigue (PART 8).</p>
+
+<h3 id="p6-5">Sơ đồ 5 — Log Aggregation Pipeline</h3>
+
+<pre class="mermaid">
+flowchart LR
+    A["App<br/>ghi stdout JSON"] --> B["Filebeat / Fluent Bit<br/>tail file · add pod/node metadata"]
+    B --> C["Logstash / Vector<br/>parse JSON · filter · enrich · drop debug"]
+    C -->|"batch + gzip"| D{"Chọn storage"}
+
+    D --> E["Elasticsearch<br/>full-text index<br/>rich query · đắt"]
+    D --> F["Loki<br/>index metadata only<br/>LogQL · rẻ"]
+    D --> G["S3 / Cold storage<br/>Parquet · 7 năm · audit"]
+
+    E --> H["Kibana / Grafana<br/>query + dashboard"]
+    F --> H
+    G -->|"query hiếm"| I["Athena / ClickHouse"]
+
+    C -.->|"rate limit"| J["Log volume metric<br/>alert khi spike"]
+</pre>
+
+<p><strong>Giải thích:</strong> <em>parse</em> biến string thành field query được; <em>filter</em> loại noise (health-check 200) trước khi tốn tiền index; <em>enrich</em> thêm k8s metadata. Quyết định storage là quyết định <strong>chi phí vs query power</strong> — xem bảng trade-off PART 9.</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="p7-1">Tình huống 1 — Payment Processing System</h3>
+
+<p><strong>Yêu cầu:</strong> PCI-DSS compliance, audit trail 7 năm (quy định nội bộ/finance — PCI-DSS yêu cầu audit history tối thiểu 12 tháng), transaction tracing end-to-end.</p>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Logs:</strong> structured JSON, field <code>card_last4</code> thay vì PAN đầy đủ; redact ở tầng logger (như ví dụ PART 3). Audit log ghi <strong>append-only, đồng bộ</strong> (không buffer) — PCI yêu cầu không được mất.</li>
+<li><strong>Metrics:</strong> <code>payment_success_rate</code>, <code>payment_latency_seconds</code> (histogram), <code>payment_amount_total</code> (counter theo currency).</li>
+<li><strong>Traces:</strong> span cho từng bước: <code>checkout.create</code> → <code>payment.authorize</code> → <code>bank.callback</code> → <code>ledger.write</code>.</li>
+</ul>
+
+<p><strong>Production setup:</strong></p>
+<ul>
+<li>Elasticsearch cluster riêng cho audit logs (hot 30 ngày, warm 1 năm, frozen/S3 7 năm) — <em>tách</em> khỏi log debug thường để tuân thủ không đụng chi phí vận hành chung.</li>
+<li>Prometheus cho real-time metrics (retention 15 ngày + Thanos để query lịch sử).</li>
+<li>Jaeger/Tempo cho transaction tracing, sampling: <strong>100% cho failed transactions</strong>, 5% cho thành công.</li>
+</ul>
+
+<p><strong>Alerting:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Điều kiện</th><th>Mức</th><th>Hành động</th></tr>
+</thead>
+<tbody>
+<tr><td>Payment failure rate &gt; 1% (5m)</td><td>P1</td><td>PagerDuty + runbook link</td></tr>
+<tr><td>Latency p99 &gt; 2s (10m)</td><td>P2</td><td>Slack #payments-oncall</td></tr>
+<tr><td>Trace sampling rate drop &lt; planned</td><td>P3</td><td>Ticket cho platform team</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p7-2">Tình huống 2 — High-Traffic E-commerce API (100K RPS, multi-region)</h3>
+
+<p><strong>Yêu cầu:</strong> 100K RPS, global distribution, chi phí observability phải kiểm soát được.</p>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Metrics:</strong> request rate, error rate, latency percentiles — theo <code>region</code>, <code>route</code>, <code>status</code>. Cardinality kiểm soát: không thêm <code>user_id</code>.</li>
+<li><strong>Logs:</strong> structured JSON, sampling 10% cho <code>info</code>, 100% cho <code>error</code>; ship cold log sang S3 (Parquet) sau 7 ngày.</li>
+<li><strong>Traces:</strong> 1% head-based sampling + <strong>100% cho lỗi</strong> (dùng parent-based: nếu span lỗi thì force keep), 100% cho giao dịch &gt; 10M VND.</li>
+</ul>
+
+<p><strong>Production setup:</strong></p>
+<ul>
+<li>Prometheus <strong>federation</strong> mỗi region → global view qua Thanos.</li>
+<li><strong>Loki</strong> cho log (chi phí ~10× rẻ hơn Elasticsearch vì không full-text index).</li>
+<li><strong>Tempo</strong> cho trace (object storage, giá theo GB thay vì theo index).</li>
+</ul>
+
+<p><strong>Alerting:</strong> error rate spike → auto-scale; latency degradation theo region → shift traffic; regional outage → failover sang region dự phòng (alert từ synthetic probes, không chờ user report).</p>
+
+<h3 id="p7-3">Tình huống 3 — Microservices Migration (50+ services)</h3>
+
+<p><strong>Yêu cầu:</strong> debug issue xuyên 50 services, correlation across boundaries.</p>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>OpenTelemetry SDK</strong> trong <em>tất cả</em> services (cùng resource attributes: <code>service.name</code>, <code>team</code>, <code>tier</code>).</li>
+<li><strong>Correlation ID</strong> trong HTTP headers + message headers (Kafka header cũng phải mang <code>traceparent</code> — đó là lỗi kinh điển: trace đứt ở message queue).</li>
+<li><strong>Service map</strong> tự động từ span dependency (Jaeger/Tempo vẽ: service nào gọi service nào, error rate theo cạnh).</li>
+</ul>
+
+<p><strong>Production setup:</strong></p>
+<ul>
+<li>OTel Collector DaemonSet (per-node) → central collector (per-region) → backend. Hai tầng để giảm chi phí egress.</li>
+<li>Grafana unified: một dashboard có tab Metrics / Traces / Logs, nhấp từ metric anomaly → jump sang trace mẫu (correlated view).</li>
+</ul>
+
+<p><strong>Alerting:</strong> service dependency failure (cạnh trong service map error rate cao), cascading failure detection (nhiều service cùng error cùng lúc — dấu hiệu upstream), SLA breach prediction (error budget burn-rate 2-window: 1h và 6h như Google SRE Workbook).</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<h3 id="p8-1">Lỗi 1 — Metric Cardinality Explosion</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> Developer thêm <code>user_id</code>, <code>session_id</code>, <code>request_id</code> làm label cho counter. 1M user → 1M series × mỗi metric.</li>
+<li><strong>Hậu quả:</strong> Prometheus OOM, query timeout, storage cost tăng 100×, scrape vượt timeout → series bị drop (mù thêm).</li>
+<li><strong>Phát hiện:</strong> <code>prometheus_tsdb_head_series</code> tăng đột biến; memory Prometheus tăng; query <code>count({__name__=~".+"})</code> báo hàng triệu.</li>
+<li><strong>Xử lý:</strong> (1) drop label qua <code>metric_relabel_configs</code>; (2) thay per-user metric bằng histogram với label coarse; (3) dùng exemplar/traces để tra chi tiết user thay vì metric.</li>
+<li><strong>Prevention:</strong> cardinality budget per metric; review label trong code review; cảnh báo khi series &gt; ngưỡng.</li>
+</ul>
+
+<h3 id="p8-2">Lỗi 2 — Log Storm</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> Bug gây error log trong loop (ví dụ retry mỗi 10ms); hoặc dependency down → mỗi request log 50 dòng lỗi.</li>
+<li><strong>Hậu quả:</strong> Disk full (container crash loop), pipeline overload, chi phí Elasticsearch phình, log của service <em>khác</em> bị nuốt.</li>
+<li><strong>Phát hiện:</strong> Log volume spike alert; disk usage &gt; 70%; ingest rate cao bất thường.</li>
+<li><strong>Xử lý:</strong> (1) rate limit log production tại app (token bucket per logger); (2) log sampling (log 1/100 lỗi giống nhau + counter); (3) tắt debug trong production qua config.</li>
+<li><strong>Prevention:</strong> Log level governance (mỗi service một config chuẩn); monitor <code>log_volume_bytes</code> per service.</li>
+</ul>
+
+<h3 id="p8-3">Lỗi 3 — Trace Context Loss</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> Service B quên <code>extract</code> context từ header; code dùng raw <code>fetch</code> thay vì instrumented client; async context mất khi chuyển sang <code>worker_threads</code> hoặc EventEmitter cũ; Kafka message không mang header.</li>
+<li><strong>Hậu quả:</strong> Trace đứt thành mảnh — không thấy được end-to-end, đúng cái pain của PART 2.</li>
+<li><strong>Phát hiện:</strong> Tỷ lệ traces có &gt;1 span thấp; "root span mồ côi" nhiều; service map có cạnh đứt.</li>
+<li><strong>Xử lý:</strong> (1) bật auto-instrumentation; (2) thêm manual span linking khi không propagation được; (3) CI test: assert header <code>traceparent</code> tồn tại khi gọi giữa 2 service.</li>
+<li><strong>Prevention:</strong> OpenTelemetry auto-instrumentation mặc định; integration test kiểm tra propagation; quy tắc "mọi network client phải qua wrapper instrumented".</li>
+</ul>
+
+<h3 id="p8-4">Lỗi 4 — Clock Skew</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> VM suspend/resume, NTP bị chặn trong container, leap second, máy chưa sync sau khi restore snapshot.</li>
+<li><strong>Hậu quả:</strong> Span cha có vẻ ngắn hơn con (timeline sai); event của child xuất hiện trước parent; latency percentile sai; "trace về tương lai".</li>
+<li><strong>Phát hiện:</strong> Query span với <code>duration &lt; 0</code>; log timestamp lệch giữa services; alert <code>node_timex_offset_seconds</code>.</li>
+<li><strong>Xử lý:</strong> (1) bật chrony/ntpdate trên mọi node + monitor offset; (2) dùng logical clock (span event sequence) cho ordering khi wall clock không tin được; (3) backend tự clamp timestamp sai.</li>
+<li><strong>Prevention:</strong> NTP monitoring là metric bắt buộc; test đồng bộ sau khi provision.</li>
+</ul>
+
+<h3 id="p8-5">Lỗi 5 — Alert Fatigue</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> Threshold đặt theo cảm tính ("CPU &gt; 80%!"), alert cho mọi warning, không có grouping, không có runbook, alert trên symptom thay vì cause.</li>
+<li><strong>Hậu quả:</strong> Team mute channel; incident nghiêm trọng bị miss (đã xảy ra trong PART 2); on-call burnout.</li>
+<li><strong>Phát hiện:</strong> &gt;50% alert không cần hành động; alert-to-action ratio &lt; 20%; time-to-acknowledge dài.</li>
+<li><strong>Xử lý:</strong> (1) tune threshold theo historical data (không phải guess); (2) grouping + dedup trong Alertmanager; (3) mỗi alert phải có <strong>runbook link</strong> — nếu không viết được runbook thì không phải alert; (4) chuyển sang <strong>SLO-based alerting</strong> (burn rate) thay vì threshold.</li>
+<li><strong>Prevention:</strong> Alert review định kỳ (xóa alert không ai từng hành động trong 30 ngày); đo <em>action rate</em> như một metric của chính hệ thống alerting.</li>
+</ul>
+
+<h3 id="p8-6">Lỗi 6 — Observability Pipeline Failure</h3>
+<ul>
+<li><strong>Nguyên nhân:</strong> Collector crash, network partition, storage full, config deploy sai (ví dụ đổi endpoint nhưng quên secret).</li>
+<li><strong>Hậu quả:</strong> Data loss, blind spots đúng lúc cần nhất (incident xảy ra → không có data để debug).</li>
+<li><strong>Phát hiện:</strong> <strong>Đây là lỗi khó nhất vì chính công cụ quan sát bị mù.</strong> Tín hiệu gián tiếp: metric <code>up{job="collector"}</code> = 0; gap trong timeline; <code>telemetry_dropped_total</code> tăng.</li>
+<li><strong>Xử lý:</strong> (1) bounded buffer + backpressure policy; (2) collector multi-replica, multi-region; (3) graceful degradation: khi telemetry backend down, app vẫn chạy, buffer local rồi flush lại.</li>
+<li><strong>Prevention:</strong> Monitor <em>chính</em> pipeline observability (meta-monitoring); chaos test: kill collector giữa incident drill; luôn có "cách debug khi observability chết" (ssh + journalctl + local log).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng 1 — Logging Strategies</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>Structured JSON</td><td>Machine-parseable, queryable, join được với trace</td><td>Size lớn hơn text, khó đọc mắt thường</td><td>Medium</td><td>Medium</td><td>Medium</td><td>Production systems cần analytics</td></tr>
+<tr><td>Plain text</td><td>Human-readable, nhỏ, nhanh</td><td>Khó parse, query hạn chế, hay vỡ format</td><td>Low</td><td>High</td><td>Low</td><td>Development, script đơn giản</td></tr>
+<tr><td>Binary (protobuf)</td><td>Rất nhỏ, serialize nhanh</td><td>Không đọc được, cần tool riêng</td><td>High</td><td>Very High</td><td>Low</td><td>High-throughput, telemetry internal</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng 2 — Metrics Collection</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>Pull (Prometheus)</td><td>Đơn giản, service discovery, health check miễn phí</td><td>Network overhead, khó qua firewall NAT</td><td>Low</td><td>Medium</td><td>Low</td><td>Kubernetes, cloud-native</td></tr>
+<tr><td>Push (StatsD)</td><td>Đi xuyên NAT/firewall</td><td>Cần collector sống, discovery khó</td><td>Medium</td><td>High</td><td>Medium</td><td>Legacy systems, batch jobs, multi-region</td></tr>
+<tr><td>OTLP (OpenTelemetry)</td><td>Giao thức thống nhất cho 3 signals, batch hiệu quả</td><td>Mới hơn, cần collector</td><td>Medium</td><td>Very High</td><td>Low</td><td>Hệ thống đa signal hiện đại, tránh vendor lock-in</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-3">Bảng 3 — Distributed Tracing Sampling</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>100% sampling</td><td>Visibility đầy đủ</td><td>Đắt, overhead cao, storage phình</td><td>Low</td><td>Low</td><td>Very High</td><td>Low-traffic, critical path, giai đoạn đầu</td></tr>
+<tr><td>Fixed rate (1%)</td><td>Rẻ, dự đoán được</td><td>Bỏ sót lỗi hiếm/đau</td><td>Low</td><td>High</td><td>Low</td><td>High-traffic systems đã ổn định</td></tr>
+<tr><td>Tail-based</td><td>Giữ đúng trace "interesting" (slow, error)</td><td>Collector buffer lớn, latency cao</td><td>High</td><td>Medium</td><td>Medium</td><td>Debugging, SLA monitoring</td></tr>
+<tr><td>Adaptive</td><td>Tối ưu cost/visibility theo load</td><td>Rất khó tuning</td><td>Very High</td><td>Medium</td><td>Medium</td><td>Mature systems, platform team riêng</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-4">Bảng 4 — Storage Backends</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>Elasticsearch</td><td>Query giàu, full-text search mạnh</td><td>Đắt, tốn CPU/RAM, cluster phức tạp</td><td>Medium</td><td>Medium</td><td>Very High</td><td>Log analytics, compliance audit, query tùy ý</td></tr>
+<tr><td>Loki</td><td>Rẻ (index metadata), model giống Prometheus</td><td>Không full-text, query chậm hơn</td><td>Low</td><td>High</td><td>Low</td><td>Log aggregation theo label, chi phí ưu tiên</td></tr>
+<tr><td>ClickHouse</td><td>Columnar, analytics cực nhanh</td><td>Setup phức tạp, cần biết SQL sâu</td><td>High</td><td>Very High</td><td>Medium</td><td>High-volume analytics, tỷ lệ sự cố lớn</td></tr>
+<tr><td>Tempo</td><td>Trace object-storage, giá theo GB</td><td>Không query full-text theo attribute</td><td>Medium</td><td>Medium</td><td>Low</td><td>Trace storage quy mô lớn, dùng chung Grafana</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Nguyên tắc chọn:</strong> bắt đầu từ <em>câu hỏi bạn cần trả lời</em> và <em>ngân sách</em>, không bắt đầu từ tool. Stack phổ biến cho team 20–50 services: <strong>Prometheus + Grafana + Loki + Tempo + OTel Collector</strong> (một vendor = Grafana stack, chi phí kiểm soát, open source) — hoặc <strong>OpenTelemetry + bất kỳ backend nào</strong> nếu muốn tránh lock-in.</p>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 — Xây dựng hệ thống Structured Logging (Trung bình · 1 giờ)</h3>
+
+<p><strong>Problem:</strong> Xây dựng logging system cho Node.js API với correlation tracking.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>JSON structured logs</li>
+<li>Auto-generate correlation ID cho mỗi request</li>
+<li>Context enrichment (user ID, request path, duration)</li>
+<li>Log level filtering qua env</li>
+<li>Sensitive data masking (credit card, password)</li>
+</ul>
+
+<p><strong>Starter code (<code>lab1/index.ts</code>):</strong></p>
+
+<pre><code class="language-typescript">import express from "express";
+import pino from "pino";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+
+const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
+const storage = new AsyncLocalStorage&lt;{ correlationId: string }&gt;();
+
+const app = express();
+app.use(express.json());
+
+// TODO 2: correlation middleware — tạo correlationId, storage.run(...)
+
+app.post("/login", (req, res) =&gt; {
+  // TODO 3: log "login attempt" với email (mask), KHÔNG log password
+  res.json({ ok: true });
+});
+
+app.get("/orders/:id", (req, res) =&gt; {
+  // TODO 3: log request start/finish + duration
+  res.json({ id: req.params.id });
+});
+
+// TODO 1: logger JSON + redact paths
+// TODO 4: level filtering đã có sẵn qua LOG_LEVEL — verify nó hoạt động
+
+app.listen(4000);</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Setup Pino JSON logger + <code>redact</code> cho <code>body.password</code>, <code>body.cardNumber</code>.</li>
+<li>Implement correlation ID middleware với <code>AsyncLocalStorage</code>.</li>
+<li>Thêm request/response logging (path, method, status, durationMs).</li>
+<li>Verify log level filtering (<code>LOG_LEVEL=warn</code> chỉ hiện warn/error).</li>
+<li>Mask email (<code>a***@domain.com</code>) và card (<code>****1234</code>).</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-bash">LOG_LEVEL=info npx tsx lab1/index.ts &amp;
+curl -s -X POST localhost:4000/login -H 'content-type: application/json' \
+  -d '{"email":"minh@example.com","password":"secret","cardNumber":"4111111111111234"}'
+# 1. Mỗi dòng stdout parse được bằng jq
+# 2. Mọi dòng có correlationId
+# 3. Không dòng nào chứa "secret" hay "4111111111111234"
+# 4. LOG_LEVEL=warn: không thấy "login attempt" (info) nhưng thấy error</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist" id="self-checklist">
+<li>Tất cả log là JSON hợp lệ (<code>jq -e .</code>)</li>
+<li>Correlation ID xuất hiện trong mọi log của cùng request</li>
+<li>Không có sensitive data trong output (grep không thấy password/PAN)</li>
+<li>Log level filtering hoạt động đúng</li>
+</ul>
+
+<p><strong>Extension:</strong> ghi ra file với rotation (<code>pino.destination</code> + <code>pino-roll</code>), thêm shipping sang Loki qua <code>pino-loki</code>.</p>
+
+<p><strong>Hints:</strong> Dùng <code>AsyncLocalStorage</code> thay vì truyền logger qua từng tham số — đó là pattern production.</p>
+
+<hr>
+
+<h3 id="p10-2">Lab 2 — Triển khai Metrics và Alerting (Nâng cao · 1.5 giờ)</h3>
+
+<p><strong>Problem:</strong> Thêm comprehensive metrics cho e-commerce API và setup alerting.</p>
+
+<p><strong>Requirements:</strong> business metrics (orders/min, revenue, cart abandonment), technical metrics (request rate, error rate, latency percentiles), resource metrics, alerting rules.</p>
+
+<p><strong>Starter code (<code>lab2/metrics.ts</code>):</strong></p>
+
+<pre><code class="language-typescript">import { Registry, Counter, Gauge, Histogram, collectDefaultMetrics } from "prom-client";
+import express from "express";
+
+export const registry = new Registry();
+collectDefaultMetrics({ register: registry });
+
+// TODO 1: http_requests_total (counter, labels: method/route/status)
+// TODO 2: http_request_duration_seconds (histogram, buckets hợp lý cho API)
+// TODO 3: orders_total (counter, labels: status) + revenue_vnd_total (counter, labels: currency)
+// TODO 4: cart_abandoned_total (counter) + active_sessions (gauge)
+
+export const app = express();
+// TODO 5: middleware đo latency + count
+// TODO 6: route POST /checkout tạo order → inc orders_total{status="created"}, add revenue
+// TODO 7: GET /metrics trả registry.metrics()</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Thêm HTTP metrics (counter + histogram với bucket: 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5).</li>
+<li>Business metrics: <code>orders_total{status}</code>, <code>revenue_vnd_total</code>.</li>
+<li>Custom metrics: gauge <code>active_sessions</code>, counter <code>cart_abandoned_total</code>.</li>
+<li>Prometheus config scrape mỗi 10s.</li>
+<li>Alertmanager rule (file <code>alerts.yml</code>):</li>
+</ol>
+
+<pre><code class="language-yaml">groups:
+  - name: checkout
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) &gt; 0.05
+        for: 2m
+        labels: { severity: p1 }
+        annotations:
+          summary: "Error rate &gt; 5% trong 2 phút"
+          runbook_url: "https://wiki/runbook/high-error-rate"
+      - alert: HighLatencyP99
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) &gt; 1
+        for: 5m
+        labels: { severity: p2 }</code></pre>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-bash"># Metric types đúng
+curl -s localhost:3100/metrics | grep '^# TYPE'
+# → counter cho requests/orders, histogram cho duration, gauge cho sessions
+# Generate error rate &gt; 5% trong 2 phút → alert phải fire
+# Kiểm tra: curl -s localhost:9090/api/v1/rules | jq '.data.groups[].rules[].state' → "firing"</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Mọi metric có đúng labels, không có label cardinality cao (kiểm tra <code>count({__name__=~"http.*"})</code>)</li>
+<li>Alert fire trong &lt; 3 phút khi vượt ngưỡng</li>
+<li>Grafana dashboard hiển thị: QPS, error rate, p99, orders/min</li>
+<li>Alert notification đến Slack/PagerDuty</li>
+</ul>
+
+<p><strong>Extension:</strong> SLO-based alerting (burn rate 1h/6h window như Google SRE Workbook), thêm alert runbook link cho từng alert.</p>
+
+<p><strong>Hints:</strong> <code>rate()</code> cho counter → tính per-second; <code>histogram_quantile(0.99, sum by (le) (rate(..._bucket[5m])))</code> cho p99.</p>
+
+<hr>
+
+<h3 id="p10-3">Lab 3 — Distributed Tracing với OpenTelemetry (Nâng cao · 2 giờ)</h3>
+
+<p><strong>Problem:</strong> Implement end-to-end tracing cho microservices 3 tầng.</p>
+
+<p><strong>Requirements:</strong> API Gateway → Order Service → Payment Service; trace propagation qua HTTP; DB span; visualize trong Jaeger.</p>
+
+<p><strong>Starter: 3 services</strong> (<code>lab3/gateway.ts</code>, <code>lab3/order.ts</code>, <code>lab3/payment.ts</code>) — mỗi service có file <code>tracing.ts</code> như ví dụ PART 3 (đổi <code>service.name</code> tương ứng).</p>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Setup OTel SDK trong mỗi service (3 file <code>tracing.ts</code>).</li>
+<li>HTTP auto-instrumentation (<code>getNodeAutoInstrumentations()</code>).</li>
+<li>Manual span cho business logic: <code>order.validate</code>, <code>payment.authorize</code>.</li>
+<li>Context propagation: gateway gọi order, order gọi payment — dùng instrumented <code>http</code> module (auto inject <code>traceparent</code>).</li>
+<li><code>docker run jaeger</code> + cấu hình OTLP exporter.</li>
+<li>Visualize: gọi <code>POST /checkout</code> trên gateway → tìm trace trong Jaeger.</li>
+</ol>
+
+<p><strong>Starter code cho manual span (order service):</strong></p>
+
+<pre><code class="language-typescript">import { trace, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+const tracer = trace.getTracer("order-service");
+
+export async function validateOrder(order: { id: string; items: number }) {
+  return tracer.startActiveSpan("order.validate", { kind: SpanKind.INTERNAL }, async (span) =&gt; {
+    try {
+      if (order.items &lt;= 0) throw new Error("empty order");
+      span.setAttribute("order.id", order.id);
+      span.setAttribute("order.items", order.items);
+      return true;
+    } catch (e) {
+      span.recordException(e as Error);
+      span.setStatus({ code: SpanStatusCode.ERROR });
+      throw e;
+    } finally {
+      span.end();
+    }
+  });
+}</code></pre>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-bash"># 1. Trace completeness: 1 traceId có span của CẢ 3 services
+#    Jaeger UI: service filter = "All services" → trace phải list gateway, order, payment
+# 2. Span hierarchy: payment span là child của order span
+# 3. Context propagation: header traceparent giữa các service giống nhau (xem log outgoing headers)
+# 4. Error: gọi với items=0 → trace đỏ, span order.validate có ERROR status
+# 5. DB span: nếu instrument pg/mysql, thấy span "pg.query"</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Trace visible trong Jaeger, đủ 3 services</li>
+<li>Waterfall đúng: gateway &gt; order &gt; payment, duration cha ≥ con</li>
+<li>Database call xuất hiện trong trace</li>
+<li>Error hiển thị trong trace (tag đỏ)</li>
+<li>TraceId duy nhất cho mỗi request (gọi 5 lần → 5 trace khác nhau)</li>
+</ul>
+
+<p><strong>Extension:</strong> tail-based sampling qua OTel Collector (<code>tail_sampling</code> processor: giữ 100% error + trace &gt; 500ms); trace-based alerting (alert khi <code>payments</code> span error rate cao).</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<h3 id="p11-1">Senior Engineer cần làm được</h3>
+<ul>
+<li>Implement logging, metrics, tracing trong service mình sở hữu (như 3 ví dụ PART 3).</li>
+<li>Debug sự cố bằng công cụ observability: từ alert → dashboard → trace → log.</li>
+<li>Viết query (PromQL/LogQL) để phân tích; tạo dashboard cho team.</li>
+<li>Biết các lỗi thường gặp (PART 8) và cách tránh khi viết code.</li>
+</ul>
+
+<h3 id="p11-2">Staff Engineer cần sâu hơn</h3>
+<ul>
+<li><strong>Thiết kế chiến lược observability cho cả hệ thống</strong> — không phải mỗi team tự chọn tool.</li>
+<li>Chọn architecture pattern: tập trung hay phân tán (centralized vs federated), pull hay push, tự vận hành hay dùng SaaS.</li>
+<li><strong>Tối ưu chi phí:</strong> storage tier, sampling rate, ngân sách cardinality — chi phí observability tăng theo O(số service × traffic), phải quản trị như chi phí database.</li>
+<li>Định nghĩa <strong>SLIs/SLOs và error budgets</strong> — đây là ngôn ngữ chung giữa kỹ thuật và kinh doanh.</li>
+<li>Mentor team: review cardinality của label, review chất lượng alert, review log level.</li>
+<li>Cân bằng visibility và chi phí: đủ để debug, không đủ để phá ngân sách.</li>
+</ul>
+
+<h3 id="p11-3">Principal Engineer quan tâm chiến lược</h3>
+<ul>
+<li><strong>Chiến lược nền tảng observability:</strong> tự xây hay mua; đa vendor để tránh lock-in (OpenTelemetry là neo chuẩn).</li>
+<li><strong>Tuân thủ (Compliance):</strong> audit trail, chính sách retention (7 năm cho payment), nơi lưu trữ dữ liệu.</li>
+<li><strong>Ảnh hưởng tới tổ chức:</strong> gánh nặng on-call (mỗi alert kém chất lượng = burnout), thời gian ứng phó sự cố, văn hóa postmortem.</li>
+<li><strong>Đóng góp chuẩn:</strong> tham gia cộng đồng OpenTelemetry, viết RFC nội bộ cho chuẩn observability.</li>
+<li><strong>Chuẩn giữa các team:</strong> một convention cho service.name, một convention cho label, một convention cho mức severity của alert.</li>
+</ul>
+
+<h3 id="p11-4">Quyết định kiến trúc (mức Principal)</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Quyết định</th><th>Cân nhắc</th></tr>
+</thead>
+<tbody>
+<tr><td>Centralized vs federated monitoring</td><td>Control vs resilience; team nào vận hành</td></tr>
+<tr><td>OSS vs Commercial</td><td>Cost vs operational burden vs support</td></tr>
+<tr><td>Sampling strategy</td><td>Cost vs visibility — quyết định phải có chủ đích, có đo lường</td></tr>
+<tr><td>Data retention</td><td>Compliance yêu cầu vs chi phí — tiered retention</td></tr>
+<tr><td>Self-hosted vs SaaS</td><td>Team SRE có đủ bandwidth không</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p11-5">Ảnh hưởng đa-team</h3>
+<ul>
+<li>Chuẩn hóa thực hành observability: cùng logging schema, cùng quy ước đặt label, cùng mức severity cho alert.</li>
+<li>Tooling và hạ tầng dùng chung (platform team) — tránh 50 team tự xây 50 pipeline.</li>
+<li>Thiết kế vòng on-call: alert phải actionable thì on-call mới bền vững.</li>
+<li>Quản lý sự cố + văn hóa <strong>blameless post-mortem</strong> — observability phục vụ việc học hỏi, không phục vụ đổ lỗi.</li>
+</ul>
+
+<h3 id="p11-6">Trade-offs tổ chức</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Lựa chọn</th><th>Ánh sáng</th><th>Bóng tối</th></tr>
+</thead>
+<tbody>
+<tr><td>Đầu tư observability so với làm feature</td><td>MTTR giảm, engineer tự tin release</td><td>Feature chậm ngắn hạn — phải giải thích ROI</td></tr>
+<tr><td>Platform team tập trung so với team nhúng</td><td>Tính nhất quán, chuyên môn sâu</td><td>Team xa người dùng, có thể xây thứ không ai dùng</td></tr>
+<tr><td>Chuẩn hóa so với tự chủ</td><td>Giảm cognitive load</td><td>Team bị ràng buộc, chậm thử nghiệm</td></tr>
+<tr><td>Chi phí ngắn hạn so với tính duy trì lâu dài</td><td>Tiết kiệm ngay</td><td>Nợ kỹ thuật về observability — mù khi scale</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Không có đáp án ở đây.</strong> Viết câu trả lời của bạn, đối chiếu với PART 4–9 và lab đã làm.</p>
+</blockquote>
+
+<h3 id="p12-1">A. 5 câu hiểu biết</h3>
+<ol>
+<li>Phân biệt <strong>monitoring</strong> và <strong>observability</strong>. Cho ví dụ cụ thể khi nào cần cái nào.</li>
+<li>So sánh 3 trụ cột của observability (logs, metrics, traces). Khi nào dùng cái nào? Trade-offs của từng cái?</li>
+<li>Giải thích <strong>context propagation</strong> trong distributed tracing. Tại sao nó quan trọng? Điều gì xảy ra khi một service trong chuỗi 8 service không propagate?</li>
+<li><strong>Metric cardinality</strong> là gì? Tại sao nó nguy hiểm? Làm sao để quản lý? Cho ví dụ label gây nổ cardinality.</li>
+<li>So sánh <strong>pull model (Prometheus)</strong> và <strong>push model (StatsD)</strong>. Khi nào dùng cái nào? Ví dụ hệ thống phải dùng push?</li>
+</ol>
+
+<h3 id="p12-2">B. 3 câu phân tích tình huống</h3>
+<ol>
+<li>Hệ thống 100 services, mỗi service generate 1GB logs/ngày → storage cost quá cao. Bạn làm gì để giảm cost mà <strong>vẫn giữ khả năng debug</strong>? Liệt kê thứ tự các biện pháp và trade-off của từng biện pháp.</li>
+<li>Alert fatigue: team bỏ qua 80% alerts, một incident nghiêm trọng bị lỡ. Bạn <strong>thiết kế lại</strong> chiến lược alerting như thế nào? (Gợi ý: nghĩ về symptom vs cause, SLO burn rate, quy trình alert review, metric cho chính hệ thống alerting.)</li>
+<li>Distributed trace cho thấy latency cao nhưng không rõ service nào bottleneck; sampling 1% quá thấp để debug. Bạn làm gì? So sánh tail-based sampling vs tăng head-based rate vs dùng exemplars/metrics để khoanh vùng trước.</li>
+</ol>
+
+<h3 id="p12-3">C. 2 câu thiết kế hệ thống</h3>
+<ol>
+<li><strong>Thiết kế observability stack</strong> cho e-commerce platform: 50 microservices, 1M RPS, global distribution. Bao gồm logging, metrics, tracing, alerting, dashboards. Xem xét: cost, scalability, compliance (payment audit 7 năm). Trình bày: kiến trúc, công cụ, sampling/retention policy, cách estimate chi phí.</li>
+<li><strong>Thiết kế cơ chế alerting theo SLO</strong> cho dịch vụ xử lý thanh toán. Định nghĩa SLIs, SLOs, error budget, quy tắc alerting. Làm sao cân bằng giữa độ nhạy và false positive? Kể cả cách dùng error budget để ra quyết định release.</li>
+</ol>
+
+<h3 id="p12-4">D. 1 bài tổng hợp (mức Principal)</h3>
+<p>Bạn được tuyển làm Principal Engineer cho một startup đang scale nhanh. Họ có 20 microservice, dùng CloudWatch cho <em>mọi thứ</em>. Chi phí tăng nhanh, khả năng quan sát kém, thời gian ứng phó sự cố chậm. Sếp muốn bạn xây dựng chiến lược observability mới trong 6 tháng. Trình bày kế hoạch:</p>
+<ol>
+<li><strong>Đánh giá hiện trạng</strong> — bạn đo lường gì, phỏng vấn ai, mất bao lâu?</li>
+<li><strong>Định nghĩa mục tiêu và chỉ số thành công</strong> — MTTR? độ phủ? chi phí mỗi service? chất lượng alert?</li>
+<li><strong>Chọn công cụ và kiến trúc</strong> — và giải thích vì sao chọn, trade-off là gì.</li>
+<li><strong>Di chuyển từ CloudWatch không downtime</strong> — strangler pattern cho observability? dual-write? theo dõi signal nào trước?</li>
+<li><strong>Đào tạo team và thiết lập thực hành</strong> — quy ước chung (conventions), quy trình review, on-call.</li>
+<li><strong>Đo ROI của đầu tư observability</strong> — làm sao chứng minh với CFO?</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard"><div class="q">Q1 — Observability là gì?</div><div class="a">Khả năng hiểu trạng thái <strong>bên trong</strong> hệ thống từ <strong>bên ngoài</strong> thông qua outputs (logs, metrics, traces). Là property của hệ thống, không phải tool. Khác monitoring: monitoring biết <em>khi nào</em> có vấn đề, observability hiểu <em>tại sao</em>.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q2 — Three Pillars of Observability?</div><div class="a"><strong>Logs</strong> (discrete events, chi tiết, đắt), <strong>Metrics</strong> (aggregated time-series, trend, rẻ), <strong>Traces</strong> (request lifecycle, causality). Logs cho chi tiết, metrics cho trends, traces cho nguyên nhân.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q3 — Structured logging là gì?</div><div class="a">Log có cấu trúc (JSON/key-value) thay vì plain text → machine-parseable, queryable. Ví dụ: <code>{"level":"error","msg":"DB timeout","correlation_id":"abc123"}</code>.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q4 — Metric cardinality là gì?</div><div class="a">Số tổ hợp unique của metric labels. High cardinality (label <code>user_id</code>) gây nổ memory, query timeout, storage phình. Solution: drop label cao, dùng histogram, exemplar thay vì per-entity metric.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q5 — Distributed tracing là gì?</div><div class="a">Theo dõi request lifecycle qua nhiều services. Trace = tập spans; mỗi span = 1 operation (spanId, parentSpanId, start/end). Giúp debug latency và hiểu dependencies.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q6 — Context propagation là gì?</div><div class="a">Cơ chế truyền trace context (traceId, spanId) qua service boundaries, thường qua HTTP header <code>traceparent</code> (W3C Trace Context). Quan trọng để nối các span thành trace hoàn chỉnh.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q7 — Sampling strategies?</div><div class="a"><strong>Head-based</strong> (quyết định lúc trace bắt đầu, rẻ, dễ bỏ sót), <strong>Tail-based</strong> (quyết định khi trace xong, giữ trace interesting, đắt buffer), <strong>Adaptive</strong> (đổi theo load). Trade-off: cost vs visibility.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q8 — SLI, SLO, SLA là gì?</div><div class="a"><strong>SLI</strong> = Service Level Indicator (metric đo health, vd success rate). <strong>SLO</strong> = target cho SLI (vd 99.9%). <strong>SLA</strong> = contract với customer, có penalty nếu miss SLO. Error budget = 1 − SLO.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q9 — Alert fatigue là gì?</div><div class="a">Team ignore alerts vì quá nhiều false positive → incident thật bị miss. Solution: tune threshold, grouping, runbook bắt buộc, SLO burn-rate alerting, đo alert action rate.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q10 — OpenTelemetry là gì?</div><div class="a">Framework observability neutral về vendor (CNCF), cung cấp SDK, APIs và protocol <strong>OTLP</strong> cho logs/metrics/traces. Industry standard → tránh vendor lock-in.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li><strong>Observability = logs + metrics + traces</strong> — property của hệ thống, không phải mua tool là xong.</li>
+<li><strong>Structured logging</strong> với context enrichment (correlationId qua AsyncLocalStorage).</li>
+<li><strong>Metric types:</strong> counter (tích lũy), gauge (snapshot), histogram (phân phối → percentile), summary (client-side, khó aggregate).</li>
+<li><strong>Distributed tracing</strong> với context propagation (W3C <code>traceparent</code>) và span hierarchy.</li>
+<li><strong>Chiến lược sampling</strong> để cân bằng chi phí và visibility (head/tail/adaptive).</li>
+<li><strong>SLI/SLO/SLA + error budget</strong> là ngôn ngữ chung giữa kỹ thuật và kinh doanh.</li>
+<li><strong>Alerting best practices:</strong> symptom-based, SLO burn rate, grouping, runbook — tránh alert fatigue.</li>
+</ul>
+
+<h3 id="p14-2">Key takeaways</h3>
+<ol>
+<li>Observability là property của hệ thống — <strong>design for debuggability từ đầu</strong>, không phải afterthought.</li>
+<li>Ba trụ cột <strong>bổ sung cho nhau</strong>, không thay thế nhau; nối với nhau bằng ID chung (traceId/correlationId).</li>
+<li>Cân bằng <strong>visibility và chi phí</strong>: sampling, retention, cardinality — ba đòn bẩy chi phí lớn nhất.</li>
+<li><strong>Chuẩn hóa giữa các team</strong> để giảm cognitive load — 50 team tự chọn 50 tool = 50 kiểu mù.</li>
+<li>Đầu tư vào <strong>nền tảng observability</strong>, không phải các giải pháp điểm rời rạc.</li>
+<li><strong>Văn hóa quan trọng:</strong> blameless post-mortem, on-call bền vững, meta-monitoring cho chính pipeline quan sát.</li>
+<li>Quan sát cả <strong>chính hệ thống quan sát</strong> — collector chết thì phải biết mình đang mù.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist-2">
+<li>Giải thích được 3 pillars của observability và trade-off từng cái</li>
+<li>Implement structured logging với correlation ID (Lab 1)</li>
+<li>Setup Prometheus metrics — counter, gauge, histogram — và đọc được PromQL (Lab 2)</li>
+<li>Implement distributed tracing với OpenTelemetry, xem trace trong Jaeger (Lab 3)</li>
+<li>Thiết kế sampling strategy cho hệ thống high-traffic (chọn head/tail/adaptive và giải thích vì sao)</li>
+<li>Định nghĩa SLIs/SLOs + error budget cho một service</li>
+<li>Viết alerting rules theo SLO burn rate, tránh alert fatigue</li>
+<li>Tạo Grafana dashboard cho service health (QPS, error rate, p99)</li>
+<li>Debug được 1 sự cố production bằng cách kết nối metrics → traces → logs</li>
+<li>Thiết kế kiến trúc observability cho hệ thống microservices (PART 12C)</li>
+<li>Ước lượng và tối ưu chi phí observability (storage, compute, network)</li>
+<li>Mentor team về observability best practices (label convention, alert review, log level governance)</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài trước:</strong> <a href="lesson_28.html">Lesson 28 — Rate Limiting and Throttling</a> — bảo vệ hệ thống trước traffic xấu.<br>
+<strong>Bài sau:</strong> <a href="../stage-05/lesson_30.html">Lesson 30 — Microservices Architecture Patterns</a> — khi service nhân lên, observability là điều kiện sống còn để quản lý complexity.</p>
+
+<p><em>References: OpenTelemetry Documentation (opentelemetry.io), Prometheus Documentation (prometheus.io/docs), Google SRE Workbook (sre.google/sre-book/table-of-contents), Distributed Tracing paper (Sigelman et al., Dapper, Google 2010), Grafana Loki/Tempo documentation.</em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_28.html">
+    <span class="dir">← Bài trước</span>
+    Rate Limiting and Throttling Implementation
+  </a>
+  <a class="next" href="../stage-05/lesson_30.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Microservices Architecture Patterns
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-29-done ===== */
+  var KEY = "lesson-29-done";
+  var cb = document.getElementById("lesson29done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

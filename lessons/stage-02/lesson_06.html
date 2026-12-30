@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 06: Java Collections Framework Deep Dive — Java Mastery</title>
+<meta name="description" content="Java Collections Framework Deep Dive — từ interface đến implementation, từ O(1) đến O(n). ArrayList, HashMap, TreeMap, fail-fast/fail-safe iterator.">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* Inline fallback CSS — dark mode, responsive, TOC, callouts, tables, code */
+:root {
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-border: #d8dee6;
+  --color-text: #1b2430;
+  --color-text-muted: #5b6675;
+  --color-primary: #2563eb;
+  --color-primary-soft: #e8efff;
+  --color-accent: #7c3aed;
+  --color-success: #16a34a;
+  --color-success-soft: #e7f7ed;
+  --color-warning: #d97706;
+  --color-warning-soft: #fdf3e3;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fdecec;
+  --code-bg: #f3f5f8;
+  --code-text: #1f2937;
+  --code-inline-bg: #eef1f5;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: "SFMono-Regular", ui-monospace, "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-md: 10px;
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --stage-02: #0891b2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f141a;
+    --color-bg-subtle: #161d26;
+    --color-surface: #1a222d;
+    --color-border: #2c3846;
+    --color-text: #e6ebf2;
+    --color-text-muted: #9aa8b8;
+    --color-primary: #5b9dff;
+    --color-primary-soft: #1a2a44;
+    --color-accent: #a78bfa;
+    --color-success: #34d399;
+    --color-success-soft: #122b22;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #2e2413;
+    --color-danger: #f87171;
+    --color-danger-soft: #33191b;
+    --code-bg: #131a23;
+    --code-text: #d7e0ea;
+    --code-inline-bg: #232d3a;
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--color-primary); }
+.lesson-header {
+  background: linear-gradient(135deg, var(--stage-02, #0891b2), #0e7490);
+  color: #fff;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-bottom: 4px solid rgba(255, 255, 255, 0.15);
+}
+.lesson-header .crumbs {
+  font-size: 0.85rem;
+  opacity: 0.9;
+  margin: 0 0 0.5rem;
+}
+.lesson-header .crumbs a { color: #fff; text-decoration: underline; }
+.lesson-header h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1.25;
+}
+.lesson-header .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.lesson-header .badge {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+}
+.lesson-progress {
+  background: var(--color-bg-subtle);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.65rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.lesson-progress label.done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.lesson-progress label.done-toggle input { width: 1.05rem; height: 1.05rem; accent-color: var(--color-success); cursor: pointer; }
+.lesson-progress .home-link { margin-left: auto; }
+.lesson-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+@media (min-width: 1024px) {
+  .lesson-layout { grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+}
+.lesson-toc {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  font-size: 0.875rem;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  position: sticky;
+  top: 4.2rem;
+}
+.lesson-toc .toc-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.5rem;
+}
+.lesson-toc ol { list-style: none; margin: 0; padding: 0; }
+.lesson-toc ol ol { padding-left: 0.9rem; }
+.lesson-toc a {
+  display: block;
+  padding: 0.22rem 0.4rem;
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+}
+.lesson-toc a:hover { background: var(--color-primary-soft); color: var(--color-primary); }
+.lesson-toc a.active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-left-color: var(--color-primary);
+  font-weight: 600;
+}
+.lesson-toc li.lvl3 > a { font-size: 0.82em; }
+.lesson-content { min-width: 0; max-width: 52rem; }
+.lesson-content h2 {
+  margin: 2.4rem 0 0.8rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--color-border);
+  font-size: 1.45rem;
+  color: var(--color-text);
+  scroll-margin-top: 4.5rem;
+}
+.lesson-content h3 {
+  margin: 1.7rem 0 0.6rem;
+  font-size: 1.15rem;
+  scroll-margin-top: 4.5rem;
+}
+.lesson-content h4 { margin: 1.2rem 0 0.5rem; font-size: 1rem; scroll-margin-top: 4.5rem; }
+.lesson-content p { margin: 0.65rem 0; }
+.lesson-content ul, .lesson-content ol { margin: 0.6rem 0; padding-left: 1.4rem; }
+.lesson-content li { margin: 0.3rem 0; }
+.lesson-content hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 2rem 0;
+}
+.lesson-content strong { color: var(--color-text); }
+.lesson-content code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--code-inline-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  padding: 0.08em 0.35em;
+}
+.lesson-content pre {
+  position: relative;
+  background: var(--code-bg);
+  color: var(--code-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+.lesson-content pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  white-space: pre;
+}
+.copy-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: var(--color-primary);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.lesson-content pre:hover .copy-btn,
+.copy-btn:focus { opacity: 1; }
+.copy-btn.copied { background: var(--color-success); }
+.lesson-content blockquote {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--color-primary-soft);
+  border-left: 4px solid var(--color-primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--color-text);
+}
+.lesson-content blockquote p { margin: 0.3rem 0; }
+.callout {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.callout.note { border-left-color: var(--color-primary); background: var(--color-primary-soft); }
+.callout.warn { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
+.callout.tip { border-left-color: var(--color-success); background: var(--color-success-soft); }
+.callout.danger { border-left-color: var(--color-danger); background: var(--color-danger-soft); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+.lesson-content table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  background: var(--color-surface);
+}
+.lesson-content th, .lesson-content td {
+  border: 1px solid var(--color-border);
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+.lesson-content th { background: var(--color-bg-subtle); font-weight: 700; }
+.lesson-content tr:nth-child(even) td { background: rgba(127, 127, 127, 0.04); }
+pre.mermaid {
+  background: var(--color-surface);
+  text-align: center;
+  padding: 1rem;
+}
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 2px solid var(--color-border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: inline-block;
+  padding: 0.7rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--color-text);
+  max-width: 48%;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.lesson-nav a:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.lesson-nav .nav-label { display: block; font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.lesson-nav .nav-title { font-weight: 600; color: var(--color-primary); }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+@media (max-width: 640px) {
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+  .lesson-toc { position: static; max-height: none; }
+  .lesson-progress { position: static; }
+}
+/* Prism theme fallback */
+code[class*="language-"], pre[class*="language-"] {
+  color: var(--code-text);
+  background: none;
+  font-family: var(--font-mono);
+  text-shadow: none;
+  white-space: pre;
+  word-spacing: normal;
+  tab-size: 2;
+  hyphens: none;
+}
+pre[class*="language-"] { overflow: auto; }
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: #7d8896; }
+.token.punctuation { color: #8b95a5; }
+.token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: #be123c; }
+.token.boolean, .token.number { color: #b45309; }
+.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: #0f766e; }
+.token.operator, .token.entity, .token.url { color: #be123c; }
+.token.atrule, .token.attr-value, .token.keyword { color: #7c3aed; font-weight: 600; }
+.token.function, .token.class-name { color: #2563eb; }
+.token.regex, .token.important, .token.variable { color: #b45309; }
+</style>
+</head>
+<body>
+
+<header class="lesson-header">
+  <p class="crumbs"><a href="../../index.html">AIBook</a> / Stage 02 / Lesson 06</p>
+  <h1>Java Collections Framework Deep Dive</h1>
+  <div class="meta">
+    <span class="badge">Stage 2</span>
+    <span class="badge">Module: Java Mastery</span>
+    <span class="badge">Lesson 6</span>
+    <span class="badge">90–120 phút</span>
+  </div>
+</header>
+
+<div class="lesson-progress">
+  <label class="done-toggle">
+    <input type="checkbox" id="lesson-done">
+    <span>Đã hoàn thành bài này</span>
+  </label>
+  <a class="home-link" href="../../index.html">Về trang chủ</a>
+</div>
+
+<div class="lesson-layout">
+  <nav class="lesson-toc" id="lesson-toc" aria-label="Mục lục bài học">
+    <div class="toc-title">Mục lục</div>
+    <ol id="toc-list"></ol>
+  </nav>
+
+  <main class="lesson-content" id="lesson-content">
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Java Collections Framework Deep Dive — Từ interface đến implementation, từ O(1) đến O(n)<br>
+<strong>Module:</strong> Java Mastery (Stage 02)</p>
+
+<h3 id="objectives">Objectives</h3>
+
+<ol>
+<li>Nắm toàn bộ hierarchy của Collection Framework: Collection vs Map, List vs Set vs Queue vs Deque</li>
+<li>Hiểu internals của ArrayList (dynamic array), HashMap (bucket + linked list/tree), LinkedList (doubly-linked), TreeMap (red-black tree)</li>
+<li>Phân biệt fail-fast (ArrayList, HashMap) vs fail-safe (CopyOnWriteArrayList, ConcurrentHashMap) iterator</li>
+<li>Chọn đúng collection dựa trên access pattern, thread-safety requirement, memory trade-off</li>
+<li>Implement custom collection (ví dụ: bounded blocking queue) dùng interface chuẩn</li>
+<li>Tránh antipattern: dùng <code>Vector</code>/<code>Hashtable</code> (legacy), <code>HashMap</code> không synchronize, <code>ArrayList</code> trong loop xóa phần tử</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+
+<ul>
+<li>Object-oriented programming, generics basics</li>
+<li>Basic understanding of arrays &amp; linked structures từ bài 05 (Memory Management and Pointers)</li>
+</ul>
+
+<h3 id="estimated-time">Estimated time</h3>
+
+<p>90–120 phút</p>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước / bài sau</h3>
+
+<ul>
+<li><strong>Bài trước (Memory Management):</strong> cách objects được allocate trên heap → collection elements đều là references, hiểu escape analysis khi pass collection qua methods. Bài 05 giải thích tại sao <code>Integer</code> trong <code>ArrayList&lt;Integer&gt;</code> là object reference chứ không phải primitive — đây là điểm bắt đầu cho phần autoboxing trong bài này.</li>
+<li><strong>Bài sau (Concurrency):</strong> ConcurrentHashMap, CopyOnWriteArrayList, synchronized collections — bridge sang thread-safety. Bài này xây nền semantics (fail-fast/fail-safe), bài 07 đi sâu vào happens-before, locks và CompletableFuture.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+
+<h3 id="incident-production">Một incident production thực tế</h3>
+
+<blockquote>
+<p>Một e-commerce service xử lý flash-sale. Team dùng <code>ArrayList&lt;Order&gt;</code> để track orders đang xử lý. Khi load 50k orders, hệ thống:</p>
+<ol>
+<li><strong>OOM:</strong> ArrayList giữ toàn bộ orders trong heap, không bounded size → OOM</li>
+<li><strong>ConcurrentModificationException</strong> khi 3 threads cùng add/remove orders</li>
+<li><strong>Lookup <code>order.findById()</code> bằng loop duyệt toàn bộ</strong> — O(n), response time 2s → customer complaint</li>
+</ol>
+</blockquote>
+
+<h3 id="cau-hoi-socratic">Câu hỏi Socratic</h3>
+
+<ul>
+<li>Vì sao <code>ArrayList</code> không phù hợp cho cả 3 use case này?</li>
+<li>Collection nào sẽ solve từng problem? Vì sao?</li>
+<li>Bạn sẽ đo cái gì để chứng minh collection mới tốt hơn?</li>
+</ul>
+
+<h3 id="phan-tich-nhanh">Phân tích nhanh từng điểm</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Triệu chứng</th><th>Root cause (preview)</th><th>Collection phù hợp</th></tr>
+</thead>
+<tbody>
+<tr><td>OOM</td><td>capacity growth không bounded, toàn bộ orders giữ trong memory</td><td>bounded queue / disk-backed / windowing</td></tr>
+<tr><td>ConcurrentModificationException</td><td>fail-fast iterator + structural modification từ nhiều thread</td><td>ConcurrentHashMap / CopyOnWriteArrayList / synchronized list</td></tr>
+<tr><td>Lookup 2s</td><td>O(n) linear scan thay vì hash-based lookup</td><td>HashMap (O(1) average)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Kết nối:</strong> Bài này sẽ giải thích bản chất từng collection để bạn tự trả lời, không phải memorize. Sau khi đọc xong Part 4–5, bạn sẽ trace được tại sao từng failure xảy ra ở level source code.</p>
+
+<hr>
+
+<h2 id="part-3-runnable-code">PART 3 – Runnable Code First</h2>
+
+<h3 id="code-example-1-arraylist">Code Example 1: Khám phá ArrayList growth strategy</h3>
+
+<pre><code class="language-java">// ArrayListDemo.java - chạy: javac ArrayListDemo.java &amp;&amp; java --add-opens java.base/java.util=ALL-UNNAMED ArrayListDemo
+import java.util.ArrayList;
+import java.util.List;
+
+public class ArrayListDemo {
+    public static void main(String[] args) {
+        List&lt;Integer&gt; list = new ArrayList&lt;&gt;();
+        // Quan sát capacity qua reflection — in mỗi lần capacity thay đổi thực sự
+        int prevCapacity = -1;
+        for (int i = 0; i &lt; 40; i++) {
+            list.add(i);
+            int capacity = getCapacity(list);
+            if (capacity != prevCapacity) {
+                System.out.println("Size=" + list.size() + ", Capacity=" + capacity);
+                prevCapacity = capacity;
+            }
+        }
+    }
+
+    static int getCapacity(List&lt;?&gt; list) {
+        try {
+            var field = list.getClass().getDeclaredField("elementData");
+            field.setAccessible(true);
+            return ((Object[]) field.get(list)).length;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac ArrayListDemo.java &amp;&amp; java --add-opens java.base/java.util=ALL-UNNAMED ArrayListDemo</code></pre>
+
+<p><strong>Expected output (một phần):</strong></p>
+
+<pre><code class="language-text">Size=1, Capacity=10
+Size=11, Capacity=15
+Size=16, Capacity=22
+Size=23, Capacity=33
+Size=34, Capacity=49
+...</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>new ArrayList&lt;&gt;()</code> khởi tạo <code>elementData = DEFAULTCAPACITY_EMPTY_ELEMENTDATA</code> (mảng rỗng), capacity thực sự ghi nhận là 0 hoặc 10 tùy version — phần lớn version JDK 8+ đặt default capacity 10 khi <code>add()</code> đầu tiên.</li>
+<li>Khi <code>size == capacity</code>, <code>ensureCapacityInternal()</code> được gọi → <code>grow()</code> → <code>Arrays.copyOf(elementData, newCapacity)</code>.</li>
+<li><code>newCapacity = oldCapacity + (oldCapacity &gt;&gt; 1)</code> — tức tăng thêm 50% (1.5x). Nếu 1.5x vẫn chưa đủ cho element sắp thêm, dùng minCapacity làm newCapacity.</li>
+<li><code>Arrays.copyOf()</code> là O(n) — allocate mảng mới + copy reference. Đây là lý do <code>ArrayList.add()</code> là O(1) amortized: thao tác hiếm khi phải copy, nhưng khi copy thì tốn O(n).</li>
+<li><strong>Cách kiểm tra:</strong> capacity nhảy 10 → 15 → 22 → 33 → 49 → 73... xác nhận tỷ lệ 1.5x.</li>
+</ol>
+
+<div class="callout tip">
+<div class="callout-title">Tại sao 1.5x chứ không 2x? (quan trọng cho interview)</div>
+<p>2x giảm tần suất copy (tốt hơn về CPU) nhưng có thể lãng phí tới ~50% capacity ngay sau khi resize (trung bình ~25% capacity); 1.5x cân bằng giữa copy overhead và memory waste. Đây là trade-off cố ý của JDK.</p>
+</div>
+
+<hr>
+
+<h3 id="code-example-2-hashmap">Code Example 2: HashMap internals — bucket collision</h3>
+
+<pre><code class="language-java">// HashMapInternals.java - chạy: javac HashMapInternals.java &amp;&amp; java HashMapInternals
+import java.util.HashMap;
+import java.util.Map;
+
+public class HashMapInternals {
+    public static void main(String[] args) {
+        Map&lt;String, Integer&gt; map = new HashMap&lt;&gt;();
+        // Key có hash collide cố ý: "Aa" và "BB" cùng hash
+        map.put("Aa", 1);
+        map.put("BB", 2);
+
+        System.out.println("hash(\"Aa\") = " + "Aa".hashCode());
+        System.out.println("hash(\"BB\") = " + "BB".hashCode());
+        System.out.println("same hash? " + ("Aa".hashCode() == "BB".hashCode()));
+
+        // Sau khi put, inspect bucket index với table size mặc định 16
+        int n = 16; // default capacity HashMap
+        int h1 = "Aa".hashCode();
+        int h2 = "BB".hashCode();
+        System.out.println("index(Aa) = " + (h1 &amp; (n - 1)));
+        System.out.println("index(BB) = " + (h2 &amp; (n - 1)));
+
+        System.out.println("map = " + map);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac HashMapInternals.java &amp;&amp; java HashMapInternals</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">hash("Aa") = 2112
+hash("BB") = 2112
+same hash? true
+index(Aa) = 0
+index(BB) = 0
+map = {Aa=1, BB=2}</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>hashCode()</code> của String tính theo <code>s[0]*31^(n-1) + ...</code> — "Aa" và "BB" là cặp collision kinh điển: 65*31+97 = 66*31+66 = 2112.</li>
+<li>HashMap lưu elements trong <code>Node&lt;K,V&gt;[] table</code> — mảng các bucket. Mỗi bucket là linked list (hoặc TreeNode nếu được treeify).</li>
+<li>Index của key trong table: <code>(n - 1) &amp; hash</code> với <code>n</code> là capacity (luôn power of 2). Đây là lý do capacity luôn là 2^k: phép AND với <code>n-1</code> tương đương modulo <code>n</code> nhưng nhanh hơn nhiều so với <code>%</code>.</li>
+<li>Để giảm collision, HashMap áp <code>spread(h) = h ^ (h &gt;&gt;&gt; 16)</code> — trộn 16 bit cao xuống 16 bit thấp, vì index chỉ dùng các bit thấp.</li>
+<li>Hai key cùng index → collision → nối vào cùng bucket dưới dạng singly linked list (Java 8: thêm <code>next</code> field). Khi bucket &gt; 8 nodes <strong>và</strong> table capacity ≥ 64 → treeify thành red-black tree (O(log n) thay vì O(n)).</li>
+<li><strong>Cách kiểm tra:</strong> cả hai key cùng index 0 → cùng bucket → <code>map</code> vẫn lưu đúng 2 entries vì <code>equals()</code> phân biệt "Aa" ≠ "BB".</li>
+</ol>
+
+<hr>
+
+<h3 id="code-example-3-fail-fast">Code Example 3: Fail-fast iterator demonstration</h3>
+
+<pre><code class="language-java">// FailFastDemo.java - chạy: javac FailFastDemo.java &amp;&amp; java FailFastDemo
+import java.util.*;
+
+public class FailFastDemo {
+    public static void main(String[] args) {
+        List&lt;String&gt; list = new ArrayList&lt;&gt;(List.of("a", "b", "c", "d"));
+
+        // SAI: ConcurrentModificationException
+        try {
+            for (String s : list) {
+                if (s.equals("b")) list.remove(s); // structural modification
+            }
+        } catch (ConcurrentModificationException e) {
+            System.out.println("Fail-fast caught: " + e.getMessage());
+        }
+
+        // ĐÚNG 1: Iterator.remove()
+        List&lt;String&gt; list2 = new ArrayList&lt;&gt;(List.of("a", "b", "c", "d"));
+        Iterator&lt;String&gt; it = list2.iterator();
+        while (it.hasNext()) {
+            if (it.next().equals("c")) it.remove();
+        }
+        System.out.println("After iterator.remove(): " + list2);
+
+        // ĐÚNG 2: removeIf (Java 8+)
+        List&lt;String&gt; list3 = new ArrayList&lt;&gt;(List.of("a", "b", "c", "d"));
+        list3.removeIf(s -&gt; s.equals("a"));
+        System.out.println("After removeIf(): " + list3);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac FailFastDemo.java &amp;&amp; java FailFastDemo</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">Fail-fast caught: null
+After iterator.remove(): [a, b, d]
+After removeIf(): [b, c, d]</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li>Java Compiler biến <code>for (String s : list)</code> thành <code>Iterator</code> loop. Mỗi lần <code>next()</code>, iterator gọi <code>checkForComodification()</code> so sánh <code>expectedModCount</code> (snapshot tại lúc tạo iterator) với <code>modCount</code> của list.</li>
+<li><code>list.remove(s)</code> bên trong vòng lặp gọi <code>modCount++</code> (structural modification) — iterator phát hiện <code>modCount != expectedModCount</code> → ném <code>ConcurrentModificationException</code>.</li>
+<li><strong>Vì sao tên "fail-fast"?</strong> "Fast" = fail ngay lập tức tại thời điểm detect, thay vì để data inconsistency xảy ra âm thầm rồi crash ở nơi khác khó debug hơn. Đây là <strong>feature</strong>, không phải bug — nó bắt lỗi sớm.</li>
+<li><code>Iterator.remove()</code> cập nhật cả <code>modCount</code> và <code>expectedModCount</code> → không exception.</li>
+<li><code>removeIf()</code> dùng <code>bulkRemove</code> — một lần duyệt với logic tương đương, cập nhật modCount đúng cách.</li>
+<li><strong>Cách kiểm tra:</strong> chạy, thấy exception → trace source <code>ArrayList$Itr.checkForComodification()</code> để xác nhận.</li>
+</ol>
+
+<hr>
+
+<h3 id="code-example-4-treemap">Code Example 4: TreeMap sorted operations</h3>
+
+<pre><code class="language-java">// TreeMapDemo.java - chạy: javac TreeMapDemo.java &amp;&amp; java TreeMapDemo
+import java.util.*;
+
+public class TreeMapDemo {
+    public static void main(String[] args) {
+        TreeMap&lt;String, Integer&gt; scores = new TreeMap&lt;&gt;();
+        scores.put("Alice", 95);
+        scores.put("Bob", 87);
+        scores.put("Charlie", 92);
+
+        // Sorted traversal (theo natural ordering của String)
+        scores.forEach((k, v) -&gt; System.out.println(k + " = " + v));
+
+        // Range queries - O(log n)
+        System.out.println("Submap B..C: " + scores.subMap("B", true, "C", false));
+        System.out.println("First key: " + scores.firstKey());
+        System.out.println("Last key: " + scores.lastKey());
+        System.out.println("Floor of 'Bb': " + scores.floorEntry("Bb").getKey());
+        System.out.println("Ceiling of 'Bb': " + scores.ceilingEntry("Bb").getKey());
+
+        // headMap / tailMap
+        System.out.println("HeadMap (&lt; C): " + scores.headMap("C"));
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac TreeMapDemo.java &amp;&amp; java TreeMapDemo</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">Alice = 95
+Bob = 87
+Charlie = 92
+Submap B..C: {Bob=87}
+First key: Alice
+Last key: Charlie
+Floor of 'Bb': Alice
+Ceiling of 'Bb': Bob
+HeadMap (&lt; C): {Alice=95, Bob=87}</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li>TreeMap có cấu trúc underlying là <strong>red-black tree</strong> — self-balancing BST, đảm bảo O(log n) cho put/get/remove.</li>
+<li>Ordering xác định bởi <code>compareTo()</code> (natural ordering) hoặc <code>Comparator</code> truyền vào constructor. <strong>Không</strong> dùng <code>equals()</code> — đây là điểm khác biệt quan trọng với HashMap.</li>
+<li><code>subMap</code>, <code>headMap</code>, <code>tailMap</code> trả về view O(log n) để tìm boundary + O(k) để duyệt k elements — cực kỳ mạnh cho range query.</li>
+<li><code>floorEntry(key)</code> trả về entry có key lớn nhất ≤ key đã cho; <code>ceilingEntry(key)</code> trả về entry có key nhỏ nhất ≥ key đã cho — cả hai đều O(log n).</li>
+<li><strong>Null key bị từ chối:</strong> <code>compareTo()</code> sẽ gọi method trên key → NPE nếu key null (khác HashMap cho phép null key).</li>
+<li><strong>Cách kiểm tra:</strong> output sorted theo alphabet (Alice &lt; Bob &lt; Charlie) xác nhận thứ tự.</li>
+</ol>
+
+<hr>
+<h2 id="part-4-first-principles">PART 4 – First Principles Explanation</h2>
+
+<h3 id="ban-chat-collections">Bản chất Collections Framework</h3>
+
+<p><strong>Tại sao cần Collections?</strong></p>
+<ul>
+<li>Arrays cố định size sau khi tạo, chỉ chứa primitive hoặc một type cụ thể, không có operations built-in (search, sort, queue ops).</li>
+<li>Collections = <strong>abstraction layer</strong> trên data structures: generic type-safe (<code>List&lt;Order&gt;</code> thay vì raw array), polymorphic (nhận interface <code>List</code> ở parameter, truyền <code>ArrayList</code>/<code>LinkedList</code> tùy context), cung cấp API thống nhất (<code>add</code>, <code>remove</code>, <code>contains</code>, <code>iterator</code>).</li>
+</ul>
+
+<p><strong>Collection vs Map:</strong></p>
+
+<pre><code class="language-text">Iterable
+└── Collection (single-element elements)
+    ├── List, Set, Queue, Deque
+
+Map (key-value pairs)  ← ĐỨNG RIÊNG: KHÔNG extends Iterable, KHÔNG extends Collection</code></pre>
+
+<ul>
+<li><code>Collection extends Iterable</code> → duyệt được bằng for-each.</li>
+<li><code>Map</code> <strong>không</strong> extends Iterable → không duyệt trực tiếp bằng for-each; phải qua <code>keySet()</code>, <code>entrySet()</code>, hoặc <code>values()</code> (đều là Collection views).</li>
+</ul>
+
+<p><strong>Vòng đời:</strong> Interface (<code>List</code>) → Abstract class (<code>AbstractList</code>) → Concrete implementation (<code>ArrayList</code>). Các abstract class implement method phụ trợ (iterator, toString, contains...) để concrete class chỉ cần override method cốt lõi (<code>get</code>, <code>size</code>, <code>add</code>). Đây là template method pattern.</p>
+
+<p><strong>Data flow &amp; memory:</strong></p>
+<ul>
+<li>Elements stored as <strong>references</strong> (objects trên heap) — liên hệ bài 05: <code>ArrayList&lt;Integer&gt;</code> lưu reference 4-8 bytes trỏ tới <code>Integer</code> object 16 bytes.</li>
+<li><strong>Boxing/unboxing</strong> tốn kém với primitives: <code>list.add(1)</code> tự động gọi <code>Integer.valueOf(1)</code>.</li>
+<li><strong>Generics erasure:</strong> <code>List&lt;String&gt;</code> và <code>List&lt;Integer&gt;</code> cùng class <code>List</code> lúc runtime → type safety chỉ có ở compile-time.</li>
+</ul>
+
+<p><strong>Memory/Performance trade-off cốt lõi:</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th></th><th>ArrayList</th><th>LinkedList</th><th>HashMap</th></tr>
+</thead>
+<tbody>
+<tr><td>Memory layout</td><td>Contiguous array</td><td>Scattered nodes (2 refs + data/node)</td><td>Array of buckets + nodes</td></tr>
+<tr><td>Random access</td><td>O(1) cache-friendly</td><td>O(n) cache-unfriendly</td><td>O(1) average</td></tr>
+<tr><td>Insert/Remove middle</td><td>O(n) shift</td><td>O(1) if đã có pointer</td><td>O(1) average</td></tr>
+<tr><td>Cache behavior</td><td>Excellent (prefetch)</td><td>Poor (pointer chasing)</td><td>Good (bucket array)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Giả định mặc định của Framework:</strong></p>
+<ul>
+<li><strong>Single-threaded</strong> (fail-fast iterators) — multi-thread phải dùng concurrent collections hoặc synchronization tường minh.</li>
+<li><strong>Elements immutable được ưa chuộng</strong> cho hash-based collections: nếu <code>hashCode()</code> thay đổi sau khi put vào HashSet/HashMap → mất track element (không tìm lại được).</li>
+<li><strong>Comparator/compareTo consistency:</strong> <code>compareTo() == 0</code> nên tương thích <code>equals()</code> (violation → TreeSet/TreeMap coi 2 keys "equal" dù <code>equals()</code> false).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5-deep-exploration">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="architecture-hierarchy">Architecture: Hierarchy đầy đủ</h3>
+
+<pre><code class="language-text">Iterable
+├── Collection
+│   ├── List (ordered, duplicates allowed, index-based)
+│   │   ├── ArrayList — dynamic array
+│   │   ├── LinkedList — doubly-linked (implements Deque too)
+│   │   └── Vector — legacy, synchronized (tránh dùng)
+│   ├── Set (no duplicates)
+│   │   ├── HashSet — HashMap wrapper (null allowed)
+│   │   ├── LinkedHashSet — insertion order preserved
+│   │   └── TreeSet — Red-Black tree (sorted, null NOT allowed)
+│   └── Queue / Deque
+│       ├── PriorityQueue — binary min-heap (array-based)
+│       ├── ArrayDeque — circular array (null NOT allowed)
+│       ├── LinkedList (as Queue/Deque)
+│       └── BlockingQueue variants (concurrent, bài 07)
+└── Map (key-value, NOT Iterable)
+    ├── HashMap — bucket + linked list/tree
+    ├── LinkedHashMap — insertion/access order (LRU support)
+    ├── TreeMap — Red-Black tree sorted keys
+    ├── ConcurrentHashMap — thread-safe (bài 07)
+    ├── WeakHashMap — weak keys (GC-aware)
+    └── Hashtable — legacy, synchronized (tránh dùng)</code></pre>
+
+<h3 id="algorithms-data-structures">Algorithms &amp; Data Structures chi tiết</h3>
+
+<p><strong>1. HashMap — hash function &amp; collision resolution</strong></p>
+
+<pre><code class="language-text">put(K key, V value):
+  1. hash = spread(key.hashCode())        // h ^ (h &gt;&gt;&gt; 16)
+  2. index = (n - 1) &amp; hash               // n = table.length (power of 2)
+  3. if table empty → resize (16 default)
+  4. if table[index] == null → create Node
+  5. else traverse bucket:
+       - if key equals existing → replace value
+       - if end of list → append Node; if list length &gt; 8 AND n &gt;= 64 → treeify
+  6. size++ ; if size &gt; threshold (= n * 0.75) → resize (double n)</code></pre>
+
+<ul>
+<li><strong>Load factor 0.75:</strong> cân bằng — quá thấp (0.5) lãng phí memory + phải resize nhiều lần; quá cao (1.0) tăng chiều dài collision chain → worst-case O(n).</li>
+<li><strong>Ngưỡng treeify = 8:</strong> khi bucket có &gt; 8 nodes → chuyển thành TreeNode (red-black tree). Nếu table &lt; 64, resize thay vì treeify (tránh treeify trên table nhỏ vì resize rẻ hơn).</li>
+<li><strong>Resize:</strong> tạo mảng gấp đôi kích thước, rehash tất cả entries. O(n) nhưng amortized O(1) vì xảy ra không liên tục.</li>
+</ul>
+
+<p><strong>2. TreeMap — Red-Black tree</strong></p>
+<ul>
+<li>Self-balancing BST: guarantee height ≤ 2 log(n+1) → mọi operation O(log n).</li>
+<li>Operations: <code>put</code> (insert + rotate để balance), <code>get</code> (binary search-like), <code>remove</code> (complex: replace + rebalance).</li>
+<li>Ordering qua <code>compareTo()</code>/<code>Comparator</code> — KHÔNG dùng <code>equals()</code>.</li>
+</ul>
+
+<p><strong>3. PriorityQueue — Binary heap</strong></p>
+<ul>
+<li>Array-based min-heap. Công thức quen thuộc 1-based: <code>parent(i) = i/2</code>, <code>left(i) = 2i</code>, <code>right(i) = 2i+1</code> — JDK thực thi theo indexing 0-based: <code>parent = (i-1)/2</code>, <code>left = 2i+1</code>, <code>right = 2i+2</code>.</li>
+<li><code>offer()</code> = siftUp O(log n); <code>poll()</code> = swap root with last + siftDown O(log n); <code>peek()</code> = O(1).</li>
+<li><strong>Không đảm bảo thứ tự</strong> giữa các elements cùng priority (không stable).</li>
+<li><strong>Không hỗ trợ random access</strong> (không có <code>get(i)</code> — chỉ có <code>toArray()</code>).</li>
+</ul>
+
+<p><strong>4. ArrayDeque — Circular buffer</strong></p>
+<ul>
+<li>Mảng cố định + 2 con trỏ <code>head</code>, <code>tail</code>. Wrap-around khi hết capacity (modulo).</li>
+<li>Push/pop ở cả 2 đầu O(1). <strong>Không implement <code>add(index, e)</code></strong> — không random access.</li>
+<li>Thường nhanh hơn LinkedList khi làm Stack/Queue: bộ nhớ liên tục, không phải allocate node object.</li>
+</ul>
+
+<p><strong>5. LinkedList — Doubly-linked list</strong></p>
+<ul>
+<li>Mỗi node: <code>{ E item; Node&lt;E&gt; next; Node&lt;E&gt; prev; }</code> — 3 fields + header.</li>
+<li><code>get(i)</code>: duyệt từ đầu hoặc đuôi (dựa trên <code>i &lt; size/2</code>) → O(n).</li>
+<li><code>add(i, e)</code> / <code>remove(i)</code>: nếu đã có node pointer → O(1); tìm node → O(n).</li>
+<li>Implement cả <code>List</code> lẫn <code>Deque</code> — nhưng <strong>không</strong> tối ưu cho cả hai (trade-off).</li>
+</ul>
+
+<h3 id="concurrency-preview">Concurrency (preview — chi tiết bài 07)</h3>
+
+<p><strong>Fail-fast (ArrayList, HashMap, TreeSet...):</strong></p>
+
+<pre><code class="language-text">modCount++ on structural change (add/remove/clear)
+iterator: expectedModCount = modCount (lúc tạo)
+next(): if (modCount != expectedModCount) throw ConcurrentModificationException</code></pre>
+
+<ul>
+<li><strong>"Fail-fast" = thất bại ngay khi phát hiện</strong> thay vì để corruption xảy ra.</li>
+<li><strong>Điểm yếu:</strong> chỉ best-effort — nếu modification xảy ra trong thread khác mà happen-before không được đảm bảo, có thể không phát hiện ngay (vì không synchronize).</li>
+</ul>
+
+<p><strong>Fail-safe (CopyOnWriteArrayList, ConcurrentHashMap):</strong></p>
+<ul>
+<li><strong>CopyOnWriteArrayList:</strong> iterator duyệt trên <strong>snapshot array</strong> được copy lúc tạo iterator. Không ném exception, nhưng có thể <strong>bỏ lỡ updates</strong> sau snapshot (weakly consistent).</li>
+<li><strong>ConcurrentHashMap (Java 8):</strong> iterator là <strong>weakly consistent</strong> — duyệt được, phản ánh state tại từng thời điểm, không ném CME, có thể hoặc không phản ánh updates concurrent.</li>
+</ul>
+
+<p><strong>Synchronized wrappers:</strong> <code>Collections.synchronizedList()</code> — lock toàn bộ collection bằng mutex, bottleneck khi read nhiều (mọi read đều phải lock).</p>
+
+<h3 id="failure-handling">Failure Handling</h3>
+
+<ol>
+<li><strong>HashMap infinite loop (pre-Java 8):</strong> Multi-thread resize tạo circular linked list → <code>get()</code> loop vô hạn → CPU 100%. <strong>Java 8 fix:</strong> treeify + avoid circular via tree structure.</li>
+<li><strong>StackOverflowError:</strong> recursive traverse nested collections (depth 10k+). Fix: iterative với explicit stack/queue.</li>
+<li><strong>Memory leak:</strong> static collections không clear, listener lists không remove, cache không eviction → OOM dần.</li>
+<li><strong>NPE:</strong> <code>TreeMap.get(null)</code>, <code>TreeSet.contains(null)</code>, <code>Objects.requireNonNull</code> trong <code>List.of()</code> (Java 9+ — null bị reject).</li>
+<li><strong>Autoboxing overhead:</strong> <code>List&lt;Integer&gt;</code> 1M elements → 1M Integer objects → GC pressure. Fix: primitive collections (Eclipse Collections, HPPC) hoặc <code>int[]</code>.</li>
+</ol>
+
+<h3 id="scalability">Scalability</h3>
+
+<ul>
+<li><strong>ArrayList:</strong> không thread-safe; resize O(n) copy — trong multi-thread phải wrap <code>synchronizedList</code> (bottleneck) hoặc dùng CopyOnWriteArrayList.</li>
+<li><strong>ConcurrentHashMap:</strong> striped locking (Java 7) / per-bin synchronized (Java 8+) → O(1) cho các thao tác concurrent với contention thấp.</li>
+<li><strong>Parallel streams + collections:</strong> <code>collect(Collectors.toList())</code> an toàn (mỗi thread list riêng rồi merge); mutation trực tiếp trên shared collection → race condition.</li>
+<li><strong>Giới hạn bộ nhớ:</strong> mọi collection đều giữ elements trong heap — dataset lớn hơn heap → OOM. Cần external storage / streaming / windowing.</li>
+</ul>
+
+<hr>
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+
+<h3 id="mermaid-1-hierarchy">Mermaid Diagram 1: Collection Hierarchy</h3>
+
+<pre class="mermaid">
+classDiagram
+    Iterable &lt;|-- Collection
+    Collection &lt;|-- List
+    Collection &lt;|-- Set
+    Collection &lt;|-- Queue
+    Collection &lt;|-- Deque
+    List &lt;|-- ArrayList
+    List &lt;|-- LinkedList
+    List &lt;|-- Vector
+    Set &lt;|-- HashSet
+    Set &lt;|-- LinkedHashSet
+    Set &lt;|-- TreeSet
+    Queue &lt;|-- PriorityQueue
+    Queue &lt;|-- ArrayDeque
+    Deque &lt;|-- ArrayDeque
+    Deque &lt;|-- LinkedList
+    Map &lt;|-- HashMap
+    Map &lt;|-- LinkedHashMap
+    Map &lt;|-- TreeMap
+    Map &lt;|-- ConcurrentHashMap
+    Map &lt;|-- Hashtable
+
+    class ArrayList {
+        +Object[] elementData
+        +int size
+        +add() O(1) amortized
+        +get() O(1)
+        +remove() O(n)
+    }
+
+    class HashMap {
+        +Node[] table
+        +int threshold
+        +put() O(1) avg
+        +get() O(1) avg
+        +resize() O(n)
+    }
+
+    class LinkedList {
+        +Node~E~ first
+        +Node~E~ last
+        +get() O(n)
+        +addFirst() O(1)
+    }
+</pre>
+
+<p><strong>Giải thích chi tiết:</strong></p>
+<ul>
+<li><code>Iterable</code> là gốc → mọi Collection traverse được bằng for-each.</li>
+<li><code>List</code> = ordered + duplicates + index. <code>Set</code> = no duplicates. <code>Queue</code> = FIFO (hoặc priority). <code>Deque</code> = double-ended queue (stack + queue).</li>
+<li><code>Map</code> đứng riêng — không phải Collection vì semantics key-value khác hoàn toàn (không có <code>add(E)</code> mà có <code>put(K,V)</code>).</li>
+<li><code>LinkedList</code> implements cả <code>List</code> và <code>Deque</code> — linh hoạt nhưng không optimize cho cả hai.</li>
+<li><code>ArrayDeque</code> implements <code>Deque</code> — recommended thay <code>LinkedList</code>/<code>Stack</code> cho stack/queue ops.</li>
+</ul>
+
+<h3 id="mermaid-2-hashmap-bucket">Mermaid Diagram 2: HashMap Bucket &amp; Collision Resolution</h3>
+
+<pre class="mermaid">
+graph LR
+    A["Key Aa hash=2112"] --&gt; H["spread: h ^ h&gt;&gt;&gt;16"]
+    B["Key BB hash=2112"] --&gt; H
+    H --&gt; IDX["index = 16-1 &amp; hash = 0"]
+    IDX --&gt; Bucket["Table 0"]
+    Bucket --&gt; Node1["Node: Aa → 1"]
+    Node1 --&gt; Node2["Node: BB → 2"]
+
+    style Bucket fill:#f9f,stroke:#333
+    style Node1 fill:#bbf,stroke:#333
+    style Node2 fill:#bbf,stroke:#333
+</pre>
+
+<p><strong>Giải thích chi tiết:</strong></p>
+<ol>
+<li>Hai keys "Aa" và "BB" có cùng <code>hashCode()</code> = 2112 (collision kinh điển của String hash).</li>
+<li><code>spread(h) = h ^ (h &gt;&gt;&gt; 16)</code> — trộn bit cao xuống thấp (vì index chỉ dùng bit thấp của n-1 &amp; hash).</li>
+<li>Index = <code>(16-1) &amp; 2112 = 15 &amp; 2112 = 0</code> → cùng bucket Table[0].</li>
+<li>Bucket là linked list: <code>Node(Aa, next=Node(BB, next=null))</code>.</li>
+<li>Nếu thêm tiếp và vượt 8 nodes + capacity ≥ 64 → chuyển thành TreeNode (red-black tree) → lookup từ O(n) xuống O(log n).</li>
+<li><code>get("BB")</code>: hash → index 0 → traverse bucket → so <code>equals()</code> → tìm thấy.</li>
+</ol>
+
+<h3 id="mermaid-3-arraylist-growth">Mermaid Diagram 3: ArrayList Dynamic Array Growth</h3>
+
+<pre class="mermaid">
+graph TD
+    A["Initial: capacity=0/10, size=0"] --&gt; B["Add element 1..10"]
+    B --&gt; C["Add 11th → size==capacity → ensureCapacity"]
+    C --&gt; D["Arrays.copyOf: 10 → 15 1.5x"]
+    D --&gt; E["Copy 10 refs O n"]
+    E --&gt; F["Place element at index 10"]
+    F --&gt; G["Size=11, capacity=15"]
+    G --&gt; H["Add đến 16 → grow 15→22"]
+    H --&gt; I["Amortized O 1 per add"]
+</pre>
+
+<p><strong>Giải thích chi tiết:</strong></p>
+<ol>
+<li><code>add(e)</code> kiểm tra <code>size == capacity</code>?</li>
+<li>Nếu chưa → append vào <code>elementData[size++]</code> — O(1), không copy.</li>
+<li>Nếu bằng → <code>grow()</code>: <code>Arrays.copyOf(oldData, oldCapacity + oldCapacity/2)</code> — allocate mảng mới + copy O(n).</li>
+<li>Growth 1.5x: amortized O(1) vì tổng copy từ 1 đến n elements = n + n/1.5 + n/1.5² + ... ≤ 3n → O(n) tổng → O(1) mỗi add.</li>
+<li><strong>Trade-off 1.5x vs 2x:</strong> 2x ít copy hơn nhưng memory waste trung bình cao hơn. 1.5x là sweet spot JDK chọn.</li>
+</ol>
+
+<h3 id="mermaid-4-fail-fast-safe">Mermaid Diagram 4: Fail-fast vs Fail-safe Iterator</h3>
+
+<pre class="mermaid">
+graph TD
+    subgraph Fail-fast [Fail-fast: ArrayList, HashMap]
+        A[Iterator created: expectedModCount = modCount] --&gt; B[Call next]
+        B --&gt; C{modCount == expectedModCount?}
+        C --&gt;|Yes| D[Return next element]
+        C --&gt;|No| E[Throw ConcurrentModificationException]
+        D --&gt; B
+        F[Structural modification: modCount++] --&gt; C
+    end
+
+    subgraph Fail-safe [Fail-safe: CopyOnWriteArrayList, CHM]
+        G[Iterator created: snapshot = array.clone] --&gt; H[Iterate on snapshot]
+        H --&gt; I[Next element from snapshot]
+        I --&gt; H
+        J[Concurrent modification] --&gt; K[New array / bin update]
+        K -.->|iterator vẫn trên snapshot| H
+    end
+</pre>
+
+<p><strong>Giải thích chi tiết:</strong></p>
+<ul>
+<li><strong>Fail-fast:</strong> chủ động phát hiện modification → ném exception sớm. Đây là <strong>tính năng</strong> — bắt bug sớm thay vì silent corruption. Best-effort (không đảm bảo 100% phát hiện với multi-thread không synchronize).</li>
+<li><strong>Fail-safe:</strong> duyệt trên snapshot → không bao giờ ném exception, nhưng có thể <strong>bỏ lỡ concurrent updates</strong> (weakly consistent). Phù hợp read-heavy, write-rare.</li>
+<li><strong>ConcurrentHashMap:</strong> weakly consistent iterator — phản ánh state tại từng thời điểm, không ném exception, có thể thấy hoặc không thấy concurrent update tùy timing.</li>
+</ul>
+
+<hr>
+<h2 id="part-7-real-world">PART 7 – Real-World Engineering</h2>
+
+<h3 id="production-scenario">Production Scenario: E-commerce Order Processing System (flash-sale, 10k orders/second peak)</h3>
+
+<h4 id="problem-1-priority-queue">Problem 1: Order queue với priority (VIP xử lý trước)</h4>
+
+<pre><code class="language-java">// Priority order queue: high priority first
+PriorityQueue&lt;Order&gt; queue = new PriorityQueue&lt;&gt;(
+    Comparator.comparing(Order::getPriority).reversed() // max-heap theo priority
+);
+
+queue.offer(new Order("ORD-1", Priority.HIGH));
+queue.offer(new Order("ORD-2", Priority.NORMAL));
+Order next = queue.poll(); // luôn lấy HIGH trước, O(log n) insert/extract</code></pre>
+
+<p><strong>Giải thích:</strong> Binary heap guarantee <code>poll()</code> luôn trả về element có priority cao nhất — O(log n) thay vì sort toàn bộ O(n log n) mỗi lần lấy. Phù hợp job scheduler, order processing.</p>
+
+<h4 id="problem-2-lru-cache">Problem 2: Session cache với LRU eviction</h4>
+
+<pre><code class="language-java">import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class LRUCache&lt;K, V&gt; extends LinkedHashMap&lt;K, V&gt; {
+    private final int maxCapacity;
+
+    public LRUCache(int capacity) {
+        super(capacity, 0.75f, true); // accessOrder = true
+        this.maxCapacity = capacity;
+    }
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry&lt;K, V&gt; eldest) {
+        return size() &gt; maxCapacity; // auto-evict LRU khi vượt capacity
+    }
+}
+
+// Usage
+LRUCache&lt;String, Session&gt; cache = new LRUCache&lt;&gt;(10_000);
+cache.put("user-1", session1);
+cache.get("user-1"); // đánh dấu recently used
+// khi size &gt; 10_000 → eldest (ít dùng nhất) tự bị remove</code></pre>
+
+<p><strong>Giải thích:</strong> <code>LinkedHashMap</code> với <code>accessOrder=true</code> maintain doubly-linked list theo access order. <code>removeEldestEntry()</code> hook — override để auto-evict. Đây là O(1) get/put + automatic LRU — rất phổ biến cho session cache.</p>
+
+<h4 id="problem-3-concurrent-inventory">Problem 3: Concurrent inventory tracking</h4>
+
+<pre><code class="language-java">import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class InventoryTracker {
+    // Thay vì synchronized HashMap (lock toàn bộ)
+    private final ConcurrentHashMap&lt;String, AtomicInteger&gt; stock = new ConcurrentHashMap&lt;&gt;();
+
+    public void decrement(String productId, int qty) {
+        stock.computeIfAbsent(productId, k -&gt; new AtomicInteger(0))
+             .addAndGet(-qty); // atomic, không lock toàn bộ map
+    }
+
+    public int getStock(String productId) {
+        AtomicInteger s = stock.get(productId);
+        return s == null ? 0 : s.get();
+    }
+}</code></pre>
+
+<p><strong>Giải thích:</strong> <code>ConcurrentHashMap</code> + <code>AtomicInteger</code> = lock-free (CAS-based) counter per product. So với <code>synchronizedMap</code> — không bottleneck khi nhiều threads update <strong>khác nhau</strong> cùng lúc (per-bin locking / CAS).</p>
+
+<h4 id="problem-4-eventbus">Problem 4: Batch processing với immutable snapshot (listener list)</h4>
+
+<pre><code class="language-java">import java.util.concurrent.CopyOnWriteArrayList;
+
+public class EventBus {
+    // Read-heavy (broadcast event), write-rare (subscribe/unsubscribe)
+    private final CopyOnWriteArrayList&lt;EventListener&gt; listeners = new CopyOnWriteArrayList&lt;&gt;();
+
+    public void subscribe(EventListener l) { listeners.add(l); }   // O(n) copy
+    public void unsubscribe(EventListener l) { listeners.remove(l); }
+
+    public void publish(Event e) {
+        for (EventListener l : listeners) {  // iterate snapshot, KHÔNG exception
+            l.onEvent(e);
+        }
+    }
+}</code></pre>
+
+<p><strong>Giải thích:</strong> Khi publish (read nhiều), iterate trên snapshot — không sợ thread khác subscribe/unsubscribe concurrently → không ConcurrentModificationException. Cost: mỗi subscribe/unsubscribe tạo full array copy O(n) — chấp nhận được vì write rất hiếm.</p>
+
+<hr>
+
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+
+<h3 id="failure-1-cme">1. ConcurrentModificationException (phổ biến nhất)</h3>
+
+<pre><code class="language-java">// LỖI: Duyệt và xóa cùng lúc bằng for-each
+List&lt;String&gt; list = new ArrayList&lt;&gt;(List.of("temp-1", "keep", "temp-2"));
+for (String item : list) {
+    if (item.startsWith("temp")) list.remove(item); // CRASH: CME
+}
+
+// FIX 1: Iterator.remove() — không throw CME, đúng semantics (ArrayList vẫn shift O(n) mỗi lần xóa)
+Iterator&lt;String&gt; it = list.iterator();
+while (it.hasNext()) {
+    if (it.next().startsWith("temp")) it.remove();
+}
+
+// FIX 2: removeIf (Java 8+) — cleanest cho bulk filter
+list.removeIf(item -&gt; item.startsWith("temp"));
+
+// FIX 3: CopyOnWriteArrayList nếu read nhiều, write rất hiếm
+// FIX 4: reverse iteration nếu chắc chắn remove theo index
+for (int i = list.size() - 1; i &gt;= 0; i--) {
+    if (list.get(i).startsWith("temp")) list.remove(i);
+}</code></pre>
+
+<p><strong>Phát hiện:</strong> exception stack trace trỏ <code>ArrayList$Itr.next()</code> → <code>checkForComodification()</code>.<br>
+<strong>Nguyên nhân gốc:</strong> <code>modCount</code> mismatch giữa iterator snapshot và list state.</p>
+
+<h3 id="failure-2-infinite-loop">2. HashMap Infinite Loop (pre-Java 8)</h3>
+
+<ul>
+<li><strong>Nguyên nhân gốc:</strong> Multi-thread <code>put()</code> cùng lúc khi resize → linked list tạo cycle → <code>get()</code> loop vô hạn → CPU 100%.</li>
+<li><strong>Phát hiện:</strong> Thread dump thấy thread kẹt trong <code>HashMap.get</code>/<code>HashMap.put</code> với CPU cao.</li>
+<li><strong>Cách sửa:</strong> Dùng <code>ConcurrentHashMap</code>; upgrade Java 8+ (treeify + no cycle trong resize).</li>
+<li><strong>Bài học:</strong> HashMap <strong>không</strong> thread-safe — đã được document rõ, nhưng nhiều code legacy vẫn dùng sai.</li>
+</ul>
+
+<h3 id="failure-3-npe-treemap">3. NullPointerException với TreeMap/TreeSet null key</h3>
+
+<pre><code class="language-java">// HashMap: cho phép null key
+Map&lt;String, String&gt; hm = new HashMap&lt;&gt;();
+hm.put(null, "value");  // OK
+hm.get(null);           // "value"
+
+// TreeMap: NPE với null key (compareTo gọi method trên null)
+TreeMap&lt;String, String&gt; tm = new TreeMap&lt;&gt;();
+tm.put(null, "value");  // NullPointerException
+// vì String.compareTo(null) → NPE
+
+// TreeSet: tương tự, null bị reject
+// HashSet: cho phép null; LinkedHashSet: cho phép null</code></pre>
+
+<p><strong>Nguyên nhân gốc:</strong> <code>TreeMap</code> dùng <code>compare()</code> — natural ordering của String gọi <code>this.compareTo(other)</code> → nếu <code>this == null</code> → NPE. <code>HashMap</code> dùng <code>equals()</code>/<code>hashCode()</code> — với null key, <code>HashMap.hash()</code> có special case cho <code>key == null</code> → hash = 0 (không gọi <code>hashCode()</code> trên null).</p>
+
+<h3 id="failure-4-memory-leak">4. Memory Leak: Static Collections</h3>
+
+<pre><code class="language-java">// LỖI: Không bao giờ clear, grows unbounded
+public class AppCache {
+    private static final List&lt;CacheEntry&gt; cache = new ArrayList&lt;&gt;();
+    // Mỗi request thêm entry → OOM sau vài giờ
+
+    public static void access(String key) {
+        cache.add(new CacheEntry(key, loadData(key))); // never removed!
+    }
+}
+
+// FIX 1: Bounded size + eviction
+private static final Map&lt;String, CacheEntry&gt; cache =
+    Collections.synchronizedMap(new LinkedHashMap&lt;&gt;(16, 0.75f, false) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry eldest) {
+            return size() &gt; 10_000;
+        }
+    });
+
+// FIX 2: WeakHashMap cho auto-GC khi key không còn reference
+private static final Map&lt;Key, Value&gt; weakCache = new WeakHashMap&lt;&gt;();
+
+// FIX 3: TTL-based (Caffeine, Guava Cache) — production standard</code></pre>
+
+<p><strong>Phát hiện:</strong> heap dump → <code>ArrayList</code>/<code>HashMap</code> size khổng lồ, dominated bởi static field. Dùng Eclipse MAT / VisualVM GC roots.</p>
+
+<h3 id="failure-5-autoboxing">5. Autoboxing Overhead</h3>
+
+<pre><code class="language-java">// LỖI: 1M Integer objects thay vì primitive int
+List&lt;Integer&gt; list = new ArrayList&lt;&gt;();
+for (int i = 0; i &lt; 1_000_000; i++) {
+    list.add(i); // boxing mỗi lần: Integer.valueOf(i)
+}
+// Memory: 1M × 16 bytes (header 12 + value 4, JVM mặc định compressed oops) ≈ 16MB cho Integer objects
+// (chưa tính 4MB reference trong ArrayList) — GC pressure lớn: mỗi Integer là 1 object cần GC
+
+// FIX 1: primitive array
+int[] arr = new int[1_000_000]; // 4MB contiguous, no GC pressure
+
+// FIX 2: primitive collections (Eclipse Collections, HPPC, fastutil)
+IntList list2 = IntLists.mutable.empty(); // không boxing
+
+// FIX 3: nếu dùng Map&lt;Integer, ...&gt; nhiều → Int2ObjectOpenHashMap (fastutil)</code></pre>
+
+<p><strong>Chi phí:</strong> <code>Integer</code> = 16 bytes (header 12 + value 4, JVM mặc định dùng compressed oops), vs <code>int</code> = 4 bytes → <strong>4x memory overhead</strong> mỗi phần tử (chưa tính reference trong collection) + GC cost cho mỗi object.</p>
+
+<h3 id="failure-6-stackoverflow">6. StackOverflowError: Recursive Collection Traversal</h3>
+
+<pre><code class="language-java">// LỖI: Recursive tree traversal với depth lớn
+class TreeNode {
+    String name;
+    List&lt;TreeNode&gt; children = new ArrayList&lt;&gt;();
+}
+
+void printTree(TreeNode node) {
+    if (node == null) return;
+    System.out.println(node.name);
+    for (TreeNode child : node.children) {
+        printTree(child); // depth 10k+ → StackOverflowError
+    }
+}
+
+// FIX: Explicit stack iteration (heap-based, không stack overflow)
+void printTreeIterative(TreeNode root) {
+    Deque&lt;TreeNode&gt; stack = new ArrayDeque&lt;&gt;();
+    stack.push(root);
+    while (!stack.isEmpty()) {
+        TreeNode node = stack.pop();
+        System.out.println(node.name);
+        // push children (reverse để in đúng thứ tự nếu cần)
+        for (int i = node.children.size() - 1; i &gt;= 0; i--) {
+            stack.push(node.children.get(i));
+        }
+    }
+}</code></pre>
+
+<p><strong>Nguyên nhân gốc:</strong> Mỗi recursive call consume ~1 JVM stack frame (~1KB). Depth 10k → ~10MB → vượt default stack size (512KB-1MB).<br>
+<strong>Phát hiện:</strong> <code>StackOverflowError</code> stack trace.<br>
+<strong>Cách sửa:</strong> Iterative với explicit <code>ArrayDeque</code> as stack/queue.</p>
+
+<h3 id="failure-7-compareto">7. Sorted Set/Map với compareTo inconsistent với equals</h3>
+
+<pre><code class="language-java">// BUG: 2 keys "equal" theo compareTo nhưng KHÁC theo equals
+TreeSet&lt;String&gt; ts = new TreeSet&lt;&gt;(String.CASE_INSENSITIVE_ORDER);
+ts.add("Java");
+ts.add("JAVA"); // compareTo == 0 → bị coi là duplicate → KHÔNG add!
+
+System.out.println(ts.size()); // 1, không phải 2!
+// "Java" và "JAVA" equals() == false nhưng compareTo(CASE_INSENSITIVE) == 0
+
+// FIX: Dùng comparator consistent với equals, hoặc dùng HashSet thay TreeSet</code></pre>
+
+<p><strong>Nguyên nhân gốc:</strong> TreeSet/TreeMap dùng <code>compareTo()</code> (hoặc Comparator) để determine uniqueness/order, không dùng <code>equals()</code>. Violation của <code>Comparable</code> contract: <code>sgn(compareTo(x,y)) == -sgn(compareTo(y,x))</code> và <code>compareTo == 0</code> nên tương thích <code>equals()</code>.</p>
+
+<hr>
+<h2 id="part-9-tradeoffs">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="tradeoff-list">Trade-off Table: List Implementations</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>When to Use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>ArrayList</strong></td><td>O(1) random access, cache-friendly, memory efficient</td><td>O(n) insert/remove middle, not thread-safe</td><td>Low</td><td>Read: O(1), Write: O(1) amortized</td><td><strong>Default choice</strong>, random access heavy, append-heavy</td></tr>
+<tr><td><strong>LinkedList</strong></td><td>O(1) insert/remove at known pointer, implements Deque</td><td>O(n) random access, high memory overhead, cache-unfriendly</td><td>Medium</td><td>Access: O(n), Insert: O(1) if pointer known</td><td>Queue/Deque, frequent insert/remove at head/tail <strong>và</strong> không cần random access</td></tr>
+<tr><td><strong>CopyOnWriteArrayList</strong></td><td>Thread-safe, no CME, iterator never fails</td><td>O(n) copy on write, memory spike, stale reads</td><td>Medium</td><td>Read: O(1), Write: O(n)</td><td><strong>Read-heavy, rare write</strong> (listener list, config)</td></tr>
+<tr><td><strong>Vector</strong></td><td>Thread-safe (synchronized method), legacy compatibility</td><td>Synchronized toàn bộ method → lock contention, slow, obsolete</td><td>Low</td><td>Same as ArrayList but slower</td><td><strong>Legacy only — avoid in new code</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="tradeoff-map">Trade-off Table: Map Implementations</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>When to Use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>HashMap</strong></td><td>O(1) avg lookup/insert, allows null key/value</td><td>Not thread-safe, no ordering, resize O(n) spike</td><td>Low</td><td>O(1) avg, O(n) worst (rare)</td><td><strong>General purpose, single-threaded</strong></td></tr>
+<tr><td><strong>LinkedHashMap</strong></td><td>Insertion/access order preserved, LRU support</td><td>Extra memory for linked list, slight overhead</td><td>Medium</td><td>O(1) same as HashMap</td><td>LRU cache, ordered iteration</td></tr>
+<tr><td><strong>TreeMap</strong></td><td>Sorted keys, O(log n) range queries</td><td>O(log n) lookup, higher memory, no null key</td><td>High</td><td>O(log n) all ops</td><td><strong>Sorted data, range queries</strong></td></tr>
+<tr><td><strong>ConcurrentHashMap</strong></td><td>Thread-safe, high concurrency, weakly consistent</td><td>More memory, complex iteration, no null key/value</td><td>High</td><td>O(1) concurrent, scalable</td><td><strong>Multi-threaded cache, concurrent counters</strong></td></tr>
+<tr><td><strong>Hashtable</strong></td><td>Thread-safe, legacy</td><td>Synchronized toàn bộ method → bottleneck, obsolete</td><td>Low</td><td>O(1) but lock contention</td><td><strong>Legacy only — avoid</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="decision-flowchart">Decision Flowchart</h3>
+
+<pre><code class="language-text">Cần thread-safe?
+├─ Yes →
+│    Write nhiều (update liên tục)?
+│    ├─ Yes → ConcurrentHashMap (key-value) / synchronizedList (nếu phải dùng List)
+│    └─ No, read nhiều write rất hiếm →
+│         List? → CopyOnWriteArrayList
+│         Map?  → ConcurrentHashMap (vẫn OK)
+└─ No →
+     Cần sorted / range query?
+     ├─ Yes → TreeMap / TreeSet
+     └─ No →
+          Cần insertion/access order (LRU, insertion-order iteration)?
+          ├─ Yes → LinkedHashMap / LinkedHashSet
+          └─ No →
+               Collection type?
+               ├─ Random access / append → ArrayList
+               ├─ Queue / Stack → ArrayDeque
+               ├─ Priority ordering → PriorityQueue
+               ├─ Deduplication → HashSet
+               └─ Key-value → HashMap (DEFAULT)</code></pre>
+
+<div class="callout tip">
+<div class="callout-title">Nguyên tắc vàng</div>
+<p>"Default to ArrayList + HashMap unless you need something else, và <strong>benchmark trước khi optimize</strong>."</p>
+</div>
+
+<hr>
+<h2 id="part-10-labs">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1-benchmark">Lab 1: Collection Performance Analysis &amp; Optimization</h3>
+
+<p><strong>Problem statement:</strong> Benchmark và tối ưu hóa một batch-processing service đang dùng sai collections.</p>
+
+<p><strong>Context:</strong> Legacy code xử lý 1M log entries:</p>
+
+<pre><code class="language-java">// Current: SLOW - O(n²) vì errors.contains() là O(n) mỗi lần gọi
+List&lt;String&gt; logs = new ArrayList&lt;&gt;();
+for (int i = 0; i &lt; 1_000_000; i++) {
+    logs.add("log-" + i + (i % 10 == 0 ? " ERROR" : " INFO"));
+}
+
+List&lt;String&gt; errors = new ArrayList&lt;&gt;();
+for (String log : logs) {
+    if (log.contains("ERROR") &amp;&amp; !errors.contains(log)) { // O(n²)!
+        errors.add(log);
+    }
+}</code></pre>
+
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Identify performance bottlenecks (O(n²) <code>contains</code> trên ArrayList)</li>
+<li>Optimize: dùng <code>HashSet</code> cho O(1) lookup, <code>Stream API</code> cho cleaner code</li>
+<li>Benchmark before/after dùng <code>JMH</code> hoặc <code>System.nanoTime()</code></li>
+</ol>
+
+<h4>Starter code (optimized version)</h4>
+
+<pre><code class="language-java">import java.util.*;
+
+public class LogDedupOptimized {
+    public static List&lt;String&gt; dedupErrors(List&lt;String&gt; logs) {
+        Set&lt;String&gt; seen = new HashSet&lt;&gt;();
+        List&lt;String&gt; errors = new ArrayList&lt;&gt;();
+        for (String log : logs) {
+            if (log.contains("ERROR") &amp;&amp; seen.add(log)) { // HashSet.add returns true if NEW
+                errors.add(log);
+            }
+        }
+        return errors;
+    }
+
+    // V3: parallel stream
+    public static Set&lt;String&gt; dedupErrorsParallel(List&lt;String&gt; logs) {
+        return logs.parallelStream()
+                   .filter(l -&gt; l.contains("ERROR"))
+                   .collect(java.util.stream.Collectors.toSet());
+    }
+}</code></pre>
+
+<p><strong>Expected behavior:</strong></p>
+<ul>
+<li>V1: O(n²) → rất chậm (có thể 10+ giây với 1M entries)</li>
+<li>V2: O(n) → &lt; 100ms, nhanh hơn V1 &gt; 10x</li>
+<li>V3: O(n) parallel → nhanh hơn V2 nếu core nhiều</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Optimized version (V2) &gt; 10x faster so với V1</li>
+<li>Documented benchmark methodology (warm-up, median, không benchmark cold JVM)</li>
+<li>Trade-off analysis: khi nào parallel stream wins / loses</li>
+</ul>
+
+<hr>
+<h3 id="lab-2-lru-cache">Lab 2: Build an LRU Cache with O(1) Operations</h3>
+
+<p><strong>Problem statement:</strong> Implement <code>LRUCache&lt;K, V&gt;</code> với <code>get()</code> và <code>put()</code> O(1), capacity-based eviction.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><code>get(key)</code>: O(1), đánh dấu key as recently used</li>
+<li><code>put(key, value)</code>: O(1), thêm mới hoặc update, evict LRU khi vượt capacity</li>
+<li>Thread-safe với <code>ReadWriteLock</code> (multiple readers, exclusive writer)</li>
+<li><strong>Không dùng <code>LinkedHashMap</code> trực tiếp</strong> — tự implement doubly-linked list + HashMap</li>
+</ul>
+
+<h4>Starter code</h4>
+
+<pre><code class="language-java">// LRUCache.java
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+public class LRUCache&lt;K, V&gt; {
+    private static class Node&lt;K, V&gt; {
+        K key; V value;
+        Node&lt;K, V&gt; prev, next;
+        Node(K key, V value) { this.key = key; this.value = value; }
+    }
+
+    private final int capacity;
+    private final Map&lt;K, Node&lt;K, V&gt;&gt; map = new HashMap&lt;&gt;();
+    private final Node&lt;K, V&gt; head, tail; // sentinel nodes
+    private final ReadWriteLock lock = new ReentrantReadWriteLock();
+
+    public LRUCache(int capacity) {
+        if (capacity &lt;= 0) throw new IllegalArgumentException();
+        this.capacity = capacity;
+        head = new Node&lt;&gt;(null, null);
+        tail = new Node&lt;&gt;(null, null);
+        head.next = tail;
+        tail.prev = head;
+    }
+
+    public V get(K key) {
+        lock.writeLock().lock(); // cần write vì moveToHead modify list
+        try {
+            Node&lt;K, V&gt; node = map.get(key);
+            if (node == null) return null;
+            moveToHead(node);
+            return node.value;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    public void put(K key, V value) {
+        lock.writeLock().lock();
+        try {
+            Node&lt;K, V&gt; node = map.get(key);
+            if (node != null) {
+                node.value = value;
+                moveToHead(node);
+                return;
+            }
+            node = new Node&lt;&gt;(key, value);
+            map.put(key, node);
+            addNode(node);
+            if (map.size() &gt; capacity) {
+                Node&lt;K, V&gt; lru = tail.prev;
+                removeNode(lru);
+                map.remove(lru.key);
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    private void moveToHead(Node&lt;K, V&gt; node) {
+        removeNode(node);
+        addNode(node);
+    }
+
+    private void addNode(Node&lt;K, V&gt; node) {
+        node.prev = head;
+        node.next = head.next;
+        head.next.prev = node;
+        head.next = node;
+    }
+
+    private void removeNode(Node&lt;K, V&gt; node) {
+        node.prev.next = node.next;
+        node.next.prev = node.prev;
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Đọc và giải thích <code>put()</code>, <code>moveToHead()</code>, <code>removeNode()</code>, <code>addNode()</code> đã có (đặc biệt: sentinel head/tail, vì sao <code>get()</code> phải lấy write lock)</li>
+<li>Viết JUnit test: eviction đúng LRU order</li>
+<li>Benchmark: so sánh với <code>LinkedHashMap(accessOrder=true)</code></li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>capacity=2: <code>put(A)</code>, <code>put(B)</code>, <code>get(A)</code>, <code>put(C)</code> → B evicted (LRU)</li>
+<li><code>get()</code> sau <code>put()</code> → không evict (được đánh dấu recently used)</li>
+<li>Update existing key (<code>put(A, newValue)</code>) → không tăng size, value updated</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li><code>get()</code> và <code>put()</code> đều O(1) — benchmark với 100k operations &lt; 50ms</li>
+<li>Eviction đúng thứ tự LRU: key ít được truy cập nhất bị xóa trước</li>
+<li>Thread-safe: 10 threads đọc/ghi đồng thời không corrupt data</li>
+<li>Sentinel nodes (head/tail) giúp tránh null check, code sạch hơn</li>
+<li>Giải thích được vì sao <code>get()</code> cần write lock (vì <code>moveToHead()</code> thay đổi cấu trúc list)</li>
+</ul>
+
+<hr>
+
+<h3 id="lab-3-blocking-queue">Lab 3: Implement a Thread-safe Bounded Blocking Queue</h3>
+
+<p><strong>Problem statement:</strong> Xây dựng <code>BoundedBlockingQueue&lt;T&gt;</code> cho producer-consumer pattern, capacity cố định, thread-safe.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Implement subset của <code>BlockingQueue&lt;T&gt;</code>: <code>put</code>, <code>take</code>, <code>offer</code>, <code>poll</code>, <code>size</code>, <code>isEmpty</code></li>
+<li>Capacity fixed, <code>put()</code> block khi full, <code>take()</code> block khi empty</li>
+<li>Thread-safe dùng <code>ReentrantLock</code> + <code>Condition</code> (<strong>không</strong> dùng <code>synchronized</code>)</li>
+<li>Không busy-wait (dùng <code>await()</code> thay vì spin)</li>
+<li>FIFO ordering</li>
+</ul>
+
+<h4>Starter code</h4>
+
+<pre><code class="language-java">// BoundedBlockingQueue.java
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.Collection;
+import java.util.NoSuchElementException;
+
+public class BoundedBlockingQueue&lt;T&gt; implements BlockingQueue&lt;T&gt; {
+    private final Object[] elements;
+    private int head = 0, tail = 0, count = 0;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition notFull = lock.newCondition();
+    private final Condition notEmpty = lock.newCondition();
+
+    public BoundedBlockingQueue(int capacity) {
+        if (capacity &lt;= 0) throw new IllegalArgumentException("capacity &gt; 0");
+        elements = new Object[capacity];
+    }
+
+    @Override
+    public void put(T item) throws InterruptedException {
+        if (item == null) throw new NullPointerException("null not allowed");
+        lock.lockInterruptibly();
+        try {
+            while (count == elements.length) notFull.await(); // block nếu full
+            elements[tail] = item;
+            tail = (tail + 1) % elements.length; // circular buffer
+            count++;
+            notEmpty.signal();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    // Task 1: take() — block khi empty, trả về head element (đã implement mẫu)
+    @Override
+    public T take() throws InterruptedException {
+        lock.lockInterruptibly();
+        try {
+            while (count == 0) notEmpty.await();
+            @SuppressWarnings("unchecked")
+            T item = (T) elements[head];
+            elements[head] = null; // help GC
+            head = (head + 1) % elements.length;
+            count--;
+            notFull.signal();
+            return item;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public boolean offer(T item) {
+        if (item == null) throw new NullPointerException();
+        lock.lock();
+        try {
+            if (count == elements.length) return false;
+            elements[tail] = item;
+            tail = (tail + 1) % elements.length;
+            count++;
+            notEmpty.signal();
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public T poll() {
+        lock.lock();
+        try {
+            if (count == 0) return null;
+            @SuppressWarnings("unchecked")
+            T item = (T) elements[head];
+            elements[head] = null;
+            head = (head + 1) % elements.length;
+            count--;
+            notFull.signal();
+            return item;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override public int size() { lock.lock(); try { return count; } finally { lock.unlock(); } }
+    @Override public boolean isEmpty() { return size() == 0; }
+    // ... stub các method khác của interface
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Đọc và giải thích từng dòng của <code>take()</code>, <code>offer()</code>, <code>poll()</code>, <code>size()</code>, <code>isEmpty()</code> (đã implement mẫu — đặc biệt: vì sao <code>while</code> thay vì <code>if</code>, vì sao <code>signal()</code> là đủ)</li>
+<li>Viết test với 2 threads (producer + consumer), verify không lost/no duplicate elements</li>
+<li>Thêm <code>drainTo(Collection)</code> method</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>Producer 100 items, consumer 100 items → count matches, không lost/no duplicate</li>
+<li>Capacity=1, rapid put/take → không deadlock</li>
+<li><code>offer()</code> returns false khi full (non-blocking)</li>
+<li>Stress: 10 threads producer + 10 threads consumer × 10k items → tổng count chính xác</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Pass stress test: 10 threads × 10k items, no exceptions, correct FIFO</li>
+<li>No thread leak (all threads terminate sau khi join)</li>
+<li>Unit test coverage &gt; 80% cho class này</li>
+<li>Giải thích được: vì sao <code>while</code> (không <code>if</code>) khi check condition (spurious wakeup)</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11-staff-perspective">PART 11 – Staff Engineer Perspective</h2>
+
+<h3 id="senior-needs">Senior Engineer cần gì</h3>
+<ul>
+<li><strong>Kỹ năng thực hành:</strong> Biết API của từng collection, biết collection nào cho use case phổ biến, đọc được source <code>ArrayList</code>/<code>HashMap</code> (ít nhất trace được <code>grow()</code>, <code>put()</code> flow).</li>
+<li><strong>Debugging:</strong> Trace <code>ConcurrentModificationException</code> → hiểu <code>modCount</code> mechanism; identify memory leak từ static collections qua heap dump.</li>
+<li><strong>Code review:</strong> Phát hiện antipattern: <code>Vector</code> dùng trong code mới, <code>ArrayList</code> trong multi-thread context không synchronize, O(n²) loop với <code>contains()</code> trên List, unbounded collection không eviction.</li>
+<li><strong>Biết default:</strong> "ArrayList + HashMap unless you need ordering/thread-safety/range query" — không cần suy nghĩ cho 80% cases.</li>
+</ul>
+
+<h3 id="staff-deeper">Staff Engineer cần sâu hơn gì</h3>
+<ul>
+<li><strong>Internals thực sự:</strong> Không chỉ "HashMap O(1)" mà hiểu <strong>WHY</strong>: hash function design (<code>spread</code> với <code>&gt;&gt;&gt; 16</code>), collision resolution trade-off (linked list vs treeify), resize policy impact trên latency (O(n) spike), load factor 0.75 rationale.</li>
+<li><strong>Concurrency model:</strong> Fail-fast vs fail-safe iteration semantics ở level source; memory visibility (<code>happens-before</code> trong ConcurrentHashMap — volatile read/write, CAS); ABA problem trong concurrent data structures; weakly consistent iterator guarantees.</li>
+<li><strong>Performance engineering:</strong> JMH benchmarking methodology (warm-up, fork, black-box), GC impact của autoboxing (allocation rate, promotion), allocation patterns (escape analysis, scalar replacement).</li>
+<li><strong>Design decision:</strong> Khi nào implement custom collection thay vì dùng sẵn (bounded queue với unique semantics, priority queue với custom comparator phức tạp, immutable collection cho API contract).</li>
+</ul>
+
+<h3 id="principal-strategic">Principal Engineer quan tâm chiến lược gì</h3>
+<ul>
+<li><strong>Architecture trade-off:</strong> Collection selection ảnh hưởng hệ thống scalability: dùng <code>ArrayList</code> làm shared state → bottleneck khi scale to nhiều nodes; chọn <code>ConcurrentHashMap</code> cho distributed cache local layer (giảm contention giữa app threads).</li>
+<li><strong>Team standards:</strong> Thiết lập coding guidelines:
+  <ul>
+    <li>"Default to HashMap unless you need ordering"</li>
+    <li>"Never expose mutable internal collections" (return <code>List.copyOf()</code> / <code>Collections.unmodifiableList()</code>)</li>
+    <li>"Prefer immutable (<code>List.of()</code>) when not modifying"</li>
+    <li>"No <code>Vector</code>/<code>Hashtable</code> in new code"</li>
+    <li>"Benchmark before optimizing collection choice"</li>
+  </ul>
+</li>
+<li><strong>Technical debt:</strong> Legacy code dùng <code>Vector</code>/<code>Hashtable</code> → migration plan (thay bằng <code>ArrayList</code> + explicit sync hoặc <code>ConcurrentHashMap</code>), risk assessment.</li>
+<li><strong>Build vs Buy:</strong> Khi nào dùng library sẵn (Eclipse Collections, Guava ImmutableMap, fastutil primitive collections) vs tự viết. Default: <strong>dùng library đã battle-tested</strong>, tự viết chỉ khi profile chứng minh library không meet requirement.</li>
+</ul>
+
+<h3 id="architecture-decision">Quyết định kiến trúc mẫu</h3>
+
+<div class="callout note">
+<div class="callout-title">Scenario</div>
+<p>Team đang design notification system, cần store subscriber list per event type.</p>
+</div>
+
+<p><strong>Cách tiếp cận Senior:</strong> <code>Map&lt;String, List&lt;Subscriber&gt;&gt;</code> với <code>synchronizedMap</code> wrapper — đơn giản, function correct cho low concurrency.</p>
+
+<p><strong>Cách tiếp cận Staff:</strong> Phân tích access pattern: read-heavy (broadcast event → iterate list), write-rare (subscribe/unsubscribe) → <code>ConcurrentHashMap&lt;String, CopyOnWriteArrayList&lt;Subscriber&gt;&gt;</code>:</p>
+<ul>
+<li><code>ConcurrentHashMap</code>: concurrent subscribe/unsubscribe cho <strong>khác nhau</strong> event types không contention</li>
+<li><code>CopyOnWriteArrayList</code>: broadcast iterate không CME, snapshot semantics</li>
+</ul>
+
+<p><strong>Cách tiếp cận Principal:</strong> Xem xét broader context:</p>
+<ul>
+<li>Nếu notification cần exactly-once delivery → collection chỉ là local buffer, cần persistent queue (Kafka/RabbitMQ)</li>
+<li>Nếu scale to 100M subscribers → partitioning strategy (shard by user ID)</li>
+<li>Team ownership: platform team maintain generic event bus abstraction, product team chỉ subscribe qua API</li>
+<li>Cost model: CopyOnWriteArrayList write O(n) — với 100k subscribers per event, mỗi unsubscribe copy 100k references → cần rethink</li>
+</ul>
+
+<hr>
+<h2 id="part-12-assessment">PART 12 – Knowledge Assessment</h2>
+
+<div class="callout warn">
+<div class="callout-title">Lưu ý</div>
+<p>Không hiện đáp án. Tự trả lời rồi đối chiếu với Part 4–10.</p>
+</div>
+
+<h3 id="knowledge-questions">5 câu hiểu biết</h3>
+
+<ol>
+<li><strong>ArrayList vs LinkedList:</strong> Giải thích tại sao <code>ArrayList.get(500_000)</code> là O(1) (array index) còn <code>LinkedList.get(500_000)</code> là O(n) (phải traverse node)? Hằng số ẩn nào khiến chênh lệch thực tế còn rõ hơn — và kể cả với các thao tác cùng O(n) (như <code>indexOf</code>), vì sao ArrayList vẫn nhanh hơn?</li>
+<li><strong>HashMap internals:</strong> Một <code>HashMap</code> có 1000 elements, load factor 0.75. Khi nào resize xảy ra? Giải thích tại sao capacity luôn là power of 2, và <code>(n-1) &amp; hash</code> hoạt động thế nào?</li>
+<li><strong>Fail-fast vs Fail-safe:</strong> Cho code snippet gây <code>ConcurrentModificationException</code>. Giải thích 3 cách fix khác nhau, mỗi cách phù hợp scenario nào?</li>
+<li><strong>TreeMap ordering:</strong> <code>TreeMap</code> sử dụng <code>compareTo()</code> thay vì <code>equals()</code>. Điều gì xảy ra nếu 2 keys <code>compareTo() == 0</code> nhưng <code>equals() == false</code>? Đây có phải bug?</li>
+<li><strong>ConcurrentHashMap Java 8:</strong> Trước Java 8, ConcurrentHashMap dùng striped locking (16 segments). Java 8 chuyển sang synchronized per-bin. Tại sao change này cải thiện performance? Trade-off là gì?</li>
+</ol>
+
+<h3 id="scenario-questions">3 phân tích tình huống</h3>
+
+<ol start="6">
+<li><strong>Scenario:</strong> E-commerce flash-sale, cần track 100k concurrent users đang "hold" items trong giỏ hàng. Current code dùng <code>HashMap&lt;String, Cart&gt;</code> với <code>synchronized</code>. P99 latency 500ms. Phân tích: bottleneck ở đâu? Đề xuất tối thiểu 2 improvements, giải thích trade-off.</li>
+<li><strong>Scenario:</strong> Logging service nhận 10k log lines/giây, cần deduplicate theo hash trong window 5 phút. Developer đề xuất <code>Set&lt;String&gt;</code> + background thread xóa entries cũ. Đánh giá: có vấn đề gì với concurrent access? Memory usage ước tính? Đề xuất alternative.</li>
+<li><strong>Scenario:</strong> Team phát hiện production OOM, heap dump cho thấy <code>ArrayList&lt;Order&gt;</code> 5GB với 90% elements là <code>null</code>. Root cause: code catch exception rồi <code>list.add(null)</code> thay vì skip. Đề xuất: (a) immediate fix, (b) long-term prevention strategy, (c) how to add assertion trong CI/CD.</li>
+</ol>
+
+<h3 id="system-design-questions">2 bài thiết kế hệ thống</h3>
+
+<ol start="9">
+<li><strong>Thiết kế Rate Limiter:</strong> Dựa trên sliding window algorithm, cần store request timestamps per API key. Design data structures: (a) per-key storage, (b) cleanup strategy, (c) thread-safe operations, (d) memory bounds cho 1M API keys.</li>
+<li><strong>Thiết kế Feature Flag Service:</strong> Load feature flags từ remote config, cache locally với 30s TTL, support kill switch (propagate &lt; 1s). Design: (a) cache structure, (b) refresh strategy (push vs pull), (c) thread-safety cho hot-reload, (d) fallback khi remote unavailable.</li>
+</ol>
+
+<h3 id="code-review-question">1 bài tổng hợp — Code Review</h3>
+
+<p>Đọc và review code snippet sau, tìm tối thiểu 5 issues (performance, thread-safety, memory, API design, error handling), đề xuất refactored version:</p>
+
+<pre><code class="language-java">public class UserManager {
+    private static Map&lt;String, User&gt; users = new HashMap&lt;&gt;();
+    private static List&lt;LoginHistory&gt; history = new ArrayList&lt;&gt;();
+
+    public void login(String username) {
+        User u = users.get(username); // NPE if null
+        u.setLastLogin(new Date());
+        history.add(new LoginHistory(username, new Date())); // unbounded growth
+        for (LoginHistory h : history) { // O(n) mỗi login
+            if (h.getUsername().equals(username)) {
+                // found
+            }
+        }
+    }
+
+    public void delete(String username) {
+        users.remove(username);
+        // history không được cleanup
+    }
+}</code></pre>
+
+<p><em>(Rà theo từng tiêu chí đã nêu ở trên; mỗi tiêu chí có thể phát hiện được nhiều vấn đề, và có thể có vấn đề ngoài 5 tiêu chí đó.)</em></p>
+
+<hr>
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+
+<div class="callout note">
+<div class="callout-title">Card 1: ArrayList growth strategy</div>
+<p><strong>Q:</strong> ArrayList capacity tăng theo ratio nào? Tại sao chọn 1.5x thay vì 2x?<br>
+<strong>A:</strong> 1.5x (<code>newCapacity = oldCapacity + (oldCapacity &gt;&gt; 1)</code>). Trade-off: 2x nhanh hơn (fewer copies) nhưng lãng phí memory — tới ~50% capacity ngay sau resize (trung bình ~25%); 1.5x cân bằng memory vs copy overhead. Amortized O(1) per add.</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 2: HashMap vs Hashtable vs ConcurrentHashMap</div>
+<p><strong>Q:</strong> Phân biệt 3 map implementations về thread-safety model, performance, và when to use.<br>
+<strong>A:</strong></p>
+<ul>
+<li><strong>Hashtable:</strong> synchronized toàn bộ method (single lock), legacy, bottleneck → avoid</li>
+<li><strong>ConcurrentHashMap:</strong> Java 8+ synchronized per-bin + CAS, high concurrency, weakly consistent iterator → multi-threaded cache</li>
+<li><strong>HashMap:</strong> not thread-safe, fastest single-threaded, fail-fast iterator → default khi single-thread</li>
+</ul>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 3: Fail-fast iterator mechanism</div>
+<p><strong>Q:</strong> HashMap/ArrayList iterator phát hiện modification bằng field nào? Tại sao tên là "fail-fast"?<br>
+<strong>A:</strong> <code>modCount</code> field của collection so với <code>expectedModCount</code> snapshot trong iterator. "Fast" = fail sớm (throw ngay khi detect), không chờ cho đến khi data inconsistency xảy ra ở nơi khác khó debug. Best-effort.</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 4: CopyOnWriteArrayList trade-off</div>
+<p><strong>Q:</strong> Khi nào dùng CopyOnWriteArrayList? Cost là gì?<br>
+<strong>A:</strong> Read-heavy, write-rare (listener list, configuration, feature flags). Cost: mỗi write tạo full array copy O(n) + memory spike. Iterator iterate trên snapshot → không bao giờ throw CME, nhưng có thể miss concurrent updates.</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 5: TreeMap vs HashMap ordering</div>
+<p><strong>Q:</strong> TreeMap giữ order theo gì? Null key được phép không?<br>
+<strong>A:</strong> Sorted theo <code>compareTo()</code> (natural ordering) hoặc <code>Comparator</code> truyền vào. <strong>Null key bị reject (NPE)</strong> vì <code>compare()</code> gọi method trên key. HashMap cho phép null key, không guarantee order.</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 6: PriorityQueue implementation</div>
+<p><strong>Q:</strong> PriorityQueue underlying data structure? <code>offer()</code> complexity?<br>
+<strong>A:</strong> Array-based binary min-heap. <code>offer()</code>/<code>poll()</code> = O(log n) siftUp/siftDown. <code>peek()</code> = O(1). <strong>Không guarantee order</strong> among equal-priority elements (không stable).</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 7: ArrayDeque vs LinkedList as Stack/Queue</div>
+<p><strong>Q:</strong> Tại sao ArrayDeque thường nhanh hơn LinkedList làm Stack/Queue?<br>
+<strong>A:</strong> Contiguous memory (cache-friendly, prefetch), circular buffer (no wrap-around overhead), no per-element node allocation (LinkedList: mỗi element = 1 node object với 2-3 references → GC pressure).</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 8: HashMap treeify threshold</div>
+<p><strong>Q:</strong> Khi nào bucket trong HashMap chuyển từ linked list sang tree? Threshold là bao nhiêu?<br>
+<strong>A:</strong> &gt; 8 nodes trong một bucket <strong>AND</strong> table capacity ≥ 64. Nếu capacity &lt; 64, resize trước thay vì treeify (resize rẻ hơn). Treeify: O(log n) lookup thay vì O(n) worst-case.</p>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 9: Immutable collections</div>
+<p><strong>Q:</strong> <code>List.of()</code>, <code>Map.of()</code> (Java 9+) có gì khác <code>Arrays.asList()</code>?<br>
+<strong>A:</strong></p>
+<ul>
+<li><strong><code>List.of()</code> (Java 9+):</strong> Immutable thật sự — throw UnsupportedOperationException; <strong>disallow null elements</strong> (NPE nếu add null); safe publication</li>
+<li><strong><code>Arrays.asList()</code>:</strong> fixed-size <strong>view</strong> backing array — <code>set()</code> allowed, add/remove throw; <strong>cho phép null</strong></li>
+<li><strong><code>Collections.unmodifiableList()</code>:</strong> read-only view, nhưng backing list vẫn có thể thay đổi qua reference gốc</li>
+</ul>
+</div>
+
+<div class="callout note">
+<div class="callout-title">Card 10: Autoboxing cost</div>
+<p><strong>Q:</strong> <code>List&lt;Integer&gt;</code> vs <code>int[]</code> cho 1M primitives, memory overhead?<br>
+<strong>A:</strong> <code>Integer</code> object = 16 bytes (header 12 + value 4, JVM mặc định compressed oops), vs <code>int</code> = 4 bytes → <strong>~4x memory overhead</strong> mỗi phần tử (chưa tính reference) + GC pressure. Dùng primitive collections (Eclipse Collections <code>IntList</code>, fastutil <code>IntArrayList</code>) hoặc <code>int[]</code> nếu performance-critical.</p>
+</div>
+
+<hr>
+<h2 id="part-14-summary">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core Concepts</h3>
+
+<ol>
+<li><strong>Collection Hierarchy:</strong> Collection (List/Set/Queue/Deque) vs Map — mỗi interface define contract cụ thể; Map KHÔNG extends Iterable.</li>
+<li><strong>ArrayList:</strong> Dynamic array, O(1) random access, 1.5x growth amortized O(1), fail-fast iterator qua <code>modCount</code>.</li>
+<li><strong>HashMap:</strong> Bucket array + hash function (<code>spread</code> = <code>h ^ (h &gt;&gt;&gt; 16)</code>), index = <code>(n-1) &amp; hash</code>, O(1) avg, treeify khi collision &gt; 8 nodes (và capacity ≥ 64), resize 2x khi load &gt; 0.75.</li>
+<li><strong>TreeMap/TreeSet:</strong> Red-Black tree, O(log n), sorted order theo <code>compareTo()</code>/<code>Comparator</code>, null key không cho phép (NPE).</li>
+<li><strong>Concurrent collections:</strong> ConcurrentHashMap (striped/per-bin locks + CAS), CopyOnWriteArrayList (snapshot iterator) — chi tiết bài 07.</li>
+<li><strong>Trade-off framework:</strong> Access pattern (random vs sequential), ordering (sorted vs insertion vs none), thread-safety (none vs weak vs strong), memory (contiguous vs linked), operation cost (read vs write optimization).</li>
+</ol>
+
+<h3 id="key-takeaways">Key Takeaways</h3>
+
+<ul>
+<li><strong>Lựa chọn mặc định:</strong> ArrayList + HashMap cho đa số use case, optimize sau khi benchmark chứng minh bottleneck — đừng optimize prematurely.</li>
+<li><strong>Thread-safety:</strong> Không có "free lunch" — mỗi concurrency strategy có cost (lock contention, memory copy, stale reads, weak consistency).</li>
+<li><strong>Fail-fast là tính năng:</strong> Giúp catch bug sớm thay vì silent data corruption — hiểu <code>modCount</code> để debug đúng nơi.</li>
+<li><strong>Immutable &gt; Mutable:</strong> <code>List.of()</code> thay vì <code>new ArrayList&lt;&gt;()</code> khi không cần modify — better for concurrency, code clarity, và defensive copy.</li>
+<li><strong>Benchmark, don't guess:</strong> JMH để so sánh collection performance trong context cụ thể.</li>
+<li><strong>Null policy:</strong> Biết collection nào cho phép null (HashMap, ArrayList, HashSet) vs không (TreeMap, TreeSet, ConcurrentHashMap, List.of()) — tránh NPE production.</li>
+</ul>
+
+<h3 id="checklist">Checklist tự đánh giá</h3>
+
+<ul>
+<li>[ ] <strong>Hiểu hierarchy:</strong> Vẽ được Collection/Map hierarchy từ memory, giải thích được mỗi node</li>
+<li>[ ] <strong>ArrayList internals:</strong> Giải thích được growth strategy, why 1.5x, trade-off vs 2x, amortized analysis</li>
+<li>[ ] <strong>HashMap internals:</strong> Trace được <code>put()</code> flow: <code>spread(hash)</code> → <code>(n-1) &amp; hash</code> → collision → linked list → treeify (&gt; 8, capacity ≥ 64) → resize (load &gt; 0.75)</li>
+<li>[ ] <strong>Thread-safety:</strong> Phân biệt được fail-fast/fail-safe, chọn đúng collection cho multi-thread scenario</li>
+<li>[ ] <strong>Trade-off analysis:</strong> Cho bài toán cụ thể, đề xuất được 2+ solutions với pros/cons</li>
+<li>[ ] <strong>Debug skills:</strong> Trace được ConcurrentModificationException (modCount), identify memory leak từ static collections, NPE từ null key policy</li>
+<li>[ ] <strong>Lab 1:</strong> Benchmark được performance improvement (V1 → V2 &gt; 10x), giải thích được GC impact của autoboxing</li>
+<li>[ ] <strong>Lab 2:</strong> Implement được LRU Cache O(1) (HashMap + doubly-linked list), verify eviction order đúng</li>
+<li>[ ] <strong>Lab 3:</strong> Implement được BoundedBlockingQueue với correct semantics, pass stress test 10 threads × 10k items</li>
+<li>[ ] <strong>Assessment:</strong> Trả lời được 11 câu, có reasoning depth</li>
+<li>[ ] <strong>Real-world:</strong> Kể được ít nhất 2 production scenarios đã thấy/bị ảnh hưởng bởi collection choice</li>
+<li>[ ] <strong>Staff readiness:</strong> Phân biệt được Senior vs Staff vs Principal perspective</li>
+</ul>
+
+<h3 id="completion-criteria">Completion Criteria</h3>
+
+<p>Hoàn thành khi:</p>
+<ol>
+<li>Đọc xong toàn bộ 14 parts, hiểu được problem-first opening (flash-sale OOM/CME/O(n) lookup) và kết nối với các sections</li>
+<li>Chạy được 4 code examples trong Part 3 (<code>ArrayListDemo</code>, <code>HashMapInternals</code>, <code>FailFastDemo</code>, <code>TreeMapDemo</code>), observe expected outputs</li>
+<li>Hoàn thành tối thiểu 2/3 labs với acceptance criteria pass</li>
+<li>Trả lời được assessment questions (tự check, không cần đáp án), có depth hơn "memorize definition"</li>
+<li>Review lại flashcards sau 1 ngày, 3 ngày (spaced repetition) — đặc biệt Card 1 (growth), Card 2 (3 maps), Card 3 (fail-fast mechanism), Card 8 (treeify threshold)</li>
+</ol>
+
+<div class="callout tip">
+<div class="callout-title">Bài trước / Bài sau</div>
+<p><strong>Bài trước:</strong> <a href="../stage-01/lesson_05.html">Memory Management and Pointers</a> — objects allocation trên heap, reference semantics, escape analysis<br>
+<strong>Bài sau:</strong> <a href="lesson_07.html">Concurrency in Java: Threads, Executors, CompletableFuture</a> — đi sâu ConcurrentHashMap internals, happens-before, thread pools, async composition</p>
+</div>
+  </main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="../stage-01/lesson_05.html">
+    <span class="nav-label">Bài trước</span>
+    <span class="nav-title">Memory Management and Pointers</span>
+  </a>
+  <a class="next" href="lesson_07.html">
+    <span class="nav-label">Bài sau</span>
+    <span class="nav-title">Concurrency in Java: Threads, Executors, CompletableFuture</span>
+  </a>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  // Sticky TOC from h2/h3
+  var content = document.getElementById('lesson-content');
+  var tocList = document.getElementById('toc-list');
+  var headings = content.querySelectorAll('h2, h3');
+  var items = [];
+  headings.forEach(function (h) {
+    if (!h.id) {
+      h.id = h.textContent.trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') ||
+        ('h-' + Math.random().toString(36).slice(2, 9));
+    }
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lvl3' : 'lvl2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+    items.push({ el: h, a: a });
+  });
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) { it.a.classList.toggle('active', it === current); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Copy button on each pre
+  content.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).textContent;
+      function done() {
+        btn.textContent = 'Đã copy';
+        btn.classList.add('copied');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else { fallbackCopy(text, done); }
+    });
+    pre.appendChild(btn);
+  });
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  // Progress checkbox — localStorage key lesson-6-done
+  var cb = document.getElementById('lesson-done');
+  var KEY = 'lesson-6-done';
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+
+  // Mermaid
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  }
+})();
+</script>
+</body>
+</html>

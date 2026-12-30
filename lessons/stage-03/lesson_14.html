@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 14 — Thiết kế Quan hệ &amp; Chuẩn hóa Cơ sở dữ liệu</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content { min-width: 0; }
+.content h1 {
+  font-size: 1.9rem;
+  line-height: 1.3;
+  margin: 0 0 .6rem;
+  letter-spacing: -.01em;
+}
+.content h2 {
+  font-size: 1.4rem;
+  margin: 2.6rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--border);
+}
+.content h3 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  color: var(--accent);
+}
+.content h4 { font-size: 1rem; margin: 1.4rem 0 .6rem; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .92rem;
+  margin-bottom: 1.4rem;
+}
+.meta-line strong { color: var(--text); }
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 3rem 0 1.5rem;
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  max-width: 48%;
+  font-size: .9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+.lesson-nav .label { display: block; font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Progress checkbox */
+.progress-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  margin: 2rem 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.progress-box input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer;
+}
+.progress-box label { cursor: pointer; font-weight: 600; }
+.progress-box .status { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+/* Callouts */
+.callout {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: 1.2rem 0;
+}
+.callout.warning { border-left-color: var(--yellow); }
+.callout.danger { border-left-color: var(--red); }
+.callout.tip { border-left-color: var(--green); }
+.callout.note { border-left-color: var(--purple); }
+.callout-title {
+  font-weight: 700;
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: .35rem;
+  color: var(--accent);
+}
+.callout.warning .callout-title { color: var(--yellow); }
+.callout.danger .callout-title { color: var(--red); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.note .callout-title { color: var(--purple); }
+blockquote {
+  background: var(--bg-soft);
+  border-left: 4px solid var(--accent);
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .92rem;
+  background: var(--bg-soft);
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: .55rem .75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-elev); font-weight: 700; }
+tr:nth-child(even) td { background: rgba(127,127,127,.04); }
+/* Lists */
+.content ol, .content ul { padding-left: 1.4rem; }
+.content li { margin: .3rem 0; }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem; right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .75rem;
+  padding: .2rem .6rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+  font-family: inherit;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.2rem 0;
+  text-align: center;
+  overflow-x: auto;
+}
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; }
+  .toc {
+    position: static; max-height: none;
+    order: -1;
+  }
+  .content h1 { font-size: 1.5rem; }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 3</span>
+      <span class="chip">Module: Database Engineering</span>
+      <span class="chip">Lesson 14</span>
+      <span>Relational Design &amp; Normalization</span>
+    </nav>
+    <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 14 — Thiết kế Quan hệ &amp; Chuẩn hóa Cơ sở dữ liệu (Relational Database Design &amp; Normalization)</h1>
+    <p class="meta-line">
+      <strong>Stage 3 · Module Database Engineering · Lesson 14/15 · Estimated time: 120–150 phút</strong><br>
+      Bài trước: <a href="lesson_13.html">API Versioning Strategies and Migration</a> ·
+      Bài sau: <a href="lesson_15.html">SQL Query Optimization and Indexing</a>
+    </p>
+
+    <blockquote>
+      <p><em>"Chuẩn hóa không phải là mục tiêu — nó là bằng chứng rằng mỗi sự thật chỉ được nói đúng một lần, ở một nơi."</em></p>
+    </blockquote>
+
+    <hr>
+
+    <!-- ============ PART 1 ============ -->
+    <section id="part-1-learning-objectives">
+    <h2>Part 1 — Learning Objectives</h2>
+
+    <p><strong>Tên bài</strong>: Thiết kế quan hệ và chuẩn hóa cơ sở dữ liệu (Relational Database Design &amp; Normalization)</p>
+    <p><strong>Module</strong>: Database Engineering (Stage 3) — Lesson 14/15. Bài 13 đã bàn về <strong>API Versioning Strategies and Migration</strong>; bài 15 sẽ đi sâu <strong>SQL Query Optimization and Indexing</strong>.</p>
+
+    <p><strong>Objectives</strong> — sau bài học này, bạn có thể:</p>
+    <ol>
+      <li>Đọc và hiểu <strong>functional dependency (FD)</strong> và xác định khóa của một relation.</li>
+      <li>Áp dụng <strong>1NF → 2NF → 3NF → BCNF</strong> từng bước trên schema thực tế.</li>
+      <li>Nhận diện <strong>update/insert/delete anomaly</strong> và giải thích vì sao chúng nguy hiểm.</li>
+      <li>Kiểm chứng <strong>lossless join</strong> và <strong>dependency preservation</strong> của một phân rã.</li>
+      <li>Biết khi nào <strong>NÊN denormalize</strong> và trade-off đi kèm.</li>
+      <li>Viết DDL + migration (Flyway/TypeORM) cho schema chuẩn hóa.</li>
+    </ol>
+
+    <p><strong>Prerequisites</strong>:</p>
+    <ul>
+      <li>Bài 13 (API versioning/migration): versioning contract giữa client và server.</li>
+      <li>Kiến thức SQL cơ bản: SELECT, JOIN, PRIMARY KEY, FOREIGN KEY.</li>
+      <li>Khái niệm Entity-Relationship (ER) cơ bản.</li>
+    </ul>
+
+    <p><strong>Estimated time</strong>: 120–150 phút (đọc 40' + code lab 60' + assessment 30').</p>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài trước — Lesson 13 (API Versioning Strategies and Migration)</div>
+      <p>API versioning đi kèm versioning schema. Migration schema là hợp đồng với client — nhưng nếu schema từ đầu đã có anomaly, migration chỉ "di chuyển" mâu thuẫn từ chỗ này sang chỗ khác.</p>
+    </div>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài sau — Lesson 15 (SQL Query Optimization and Indexing)</div>
+      <p>Chuẩn hóa quyết định cách JOIN và Index. Denormalization là tiền đề cho indexing chiến lược — đọc Part 7 để thấy tại sao.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 2 ============ -->
+    <section id="part-2-problem-first">
+    <h2>Part 2 — Problem First</h2>
+
+    <h3>Vấn đề thực tế</h3>
+    <p>Một sàn e-commerce có một bảng duy nhất <code>orders_flat</code> (hơn 100k rows) chứa tất cả thông tin trong MỘT bảng:</p>
+
+<pre><code class="language-sql">orders_flat(
+  order_id, product_id, customer_id,
+  customer_name, customer_email, customer_phone,
+  product_name, product_price, product_category,
+  qty, discount, order_date, shipping_city, shipping_address
+)</code></pre>
+
+    <p>Mỗi khách hàng có nhiều đơn, mỗi đơn có nhiều sản phẩm — nên mỗi khách xuất hiện ở nhiều dòng với <code>customer_name</code>, <code>customer_email</code> <strong>trùng lặp</strong>.</p>
+
+    <h3>Hệ quả cụ thể</h3>
+
+    <p><strong>1. Update anomaly:</strong> Khách hàng #1 đổi email từ <code>nguyen@gmail.com</code> sang <code>nguyen@corp.com</code>. Bạn chạy:</p>
+<pre><code class="language-sql">UPDATE orders_flat SET customer_email='nguyen@corp.com' WHERE customer_id=1;</code></pre>
+    <p>Nhưng nếu WHERE clause chỉ bắt được 1 trong 3 dòng (ví dụ do bug hoặc dữ liệu bị bẩn), thì 2 dòng còn lại vẫn giữ email cũ → <strong>dữ liệu mâu thuẫn</strong>. Với 100k rows và hàng trăm khách lặp lại, nguy cơ cao hơn nhiều.</p>
+
+    <p><strong>2. Insert anomaly:</strong> Khách hàng mới đăng ký nhưng chưa đặt đơn → không thể INSERT vào <code>orders_flat</code> vì PK composite <code>(order_id, product_id)</code> yêu cầu phải có order. Bạn phải bịa một đơn "rác" để lưu thông tin khách.</p>
+
+    <p><strong>3. Delete anomaly:</strong> Khách hàng chỉ có đúng 1 đơn hàng. Bạn xóa đơn đó (khách hủy đơn) → toàn bộ thông tin khách (tên, email, SĐT) <strong>biến mất</strong> khỏi database.</p>
+
+    <p><strong>4. Thêm cột mới:</strong> Muốn thêm <code>coupon_code</code> cho khuyến mãi → thêm cột, nhưng chỉ vài dòng có giá trị → NULL tràn ngập, và mỗi dòng cùng khách hàng có thể có coupon khác nhau → mâu thuẫn.</p>
+
+    <h3>Câu hỏi mở</h3>
+    <ul>
+      <li>Vì sao "một bảng to" lại là design anti-pattern?</li>
+      <li>Làm sao đo lường "schema tốt"? (Gợi ý: số anomaly + số FD bị vi phạm + chi phí sửa lỗi dữ liệu.)</li>
+    </ul>
+
+    <div class="callout note">
+      <div class="callout-title">Kết nối với bài 13</div>
+      <p>Đây chính là bài toán mà API versioning không giải được. Versioning che đậy contract cũ bằng cách tạo version mới, nhưng <strong>chuẩn hóa sửa gốc rễ dữ liệu</strong>. Khi bạn versioning API trên một schema có anomaly, bạn chỉ đang "đóng băng" mâu thuẫn vào từng version.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 3 ============ -->
+    <section id="part-3-runnable-code-first">
+    <h2>Part 3 — Runnable Code First</h2>
+
+    <h3>Code 1 — Demo anomaly (SQL / PostgreSQL)</h3>
+    <p>Cách chạy: <code>psql -f anomaly_demo.sql</code> hoặc qua Docker:</p>
+<pre><code class="language-bash">docker run --rm -it -p 5432:5432 -e POSTGRES_PASSWORD=pw postgres:16
+psql -h localhost -U postgres -f anomaly_demo.sql</code></pre>
+
+<pre><code class="language-sql">-- anomaly_demo.sql
+CREATE TABLE orders_flat (
+    order_id      INT NOT NULL,
+    product_id    INT NOT NULL,
+    customer_id   INT NOT NULL,
+    customer_name TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    product_name  TEXT NOT NULL,
+    product_price NUMERIC(10,2) NOT NULL,
+    qty           INT NOT NULL,
+    PRIMARY KEY (order_id, product_id)
+);
+
+INSERT INTO orders_flat VALUES
+(101, 1, 1, 'Nguyễn Văn A', 'a@gmail.com',  'iPhone 15',    999.00, 1),
+(101, 2, 1, 'Nguyễn Văn A', 'a@gmail.com',  'AirPods Pro',  249.00, 2),
+(102, 1, 1, 'Nguyễn Văn A', 'old@gmail.com','iPhone 15',    999.00, 1), -- email đã lỗi thời
+(103, 3, 2, 'Trần Thị B',   'b@gmail.com',  'MacBook Air', 1199.00, 1);
+
+-- DEMO UPDATE ANOMALY: đổi email khách 1, nhưng chỉ 1/3 dòng bị cập nhật
+UPDATE orders_flat SET customer_email='a_new@gmail.com' WHERE order_id=101 AND product_id=1;
+
+SELECT customer_id, customer_email, COUNT(*) AS so_dong
+FROM orders_flat GROUP BY customer_id, customer_email
+ORDER BY customer_id;
+-- Expected: customer_id=1 có 3 email khác nhau (1 dòng mới + 1 dòng a@gmail.com chưa cập nhật + 1 dòng old@gmail.com) → MÂU THUẪN
+
+-- DEMO DELETE ANOMALY: xóa đơn cuối của khách 2 → mất thông tin khách
+DELETE FROM orders_flat WHERE customer_id=2;
+SELECT * FROM orders_flat WHERE customer_id=2; -- kết quả rỗng → dữ liệu khách mất vĩnh viễn</code></pre>
+
+    <p><strong>Kết quả expected (update anomaly):</strong></p>
+<pre><code class="language-text">customer_id |   customer_email    | so_dong
+------------+---------------------+--------
+          1 | a_new@gmail.com     |      1   ← mới cập nhật
+          1 | a@gmail.com         |      1   ← bị bỏ sót
+          1 | old@gmail.com       |      1   ← MÂU THUẪN (email cũ)
+          2 | b@gmail.com         |      1</code></pre>
+    <p><em>(Thứ tự dòng trong cùng customer_id không xác định — phụ thuộc plan của query planner.)</em></p>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ol>
+      <li>Tạo bảng phẳng với PK composite — mỗi dòng là một cặp (order, product).</li>
+      <li>Chèn dữ liệu có chủ ý: khách #1 có 3 dòng, trong đó 1 dòng có email cũ.</li>
+      <li>UPDATE chỉ nhắm 1 order cụ thể → email khách #1 giờ khác nhau giữa các dòng.</li>
+      <li>DELETE khách #2 (đơn cuối) → biến mất hoàn toàn.</li>
+    </ol>
+
+    <h3>Code 2 — Schema chuẩn hóa 3NF (SQL)</h3>
+<pre><code class="language-sql">-- normalized_3nf.sql
+CREATE TABLE customers (
+    customer_id   SERIAL PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL UNIQUE,
+    phone         TEXT
+);
+
+CREATE TABLE products (
+    product_id    SERIAL PRIMARY KEY,
+    name          TEXT NOT NULL,
+    price         NUMERIC(10,2) NOT NULL CHECK (price &gt;= 0)
+);
+
+CREATE TABLE orders (
+    order_id      SERIAL PRIMARY KEY,
+    customer_id   INT NOT NULL REFERENCES customers(customer_id),
+    order_date    DATE NOT NULL DEFAULT CURRENT_DATE
+);
+
+CREATE TABLE order_items (
+    order_id      INT NOT NULL REFERENCES orders(order_id),
+    product_id    INT NOT NULL REFERENCES products(product_id),
+    qty           INT NOT NULL CHECK (qty &gt; 0),
+    PRIMARY KEY (order_id, product_id)
+);
+
+-- Backfill từ dữ liệu cũ (INSERT..SELECT — chunk nếu bảng lớn)
+-- Giữ nguyên customer_id/product_id/order_id từ bảng cũ để JOIN trả lại đúng dữ liệu
+INSERT INTO customers (customer_id, name, email)
+SELECT customer_id, MIN(customer_name), MIN(customer_email)
+FROM orders_flat GROUP BY customer_id;
+SELECT setval(pg_get_serial_sequence('customers','customer_id'), (SELECT MAX(customer_id) FROM customers));
+
+INSERT INTO products (product_id, name, price)
+SELECT product_id, MIN(product_name), MIN(product_price)
+FROM orders_flat GROUP BY product_id;
+SELECT setval(pg_get_serial_sequence('products','product_id'), (SELECT MAX(product_id) FROM products));
+
+INSERT INTO orders (order_id, customer_id, order_date)
+SELECT order_id, MIN(customer_id), CURRENT_DATE
+FROM orders_flat GROUP BY order_id;
+SELECT setval(pg_get_serial_sequence('orders','order_id'), (SELECT MAX(order_id) FROM orders));
+
+INSERT INTO order_items (order_id, product_id, qty)
+SELECT order_id, product_id, qty FROM orders_flat;
+
+-- Chạy lại cùng query JOIN → kết quả đúng dữ liệu đơn hàng, mỗi fact 1 nguồn
+SELECT o.order_id, c.name, c.email, p.name AS product, oi.qty, p.price
+FROM orders o
+JOIN customers c ON c.customer_id = o.customer_id
+JOIN order_items oi ON oi.order_id = o.order_id
+JOIN products p ON p.product_id = oi.product_id
+ORDER BY o.order_id;</code></pre>
+
+    <p><strong>Kết quả expected:</strong> JOIN trả đúng dữ liệu các đơn hàng, nhưng email của khách giờ <strong>chỉ có 1 nguồn</strong> (<code>customers.email</code> — giá trị MIN nếu dữ liệu cũ có email trùng lệch). Đổi email = UPDATE 1 dòng duy nhất. Khách chưa có đơn vẫn INSERT được vào <code>customers</code>.</p>
+
+    <p><strong>Cách kiểm tra:</strong></p>
+<pre><code class="language-sql">-- Kiểm tra không còn FD vi phạm: mỗi customer_id chỉ có 1 email
+SELECT customer_id, COUNT(DISTINCT customer_email) AS distinct_emails
+FROM orders_flat GROUP BY customer_id HAVING COUNT(DISTINCT customer_email) &gt; 1;
+-- Trên orders_flat: trả 1 row (customer_id=1 có 2 email — 3 nếu đã chạy demo UPDATE anomaly) → vi phạm FD.
+-- Sau chuẩn hóa: chạy query tương tự trên JOIN (customers ⋈ orders ⋈ order_items) → 0 rows.</code></pre>
+
+    <h3>Code 3 — Java 17 + JPA Entities</h3>
+<pre><code class="language-java">// Customer.java
+package com.example.shop.entity;
+
+import jakarta.persistence.*;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "customers")
+public class Customer {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    private String phone;
+
+    @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List&lt;Order&gt; orders = new ArrayList&lt;&gt;();
+
+    // getters / setters
+}
+
+// Order.java
+package com.example.shop.entity;
+
+import jakarta.persistence.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "orders")
+public class Order {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
+
+    @Column(nullable = false)
+    private LocalDate orderDate = LocalDate.now();
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List&lt;OrderItem&gt; items = new ArrayList&lt;&gt;();
+
+    // getters / setters
+}
+
+// OrderItem.java
+package com.example.shop.entity;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "order_items")
+public class OrderItem {
+    @EmbeddedId
+    private OrderItemId id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @MapsId("orderId")
+    @JoinColumn(name = "order_id")
+    private Order order;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @MapsId("productId")
+    @JoinColumn(name = "product_id")
+    private Product product;
+
+    @Column(nullable = false)
+    private int qty;
+}
+
+// OrderItemId.java (composite key)
+@Embeddable
+public class OrderItemId implements java.io.Serializable {
+    private Long orderId;
+    private Long productId;
+    // equals/hashCode bắt buộc
+}</code></pre>
+
+    <p><strong>Cách chạy (Spring Boot + H2/PostgreSQL):</strong></p>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+    <p><strong>Expected:</strong> Spring Boot khởi động, Hibernate auto-create bảng theo entity. Unit test insert 1 Customer + 2 Orders → check DB có đúng 1 dòng customers, 2 dòng orders.</p>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ul>
+      <li><code>@ManyToOne</code> map FK <code>customer_id</code> trên bảng <code>orders</code> — ORM tự enforce tính toàn vẹn.</li>
+      <li><code>@OneToMany(mappedBy)</code> bidirectional — traversal không cần JOIN thủ công.</li>
+      <li><code>@EmbeddedId</code> cho composite PK của <code>order_items</code> — giữ ràng buộc tự nhiên "mỗi product chỉ 1 dòng trong mỗi order".</li>
+    </ul>
+
+    <h3>Code 4 — TypeScript + TypeORM</h3>
+<pre><code class="language-typescript">// entity/Customer.ts
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
+import { Order } from './Order';
+
+@Entity('customers')
+export class Customer {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ type: 'text', nullable: false })
+  name!: string;
+
+  @Column({ type: 'text', nullable: false, unique: true })
+  email!: string;
+
+  @Column({ type: 'text', nullable: true })
+  phone?: string;
+
+  @OneToMany(() =&gt; Order, (order) =&gt; order.customer)
+  orders!: Order[];
+}
+
+// entity/Order.ts
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn } from 'typeorm';
+import { Customer } from './Customer';
+import { OrderItem } from './OrderItem';
+
+@Entity('orders')
+export class Order {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @ManyToOne(() =&gt; Customer, (customer) =&gt; customer.orders, { nullable: false })
+  customer!: Customer;
+
+  @CreateDateColumn({ name: 'order_date' })
+  orderDate!: Date;
+
+  @OneToMany(() =&gt; OrderItem, (item) =&gt; item.order, { cascade: true })
+  items!: OrderItem[];
+}
+
+// entity/OrderItem.ts
+import { Entity, Column, ManyToOne, PrimaryColumn, JoinColumn } from 'typeorm';
+import { Order } from './Order';
+import { Product } from './Product';
+
+@Entity('order_items')
+export class OrderItem {
+  @PrimaryColumn({ name: 'order_id' })
+  orderId!: number;
+
+  @PrimaryColumn({ name: 'product_id' })
+  productId!: number;
+
+  @ManyToOne(() =&gt; Order, (order) =&gt; order.items, { nullable: false })
+  @JoinColumn({ name: 'order_id' })
+  order!: Order;
+
+  @ManyToOne(() =&gt; Product, { nullable: false })
+  @JoinColumn({ name: 'product_id' })
+  product!: Product;
+
+  @Column({ type: 'int' })
+  qty!: number;
+}</code></pre>
+
+    <p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx typeorm-ts-node-commonjs -d src/data-source.ts migration:run
+# hoặc dev:
+npm run typeorm -- -d src/data-source.ts migration:run</code></pre>
+
+    <p><strong>Expected:</strong> TypeORM tạo đúng 4 bảng với FK constraints. Test script insert Customer → Order → OrderItem, query JOIN trả đúng kết quả.</p>
+
+    <div class="callout tip">
+      <div class="callout-title">Cách kiểm tra chung cho cả Java và TypeScript</div>
+      <p><code>EXPLAIN</code> query JOIN → xác nhận index usage (nối bài 15). JUnit/Test script: insert/update/delete → assert row-count và FD không vi phạm.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 4 ============ -->
+    <section id="part-4-first-principles-explanation">
+    <h2>Part 4 — First Principles Explanation</h2>
+
+    <h3>Bản chất: Relational Model (Codd, 1970)</h3>
+    <p>Edgar F. Codd trong bài báo <em>"A Relational Model of Data for Large Shared Data Banks"</em> (1970) đề xuất: mỗi <strong>relation</strong> là một tập hợp <strong>tuple</strong>, mọi tuple có format như nhau, không có thứ tự, và mọi giá trị là <strong>nguyên tử (atomic)</strong>. Không có nested record, không có array trong ô, không có "một ô chứa nhiều giá trị".</p>
+    <p><strong>Chuẩn hóa = phân rã relation để mỗi functional dependency được "cam kết" đúng ở một nơi duy nhất (single source of truth).</strong> Mục tiêu không phải là "ít cột" hay "nhiều bảng" — mà là <strong>mỗi sự thật chỉ được biểu diễn một lần</strong>, nên anomaly không thể sinh ra.</p>
+
+    <h3>Functional Dependency (FD)</h3>
+    <p><code>X → Y</code> nghĩa là: <strong>mọi tuple có cùng giá trị X thì cũng có cùng giá trị Y</strong>. X xác định duy nhất Y.</p>
+    <p><strong>Armstrong Axioms</strong> (bộ quy tắc suy luận cơ bản):</p>
+    <ol>
+      <li><strong>Reflexivity:</strong> Nếu Y ⊆ X thì X → Y.</li>
+      <li><strong>Augmentation:</strong> Nếu X → Y thì XZ → YZ.</li>
+      <li><strong>Transitivity:</strong> Nếu X → Y và Y → Z thì X → Z.</li>
+    </ol>
+    <p>Từ 3 quy tắc trên suy ra: union (X→Y, X→Z ⇒ X→YZ), decomposition (X→YZ ⇒ X→Y, X→Z), intersection.</p>
+    <p><strong>Ví dụ nghiệp vụ:</strong></p>
+    <ul>
+      <li><code>customer_id → customer_email</code> (mỗi khách có 1 email duy nhất).</li>
+      <li><code>order_id → order_date</code> (mỗi đơn có 1 ngày đặt).</li>
+      <li><code>product_id → product_price</code> (giá sản phẩm xác định bởi product).</li>
+    </ul>
+
+    <h3>Khóa (Keys)</h3>
+    <ul>
+      <li><strong>Superkey:</strong> tập attribute xác định duy nhất toàn bộ tuple (vd: <code>{customer_id}</code>, <code>{customer_id, email}</code> đều là superkey nếu customer_id là PK).</li>
+      <li><strong>Candidate key:</strong> superkey <strong>không chứa superkey con</strong> (minimal). Relation có thể có nhiều candidate key.</li>
+      <li><strong>Primary key (PK):</strong> candidate key được chọn để đại diện.</li>
+      <li><strong>Alternate key:</strong> candidate key không được chọn làm PK.</li>
+    </ul>
+    <p><strong>Cách tìm khóa từ tập FD:</strong> với attribute set R và tập FD F:</p>
+    <ol>
+      <li>Bắt đầu với X = tập mọi attribute (hoặc attribute bên trái của FD).</li>
+      <li>Tính <strong>X-closure</strong> (X⁺): lặp lại cho đến khi không thêm attribute mới.</li>
+      <li>X là superkey nếu X⁺ = R. Tìm minimal X → candidate key.</li>
+    </ol>
+
+    <h3>Lifecycle thiết kế schema</h3>
+<pre><code class="language-text">Thu thập yêu cầu nghiệp vụ
+  → ER modeling (entities, relationships)
+  → Phân tích FD từ ràng buộc nghiệp vụ
+  → Xác định khóa (candidate key → PK)
+  → Phân rã theo NF (1NF → 2NF → 3NF → BCNF nếu cần)
+  → Kiểm chứng lossless join &amp; dependency preservation
+  → Vật lý hóa: index, partition, denormalize (nối bài 15)</code></pre>
+
+    <h3>Data flow &amp; memory implications</h3>
+    <p>Mỗi normal form loại một loại "phụ thuộc thừa":</p>
+    <ul>
+      <li><strong>2NF</strong> loại partial dependency → giảm redundancy khi composite key.</li>
+      <li><strong>3NF</strong> loại transitive dependency → mỗi fact ở đúng bảng.</li>
+      <li><strong>4NF</strong> loại multivalued dependency → tách "and" độc lập.</li>
+    </ul>
+    <p><strong>Ảnh hưởng performance:</strong></p>
+    <ul>
+      <li>JOIN tăng (nhiều bảng) → chi phí đọc tăng nếu không có index.</li>
+      <li>Redundancy giảm → cache hit rate tăng (dữ liệu gọn, ít page dirty).</li>
+      <li>WAL (Write-Ahead Log) nhỏ hơn khi update 1 dòng thay vì N dòng.</li>
+      <li>Ghi (write) nhất quán hơn: UPDATE 1 dòng thay vì UPDATE N dòng (tránh partial update).</li>
+    </ul>
+
+    <h3>Giả định (assumptions)</h3>
+    <ol>
+      <li>Dữ liệu <strong>quan hệ</strong> (không phải document store).</li>
+      <li><strong>OLTP</strong> mặc định: đọc nhiều hơn ghi, ghi cần nhất quán cao.</li>
+      <li>Tính toàn vẹn được <strong>DB enforce</strong> qua constraint (PK, FK, UNIQUE, CHECK), không chỉ application layer.</li>
+    </ol>
+    </section>
+
+    <!-- ============ PART 5 ============ -->
+    <section id="part-5-deep-technical-exploration">
+    <h2>Part 5 — Deep Technical Exploration</h2>
+
+    <h3>1NF — Giá trị nguyên tử</h3>
+    <p><strong>Yêu cầu:</strong> Mọi ô chứa một giá trị nguyên tử duy nhất. Không array, không string phân tách bằng dấu phẩy, không "multi-valued column".</p>
+    <p><strong>Vi phạm:</strong> <code>customers(hobbies)</code> với giá trị <code>"đọc, bơi, code"</code> → vi phạm 1NF.<br>
+    <strong>Fix:</strong> Tách bảng <code>customer_hobbies(customer_id, hobby)</code>.</p>
+    <p><strong>Trong thực tế:</strong> JSONB/ARRAY trong PostgreSQL là "thoát hiểm có kiểm soát" — dùng được nhưng phải hiểu rằng bạn đang ra khỏi strict relational model.</p>
+
+    <h3>2NF — Loại bỏ partial dependency</h3>
+    <p><strong>Định nghĩa:</strong> 1NF + <strong>không có partial dependency</strong>: non-key attribute không được phụ thuộc vào MỘT PHẦN của composite key.</p>
+    <p><strong>Demo:</strong></p>
+<pre><code class="language-sql">order_product(order_id, product_id, product_name, qty)
+PK = (order_id, product_id)
+FD: product_name → phụ thuộc product_id (một phần key)
+    → VI PHẠM 2NF (partial dependency)</code></pre>
+    <p><strong>Fix:</strong> Tách <code>products(product_id, product_name)</code> + <code>order_items(order_id, product_id, qty)</code>.</p>
+
+    <h3>3NF — Loại bỏ transitive dependency</h3>
+    <p><strong>Định nghĩa:</strong> 2NF + <strong>không có transitive dependency</strong>: non-key attribute không được phụ thuộc vào non-key attribute khác.</p>
+    <p><strong>Demo:</strong></p>
+<pre><code class="language-sql">customers(customer_id, city_id, city_name, tax_rate)
+FD: customer_id → city_id (OK)
+    city_id → city_name, city_name → tax_rate (transitive: customer_id → city_name qua city_id)
+    → VI PHẠM 3NF</code></pre>
+    <p><strong>Fix:</strong> Tách <code>cities(city_id, city_name, tax_rate)</code> + <code>customers(customer_id, city_id)</code>.</p>
+
+    <h3>BCNF — Boyce-Codd Normal Form</h3>
+    <p><strong>Định nghĩa:</strong> 3NF + <strong>mọi determinant phải là siêu khóa</strong>. Stricter hơn 3NF.</p>
+    <p><strong>Case kinh điển:</strong></p>
+<pre><code class="language-sql">enrollment(student, course, instructor, grade)
+FD: {student, course} → instructor, grade (mỗi cặp SV-môn có 1 giảng viên và 1 điểm)
+    instructor → course   (mỗi giảng viên dạy đúng 1 môn)</code></pre>
+    <ul>
+      <li><code>{student, course}</code> là superkey → OK.</li>
+      <li><code>instructor</code> là determinant nhưng <strong>KHÔNG phải superkey</strong> (instructor không xác định student) → <strong>VI PHẠM BCNF</strong>.</li>
+      <li>Relation này vẫn đạt 3NF: <code>{student, course}</code> là superkey nên 2 FD đầu hợp lệ; với <code>instructor → course</code>, <code>course</code> là <strong>prime attribute</strong> (thành phần candidate key), và 3NF cho phép <code>X → A</code> khi <code>A</code> là prime dù <code>X</code> không phải superkey. BCNF chặt hơn: đòi hỏi <em>mọi</em> determinant — kể cả <code>instructor</code> — phải là siêu khóa.</li>
+    </ul>
+    <p><strong>Phân rã BCNF:</strong></p>
+<pre><code class="language-sql">teaching(instructor, course)        -- instructor là PK
+enrollment(student, instructor, grade)  -- (student, instructor) là PK</code></pre>
+    <div class="callout warning">
+      <div class="callout-title">Trade-off phân rã BCNF</div>
+      <p>Phân rã BCNF có thể <strong>mất dependency preservation</strong> — FD <code>{student, course} → instructor, grade</code> không thể enforce được từ constraint của 2 relation con vì <code>course</code> không còn trong <code>enrollment</code>. Xem Part 9.</p>
+    </div>
+
+    <h3>4NF &amp; 5NF (vắn tắt)</h3>
+    <ul>
+      <li><strong>4NF:</strong> Loại bỏ <strong>multivalued dependency (MVD)</strong>. Vd: <code>student(student_id, hobby, language)</code> với hobby và language độc lập → tách <code>student_hobbies</code> + <code>student_languages</code>.</li>
+      <li><strong>5NF:</strong> Loại bỏ <strong>join dependency (JD)</strong> — phân rã chỉ an toàn nếu join lại đúng. Vd: schema nhiều quan hệ 3-way độc lập.</li>
+    </ul>
+
+    <h3>Algorithms</h3>
+    <p><strong>X-closure (tìm khóa):</strong></p>
+<pre><code class="language-python">def closure(X, FDs):
+    result = set(X)
+    changed = True
+    while changed:
+        changed = False
+        for lhs, rhs in FDs:
+            if lhs.issubset(result) and not rhs.issubset(result):
+                result |= rhs
+                changed = True
+    return result</code></pre>
+    <p><strong>Synthesis algorithm (Bernstein) cho 3NF:</strong></p>
+    <ol>
+      <li>Gom FD theo LHS (disjoint LHS).</li>
+      <li>Tạo relation cho từng nhóm FD (attribute = LHS ∪ RHS).</li>
+      <li>Gom các relation có PK trùng (merge nếu cùng closure).</li>
+      <li>Đảm bảo mỗi candidate key xuất hiện ở ít nhất 1 relation (lossless).</li>
+    </ol>
+
+    <h3>Concurrency</h3>
+    <ul>
+      <li><strong>Phân rã giúp khóa nhỏ hơn:</strong> UPDATE trên bảng <code>customers</code> không đụng <code>orders</code> → giảm lock contention.</li>
+      <li><strong>Nhưng JOIN nhiều table</strong> dưới READ COMMITTED cần cân nhắc snapshot consistency — mỗi table có thể đọc version khác nhau.</li>
+      <li><strong>Deadlock:</strong> circular FK (A→B, B→A) gây deadlock khi insert cả 2 trong 1 transaction → cần DEFERRABLE constraints.</li>
+    </ul>
+
+    <h3>Failure handling</h3>
+    <ul>
+      <li><strong>Vi phạm FK</strong> → rollback toàn bộ transaction (atomicity).</li>
+      <li><strong>Migration bảng lớn:</strong>
+        <ul>
+          <li>PostgreSQL: <code>CREATE INDEX CONCURRENTLY</code>, <code>ALTER TABLE ... ADD CONSTRAINT ... NOT VALID</code> rồi <code>VALIDATE</code> (online).</li>
+          <li>MySQL: <code>ALGORITHM=INPLACE</code> cho nhiều DDL.</li>
+          <li>Chunking backfill: <code>INSERT ... SELECT ... LIMIT</code> trong loop (nối Lab 3).</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h3>Scalability</h3>
+    <ul>
+      <li><strong>3NF tối ưu OLTP:</strong> write ít, nhất quán cao, anomaly = 0.</li>
+      <li><strong>Read-heavy:</strong> denormalize có kiểm soát (read model, materialized view) — xem Part 7.</li>
+      <li><strong>OLAP/data warehouse:</strong> star schema (đã denormalize theo chiều dimensions) — deliberate trade-off.</li>
+    </ul>
+    </section>
+
+    <!-- ============ PART 6 ============ -->
+    <section id="part-6-visual-explanation">
+    <h2>Part 6 — Visual Explanation</h2>
+
+    <h3>Mermaid 1 — Normal Form Ladder</h3>
+    <div class="mermaid">
+flowchart TD
+    UN[Unnormalized Form&lt;br/&gt;một bảng to, multi-valued, redundant]
+    NF1[1NF — Atomic&lt;br/&gt;giá trị nguyên tử, tách multi-valued column]
+    NF2[2NF — no Partial Dependency&lt;br/&gt;non-key không phụ thuộc 1 phần composite key]
+    NF3[3NF — no Transitive Dependency&lt;br/&gt;non-key không phụ thuộc non-key khác]
+    BCNF[BCNF — every determinant = superkey&lt;br/&gt;stricter hơn 3NF]
+    NF4[4NF — no MVD&lt;br/&gt;tách multi-valued independent facts]
+    NF5[5NF — no JD&lt;br/&gt;join dependency an toàn]
+
+    UN --&gt; NF1 --&gt; NF2 --&gt; NF3 --&gt; BCNF --&gt; NF4 --&gt; NF5
+
+    style UN fill:#ff6b6b,color:#fff
+    style NF1 fill:#ffa502,color:#fff
+    style NF2 fill:#f1c40f,color:#333
+    style NF3 fill:#2ecc71,color:#fff
+    style BCNF fill:#3498db,color:#fff
+    style NF4 fill:#9b59b6,color:#fff
+    style NF5 fill:#34495e,color:#fff
+    </div>
+    <p><strong>Giải thích:</strong> Mỗi bậc thêm một ràng buộc. 1NF → 2NF loại bỏ partial dependency. 2NF → 3NF loại bỏ transitive dependency. 3NF → BCNF đòi hỏi mọi determinant là superkey. 4NF và 5NF xử lý các loại phụ thuộc hiếm gặp hơn trong schema phức tạp. Thực tế production thường dừng ở 3NF hoặc BCNF.</p>
+
+    <h3>Mermaid 2 — Trước / Sau chuẩn hóa</h3>
+    <div class="mermaid">
+erDiagram
+    orders_flat {
+        int order_id PK
+        int product_id PK
+        int customer_id
+        string customer_name
+        string customer_email
+        string product_name
+        decimal product_price
+        int qty
+    }
+
+    customers {
+        int customer_id PK
+        string name
+        string email UK
+        string phone
+    }
+    orders {
+        int order_id PK
+        int customer_id FK
+        date order_date
+    }
+    products {
+        int product_id PK
+        string name
+        decimal price
+    }
+    order_items {
+        int order_id PK, FK
+        int product_id PK, FK
+        int qty
+    }
+
+    orders ||--o{ order_items : "contains"
+    customers ||--o{ orders : "places"
+    products ||--o{ order_items : "appears_in"
+    </div>
+    <p><strong>Giải thích:</strong> (a) <code>orders_flat</code> là 1 hộp to với mũi tên phụ thuộc lộn xộn — customer_email xuất hiện ở nhiều dòng. (b) Sau chuẩn hóa: mỗi entity có PK riêng, FK rõ ràng, mỗi fact chỉ 1 nguồn. Update email = UPDATE 1 dòng trong <code>customers</code>.</p>
+
+    <h3>Mermaid 3 — FD Graph cho enrollment</h3>
+    <div class="mermaid">
+graph LR
+    S[student_id] --&gt; SC["{student_id, course_id}"]
+    C[course_id] --&gt; SC
+    SC --&gt; I[instructor_id]
+    SC --&gt; G[grade]
+    I --&gt; C
+
+    style I fill:#e74c3c,color:#fff
+    style C fill:#e74c3c,color:#fff
+    </div>
+    <p><strong>Giải thích:</strong> FD <code>{student_id, course_id} → instructor_id, grade</code> (superkey → OK). FD <code>instructor_id → course_id</code> (màu đỏ) là determinant không phải superkey → vi phạm BCNF. <code>instructor_id</code> xác định <code>course_id</code> nhưng không xác định <code>student_id</code> hay <code>grade</code>.</p>
+
+    <h3>Mermaid 4 — Lossless Join Check</h3>
+    <div class="mermaid">
+flowchart TD
+    R["R(A,B,C) với FD: B→C"] --&gt; R1["R1(A,B)"]
+    R --&gt; R2["R2(B,C)"]
+    R1 --&gt; I["R1 ∩ R2 = {B}"]
+    R2 --&gt; I
+    I --&gt; Q{"B → R1? (B là khóa của R1?)"}
+    Q --&gt;|"Có"| OK["Lossless Join ✓&lt;br/&gt;R1 ⋈ R2 = R"]
+    Q --&gt;|"Không"| BAD["Mất dữ liệu ✗&lt;br/&gt;phân rã sai"]
+
+    style OK fill:#2ecc71,color:#fff
+    style BAD fill:#e74c3c,color:#fff
+    </div>
+    <p><strong>Giải thích:</strong> Phân rã R → R1, R2 là <strong>lossless</strong> khi R1∩R2 → R1 hoặc R1∩R2 → R2 (intersection là siêu khóa của 1 trong 2). Ở ví dụ trên B là khóa của cả R1 lẫn R2 → lossless. Counter-example: R(A,B,C) với FD A→B, A→C, phân rã R1(A,B), R2(A,C): R1∩R2={A}, A→R1 và A→R2 → lossless. Nhưng nếu phân rã R1(B,C), R2(A,C): R1∩R2={C}, C không xác định B → có thể mất tuple.</p>
+
+    <h3>Mermaid 5 — Denormalization Decision Flow</h3>
+    <div class="mermaid">
+flowchart TD
+    START{Bắt đầu} --&gt; OLTP{OLTP / write-heavy?}
+    OLTP --&gt;|"Có"| N3NF["3NF default&lt;br/&gt;nhất quán, 0 anomaly"]
+    OLTP --&gt;|"Không — read-heavy"| MEASURE["Đo bằng EXPLAIN&lt;br/&gt;JOIN có seq scan? p95?"]
+    MEASURE --&gt;|"Không bottleneck"| KEEP["Giữ 3NF + index"]
+    MEASURE --&gt;|"Có bottleneck"| TRY["Thử lần lượt:&lt;br/&gt;1. Composite index&lt;br/&gt;2. Materialized view&lt;br/&gt;3. Cache (Redis)"]
+    TRY --&gt; STILL{"Vẫn chậm?"}
+    STILL --&gt;|"Có"| DENORM["Denormalize read model&lt;br/&gt;đồng bộ async, single-writer"]
+    STILL --&gt;|"Không"| KEEP
+
+    style N3NF fill:#2ecc71,color:#fff
+    style DENORM fill:#e67e22,color:#fff
+    </div>
+    <p><strong>Giải thích:</strong> Không nhảy thẳng tới denormalize. Thứ tự ưu tiên: (1) đo trước, (2) index, (3) materialized view/cache, (4) mới denormalize. Denormalize không có measurement = technical debt.</p>
+    </section>
+
+    <!-- ============ PART 7 ============ -->
+    <section id="part-7-real-world-engineering">
+    <h2>Part 7 — Real-World Engineering</h2>
+
+    <h3>Tình huống chính — Payment / Ledger Service</h3>
+    <p><strong>Bối cảnh:</strong> Hệ thống thanh toán có bảng phẳng <code>payment_records</code>:</p>
+<pre><code class="language-sql">payment_records(
+  transaction_id, amount, currency,
+  customer_name, customer_account, customer_email,
+  branch_code, branch_name, branch_city,
+  created_at
+)</code></pre>
+    <p><strong>Vấn đề:</strong> Khi khách đổi tên hoặc số tài khoản, team phải UPDATE mọi dòng lịch sử → <strong>sai lệch ledger</strong>. Với tiền, đây là lỗi nghiêm trọng: transaction history phải <strong>immutable</strong>.</p>
+
+    <p><strong>Giải pháp 3NF:</strong></p>
+<pre><code class="language-sql">-- V14__normalize_payment_records.sql (Flyway)
+CREATE TABLE branches (
+    branch_code TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    city        TEXT NOT NULL
+);
+
+CREATE TABLE customers (
+    customer_id   BIGSERIAL PRIMARY KEY,
+    full_name     TEXT NOT NULL,
+    email         TEXT NOT NULL UNIQUE,
+    account_no    TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE transactions (
+    transaction_id BIGSERIAL PRIMARY KEY,
+    customer_id    BIGINT NOT NULL REFERENCES customers(customer_id),
+    branch_code    TEXT NOT NULL REFERENCES branches(branch_code),
+    amount         NUMERIC(18,2) NOT NULL,
+    currency       CHAR(3) NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    -- transaction là append-only: không UPDATE, không DELETE
+);
+
+-- Backfill
+INSERT INTO branches (branch_code, name, city)
+SELECT DISTINCT branch_code, MIN(branch_name), MIN(branch_city)
+FROM payment_records GROUP BY branch_code;
+
+INSERT INTO customers (full_name, email, account_no)
+SELECT MIN(customer_name), MIN(customer_email), customer_account
+FROM payment_records GROUP BY customer_account;
+
+INSERT INTO transactions (transaction_id, customer_id, branch_code, amount, currency, created_at)
+SELECT pr.transaction_id, c.customer_id, pr.branch_code, pr.amount, pr.currency, pr.created_at
+FROM payment_records pr
+JOIN customers c ON c.account_no = pr.customer_account
+JOIN branches b ON b.branch_code = pr.branch_code;
+
+-- Sequence phải được đồng bộ sau khi insert id tường minh
+SELECT setval(pg_get_serial_sequence('transactions','transaction_id'), (SELECT MAX(transaction_id) FROM transactions));</code></pre>
+
+    <p><strong>Kết quả:</strong></p>
+    <ul>
+      <li>Sửa thông tin customer → chỉ UPDATE <code>customers</code> (1 dòng).</li>
+      <li>Historical transactions <strong>immutable</strong> — audit trail sạch.</li>
+      <li>FD <code>customer_account → customer_name</code> được enforce ở <code>customers</code> (UNIQUE account_no).</li>
+      <li>Event sourcing nhẹ: transactions = log bất biến, customers = current state.</li>
+    </ul>
+
+    <h3>Tình huống phụ — E-commerce read-heavy</h3>
+    <p><strong>Vấn đề:</strong> Sau chuẩn hóa 3NF, trang product list phải JOIN 4 bảng (<code>products</code>, <code>categories</code>, <code>inventory</code>, <code>promotions</code>) → slow.</p>
+    <p><strong>Giải pháp theo thứ tự ưu tiên:</strong></p>
+    <ol>
+      <li><strong>Composite index</strong> (bài 15): <code>CREATE INDEX ON products(category_id, price)</code>.</li>
+      <li><strong>Materialized view:</strong>
+<pre><code class="language-sql">CREATE MATERIALIZED VIEW product_search AS
+SELECT p.id, p.name, p.price, c.name AS category, i.stock
+FROM products p
+JOIN categories c ON c.id = p.category_id
+LEFT JOIN inventory i ON i.product_id = p.id;
+CREATE UNIQUE INDEX ON product_search(id);
+REFRESH MATERIALIZED VIEW CONCURRENTLY product_search;</code></pre>
+      </li>
+      <li><strong>Read model denormalized (CQRS đơn giản):</strong> bảng <code>product_search</code> chỉ-đọc, đồng bộ async bằng CDC (Debezium) hoặc outbox pattern.</li>
+    </ol>
+
+    <p><strong>Code snippet migration đầy đủ (Flyway-style):</strong></p>
+<pre><code class="language-sql">-- V14__normalize_orders.sql
+-- Step 1: create new tables (empty)
+-- Step 2: backfill with chunking
+-- LƯU Ý: procedure có COMMIT → phải chạy ngoài transaction của Flyway
+-- (đặt flyway.executeInTransaction=false cho migration này)
+CREATE OR REPLACE PROCEDURE backfill_customers(batch_size INT DEFAULT 10000)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    batch INT := 0;
+BEGIN
+    LOOP
+        INSERT INTO customers (customer_id, name, email)
+        SELECT customer_id, MIN(customer_name), MIN(customer_email)
+        FROM orders_flat
+        WHERE customer_id &gt; batch * batch_size AND customer_id &lt;= (batch + 1) * batch_size
+        GROUP BY customer_id
+        ON CONFLICT (customer_id) DO NOTHING;
+
+        EXIT WHEN NOT FOUND;
+        batch := batch + 1;
+        COMMIT;  -- Procedure (PG 11+) cho phép COMMIT; DO block thì không
+    END LOOP;
+END $$;
+
+CALL backfill_customers();
+
+-- Đồng bộ sequence sau khi insert customer_id tường minh
+SELECT setval(pg_get_serial_sequence('customers','customer_id'), (SELECT MAX(customer_id) FROM customers));
+
+-- Step 3: row-count assertion
+DO $$
+DECLARE
+    old_count BIGINT;
+    new_count BIGINT;
+BEGIN
+    SELECT COUNT(*) INTO old_count FROM orders_flat;
+    SELECT COUNT(DISTINCT customer_id) INTO new_count FROM customers;
+    IF new_count = 0 THEN
+        RAISE EXCEPTION 'Backfill failed: 0 customers';
+    END IF;
+    RAISE NOTICE 'Backfill OK: % distinct customers from % flat rows', new_count, old_count;
+END $$;</code></pre>
+    </section>
+
+    <!-- ============ PART 8 ============ -->
+    <section id="part-8-failure-scenarios">
+    <h2>Part 8 — Failure Scenarios</h2>
+
+    <h3>1. Partial dependency còn sót lại</h3>
+    <p><strong>Triệu chứng:</strong> <code>product_name</code> khác nhau cho cùng <code>product_id</code> ở hàng trăm <code>order_items</code>.</p>
+    <p><strong>Phát hiện:</strong></p>
+<pre><code class="language-sql">SELECT product_id, COUNT(DISTINCT product_name) AS variants
+FROM order_items GROUP BY product_id HAVING COUNT(DISTINCT product_name) &gt; 1;</code></pre>
+    <p><strong>Xử lý:</strong> Tách bảng <code>products</code>, thêm UNIQUE constraint. Backfill bằng <code>INSERT ... SELECT DISTINCT</code>.</p>
+
+    <h3>2. Transitive dependency ẩn</h3>
+    <p><strong>Triệu chứng:</strong> <code>order.customer_city</code> thay vì FK → city sai lệch giữa các đơn cùng khách.</p>
+    <p><strong>Phát hiện:</strong> FD test — <code>customer_id → city</code> vs <code>city → tax_rate</code>. Nếu <code>city → tax_rate</code> đúng mà tax_rate nằm cùng bảng customers → transitive.</p>
+    <p><strong>Xử lý:</strong> 3NF — tách <code>cities(city_id, city_name, tax_rate)</code>.</p>
+
+    <h3>3. Composite key "lười biếng" (UUID đơn ở mọi bảng)</h3>
+    <p><strong>Triệu chứng:</strong> Bảng junction <code>order_items</code> dùng surrogate <code>id</code> thay vì composite <code>(order_id, product_id)</code> → mất natural constraint "1 product 1 dòng per order", cho phép duplicate logical rows.</p>
+    <p><strong>Phát hiện:</strong></p>
+<pre><code class="language-sql">SELECT order_id, product_id, COUNT(*) FROM order_items
+GROUP BY order_id, product_id HAVING COUNT(*) &gt; 1;</code></pre>
+    <p><strong>Xử lý:</strong> Composite PK hoặc UNIQUE constraint trên <code>(order_id, product_id)</code>.</p>
+
+    <h3>4. Over-normalization gây JOIN storm</h3>
+    <p><strong>Triệu chứng:</strong> 8 bảng JOIN cho 1 trang, p95 3s+.</p>
+    <p><strong>Phát hiện:</strong> <code>EXPLAIN ANALYZE</code> → seq scan nhiều lần, nested loop.</p>
+    <p><strong>Xử lý:</strong> (1) index (bài 15), (2) materialized view, (3) denormalize có kiểm soát (Part 7).</p>
+
+    <h3>5. Denormalization không có nguồn đồng bộ</h3>
+    <p><strong>Triệu chứng:</strong> Data divergence giữa read/write model — giá hiển thị khác giá DB.</p>
+    <p><strong>Phát hiện:</strong> Checksum/row-count mismatch giữa tables.</p>
+    <p><strong>Xử lý:</strong> Single-writer + async rebuild, versioned snapshot, reconciliation job định kỳ.</p>
+
+    <h3>6. Migration mất dữ liệu khi drop column</h3>
+    <p><strong>Triệu chứng:</strong> 3NF split làm sai INSERT..SELECT → drop column còn data.</p>
+    <p><strong>Phát hiện:</strong> Row-count assertion trước/sau migration.</p>
+    <p><strong>Xử lý:</strong> Dual-write window, verify script, rollback plan (nối Lab 3).</p>
+
+    <h3>7. Circular FK giữa 2 bảng</h3>
+    <p><strong>Triệu chứng:</strong> Insert deadlock hoặc deferred constraint violation.</p>
+    <p><strong>Phát hiện:</strong> <code>pg_locks</code>, deadlock log.</p>
+    <p><strong>Xử lý:</strong> <code>DEFERRABLE INITIALLY DEFERRED</code> constraints, insert order đúng (insert cả 2 với FK nullable trước, rồi UPDATE).</p>
+
+    <h3>8. Security — FD leak qua error message</h3>
+    <p><strong>Triệu chứng:</strong> Error message hoặc timing attack cho phép attacker infer schema (vd: UNIQUE violation tiết lộ email đã tồn tại).</p>
+    <p><strong>Phát hiện:</strong> Security review, error message audit.</p>
+    <p><strong>Xử lý:</strong> Generic error messages, rate limiting, không lộ chi tiết constraint violation cho client.</p>
+    </section>
+
+    <!-- ============ PART 9 ============ -->
+    <section id="part-9-engineering-trade-offs">
+    <h2>Part 9 — Engineering Trade-offs</h2>
+
+    <h3>Bảng 1 — So sánh mức chuẩn hóa</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Unnormalized (1 table)</strong></td>
+          <td>Đọc nhanh 1 query, dễ hiểu, ít JOIN</td>
+          <td>Update/insert/delete anomaly, dữ liệu trùng lặp, phình to, sửa lỗi dữ liệu tốn kém</td>
+          <td>Thấp</td>
+          <td>Đọc nhanh, write chậm (update N dòng)</td>
+          <td>Cost sửa lỗi dữ liệu cao</td>
+          <td>Log/event append-only ngắn hạn, staging table</td>
+        </tr>
+        <tr>
+          <td><strong>3NF/BCNF (chuẩn hóa đầy đủ)</strong></td>
+          <td>0 anomaly, một nguồn sự thật, migration an toàn, audit trail sạch</td>
+          <td>Nhiều JOIN, query dài hơn, cần index</td>
+          <td>Trung bình</td>
+          <td>OLTP tối ưu (write nhiều, nhất quán)</td>
+          <td>Migration schema phức tạp hơn</td>
+          <td>Hệ thống transaction: payment, e-commerce core, banking</td>
+        </tr>
+        <tr>
+          <td><strong>Star/Snowflake (data warehouse)</strong></td>
+          <td>JOIN ít, analytic query nhanh, BI-friendly</td>
+          <td>Trùng dữ liệu theo chiều dimensions, phải ETL</td>
+          <td>Trung bình</td>
+          <td>OLAP đọc nhanh</td>
+          <td>ETL pipeline cost</td>
+          <td>Reporting, dashboard, data warehouse</td>
+        </tr>
+        <tr>
+          <td><strong>Denormalized read model</strong></td>
+          <td>1 query không JOIN, cache-friendly, p95 thấp</td>
+          <td>Data drift, sync logic phức tạp, cần rebuild</td>
+          <td>Trung bình–cao</td>
+          <td>Đọc cực nhanh, write phải sync</td>
+          <td>Operational cost sync + rebuild + monitoring</td>
+          <td>Read-heavy API, feed, search index, CQRS</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Bảng 2 — 3NF vs BCNF</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Tiêu chí</th><th>3NF</th><th>BCNF</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Yêu cầu</strong></td><td>Non-key không phụ thuộc non-key khác</td><td>Mọi determinant là siêu khóa</td></tr>
+        <tr><td><strong>Strength</strong></td><td>Đủ loại bỏ anomaly thực tế phổ biến</td><td>Stricter, loại bỏ mọi anomaly theoretical</td></tr>
+        <tr><td><strong>Dependency preservation</strong></td><td>Luôn đạt (synthesis algorithm)</td><td><strong>Có thể mất</strong> — FD gốc không enforce được từ constraint con</td></tr>
+        <tr><td><strong>Trade-off</strong></td><td>Có thể còn anomaly hiếm (non-prime determinant)</td><td>Cần trigger/procedure/app layer để bù FD còn thiếu</td></tr>
+        <tr><td><strong>Khi nào dùng</strong></td><td>Default cho hầu hết case OLTP</td><td>Khi FD hiếm gặp, anomaly theoretical cần loại bỏ triệt để, chấp nhận complexity</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Dependency preservation — chi tiết:</strong> Phân rã BCNF của <code>enrollment</code>:</p>
+    <ul>
+      <li><code>teaching(instructor, course)</code> — enforce <code>instructor → course</code> bằng PK.</li>
+      <li><code>enrollment(student, instructor, grade)</code> — <strong>không enforce được</strong> <code>{student, course} → instructor, grade</code> vì <code>course</code> không còn trong relation này.</li>
+      <li><strong>Bù bằng:</strong> Application layer check, trigger, hoặc chấp nhận 3NF thay vì BCNF cho case này.</li>
+    </ul>
+    </section>
+
+    <!-- ============ PART 10 ============ -->
+    <section id="part-10-hands-on-labs">
+    <h2>Part 10 — Hands-on Labs</h2>
+
+    <h3>Lab 1 — "Cứu dữ liệu sàn thương mại điện tử" (cơ bản, SQL thuần)</h3>
+    <p><strong>Problem statement:</strong><br>
+    Bảng <code>shop_flat</code> có anomalies (giống Part 3). Bạn cần phân tích FD, phân rã 1NF→3NF, backfill, verify.</p>
+    <p><strong>Starter code (<code>shop_flat.sql</code>):</strong></p>
+<pre><code class="language-sql">CREATE TABLE shop_flat (
+    order_id INT, product_id INT, customer_id INT,
+    customer_name TEXT, customer_email TEXT,
+    product_name TEXT, product_price NUMERIC(10,2), qty INT
+    -- KHÔNG có PK/composite constraint — chính là lý do duplicate logical row tồn tại
+);
+
+-- Sample data có chủ ý sai lệch:
+-- customer_id=1 có 2 email khác nhau (vi phạm customer_id → customer_email)
+-- product_id=10 có 2 product_name khác nhau (vi phạm product_id → product_name)
+INSERT INTO shop_flat VALUES
+(1, 10, 1, 'Nguyễn Văn A', 'a@gmail.com',   'iPhone 15',   999.00, 1),
+(1, 11, 1, 'Nguyễn Văn A', 'a@gmail.com',   'AirPods Pro', 249.00, 2),
+(2, 10, 1, 'Nguyễn Văn A', 'old@gmail.com', 'iPhone 15',   999.00, 1),
+(2, 12, 2, 'Trần Thị B',   'b@gmail.com',   'MacBook Air', 1199.00, 1),
+(3, 10, 3, 'Lê Văn C',     'c@gmail.com',   'iPhone15',    999.00, 1),
+(3, 13, 3, 'Lê Văn C',     'c@gmail.com',   'AirPods',     199.00, 3),
+(4, 11, 4, 'Phạm Thị D',   'd@gmail.com',   'AirPods Pro', 249.00, 1),
+(4, 14, 4, 'Phạm Thị D',   'd@gmail.com',   'Magic Mouse', 79.00, 1),
+(5, 15, 5, 'Hoàng Văn E',  'e@gmail.com',   'iPad Air',    599.00, 1),
+(5, 15, 5, 'Hoàng Văn E',  'e2@gmail.com',  'iPad Air',    599.00, 1); -- duplicate logical row (thiếu composite constraint)</code></pre>
+    <p><strong>Requirements:</strong></p>
+    <ol>
+      <li>Liệt kê FD từ mô tả nghiệp vụ.</li>
+      <li>Xác định khóa (candidate key → PK).</li>
+      <li>Phân rã 1NF → 2NF → 3NF.</li>
+      <li>Viết DDL mới + script backfill.</li>
+      <li>Verify bằng SQL assertion:
+<pre><code class="language-sql">-- Lossless check: kết quả JOIN = kết quả cũ (dùng EXCEPT)
+(SELECT ... FROM shop_flat) EXCEPT (SELECT ... FROM new JOIN)  -- phải rỗng
+(SELECT ... FROM new JOIN) EXCEPT (SELECT ... FROM shop_flat)  -- phải rỗng</code></pre>
+      </li>
+      <li>Demo anomaly đã biến mất.</li>
+    </ol>
+    <p><strong>Test cases:</strong></p>
+    <ul>
+      <li><code>SELECT ... FROM customers c LEFT JOIN orders o</code> trả đủ khách 0 đơn (không mất data).</li>
+      <li>Email duy nhất theo customer_id.</li>
+    </ul>
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>0 anomaly demo (update/insert/delete không còn).</li>
+      <li>JOIN trả đúng kết quả cũ (EXCEPT = ∅ cả 2 chiều).</li>
+      <li>Có FK constraint.</li>
+    </ul>
+    <p><strong>Extension:</strong> Thêm discount theo tier → 3NF hay cần bảng riêng? (Trả lời: <code>discount_tiers(tier, discount_pct)</code> + FK từ orders — vẫn 3NF nếu tier xác định discount_pct.)</p>
+
+    <h3>Lab 2 — BCNF decomposition (trung cấp, có lý thuyết)</h3>
+    <p><strong>Problem statement:</strong></p>
+<pre><code class="language-sql">enrollment(student_id, course_id, instructor_id, grade)
+FD: {student_id, course_id} → instructor_id, grade
+    instructor_id → course_id</code></pre>
+    <p><strong>Tasks:</strong></p>
+    <ol>
+      <li>Chứng minh không đạt BCNF (instructor_id là determinant nhưng không phải superkey).</li>
+      <li>Phân rã thành 2 relation:
+<pre><code class="language-sql">CREATE TABLE teaching (
+    instructor_id INT PRIMARY KEY,
+    course_id     INT NOT NULL
+);
+CREATE TABLE enrollment (
+    student_id    INT NOT NULL,
+    instructor_id INT NOT NULL REFERENCES teaching(instructor_id),
+    grade         TEXT NOT NULL,
+    PRIMARY KEY (student_id, instructor_id)
+);</code></pre>
+      </li>
+      <li>Kiểm chứng lossless join:
+<pre><code class="language-sql">-- R1 ∩ R2 = {instructor_id}
+-- instructor_id → teaching (instructor_id là PK của teaching) → LOSSLESS ✓</code></pre>
+      </li>
+      <li><strong>Dependency preservation THIẾU:</strong> FD <code>{student_id, course_id} → instructor_id, grade</code> không enforce được vì <code>course_id</code> không còn trong <code>enrollment</code>.</li>
+      <li>Thảo luận cách bù: application layer check, trigger, hoặc chấp nhận 3NF.</li>
+    </ol>
+    <p><strong>Test cases:</strong> Query gốc reassemble qua JOIN bằng EXCEPT = ∅ cả 2 chiều.</p>
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>Đúng phân rã BCNF.</li>
+      <li>Giải thích được trade-off dependency preservation.</li>
+    </ul>
+    <p><strong>Extension:</strong> Viết trigger/UNIQUE enforce FD còn sót:</p>
+<pre><code class="language-sql">CREATE TRIGGER check_enrollment_fd
+BEFORE INSERT OR UPDATE ON enrollment
+FOR EACH ROW
+EXECUTE FUNCTION enforce_fd();</code></pre>
+
+    <h3>Lab 3 — Gần production: Schema migration 3NF cho Payment Service (Java 17 + Flyway + JPA)</h3>
+    <p><strong>Problem statement:</strong><br>
+    Payment service có <code>payment_records</code> denormalized 5MB/ngày; khách đổi thông tin → sai lệch. Team cần migrate không downtime.</p>
+    <p><strong>Requirements:</strong></p>
+    <ol>
+      <li>Viết Flyway migration:
+        <ul>
+          <li><code>V1</code>: create new tables (customers, branches, transactions).</li>
+          <li><code>V2</code>: backfill data (chunk + row-count check).</li>
+          <li><code>V3</code>: dual-read (application đọc từ cả 2, so sánh).</li>
+          <li><code>V4</code>: cutover (chỉ đọc từ new) + drop old (sau grace period).</li>
+        </ul>
+      </li>
+      <li>JPA entities map quan hệ (<code>@ManyToOne</code>, <code>@OneToMany</code>).</li>
+      <li>JUnit test verify data integrity sau migration.</li>
+      <li>Document rollback plan.</li>
+    </ol>
+    <p><strong>Starter code:</strong> Java 17 project skeleton (entities, repository, Flyway dir), script tạo 100k rows. Cấu trúc thư mục và migration đầu tiên:</p>
+<pre><code class="language-text">payment-service/
+├── src/main/java/com/example/payment/entity/
+│   ├── Customer.java          // @Entity, account_no UNIQUE
+│   ├── Branch.java            // @Entity, PK branch_code
+│   └── Transaction.java       // @Entity, append-only (không có @Update)
+├── src/main/java/com/example/payment/repository/
+│   ├── CustomerRepository.java
+│   └── TransactionRepository.java
+├── src/main/resources/db/migration/
+│   ├── V1__create_tables.sql
+│   ├── V2__backfill.sql
+│   ├── V3__dual_read_views.sql
+│   └── V4__cutover.sql
+└── src/test/java/.../MigrationIntegrityTest.java</code></pre>
+<pre><code class="language-sql">-- V1__create_tables.sql (starter — bạn tự hoàn thiện constraints)
+CREATE TABLE branches (
+    branch_code TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    city        TEXT NOT NULL
+);
+CREATE TABLE customers (
+    customer_id BIGSERIAL PRIMARY KEY,
+    full_name   TEXT NOT NULL,
+    email       TEXT NOT NULL UNIQUE,
+    account_no  TEXT NOT NULL UNIQUE
+);
+CREATE TABLE transactions (
+    transaction_id BIGSERIAL PRIMARY KEY,
+    customer_id    BIGINT NOT NULL REFERENCES customers(customer_id),
+    branch_code    TEXT NOT NULL REFERENCES branches(branch_code),
+    amount         NUMERIC(18,2) NOT NULL,
+    currency       CHAR(3) NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Lab: viết tiếp V2 backfill (chunked), V3 dual-read view, V4 cutover
+-- và script seed 100k rows cho payment_records.</code></pre>
+    <p><strong>Tasks:</strong></p>
+    <ol>
+      <li>Viết 4 migration files.</li>
+      <li>Backfill script có chunk + row-count check.</li>
+      <li>JPA mapping <code>@ManyToOne</code>/<code>@OneToMany</code>.</li>
+      <li>Integration test so sánh kết quả trước/sau.</li>
+      <li>Document rollback.</li>
+    </ol>
+    <p><strong>Expected behavior:</strong></p>
+    <ul>
+      <li>Migration chạy trên DB 100k rows &lt; 5 phút.</li>
+      <li>0 downtime (dual-write window).</li>
+      <li>Test xanh.</li>
+    </ul>
+    <p><strong>Test cases:</strong></p>
+    <ul>
+      <li>Customer đổi email → chỉ 1 bản ghi được sửa, transactions cũ immutable.</li>
+      <li>FK violation bị chặn (insert transaction với customer_id không tồn tại).</li>
+    </ul>
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>Tất cả assertion pass.</li>
+      <li>Có runbook rollback.</li>
+      <li>EXPLAIN query chính không seq scan lớn (liên hệ bài 15).</li>
+    </ul>
+    <p><strong>Extension:</strong> Thêm read-model table đồng bộ bằng CDC (Debezium) — gợi ý mở sang bài sau.</p>
+    </section>
+
+    <!-- ============ PART 11 ============ -->
+    <section id="part-11-staff-engineer-perspective">
+    <h2>Part 11 — Staff Engineer Perspective</h2>
+
+    <h3>Senior cần gì?</h3>
+    <ul>
+      <li>Thực thi đúng quy trình phân rã: <strong>FD → khóa → NF → verify</strong>.</li>
+      <li>Viết migration có test và rollback.</li>
+      <li>Biết đọc EXPLAIN để quyết định có cần denormalize.</li>
+    </ul>
+
+    <h3>Staff cần sâu hơn gì?</h3>
+    <ul>
+      <li>Nhìn xuyên nhiều services — chuẩn hóa ranh giới theo <strong>bounded context</strong> (mỗi service tự sở hữu schema của mình).</li>
+      <li>Quyết định khi nào 3NF giữa services vs shared read model.</li>
+      <li>Thiết kế migration multi-service an toàn (gộp bài 13 + 14).</li>
+      <li>Đánh giá chi phí organizational: ai sở hữu schema contract, cách review DDL trong CI.</li>
+    </ul>
+
+    <h3>Principal quan tâm chiến lược gì?</h3>
+    <ul>
+      <li><strong>Data platform:</strong> Chuẩn hóa là nền tảng cho data governance, lineage và BI.</li>
+      <li>Quyết định đầu tư: xây quy trình review thiết kế schema nội bộ, chuẩn hóa công cụ migration, đặt metric đo anomaly rate và data-quality SLO.</li>
+      <li><strong>Trade-off tổ chức:</strong> Đội phát triển muốn ship nhanh (denormalize trước) vs đội data platform muốn nhất quán (chuẩn hóa từ đầu).</li>
+    </ul>
+
+    <h3>Ví dụ quyết định kiến trúc có tranh luận</h3>
+    <p><strong>Tình huống 1:</strong> Team payment muốn denormalize <code>payment_records</code> cho dashboard nhanh, team data platform muốn 3NF cho audit.</p>
+    <p><strong>Quyết định:</strong> Dùng 3NF cho write model (transactions bất biến), dùng read model đã denormalize cho dashboard. Ai trả giá về sau? Đội data platform trả chi phí đồng bộ, đội payment trả chi phí giám sát độ trễ đồng bộ.</p>
+
+    <p><strong>Tình huống 2:</strong> Microservice A owns <code>customers</code> table, Service B cần customer_email cho notification.</p>
+    <p><strong>Quyết định:</strong> Không dùng chung bảng. Service A expose API hoặc gửi outbox event; Service B tự duy trì local read model. Ranh giới theo bounded context.</p>
+
+    <p><strong>Tình huống 3:</strong> Startup MVP cần ship nhanh, schema chưa chốt.</p>
+    <p><strong>Quyết định:</strong> 3NF từ đầu nhưng chấp nhận "migration phí" — vì sau 6 tháng pivot, schema 3NF refactor dễ hơn unnormalized. Không có checklist cứng, mà là câu hỏi: <strong>"Quyết định này ai trả giá sau?"</strong></p>
+    </section>
+
+    <!-- ============ PART 12 ============ -->
+    <section id="part-12-knowledge-assessment">
+    <h2>Part 12 — Knowledge Assessment</h2>
+
+    <h3>5 câu hiểu biết</h3>
+    <ol>
+      <li><strong>Phân biệt partial dependency (2NF) và transitive dependency (3NF)</strong> — cho ví dụ cụ thể cho mỗi loại.</li>
+      <li><strong>Vì sao BCNF "mạnh hơn" 3NF nhưng không phải lúc nào cũng nên áp dụng?</strong> Điều gì có thể mất đi khi phân rã BCNF?</li>
+      <li><strong>Lossless join là gì?</strong> Làm sao chứng minh một phân rã đạt lossless join?</li>
+      <li><strong>Trong 3 tình huống sau</strong> (payment ledger, blog posts, real-time chat), nên chuẩn hóa tới mức nào và vì sao?</li>
+      <li><strong>Composite key khác gì so với surrogate key (UUID)</strong> trong việc enforce business constraint? Trade-off?</li>
+    </ol>
+
+    <h3>3 câu phân tích tình huống</h3>
+    <ol>
+      <li><strong>Đội duy nhất báo cáo <code>product_name</code> khác nhau cho cùng <code>product_id</code> sau 3 tháng chạy</strong> — bạn điều tra thế nào (FD test nào, query nào), root cause thường gặp gì, fix ra sao?</li>
+      <li><strong>Một trang dashboard JOIN 7 bảng chuẩn hóa, p95 latency 2.5s</strong> — bạn đề xuất tối ưu theo thứ tự gì, khi nào denormalize, khi nào chỉ cần index/materialized view?</li>
+      <li><strong>Migration 3NF cho bảng 50M rows đang chạy online, phát hiện 2% rows vi phạm FD đã ẩn</strong> — xử lý data-fix strategy gì mà không downtime?</li>
+    </ol>
+
+    <h3>2 câu thiết kế hệ thống</h3>
+    <ol>
+      <li><strong>Thiết kế schema 3NF cho hệ thống booking</strong> (khách hàng, chuyến bay, ghế, đặt chỗ, thanh toán) — liệt kê FD, khóa, bảng, FK, và cho thấy không có anomaly.</li>
+      <li><strong>Thiết kế dual-model cho e-commerce:</strong> write model 3NF + read model denormalized — vẽ architecture, mô tả đồng bộ, failure mode (write succeed nhưng sync fail) và cách recovery.</li>
+    </ol>
+
+    <h3>1 bài tổng hợp</h3>
+    <p>Từ một CSV export "một bảng to" (mô tả 10 cột mixed: customer info, product info, order info, payment info), thực hiện toàn bộ pipeline:</p>
+    <ol>
+      <li>Phân tích FD.</li>
+      <li>1NF → 3NF.</li>
+      <li>DDL.</li>
+      <li>Backfill.</li>
+      <li>Verify (lossless + FD preservation).</li>
+      <li>Đề xuất 1 điểm denormalize có kiểm soát kèm lý do.</li>
+    </ol>
+    <p>Viết thành tài liệu thiết kế kỹ thuật ngắn (1–2 trang).</p>
+    </section>
+
+    <!-- ============ PART 13 ============ -->
+    <section id="part-13-flashcards">
+    <h2>Part 13 — Flashcards</h2>
+
+    <div class="callout tip">
+      <div class="callout-title">Q1 — Functional dependency X→Y nghĩa là gì?</div>
+      <p>Mọi tuple có cùng X thì cũng có cùng Y; X xác định duy nhất Y.</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q2 — Partial dependency là gì? (vi phạm 2NF)</div>
+      <p>Non-key attribute phụ thuộc vào một phần của composite key.</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q3 — Transitive dependency là gì? (vi phạm 3NF)</div>
+      <p>Non-key → non-key (vd: city_id → tax_rate).</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q4 — Điều kiện để phân rã R→R1,R2 là lossless join?</div>
+      <p>R1∩R2 → R1 hoặc R1∩R2 → R2 (intersection là siêu khóa của 1 trong 2).</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q5 — BCNF yêu cầu gì với mọi determinant?</div>
+      <p>Mọi determinant phải là siêu khóa của relation.</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q6 — 3NF và BCNF khác nhau thế?</div>
+      <p>BCNF chặt hơn: mọi determinant là superkey; 3NF cho phép determinant không phải superkey khi attribute được xác định là prime (ví dụ <code>instructor → course</code> với <code>course</code> prime).</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q7 — Khi nào nên denormalize thay vì 3NF?</div>
+      <p>Khi read-heavy, JOIN tốn kém đã được đo bằng EXPLAIN, và có chiến lược đồng bộ dữ liệu.</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q8 — 2 anomaly nghiêm trọng nhất của bảng không chuẩn hóa?</div>
+      <p>Update anomaly (đổi 1 giá trị phải sửa N dòng) và delete anomaly (mất dữ liệu phụ khi xóa dòng chính).</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q9 — Dependency preservation nghĩa là gì?</div>
+      <p>Mọi FD gốc phải enforce được từ constraint của các relation con (không cần check xuyên qua JOIN).</p>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Q10 — 4NF giải quyết vấn đề gì?</div>
+      <p>Multivalued dependency — hai tập giá trị độc lập cùng phụ thuộc vào khóa (vd: student có nhiều hobby và nhiều language độc lập).</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 14 ============ -->
+    <section id="part-14-summary-completion">
+    <h2>Part 14 — Summary &amp; Completion Criteria</h2>
+
+    <h3>Core concepts recap</h3>
+    <ul>
+      <li><strong>FD &amp; Armstrong axioms:</strong> reflexivity, augmentation, transitivity → suy ra union/intersection/decomposition.</li>
+      <li><strong>Khóa:</strong> superkey → candidate key → PK / alternate key; tìm bằng X-closure.</li>
+      <li><strong>1NF/2NF/3NF/BCNF:</strong> mỗi NF loại loại phụ thuộc gì:
+        <ul>
+          <li>1NF: multi-valued → atomic.</li>
+          <li>2NF: partial dependency.</li>
+          <li>3NF: transitive dependency.</li>
+          <li>BCNF: mọi determinant = superkey.</li>
+        </ul>
+      </li>
+      <li><strong>Lossless join &amp; dependency preservation:</strong> 2 điều kiện kiểm chứng phân rã.</li>
+      <li><strong>Khi nào denormalize:</strong> có measurement, có sync strategy, không phải phản xạ.</li>
+    </ul>
+
+    <h3>Takeaways</h3>
+    <ol>
+      <li><strong>Chuẩn hóa = một nguồn sự thật, loại anomaly.</strong></li>
+      <li><strong>Phân rã luôn kèm bằng chứng</strong> (lossless check + dependency preservation).</li>
+      <li><strong>3NF là default cho OLTP</strong>, không phải tuyệt đối — BCNF, 4NF, 5NF khi cần.</li>
+      <li><strong>Denormalize là quyết định có measurement</strong>, không phải phản xạ.</li>
+      <li><strong>Migration cần dual-write/verify/rollback</strong> — nối bài 13 (API versioning) + bài 15 (indexing).</li>
+    </ol>
+
+    <h3>Checklist tự đánh giá</h3>
+    <ul>
+      <li>□ Có thể tự xác định FD từ mô tả nghiệp vụ.</li>
+      <li>□ Phân rã schema cho 1 case mới tới 3NF (và giải thích tại sao dừng ở 3NF hay đi tiếp BCNF).</li>
+      <li>□ Viết SQL chứng minh anomaly đã biến mất (update/insert/delete demo).</li>
+      <li>□ Giải thích được khi nào chọn 3NF vs denormalized (với measurement cụ thể).</li>
+      <li>□ Viết migration Flyway có test và rollback cho bảng lớn.</li>
+      <li>□ Đọc EXPLAIN để quyết định có cần index hay denormalize (mở bài 15).</li>
+    </ul>
+
+    <h3>Tài liệu tham khảo</h3>
+    <ol>
+      <li>Codd, E. F. (1970). <em>A Relational Model of Data for Large Shared Data Banks</em>. Communications of the ACM, 13(6), 377–387.</li>
+      <li>Elmasri, R., &amp; Navathe, S. B. <em>Fundamentals of Database Systems</em> (7th ed.). Pearson.</li>
+      <li>PostgreSQL Documentation. <em>Constraints</em>: https://www.postgresql.org/docs/current/ddl-constraints.html</li>
+      <li>PostgreSQL Documentation. <em>CREATE INDEX CONCURRENTLY</em>: https://www.postgresql.org/docs/current/sql-createindex.html</li>
+      <li>Flyway Documentation: https://flywaydb.org/documentation/</li>
+      <li>Jakarta Persistence (JPA) Specification 3.1: https://jakarta.ee/specifications/persistence/3.1/</li>
+      <li>TypeORM Documentation — Decorators &amp; Relations: https://typeorm.io/decorators</li>
+      <li>Date, C. J. <em>An Introduction to Database Systems</em> (8th ed.). Pearson.</li>
+    </ol>
+    </section>
+
+    <!-- Progress checkbox -->
+    <div class="progress-box">
+      <input type="checkbox" id="lesson14-done">
+      <label for="lesson14-done">Đã hoàn thành bài này</label>
+      <span class="status" id="lesson14-status">Chưa hoàn thành</span>
+    </div>
+
+    <!-- Prev / Next -->
+    <nav class="lesson-nav">
+      <a class="prev" href="lesson_13.html">
+        <span class="label">Bài trước</span>
+        API Versioning Strategies and Migration
+      </a>
+      <a class="next" href="lesson_15.html">
+        <span class="label">Bài sau</span>
+        SQL Query Optimization and Indexing
+      </a>
+    </nav>
+
+  </main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + "-" + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-14-done ===== */
+(function () {
+  var KEY = "lesson-14-done";
+  var box = document.getElementById("lesson14-done");
+  var status = document.getElementById("lesson14-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    if (box.checked) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+    render();
+  });
+  render();
+})();
+
+/* ===== Mermaid CDN (mermaid@10) ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+  s.onload = function () {
+    try {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark"
+      });
+    } catch (e) {}
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
+</body>
+</html>

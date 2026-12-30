@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trees &amp; Graphs: Duyệt Cây và Đồ Thị — BFS, DFS | Lesson 02</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS ===== */
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #161b22;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4a9eff;
+  --accent-2: #7ed957;
+  --border: #2d3844;
+  --callout-info-bg: rgba(74, 158, 255, 0.1);
+  --callout-info-border: #4a9eff;
+  --callout-warn-bg: rgba(255, 196, 0, 0.1);
+  --callout-warn-border: #ffc400;
+  --callout-tip-bg: rgba(126, 217, 87, 0.1);
+  --callout-tip-border: #7ed957;
+  --callout-danger-bg: rgba(255, 107, 107, 0.1);
+  --callout-danger-border: #ff6b6b;
+  --radius: 8px;
+  --toc-width: 260px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f4f6f8;
+    --bg-code: #f0f2f5;
+    --text: #1f2328;
+    --text-muted: #57606a;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --border: #d0d7de;
+    --callout-info-bg: rgba(9, 105, 218, 0.08);
+    --callout-warn-bg: rgba(187, 128, 9, 0.1);
+    --callout-tip-bg: rgba(26, 127, 55, 0.08);
+    --callout-danger-bg: rgba(207, 34, 46, 0.08);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.lesson-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+}
+.lesson-header .breadcrumb {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.lesson-header .breadcrumb span.sep { opacity: 0.5; }
+.lesson-header .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+.lesson-header .meta .tag {
+  background: rgba(74, 158, 255, 0.15);
+  color: var(--accent);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 158, 255, 0.35);
+}
+.lesson-header .meta .tag.module { background: rgba(126, 217, 87, 0.12); color: var(--accent-2); border-color: rgba(126, 217, 87, 0.35); }
+
+/* Layout with sticky TOC */
+.page-layout {
+  display: grid;
+  grid-template-columns: var(--toc-width) minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+.toc h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin: 0 0 0.75rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.2rem 0; }
+.toc a {
+  display: block;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  color: var(--text-muted);
+  border-left: 2px solid transparent;
+}
+.toc a:hover { background: var(--bg-code); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(74, 158, 255, 0.08); }
+.toc li.level-3 a { padding-left: 1.25rem; font-size: 0.82rem; }
+
+main { min-width: 0; }
+
+/* H1 */
+main h1 {
+  font-size: 1.75rem;
+  line-height: 1.3;
+  margin: 0.5rem 0 1rem;
+  color: var(--text);
+}
+
+/* Prev/Next nav */
+.lesson-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  margin: 1.25rem 0;
+  padding: 1rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.lesson-nav a {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-code);
+  max-width: 48%;
+  font-size: 0.9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .nav-label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.2rem; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+
+/* Progress */
+.progress-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 1.5rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.progress-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+.progress-bar input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--accent-2); cursor: pointer; }
+.progress-bar .home-link { margin-left: auto; font-size: 0.9rem; }
+
+/* Headings */
+main h2 {
+  font-size: 1.4rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  scroll-margin-top: 1rem;
+}
+main h3 {
+  font-size: 1.15rem;
+  margin-top: 1.75rem;
+  color: var(--text);
+  scroll-margin-top: 1rem;
+}
+main h4 { font-size: 1rem; margin-top: 1.25rem; }
+
+/* Paragraphs & lists */
+main p { margin: 0.75rem 0; }
+main ul, main ol { margin: 0.75rem 0; padding-left: 1.5rem; }
+main li { margin: 0.3rem 0; }
+main strong { color: var(--text); }
+
+/* Code blocks */
+pre {
+  position: relative;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1rem 1rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 1rem 0;
+}
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.875em;
+}
+:not(pre) > code {
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  color: #e8b34b;
+}
+pre code { color: var(--text); background: none; border: none; padding: 0; }
+pre[class*="language-"] { margin: 1rem 0; }
+pre .code-language {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+.copy-btn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  z-index: 2;
+  transition: all 0.15s;
+}
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+.copy-btn.copied { color: var(--accent-2); border-color: var(--accent-2); }
+pre .code-language + .copy-btn { right: 4.5rem; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-soft); font-weight: 600; color: var(--text); }
+tr:nth-child(even) td { background: rgba(127, 127, 127, 0.04); }
+.table-wrap table { margin: 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--callout-info-border);
+  background: var(--callout-info-bg);
+  padding: 0.85rem 1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 1.25rem 0;
+}
+.callout.warn { border-left-color: var(--callout-warn-border); background: var(--callout-warn-bg); }
+.callout.tip { border-left-color: var(--callout-tip-border); background: var(--callout-tip-bg); }
+.callout.danger { border-left-color: var(--callout-danger-border); background: var(--callout-danger-bg); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.35rem; display: block; }
+
+/* Blockquote */
+main blockquote {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+main blockquote p { margin: 0.35rem 0; }
+
+/* Horizontal rule */
+main hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+/* Checklist */
+.checklist { list-style: none; padding-left: 0; }
+.checklist li { padding-left: 0.25rem; }
+
+/* Footer */
+.lesson-footer {
+  margin-top: 3rem;
+  padding: 1.5rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+  background: var(--bg-soft);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .page-layout { grid-template-columns: 1fr; padding: 1rem; }
+  .toc {
+    position: relative;
+    top: 0;
+    max-height: none;
+    order: -1;
+  }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+  main h1 { font-size: 1.4rem; }
+  pre { font-size: 0.8rem; }
+}
+@media (max-width: 480px) {
+  body { font-size: 15px; }
+  .lesson-header { padding: 0.85rem 1rem; }
+  .page-layout { padding: 0.75rem; gap: 1rem; }
+}
+
+/* Prism theme override to match dark */
+code[class*="language-"], pre[class*="language-"] {
+  background: none;
+  text-shadow: none;
+  white-space: pre;
+  word-spacing: normal;
+  word-break: normal;
+  tab-size: 2;
+}
+pre[class*="language-"] { background: var(--bg-code); }
+</style>
+</head>
+<body>
+
+<header class="lesson-header">
+  <div class="breadcrumb">
+    <a href="../../index.html">AIBook</a>
+    <span class="sep">›</span>
+    <span>Stage 1</span>
+    <span class="sep">›</span>
+    <span>Computer Science Fundamentals</span>
+    <span class="sep">›</span>
+    <span>Lesson 2</span>
+  </div>
+  <div class="meta">
+    <span class="tag">Stage 1</span>
+    <span class="tag module">Module: Computer Science Fundamentals</span>
+    <span class="tag">Lesson 2</span>
+  </div>
+</header>
+
+<div class="page-layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main>
+  <h1>Trees &amp; Graphs: Duyệt Cây và Đồ Thị — BFS, DFS và Những Bí Mật Không Ai Nói Với Bạn</h1>
+
+  <nav class="lesson-nav" aria-label="Điều hướng bài">
+    <a class="prev" href="lesson_01.html">
+      <span class="nav-label">Bài trước</span>
+      Data Structures: Arrays, Linked Lists, Stacks, Queues
+    </a>
+    <a class="next" href="lesson_03.html">
+      <span class="nav-label">Bài sau</span>
+      Sorting and Searching Algorithms
+    </a>
+  </nav>
+
+  <div class="progress-bar">
+    <label for="lesson-done">
+      <input type="checkbox" id="lesson-done">
+      Đã hoàn thành bài này
+    </label>
+    <a class="home-link" href="../../index.html">← Về trang chủ</a>
+  </div>
+
+  <div class="callout">
+    <span class="callout-title">Bài viết này thuộc Stage 01 — Computer Science Fundamentals</span>
+    Lesson 2: Trees &amp; Graphs — BFS, DFS. Ước lượng 90–120 phút: đọc 40', code lab 50', assessment 30'.
+  </div>
+
+  <!-- ============ PART 1 ============ -->
+  <h2 id="part-1">PART 1 — Learning Objectives</h2>
+  <ul>
+    <li><strong>Tên bài:</strong> "Trees &amp; Graphs: Duyệt Cây và Đồ Thị — BFS, DFS và Những Bí Mật Không Ai Nói Với Bạn"</li>
+    <li><strong>Module:</strong> Computer Science Fundamentals — Lesson 2 (Stage 1)</li>
+    <li><strong>Objectives:</strong>
+      <ol>
+        <li>Mô hình hóa được tree vs graph, directed vs undirected, weighted;</li>
+        <li>Viết được BFS/DFS bằng queue/stack (iterative) và recursion;</li>
+        <li>Giải thích O(V+E), tại sao visited-set là bắt buộc với graph nhưng optional với tree;</li>
+        <li>Áp dụng traversal vào 3 bài toán production: shortest path unweighted, cycle detection, topological sort;</li>
+        <li>Nhận biết khi nào BFS vs DFS (trade-off depth vs level-order).</li>
+      </ol>
+    </li>
+    <li><strong>Prerequisites:</strong> Lesson 01 (Stack, Queue, Linked List, Array); biết complexity Big-O cơ bản; Java basics (generics, <code>ArrayDeque</code>).</li>
+    <li><strong>Estimated time:</strong> 90–120 phút (đọc 40', code lab 50', assessment 30').</li>
+    <li><strong>Liên hệ bài trước/sau:</strong> BFS = Queue từ bài 01; DFS = Stack từ bài 01 (hoặc recursion = call stack); bài 03 sẽ dùng đệ quy trên tree khi nói binary search tree / divide &amp; conquer.</li>
+  </ul>
+
+  <!-- ============ PART 2 ============ -->
+  <h2 id="part-2">PART 2 — Problem First</h2>
+  <div class="callout warn">
+    <span class="callout-title">Câu chuyện production</span>
+    "Hệ thống gợi ý bạn bè trên một mạng xã hội 100 triệu users. Khi user A bấm <em>People You May Know</em>, backend phải tìm bạn của bạn (distance-2) trong vài trăm ms. Bạn sẽ duyệt graph thế nào? Duyệt toàn bộ 100 triệu nodes là không thể — vậy traversal đúng + cắt sớm (early termination) quyết định độ trễ API."
+  </div>
+
+  <p><strong>Cụ thể hóa:</strong></p>
+  <ul>
+    <li><strong>Input:</strong> adjacency list <code>Map&lt;String, List&lt;String&gt;&gt;</code> (mỗi user → danh sách bạn).</li>
+    <li><strong>Output:</strong> danh sách users cách A đúng 2 hop, chưa phải bạn direct, kèm số nodes đã thăm.</li>
+    <li><strong>Ràng buộc:</strong> fan-out mỗi node có thể lên tới 5000; graph có cycle (A ↔ B); depth giới hạn 2-hop.</li>
+  </ul>
+
+  <p><strong>Phân tích thêm:</strong> một DFS mù quáng chạy cả phút (thăm mọi node có thể tới được), còn BFS 2-hop xong trong 50ms vì BFS thăm theo tầng và cắt sớm khi distance == 2. Chính câu chuyện này dẫn sang PART 3 — code BFS 2-hop chạy được ngay.</p>
+
+  <!-- ============ PART 3 ============ -->
+  <h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+  <h3 id="code-chinh">Code chính (Java 17): FriendSuggestionBFS.java</h3>
+  <pre><code class="language-java">import java.util.*;
+
+public class FriendSuggestionBFS {
+
+    // Xây adjacency list cho graph nhỏ ~10 users, có cycle A &lt;-&gt; B
+    static Map&lt;String, List&lt;String&gt;&gt; buildGraph() {
+        Map&lt;String, List&lt;String&gt;&gt; g = new HashMap&lt;&gt;();
+        g.put("A", List.of("B", "C"));
+        g.put("B", List.of("A", "D"));      // cycle A &lt;-&gt; B
+        g.put("C", List.of("A", "D", "E"));
+        g.put("D", List.of("B", "C", "F"));
+        g.put("E", List.of("C", "F"));
+        g.put("F", List.of("D", "E", "G"));
+        g.put("G", List.of("F"));
+        g.put("X", List.of("Y"));           // component rời rạc
+        g.put("Y", List.of("X"));
+        g.put("Z", List.of());              // node cô lập
+        return g;
+    }
+
+    /**
+     * BFS 2-hop: tìm bạn của bạn của `start`.
+     * Mark-on-enqueue: đánh dấu visited NGAY KHI enqueue,
+     * tránh duplicate enqueue khi nhiều node cùng enqueue cùng 1 neighbor.
+     */
+    static List&lt;String&gt; bfsTwoHop(Map&lt;String, List&lt;String&gt;&gt; graph, String start) {
+        Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+        Set&lt;String&gt; visited = new HashSet&lt;&gt;();
+        Map&lt;String, Integer&gt; distance = new HashMap&lt;&gt;();
+
+        queue.add(start);
+        visited.add(start);
+        distance.put(start, 0);
+
+        List&lt;String&gt; result = new ArrayList&lt;&gt;();
+        int visitedCount = 0;
+
+        while (!queue.isEmpty()) {
+            String u = queue.poll();
+            visitedCount++;
+            int d = distance.get(u);
+            if (d &gt;= 2) continue; // đã tới depth 2, không cần expand nữa
+
+            for (String v : graph.getOrDefault(u, List.of())) {
+                if (!visited.contains(v)) {
+                    visited.add(v);                    // mark NGAY khi enqueue
+                    distance.put(v, d + 1);
+                    queue.add(v);
+                    if (distance.get(v) == 2) {
+                        result.add(v);                 // đúng 2-hop, chưa phải bạn direct
+                    }
+                }
+            }
+        }
+        System.out.println("BFS visited " + visitedCount + "/" + graph.size() + " nodes");
+        Collections.sort(result); // deterministic output
+        return result;
+    }
+
+    /**
+     * DFS đệ quy có giới hạn depth — so sánh số nodes thăm.
+     */
+    static Set&lt;String&gt; dfsDepth(Map&lt;String, List&lt;String&gt;&gt; graph, String start, int maxDepth) {
+        Set&lt;String&gt; visited = new LinkedHashSet&lt;&gt;();
+        dfsHelper(graph, start, 0, maxDepth, visited);
+        return visited;
+    }
+
+    static void dfsHelper(Map&lt;String, List&lt;String&gt;&gt; graph, String u, int d, int maxDepth, Set&lt;String&gt; visited) {
+        if (d &gt; maxDepth || visited.contains(u)) return;
+        visited.add(u);
+        for (String v : graph.getOrDefault(u, List.of())) {
+            dfsHelper(graph, v, d + 1, maxDepth, visited);
+        }
+    }
+
+    public static void main(String[] args) {
+        Map&lt;String, List&lt;String&gt;&gt; graph = buildGraph();
+
+        List&lt;String&gt; suggestions = bfsTwoHop(graph, "A");
+        System.out.println("Suggestions for A (2-hop): " + suggestions);
+
+        Set&lt;String&gt; dfsVisited = dfsDepth(graph, "A", 2);
+        System.out.println("DFS visited (depth&lt;=2): " + dfsVisited + " count=" + dfsVisited.size());
+    }
+}</code></pre>
+
+  <h3 id="cach-chay">Cách chạy</h3>
+  <pre><code class="language-bash">java FriendSuggestionBFS.java</code></pre>
+  <p>(Java 11+ single-file source launch — không cần <code>javac</code> trước.)</p>
+
+  <h3 id="expected-output">Expected output (đã test thật trên Java 17)</h3>
+  <pre><code class="language-bash">BFS visited 5/10 nodes
+Suggestions for A (2-hop): [D, E]
+DFS visited (depth&lt;=2): [A, B, D, C, E] count=5</code></pre>
+
+  <div class="callout tip">
+    <span class="callout-title">Giải thích kết quả</span>
+    <p style="margin-top:0">Từ A, 1-hop = {B, C}, 2-hop = {D, E}. BFS chỉ thăm 5/10 nodes — F, G ở cùng component nhưng cách A ≥3-hop (F=3, G=4) nên bị cắt sớm (depth limit); X, Y, Z ở component rời rạc, không reachable từ A — minh họa failure #4 (disconnected graph) trong PART 8.</p>
+    <p style="margin-bottom:0">DFS (depth ≤ 2) cũng thăm đúng 5 nodes nhưng theo thứ tự khác: <code>A → B → D</code> (đi sâu, các node depth 3 bị chặn) rồi backtrack, sau đó thăm <code>C → E</code>.</p>
+  </div>
+
+  <h3 id="typescript-trap">Đối chiếu TypeScript — performance trap với shift()</h3>
+  <pre><code class="language-typescript">type Graph = Map&lt;string, string[]&gt;;
+
+// SAI: Array.shift() là O(n) -&gt; BFS tổng O(V^2) thay vì O(V+E)
+async function bfsTwoHopSlow(graph: Graph, start: string): Promise&lt;string[]&gt; {
+  const queue: string[] = [start];
+  const visited = new Set&lt;string&gt;([start]);
+  const distance = new Map&lt;string, number&gt;([[start, 0]]);  // thiếu dòng này = bug
+  const result: string[] = [];
+  while (queue.length &gt; 0) {
+    const u = queue.shift()!;          // O(n) mỗi lần!
+    const d = distance.get(u) ?? 0;
+    if (d &gt;= 2) continue;
+    for (const v of graph.get(u) ?? []) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        distance.set(v, d + 1);
+        queue.push(v);
+        if (d + 1 === 2) result.push(v);
+      }
+    }
+  }
+  return result;
+}
+
+// ĐÚNG: dùng head-index, O(1) dequeue
+function bfsTwoHop(graph: Graph, start: string): { suggestions: string[]; visited: number } {
+  const queue: string[] = [start];
+  const distance = new Map&lt;string, number&gt;([[start, 0]]);
+  const visited = new Set&lt;string&gt;([start]);
+  const suggestions: string[] = [];
+  let head = 0;
+  while (head &lt; queue.length) {
+    const u = queue[head++];
+    const d = distance.get(u)!;
+    if (d &gt;= 2) continue;
+    for (const v of graph.get(u) ?? []) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        distance.set(v, d + 1);
+        queue.push(v);
+        if (d + 1 === 2) suggestions.push(v);
+      }
+    }
+  }
+  suggestions.sort();
+  return { suggestions, visited: visited.size };
+}</code></pre>
+
+  <h3 id="giai-thich-tung-buoc">Giải thích từng bước (BFS 2-hop)</h3>
+  <ol>
+    <li><strong>Enqueue start</strong> <code>A</code>, mark visited + distance 0.</li>
+    <li><strong>Dequeue</strong> <code>A</code> (distance 0) → duyệt neighbors <code>B</code>, <code>C</code>: chưa visited → mark + enqueue với distance 1.</li>
+    <li><strong>Dequeue</strong> <code>B</code> (distance 1) → expand: <code>A</code> đã visited (skip), <code>D</code> enqueue distance 2 → thêm vào result.</li>
+    <li><strong>Dequeue</strong> <code>C</code> (distance 1) → <code>A</code> skip, <code>D</code> đã visited (skip — đây là nơi mark-on-enqueue chặn duplicate), <code>E</code> enqueue distance 2 → thêm vào result.</li>
+    <li><strong>Dequeue</strong> các node distance 2 → <code>d &gt;= 2</code> → <code>continue</code>, không expand nữa (early termination).</li>
+    <li>Queue rỗng → trả result đã sort.</li>
+  </ol>
+
+  <h3 id="cach-kiem-tra">Cách kiểm tra</h3>
+  <ul>
+    <li>Graph có cycle <code>A↔B</code>: chứng minh không infinite loop (visited chặn revisit).</li>
+    <li>Đổi sang disconnected graph (thêm component X-Y): thấy BFS từ A không thăm X/Y → cần loop qua components (PART 8 failure #4).</li>
+    <li>Đổi <code>mark-on-enqueue</code> → <code>mark-on-dequeue</code>: quan sát <code>D</code> bị enqueue 2 lần (từ B và C) → queue phình to.</li>
+  </ul>
+
+  <!-- ============ PART 4 ============ -->
+  <h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+  <p><strong>Bản chất:</strong> Traversal = thăm hệ thống từng node, mỗi node đúng một lần, theo một thứ tự xác định.</p>
+
+  <ul>
+    <li><strong>Cây (tree):</strong> graph vô hướng, không cycle, connected, |E| = |V| − 1. Tree là trường hợp đặc biệt của graph có cấu trúc parent-child rõ ràng → <strong>visited optional</strong> (không thể revisit nếu ta chỉ đi xuống từ parent, và không có edge "ngang" hay "lên").</li>
+    <li><strong>Graph:</strong> quan hệ "liên kết" generic (undirected/directed, có thể có cycle, có thể disconnected) → <strong>visited bắt buộc</strong>, nếu không sẽ infinite loop với cycle.</li>
+  </ul>
+
+  <p><strong>Internals:</strong></p>
+  <ul>
+    <li><strong>BFS = hàng đợi FIFO</strong> → thăm theo "tầng" (level order). <strong>Invariant:</strong> dequeue node ở distance d trước mọi node distance d+1. Chính invariant này khiến lần đầu thăm một node = đường ngắn nhất số cạnh (đồ thị không trọng số).</li>
+    <li><strong>DFS = stack LIFO</strong> (hoặc call stack đệ quy) → đi sâu đến cùng rồi lùi (backtracking). <strong>Invariant:</strong> path từ root (start) đến node hiện tại luôn là simple path (không lặp node trên cùng path vì đã visited).</li>
+  </ul>
+
+  <p><strong>Lifecycle / data flow:</strong></p>
+  <pre><code class="language-bash">input adjacency list → init structures (queue/stack + visited + dist/parent) → loop → output (order, distances, parents)</code></pre>
+
+  <ul>
+    <li><strong>Adjacency list:</strong> O(V + E) memory — phù hợp graph thưa (social, web).</li>
+    <li><strong>Adjacency matrix:</strong> O(V²) memory — phù hợp graph dày, check edge O(1).</li>
+  </ul>
+
+  <p><strong>Memory / performance:</strong></p>
+  <ul>
+    <li>visited <code>HashSet</code> → O(V); queue BFS tối đa O(V) (trường hợp star graph); recursion depth DFS = O(h) → <strong>StackOverflowError</strong> với cây cao 10⁵ → bắt buộc có iterative version.</li>
+    <li>Không mark visited đúng → exponential blow-up trên graph nhiều cycle (mỗi node thăm lại qua mọi đường).</li>
+  </ul>
+
+  <p><strong>Giả định:</strong> graph tĩnh trong lúc duyệt; adjacency list nhất quán (mọi node đều có key trong map); id phân biệt nhau; (với BFS shortest-path) edge không trọng số hoặc đồng trọng số.</p>
+
+  <!-- ============ PART 5 ============ -->
+  <h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+  <p><strong>Architecture — thống nhất 4 biến thể:</strong></p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>Tree</th><th>Graph</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>BFS</strong></td><td>level-order, visited optional</td><td>visited bắt buộc, mark-on-enqueue</td></tr>
+      <tr><td><strong>DFS</strong></td><td>pre/in/post-order, visited optional</td><td>visited bắt buộc + 3-state coloring nếu có hướng</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>Recursive DFS vs iterative DFS (explicit stack): cùng kết quả, khác hồ sơ bộ nhớ — đệ quy tốn call stack O(h), iterative tốn heap O(h) nhưng kiểm soát được.</p>
+
+  <p><strong>Algorithms chi tiết:</strong></p>
+  <ul>
+    <li><strong>BFS level-order</strong> trên binary tree: dùng 1 queue, đếm <code>levelSize</code> mỗi vòng để tách tầng.</li>
+    <li><strong>DFS 3 thứ tự trên binary tree:</strong> pre-order (root → left → right), in-order (left → root → right), post-order (left → right → root). <strong>In-order trên BST cho kết quả sorted</strong> vì invariant <code>left &lt; node &lt; right</code>.</li>
+    <li><strong>Topological sort:</strong> (a) DFS post-order reversed; (b) Kahn's algorithm = BFS với indegree = 0. Cả 2 detect được cycle.</li>
+  </ul>
+
+  <p><strong>Data structures:</strong> <code>ArrayDeque</code> (Java) — không thread-safe, không cho null, O(1) both ends; <code>Set</code> visited; <code>Map</code> parent/dist để reconstruct path.</p>
+
+  <p><strong>Concurrency:</strong> parallel BFS — race trên visited set → <code>ConcurrentHashMap.newKeySet()</code>; practical note: BFS 1-thread thường nhanh hơn với graph nhỏ do overhead.</p>
+
+  <p><strong>Failure handling:</strong> stack overflow (deep recursion), OOM (visited quá lớn → external store/bloom filter), disconnected components (loop <code>for each unvisited node</code>), directed cycle (topo fail → báo cycle).</p>
+
+  <p><strong>Scalability:</strong> graph hàng tỷ edges (web crawl, social) → distributed traversal (Pregel/GraphX), shard theo vertex cut; single-machine BFS vẫn là baseline để so sánh.</p>
+
+  <!-- ============ PART 6 ============ -->
+  <h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+  <h3 id="mermaid-1">Mermaid 1 — Social graph mẫu: 10 nodes, có cycle, 3 components</h3>
+  <pre class="mermaid">graph TD
+    A[A] --- B[B]
+    A --- C[C]
+    B --- D[D]
+    C --- D
+    C --- E[E]
+    D --- F[F]
+    E --- F
+    F --- G[G]
+    X[X] --- Y[Y]
+    Z[Z]
+
+    style A fill:#4a9eff,color:#fff
+    style B fill:#4a9eff,color:#fff
+    style C fill:#4a9eff,color:#fff
+    style D fill:#7ed957,color:#000
+    style E fill:#7ed957,color:#000
+    style F fill:#ff6b6b,color:#fff
+    style G fill:#ff6b6b,color:#fff
+    style X fill:#999,color:#fff
+    style Y fill:#999,color:#fff
+    style Z fill:#999,color:#fff</pre>
+  <p>Component lớn {A..G} có cycle A–B và D–F–E–C; component nhỏ {X,Y}; node cô lập Z. Màu: xanh = 0–1-hop từ A, xanh lá = 2-hop, đỏ = ≥3-hop, xám = unreachable.</p>
+
+  <h3 id="mermaid-2">Mermaid 2 — BFS theo tầng (level 0 → 1 → 2)</h3>
+  <pre class="mermaid">flowchart LR
+    subgraph L0["Level 0 (distance 0)"]
+        A0["A — dequeue đầu tiên"]
+    end
+    subgraph L1["Level 1 (distance 1) — enqueue từ A"]
+        B1["B — enqueue từ A"]
+        C1["C — enqueue từ A"]
+    end
+    subgraph L2["Level 2 (distance 2) — enqueue từ B, C"]
+        D2["D — enqueue từ B (mark)"]
+        E2["E — enqueue từ C (mark)"]
+    end
+    A0 --&gt;|"dequeue A, expand"| B1
+    A0 --&gt;|"dequeue A, expand"| C1
+    B1 --&gt;|"dequeue B, expand (A đã visited skip)"| D2
+    C1 --&gt;|"dequeue C, expand (D đã visited skip)"| E2</pre>
+  <div class="callout tip">
+    <span class="callout-title">Invariant</span>
+    Mọi node level 0 dequeue xong, mới tới level 1, rồi level 2. Đây là lý do BFS cho shortest path unweighted.
+  </div>
+
+  <h3 id="mermaid-3">Mermaid 3 — DFS đi sâu + backtracking (dashed = backtrace)</h3>
+  <pre class="mermaid">flowchart TD
+    A2["A"] --&gt;|"go"| B2["B"]
+    B2 --&gt;|"go"| D2["D"]
+    D2 --&gt;|"go"| C2["C"]
+    C2 --&gt;|"go"| E2["E"]
+    E2 --&gt;|"go"| F2["F"]
+    F2 --&gt;|"go"| G2["G"]
+    G2 -.-&gt;"backtrack — G không còn neighbor unvisited"| F2
+    F2 -.-&gt;"backtrack — D, E, G đã visited"| E2
+    E2 -.-&gt;"backtrack — C, F đã visited"| C2
+    C2 -.-&gt;"backtrack — A, D, E đã visited"| D2
+    D2 -.-&gt;"backtrack — B, C, F đã visited"| B2
+    B2 -.-&gt;"backtrack — A, D đã visited — xong"| A2
+
+    style A2 fill:#4a9eff,color:#fff
+    style G2 fill:#7ed957,color:#000</pre>
+  <p>DFS đi <code>A → B → D → C → E → F → G</code> (đi sâu đến cùng — thứ tự phụ thuộc adjacency list), rồi backtrack từng bước (mũi tên dashed) về A.</p>
+
+  <h3 id="mermaid-4">Mermaid 4 — Binary tree: pre / in / post-order</h3>
+  <pre class="mermaid">flowchart TD
+    R1["1"] --&gt; L1["2"]
+    R1 --&gt; R5["5"]
+    L1 --&gt; L3["3"]
+    L1 --&gt; R4["4"]
+
+    style R1 fill:#4a9eff,color:#fff
+    style L1 fill:#7ed957,color:#000
+    style R5 fill:#ff6b6b,color:#fff</pre>
+  <ul>
+    <li><strong>Pre-order</strong> (root → left → right): <code>1, 2, 3, 4, 5</code></li>
+    <li><strong>In-order</strong> (left → root → right): <code>3, 2, 4, 1, 5</code></li>
+    <li><strong>Post-order</strong> (left → right → root): <code>3, 4, 2, 5, 1</code></li>
+  </ul>
+  <p>Cây minh họa này <strong>không phải BST</strong> (in-order cho 3, 2, 4, 1, 5 — không tăng dần), đây chỉ để minh họa cấu trúc ba thứ tự; trên BST thật, in-order luôn cho kết quả tăng dần — dẫn sang bài 03 (Sorting &amp; Searching).</p>
+
+  <h3 id="mermaid-5">Mermaid 5 — State machine của BFS (mark-on-enqueue)</h3>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; UNVISITED
+    UNVISITED --&gt; ENQUEUED: enqueue + mark visited\n(mark-on-enqueue)
+    ENQUEUED --&gt; VISITED: dequeue + expand
+    VISITED --&gt; [*]
+    note right of ENQUEUED
+        Đánh dấu NGAY khi enqueue
+        -&gt; không duplicate enqueue
+    end note</pre>
+
+  <h3 id="bstep-tables">Bảng step-by-step: stack/queue biến đổi theo từng bước</h3>
+  <p><strong>BFS trên graph A→B, A→C, B→D, C→D, C→E (từ A):</strong></p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Step</th><th>Action</th><th>Queue (FIFO)</th><th>Visited</th><th>Distance</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>init</td><td><code>[A]</code></td><td><code>{A}</code></td><td><code>{A:0}</code></td></tr>
+      <tr><td>1</td><td>dequeue A, expand B,C</td><td><code>[B, C]</code></td><td><code>{A,B,C}</code></td><td><code>{A:0,B:1,C:1}</code></td></tr>
+      <tr><td>2</td><td>dequeue B, expand D</td><td><code>[C, D]</code></td><td><code>{A,B,C,D}</code></td><td><code>{A:0,B:1,C:1,D:2}</code></td></tr>
+      <tr><td>3</td><td>dequeue C, expand D(skip), E</td><td><code>[D, E]</code></td><td><code>{A,B,C,D,E}</code></td><td><code>+E:2</code></td></tr>
+      <tr><td>4</td><td>dequeue D (d=2, skip expand)</td><td><code>[E]</code></td><td>—</td><td>—</td></tr>
+      <tr><td>5</td><td>dequeue E (d=2, skip)</td><td><code>[]</code></td><td>done</td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p><strong>DFS iterative (mark-on-push, explicit stack) trên cùng graph từ A:</strong></p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Step</th><th>Action</th><th>Stack (LIFO, top = last)</th><th>Visited</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>0</td><td>init (push + mark A)</td><td><code>[A]</code></td><td><code>{A}</code></td></tr>
+      <tr><td>1</td><td>pop A, push+mark C, B (right first)</td><td><code>[C, B]</code></td><td><code>{A,B,C}</code></td></tr>
+      <tr><td>2</td><td>pop B, push+mark D</td><td><code>[C, D]</code></td><td><code>{A,B,C,D}</code></td></tr>
+      <tr><td>3</td><td>pop D (no unvisited nbr)</td><td><code>[C]</code></td><td><code>{A,B,C,D}</code></td></tr>
+      <tr><td>4</td><td>pop C, push+mark E (D visited)</td><td><code>[E]</code></td><td><code>{A,B,C,D,E}</code></td></tr>
+      <tr><td>5</td><td>pop E</td><td><code>[]</code></td><td><code>{A,B,C,D,E}</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p><strong>Memory:</strong> BFS queue tối đa O(V) (fan-out rộng); DFS stack O(h) — với tree thì h = chiều cao, với graph worst case vẫn O(V).</p>
+
+  <!-- ============ PART 7 ============ -->
+  <h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+  <h3 id="case-1">Case 1 (chính): Social graph 2-hop friend suggestion</h3>
+  <p>Đã mở ở PART 2. Production thật:</p>
+  <ul>
+    <li><strong>Index theo shard:</strong> adjacency list phân mảnh theo user-id, mỗi shard chứa full neighbor list của shard đó.</li>
+    <li><strong>Fan-out cap:</strong> mỗi node tối đa 5000 neighbors đọc ra (người dùng có 10K friends thì chỉ lấy 5000 đầu — đủ để gợi ý, tránh I/O explosion).</li>
+    <li><strong>Early stop:</strong> dừng khi đã đủ 20 kết quả 2-hop (không cần duyệt hết).</li>
+    <li><strong>Cache:</strong> kết quả theo user + TTL 10 phút (graph đổi chậm, nhưng đủ nhanh để user thấy gợi ý mới).</li>
+  </ul>
+
+  <h3 id="case-2">Case 2: Web crawler</h3>
+  <ul>
+    <li>BFS theo depth để ưu tiên trang quan trọng (trang ở depth 0-1 crawl trước).</li>
+    <li><strong>Politeness delay</strong> per-domain (1 req/giây/domain) — tránh bị ban.</li>
+    <li><strong>Canonical URL dedup</strong> qua visited set: URL set khổng lồ (1 tỷ) → Bloom filter + disk-backed set (không vừa RAM).</li>
+    <li>DFS được dùng khi crawl "deep" (research crawl, muốn đi sâu 1 nhánh trước).</li>
+  </ul>
+
+  <h3 id="case-3">Case 3: Dependency management (npm/maven)</h3>
+  <ul>
+    <li><strong>Topological sort</strong> detect dependency cycle → công cụ build/bundler báo <code>Circular dependency detected: a -&gt; b -&gt; c -&gt; a</code>; Maven reactor cũng dừng với "projects in the reactor form a cycle".</li>
+    <li><strong>DFS post-order</strong> resolve package theo đúng thứ tự (deps trước, package sau).</li>
+    <li>Kahn's algorithm (BFS) cũng dùng để detect cycle và cho thứ tự ổn định hơn.</li>
+  </ul>
+
+  <h3 id="case-4">Case 4 (Staff): Shortest path unweighted — BFS thay Dijkstra</h3>
+  <p>Trong routing/feature flag propagation, mọi edge = 1 (hop count) → <strong>BFS O(V+E)</strong> nhanh hơn và đơn giản hơn Dijkstra O((V+E) log V). Dijkstra overkill khi không có trọng số khác nhau.</p>
+
+  <!-- ============ PART 8 ============ -->
+  <h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+  <h3 id="fail-1">1. Quên visited → infinite loop (graph có cycle)</h3>
+  <ul>
+    <li><strong>Demo:</strong> <code>A ↔ B</code>, DFS/BFS không visited → loop vô hạn giữa A và B.</li>
+    <li><strong>Phát hiện:</strong> timeout/unit test với graph có cycle.</li>
+    <li><strong>Xử lý:</strong> <strong>mark-on-enqueue</strong> — đánh dấu NGAY khi enqueue, không phải khi dequeue.</li>
+  </ul>
+
+  <h3 id="fail-2">2. Đánh dấu sai thời điểm (mark khi dequeue)</h3>
+  <ul>
+    <li><strong>Hậu quả:</strong> node <code>D</code> bị enqueue 2 lần (từ B và C) → queue phình to, xử lý duplicate.</li>
+    <li><strong>Trade-off:</strong> mark-on-dequeue code đơn giản hơn nhưng tốn memory; mark-on-enqueue chuẩn production.</li>
+  </ul>
+
+  <h3 id="fail-3">3. StackOverflowError — DFS đệ quy trên cây 10⁵ nodes</h3>
+  <ul>
+    <li><strong>Nguyên nhân:</strong> recursion depth = O(h) = 10⁵ vượt default stack ~1MB.</li>
+    <li><strong>Phát hiện:</strong> stack trace <code>StackOverflowError</code>.</li>
+    <li><strong>Xử lý:</strong> iterative DFS với explicit stack (<code>ArrayDeque</code>).</li>
+  </ul>
+
+  <h3 id="fail-4">4. Disconnected graph → chỉ thăm 1 component</h3>
+  <ul>
+    <li><strong>Vấn đề:</strong> BFS từ A chỉ thăm component chứa A, bỏ sót {X, Y, Z}.</li>
+    <li><strong>Fix:</strong> outer loop <code>for (node : allNodes) if (!visited.contains(node)) bfs(node)</code> — duyệt mọi components.</li>
+  </ul>
+
+  <h3 id="fail-5">5. Directed cycle → topo sort sai/infinite</h3>
+  <ul>
+    <li><strong>Phát hiện:</strong> <strong>3-state coloring</strong> (WHITE/GRAY/BLACK): GRAY = đang trên path hiện tại; nếu gặp lại node GRAY → cycle. BLACK = đã xử lý xong.</li>
+    <li><strong>Xử lý:</strong> báo cycle cụ thể <code>["a","b","c","a"]</code> thay vì chỉ "có cycle".</li>
+  </ul>
+
+  <h3 id="fail-6">6. Resource exhaustion — BFS level quá rộng</h3>
+  <ul>
+    <li><strong>Vấn đề:</strong> fan-out 1M nodes ở 1 level → queue O(1M) → OOM.</li>
+    <li><strong>Fix:</strong> depth limit; <strong>bidirectional BFS</strong> (2 đầu gặp nhau) — giảm từ b^d xuống <code>2·b^(d/2)</code>.</li>
+  </ul>
+
+  <h3 id="fail-7">7. Thiếu determinism — HashSet iteration order</h3>
+  <ul>
+    <li><strong>Vấn đề:</strong> <code>HashSet</code> iteration order khác nhau giữa JVM/versions → output test flaky.</li>
+    <li><strong>Fix:</strong> <code>LinkedHashSet</code> hoặc sort output khi assert (<code>Collections.sort(result)</code>).</li>
+  </ul>
+
+  <h3 id="fail-8">8. Security — amplification attack trên user-controlled graph</h3>
+  <ul>
+    <li><strong>Vấn đề:</strong> attacker tạo node có fan-out khổng lồ (bait node) → traversal amplification, DoS.</li>
+    <li><strong>Fix:</strong> rate-limit + fan-out cap + depth limit + timeout.</li>
+  </ul>
+
+  <!-- ============ PART 9 ============ -->
+  <h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+  <h3 id="trade-bfs-dfs">Bảng chính: BFS vs DFS</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity (code)</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>BFS</strong></td>
+        <td>Shortest path unweighted; level-order; tìm goal gần</td>
+        <td>Memory O(V) với fan-out rộng; chậm khi goal ở xa</td>
+        <td>Trung bình</td>
+        <td>O(V+E)</td>
+        <td>Queue memory</td>
+        <td>Shortest unweighted, level-order, bipartite check, 2-hop suggestion</td>
+      </tr>
+      <tr>
+        <td><strong>DFS</strong></td>
+        <td>Memory O(h); tìm goal xa; cycle detection, topo</td>
+        <td>Không shortest path; recursion stack overflow</td>
+        <td>Trung bình</td>
+        <td>O(V+E)</td>
+        <td>Stack / recursion</td>
+        <td>Cycle detection, topo, connected components, path existence, post-order bottom-up</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="trade-rec-vs-iter">Bảng phụ: Recursive DFS vs Iterative DFS</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Recursive DFS</strong></td>
+        <td>Code ngắn, dễ đọc, tự nhiên với tree</td>
+        <td>StackOverflow với h lớn; khó thêm logic giữa chừng</td>
+        <td>Thấp</td>
+        <td>O(V+E)</td>
+        <td>Call stack O(h)</td>
+        <td>Tree nhỏ, h &lt; 10⁴, code demo</td>
+      </tr>
+      <tr>
+        <td><strong>Iterative DFS</strong></td>
+        <td>An toàn stack; kiểm soát được depth; dễ thêm state</td>
+        <td>Code dài hơn; explicit stack management</td>
+        <td>Trung bình</td>
+        <td>O(V+E)</td>
+        <td>Heap stack O(h)</td>
+        <td>Production, input lớn, graph phức tạp</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="trade-adj">Bảng phụ: Adjacency List vs Matrix</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Adjacency List</strong></td>
+        <td>O(V+E) memory; iterate neighbors O(deg)</td>
+        <td>Check edge O(deg)</td>
+        <td>Thấp</td>
+        <td>tốt với graph thưa</td>
+        <td>Memory thấp</td>
+        <td>Social, web, dependency — graph thưa</td>
+      </tr>
+      <tr>
+        <td><strong>Adjacency Matrix</strong></td>
+        <td>Check edge O(1); cache-friendly</td>
+        <td>O(V²) memory; iterate neighbors O(V)</td>
+        <td>Trung bình</td>
+        <td>tốt với graph dày</td>
+        <td>Memory cao</td>
+        <td>Dense graph, Floyd-Warshall, graph nhỏ</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="trade-topo">Bảng phụ: DFS topo vs Kahn's BFS topo</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>DFS topo</strong></td>
+        <td>Detect cycle + thứ tự cùng lúc; 3-state coloring</td>
+        <td>Thứ tự không ổn định (phụ thuộc adjacency order)</td>
+        <td>Thấp</td>
+        <td>O(V+E)</td>
+        <td>Stack O(V)</td>
+        <td>Cần cycle path cụ thể</td>
+      </tr>
+      <tr>
+        <td><strong>Kahn's BFS topo</strong></td>
+        <td>Thứ tự ổn định (indegree=0 trước); detect cycle (còn node &gt; 0)</td>
+        <td>Không cho cycle path ngay; cần indegree array</td>
+        <td>Trung bình</td>
+        <td>O(V+E)</td>
+        <td>Queue O(V)</td>
+        <td>CI dependency, cần deterministic order</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="trade-mark">Bảng phụ: mark-on-enqueue vs mark-on-dequeue</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Mark-on-enqueue</strong></td>
+        <td>Không duplicate enqueue; queue nhỏ hơn; chuẩn production</td>
+        <td>Code hơi dài hơn (mark + enqueue cùng chỗ)</td>
+        <td>Thấp</td>
+        <td>Queue O(V) thay vì O(V+E)</td>
+        <td>Memory thấp</td>
+        <td><strong>Luôn luôn</strong> với BFS graph</td>
+      </tr>
+      <tr>
+        <td><strong>Mark-on-dequeue</strong></td>
+        <td>Code ngắn; dễ hiểu</td>
+        <td>Duplicate enqueue; queue phình to</td>
+        <td>Thấp</td>
+        <td>Queue có thể O(V+E)</td>
+        <td>Memory cao</td>
+        <td>Tree (không cần), demo</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="trade-bibfs">Bảng phụ: Bidirectional BFS vs BFS thường</h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>BFS thường</strong></td>
+        <td>Đơn giản; 1 direction</td>
+        <td>O(b^d) khi d lớn</td>
+        <td>Thấp</td>
+        <td>Chậm với goal xa</td>
+        <td>Queue O(b^d)</td>
+        <td>Default, d nhỏ</td>
+      </tr>
+      <tr>
+        <td><strong>Bidirectional BFS</strong></td>
+        <td>2·b^(d/2) thay vì b^d — giảm exponential</td>
+        <td>Code phức tạp; 2 queue + meet logic; reconstruct path 2 nửa</td>
+        <td>Cao</td>
+        <td>Nhanh hơn nhiều với d lớn</td>
+        <td>2 queue O(b^(d/2))</td>
+        <td>Cả 2 đầu đã biết, fan-out lớn, d ≥ 6</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="when-to-use">When to use — ghi chú cụ thể</h3>
+  <ul>
+    <li><strong>BFS:</strong> shortest unweighted path, level-order tree, bipartite check, 2-hop friend suggestion, web crawl breadth.</li>
+    <li><strong>DFS:</strong> cycle detection (3-state), topological sort, connected components, path existence, union-find style connectivity.</li>
+    <li><strong>Post-order DFS:</strong> tính toán bottom-up (expression tree, file size directory, evaluate postfix).</li>
+    <li><strong>Bidirectional BFS:</strong> shortest path khi cả 2 đầu đã biết, fan-out lớn, muốn giảm visited count.</li>
+  </ul>
+
+  <!-- ============ PART 10 ============ -->
+  <h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+  <h3 id="lab-1">Lab 1 — Maze Solver (nhập môn, ~40')</h3>
+  <div class="callout">
+    <span class="callout-title">Problem</span>
+    Ma trận grid 10×10, S→G, wall = <code>#</code>, tìm đường ngắn nhất (số bước).
+  </div>
+  <p><strong>Requirements:</strong> trả về path + số bước; BFS đảm bảo tối ưu; dùng <code>int[][] dist</code> và <code>int[][] parent</code> flatten index.</p>
+
+  <p><strong>Starter code:</strong></p>
+  <pre><code class="language-java">import java.util.*;
+
+public class MazeBFS {
+    static final int[] DR = {-1, 1, 0, 0};
+    static final int[] DC = {0, 0, -1, 1};
+
+    /** Trả về path từ S đến G (list of [r,c]), null nếu không có đường. */
+    public static List&lt;int[]&gt; solve(char[][] maze) {
+        // TODO: implement BFS
+        return null;
+    }
+
+    public static void main(String[] args) {
+        char[][] maze = {
+            {'S','.','.','#','.','.','.','.','.','.'},
+            {'.','#','.','.','.','#','#','.','.','.'},
+            {'.','#','.','.','.','.','.','.','#','.'},
+            {'.','.','.','#','#','.','.','.','#','.'},
+            {'.','#','.','.','.','.','#','.','.','.'},
+            {'.','.','.','.','#','.','.','.','.','.'},
+            {'.','#','.','.','.','.','.','#','.','.'},
+            {'.','.','.','#','#','.','.','.','.','.'},
+            {'.','#','.','.','.','.','#','.','.','.'},
+            {'.','.','.','.','.','.','.','.','.','G'}
+        };
+        List&lt;int[]&gt; path = solve(maze);
+        if (path == null) {
+            System.out.println("No path");
+        } else {
+            System.out.println("Steps: " + (path.size() - 1));
+            System.out.println("Path length: " + path.size());
+        }
+    }
+}</code></pre>
+
+  <p><strong>Tasks:</strong></p>
+  <ol>
+    <li>Viết enqueue với 4 hướng (up/down/left/right), mark visited khi enqueue.</li>
+    <li>Reconstruct path từ <code>parent[r][c]</code>.</li>
+    <li>Handle no-path trả <code>null</code>.</li>
+  </ol>
+
+  <p><strong>Test cases:</strong></p>
+  <ul>
+    <li>Maze có đường duy nhất → steps đúng.</li>
+    <li>Maze không có đường (<code>S</code> bị bao bởi <code>#</code>) → <code>null</code>.</li>
+    <li>Maze 1×1 (<code>S=G</code>) → 0 steps.</li>
+  </ul>
+
+  <div class="callout tip">
+    <span class="callout-title">Hints</span>
+    Mark visited khi enqueue; boundary check (<code>0 &lt;= r &lt; rows</code>) trước khi enqueue; flatten index <code>r * cols + c</code> cho dist/parent.
+  </div>
+
+  <p><strong>Acceptance:</strong> 3/3 test pass; output đúng số bước.</p>
+  <p><strong>Extension:</strong> đổi sang DFS so sánh số bước (không tối ưu) → minh họa trade-off BFS vs DFS.</p>
+
+  <hr>
+
+  <h3 id="lab-2">Lab 2 — Circular Dependency Detector cho Package Manager (gần production, ~50')</h3>
+  <div class="callout">
+    <span class="callout-title">Problem</span>
+    <code>Map&lt;String, List&lt;String&gt;&gt; deps</code> (mỗi package → danh sách package nó phụ thuộc); phát hiện cycle trả về cycle cụ thể <code>["a","b","c","a"]</code>; topo order nếu không có cycle.
+  </div>
+  <p><strong>Requirements:</strong> DFS 3-state coloring; Java 17; handle disconnected components; deterministic output (dùng <code>TreeMap</code>/sort).</p>
+
+  <p><strong>Starter code:</strong></p>
+  <pre><code class="language-java">import java.util.*;
+
+public class DependencyGraph {
+    // WHITE=unvisited, GRAY=in current path (being processed), BLACK=done
+    private static final int WHITE = 0, GRAY = 1, BLACK = 2;
+
+    private final TreeMap&lt;String, List&lt;String&gt;&gt; deps;
+
+    public DependencyGraph(Map&lt;String, List&lt;String&gt;&gt; deps) {
+        this.deps = new TreeMap&lt;&gt;(deps); // sorted -&gt; deterministic
+    }
+
+    /** Trả về cycle ["a","b","c","a"] nếu có, null nếu DAG. */
+    public List&lt;String&gt; hasCycle() {
+        // TODO: implement DFS 3-state coloring
+        return null;
+    }
+
+    /** Trả về topological order nếu không có cycle, null nếu có cycle. */
+    public List&lt;String&gt; topoSort() {
+        // TODO: implement Kahn's algorithm (BFS with indegree)
+        return null;
+    }
+
+    public static void main(String[] args) {
+        // Test 1: DAG
+        Map&lt;String, List&lt;String&gt;&gt; dag = Map.of(
+            "app", List.of("lib", "util"),
+            "lib", List.of("util"),
+            "util", List.of(),
+            "test", List.of("app"),
+            "docs", List.of()
+        );
+        DependencyGraph g1 = new DependencyGraph(dag);
+        System.out.println("DAG cycle: " + g1.hasCycle());
+        System.out.println("DAG topo: " + g1.topoSort());
+
+        // Test 2: cycle a -&gt; b -&gt; c -&gt; a
+        Map&lt;String, List&lt;String&gt;&gt; cyc = Map.of(
+            "a", List.of("b"),
+            "b", List.of("c"),
+            "c", List.of("a")
+        );
+        DependencyGraph g2 = new DependencyGraph(cyc);
+        System.out.println("Cycle: " + g2.hasCycle());
+
+        // Test 3: self-loop
+        Map&lt;String, List&lt;String&gt;&gt; self = Map.of("a", List.of("a"));
+        System.out.println("Self-loop: " + new DependencyGraph(self).hasCycle());
+    }
+}</code></pre>
+
+  <p><strong>Tasks:</strong></p>
+  <ol>
+    <li>Implement GRAY/BLACK marking (DFS 3-state).</li>
+    <li>Reconstruct cycle từ stack khi gặp lại node GRAY.</li>
+    <li>Kahn's algorithm version thứ 2 để đối chiếu.</li>
+  </ol>
+
+  <p><strong>Test cases:</strong></p>
+  <ul>
+    <li>DAG 5 nodes → topo đúng 1 trong các hợp lệ.</li>
+    <li>Cycle <code>a→b→c→a</code> → <code>["a","b","c","a"]</code>.</li>
+    <li>Self-loop <code>a→a</code> → <code>["a","a"]</code>.</li>
+    <li>Graph rời rạc → xử lý mọi components.</li>
+  </ul>
+
+  <div class="callout tip">
+    <span class="callout-title">Hints</span>
+    Chỉ mark GRAY khi trên current path; unmark (BLACK) khi thoát; Kahn's: đếm indegree, queue node indegree=0, giảm indegree neighbors khi dequeue.
+  </div>
+
+  <p><strong>Acceptance:</strong> cả 2 thuật toán cho cùng kết quả cycle/no-cycle; cycle path chính xác.</p>
+  <p><strong>Extension:</strong> in ra "thứ tự cài đặt package" khi không có cycle; so sánh độ phức tạp O(V+E).</p>
+
+  <hr>
+
+  <h3 id="lab-3">Lab 3 — Shortest Path giữa 2 user mạng xã hội (production-grade, ~45')</h3>
+  <div class="callout">
+    <span class="callout-title">Problem</span>
+    <code>graph: Map&lt;Integer, List&lt;Integer&gt;&gt;</code> 1M nodes (tạo synthetic), tìm shortest path A→B; nếu quá xa (&gt;10 hop) trả <code>"not connected within 10 hops"</code>.
+  </div>
+  <p><strong>Requirements:</strong> bidirectional BFS; cap fan-out mỗi node 5000; metric log: nodes visited, thời gian ms; JUnit 5 tests.</p>
+
+  <p><strong>Starter code:</strong></p>
+  <pre><code class="language-java">import java.util.*;
+
+public class BidirectionalBFS {
+    private final Map&lt;Integer, List&lt;Integer&gt;&gt; graph;
+    private static final int FANOUT_CAP = 5000;
+    private static final int MAX_HOPS = 10;
+
+    public BidirectionalBFS(Map&lt;Integer, List&lt;Integer&gt;&gt; graph) {
+        this.graph = graph;
+    }
+
+    /**
+     * Trả về shortest path [A,...,B] nếu tồn tại trong &lt;= MAX_HOPS hops,
+     * null nếu không connected trong giới hạn.
+     * Metric: log nodes visited + elapsed ms.
+     */
+    public List&lt;Integer&gt; shortestPath(int source, int target) {
+        // TODO: implement bidirectional BFS with meet-in-the-middle
+        return null;
+    }
+
+    // Benchmark: so sánh với BFS thường
+    public List&lt;Integer&gt; shortestPathUnidirectional(int source, int target) {
+        // TODO: BFS thường để so sánh visited count
+        return null;
+    }
+
+    public static void main(String[] args) {
+        // Synthetic graph: 1M nodes, ring + random shortcuts
+        Random rng = new Random(42);
+        Map&lt;Integer, List&lt;Integer&gt;&gt; graph = new HashMap&lt;&gt;();
+        int N = 1_000_000;
+        for (int i = 0; i &lt; N; i++) {
+            List&lt;Integer&gt; nbrs = new ArrayList&lt;&gt;();
+            nbrs.add((i + 1) % N);
+            nbrs.add((i + N - 1) % N);
+            // random shortcut
+            if (rng.nextInt(10) == 0) {
+                nbrs.add(rng.nextInt(N));
+            }
+            graph.put(i, nbrs);
+        }
+
+        BidirectionalBFS solver = new BidirectionalBFS(graph);
+        long t0 = System.currentTimeMillis();
+        List&lt;Integer&gt; path = solver.shortestPath(0, 500000);
+        long t1 = System.currentTimeMillis();
+        System.out.println("Path length: " + (path == null ? "N/A" : path.size()));
+        System.out.println("Time: " + (t1 - t0) + " ms");
+    }
+}</code></pre>
+
+  <p><strong>Tasks:</strong></p>
+  <ol>
+    <li>BFS từ 2 đầu (source + target), meet-in-the-middle.</li>
+    <li>Reconstruct path gộp 2 nửa (từ source đến meeting node + từ meeting node đến target, đảo nửa sau).</li>
+    <li>Benchmark so với BFS thường: in số nodes visited.</li>
+  </ol>
+
+  <p><strong>Test cases:</strong></p>
+  <ul>
+    <li>Path ngắn (2 hop) → đúng.</li>
+    <li>Không connected (target ở component khác) → null.</li>
+    <li><code>A == B</code> → <code>[A]</code>.</li>
+    <li>Graph nhiều components → xử lý đúng.</li>
+  </ul>
+
+  <div class="callout tip">
+    <span class="callout-title">Hints</span>
+    Dừng khi 1 frontier thăm node mà frontier kia đã thăm; dùng <code>Set</code> cho mỗi phía (không dùng queue 2 chiều cùng lúc — chia level); cap fan-out: chỉ lấy <code>FANOUT_CAP</code> neighbors đầu tiên.
+  </div>
+
+  <p><strong>Acceptance:</strong> kết quả đúng; visited count giảm ≥ 30% so với BFS thường trên graph test; có log metrics (nodes visited, elapsed ms).</p>
+  <p><strong>Extension:</strong> thêm depth limit 10 → cắt sớm; thảo luận production: sharding + cache (PART 7 Case 1).</p>
+
+  <!-- ============ PART 11 ============ -->
+  <h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+  <p><strong>Senior cần vững:</strong></p>
+  <ul>
+    <li>Viết đúng BFS/DFS (mark-on-enqueue, visited discipline), tính complexity O(V+E), unit test deterministic (sort output, không phụ thuộc HashSet order).</li>
+  </ul>
+
+  <p><strong>Staff cần sâu hơn:</strong></p>
+  <ul>
+    <li>Chọn biến thể theo hệ quả hệ thống: bidirectional BFS khi cả 2 đầu đã biết; depth cap + fan-out cap; streaming/truncated traversal (đọc adjacency từ disk thay vì load hết RAM).</li>
+    <li>Đo bằng metrics (nodes visited, latency p99) thay vì "cảm thấy nhanh".</li>
+    <li>Quyết định adjacency list vs graph DB (Neo4j/JanusGraph) khi traversal vượt single-node memory.</li>
+    <li>Pattern: traversal là building block của nhiều feature — recommendation, cycle guard in CI, lineage/impact analysis.</li>
+  </ul>
+
+  <p><strong>Principal quan tâm chiến lược:</strong></p>
+  <ul>
+    <li>Graph là domain model chung đa-team (social, dependency, payments settlement graph).</li>
+    <li>Standardized traversal library + SLO thay vì mỗi team tự viết.</li>
+    <li>Trade-off tổ chức: graph DB vs ad-hoc adjacency trong RDBMS — chi phí vận hành, hiring, vendor lock-in.</li>
+    <li>Đạo đức/impact: recommendation traversal bias (filter bubble) cần governance — BFS gợi ý bạn của bạn = echo chamber.</li>
+  </ul>
+
+  <p><strong>Quyết định kiến trúc minh họa — "Trả lời 2-hop trong 100ms ở 100M users":</strong></p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Approach</th><th>Trade-off</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>BFS + cap + cache</td><td>Đơn giản; stale data 10 phút; p99 OK nếu fan-out cap 5000</td></tr>
+      <tr><td>Graph DB (Neo4j)</td><td>Query linh hoạt; nhưng ops cost cao, hiring khó, vendor lock-in</td></tr>
+      <tr><td>Precompute materialized 2-hop index</td><td>Latency thấp nhất (O(1) lookup); nhưng stale data, storage O(V·avg_deg²) — 100M users × 500² = quá lớn, phải sample</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>Tiêu chí ra quyết định: (1) độ tươi dữ liệu cần bao nhiêu, (2) latency SLO, (3) team có ops capability với graph DB, (4) storage budget. Không gán checklist cứng — nêu trade-off để team tự chọn.</p>
+
+  <!-- ============ PART 12 ============ -->
+  <h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+  <div class="callout warn">
+    <span class="callout-title">Lưu ý</span>
+    KHÔNG hiện đáp án — tự thử trước khi xem gợi ý ở cuối bài.
+  </div>
+
+  <h3 id="q-hieu-biet">5 câu hiểu biết</h3>
+  <ol>
+    <li>Phân biệt tree và graph; vì sao visited bắt buộc với graph nhưng với tree thường không cần?</li>
+    <li>BFS dùng cấu trúc dữ liệu gì? Vì sao BFS cho shortest path trên đồ thị không trọng số?</li>
+    <li>Thứ tự pre/in/post-order của cây này là gì: root=1, trái=2 (3,4), phải=5 — và in-order cho BST cho kết quả gì?</li>
+    <li>Đệ quy DFS khác gì iterative DFS về mặt bộ nhớ; khi nào bắt buộc dùng iterative?</li>
+    <li>Mark-on-enqueue khác mark-on-dequeue thế nào về số lần enqueue tối đa?</li>
+  </ol>
+
+  <h3 id="q-phan-tich">3 phân tích tình huống</h3>
+  <ol start="6">
+    <li>API friend-suggestion timeout 2s — phân tích 4 lý do (cycle không visited, fan-out, depth, adjacency load) và cách phát hiện bằng log.</li>
+    <li>CI của team báo "Circular dependency" giữa 2 module — dùng thuật nào xác nhận, và Kahn's algorithm báo được gì về cycle (khác gì DFS 3-state ở việc cho cycle path)?</li>
+    <li>DFS đệ quy sập stack trên cây file 500k nodes — chứng minh bound O(h) và sửa bằng iterative; đánh đổi gì?</li>
+  </ol>
+
+  <h3 id="q-thiet-ke">2 thiết kế hệ thống</h3>
+  <ol start="9">
+    <li>Thiết kế service "dependency impact analysis": khi package X đổi, liệt kê mọi package bị ảnh hưởng — chọn traversal nào, caching, giới hạn, scale 50k packages.</li>
+    <li>Thiết kế crawl 1 tỷ URL trong giới hạn 8GB RAM — chọn BFS vs DFS, cấu trúc visited (Bloom filter?), politeness, và failure recovery khi crawl bị gián đoạn.</li>
+  </ol>
+
+  <h3 id="q-tong-hop">1 bài tổng hợp</h3>
+  <ol start="11">
+    <li>Cho đồ thị 10 nodes (kèm hình ASCII/mermaid): chạy tay BFS từ node A (in queue từng bước), DFS (in stack), rút ra 2 bài học định dạng production rules ("luôn mark-on-enqueue", "cần depth cap"...).</li>
+  </ol>
+
+  <!-- ============ PART 13 ============ -->
+  <h2 id="part-13">PART 13 — Flashcards</h2>
+  <ol>
+    <li><strong>Q:</strong> BFS và DFS dùng cấu trúc dữ liệu gì?<br><strong>A:</strong> BFS = queue (FIFO), DFS = stack (LIFO) hoặc call stack đệ quy.</li>
+    <li><strong>Q:</strong> Tại sao BFS tìm được shortest path trên đồ thị không trọng số?<br><strong>A:</strong> Invariant thăm node theo tầng tăng dần — lần đầu thăm là đường ngắn nhất số cạnh.</li>
+    <li><strong>Q:</strong> DFS 3-state coloring dùng để làm gì?<br><strong>A:</strong> Phát hiện cycle trong đồ thị có hướng: GRAY = đang trên path hiện tại, BLACK = đã xử lý xong.</li>
+    <li><strong>Q:</strong> Topological sort bằng DFS cho thứ tự gì?<br><strong>A:</strong> Reverse của DFS post-order (hoặc Kahn's BFS theo indegree = 0).</li>
+    <li><strong>Q:</strong> Complexity của BFS/DFS trên adjacency list?<br><strong>A:</strong> O(V + E) thời gian, O(V) bộ nhớ visited/queue.</li>
+    <li><strong>Q:</strong> Khi nào chọn bidirectional BFS?<br><strong>A:</strong> Khi cả 2 đầu đã biết, fan-out lớn, muốn giảm số nodes thăm từ b^d xuống 2·b^(d/2).</li>
+    <li><strong>Q:</strong> Lỗi thường gặp nhất khi duyệt graph?<br><strong>A:</strong> Quên visited → infinite loop với cycle; hoặc mark sai thời điểm → duplicate enqueue.</li>
+    <li><strong>Q:</strong> DFS đệ quy gặp vấn đề gì với input lớn?<br><strong>A:</strong> StackOverflowError khi chiều sâu O(h) vượt stack; chuyển sang iterative DFS với explicit stack.</li>
+    <li><strong>Q (bonus):</strong> Vì sao in-order BST cho kết quả sorted?<br><strong>A:</strong> Thăm left → node → right và BST invariant left &lt; node &lt; right.</li>
+    <li><strong>Q (bonus):</strong> BFS khác level-order của binary tree thế nào?<br><strong>A:</strong> Giống nhau về thứ tự; level-order áp dụng cho tree (không cần visited), BFS là bản tổng quát cho graph.</li>
+  </ol>
+
+  <!-- ============ PART 14 ============ -->
+  <h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+  <h3 id="core-concepts">Core concepts</h3>
+  <ul>
+    <li>Tree vs graph (tree = graph đặc biệt: connected, acyclic, |E|=|V|-1)</li>
+    <li>BFS (queue, level-order, shortest unweighted) vs DFS (stack/call stack, backtracking)</li>
+    <li>Visited discipline (bắt buộc với graph, optional với tree)</li>
+    <li>Complexity O(V+E) thời gian, O(V) bộ nhớ</li>
+    <li>Pre/in/post-order trên binary tree; in-order BST = sorted</li>
+    <li>Topological sort (DFS reversed post-order + Kahn's BFS)</li>
+    <li>Connected components (outer loop trên mọi nodes)</li>
+    <li>Bidirectional BFS (meet-in-the-middle, b^d → 2·b^(d/2))</li>
+  </ul>
+
+  <h3 id="takeaways">Takeaways</h3>
+  <ol>
+    <li><strong>BFS = "mỗi bước đều bằng nhau"</strong> → shortest unweighted, level-order, bipartite.</li>
+    <li><strong>DFS = "đi sâu rồi lùi"</strong> → cấu trúc &amp; cycle, topo, path existence, bottom-up post-order.</li>
+    <li><strong>Visited là hợp đồng với graph</strong> — không có nó không có độ phức tạp O(V+E).</li>
+    <li><strong>Recursion đẹp nhưng iterative sống sót với input production</strong> — StackOverflowError là failure mode thật.</li>
+  </ol>
+
+  <h3 id="checklist">Checklist tự đánh giá</h3>
+  <ul class="checklist">
+    <li>☐ Viết lại BFS/DFS từ memory không cần tra.</li>
+    <li>☐ Giải thích được mark-on-enqueue (vì sao enqueue-time, không phải dequeue-time).</li>
+    <li>☐ Hoàn thành Lab 2 (Circular Dependency Detector) đạt acceptance: cả 2 thuật toán cho cùng kết quả.</li>
+    <li>☐ Trả lời được 2 câu thiết kế hệ thống (Part 12 #9, #10) bằng outline rõ ràng.</li>
+    <li>☐ Nêu được 3 tình huống failure + cách phát hiện (cycle/visited, stack overflow, disconnected).</li>
+    <li>☐ Biết khi nào bidirectional BFS (cả 2 đầu đã biết, fan-out lớn, d ≥ 6).</li>
+    <li>☐ Chạy được code PART 3 và đối chiếu expected output.</li>
+  </ul>
+
+  <h3 id="lien-ket-bai-sau">Liên kết bài sau</h3>
+  <p>Bài 03 — Sorting and Searching Algorithms sẽ nối tiếp:</p>
+  <ul>
+    <li><strong>BST in-order sort</strong> = ứng dụng trực tiếp của DFS in-order (PART 6 Mermaid 4).</li>
+    <li>Ý tưởng <strong>"giới hạn search space"</strong> trong binary search = cùng triết lý với early termination trong BFS 2-hop (PART 3).</li>
+  </ul>
+
+  <hr>
+
+  <div class="callout">
+    <span class="callout-title">Nguồn tham chiếu chính thống</span>
+    <ul style="margin:0.5rem 0 0;">
+      <li>CLRS <em>Introduction to Algorithms</em> (Cormen, Leiserson, Rivest, Stein) — Chapter 22: BFS, DFS, topological sort; Chapters 23–24: MST, shortest paths.</li>
+      <li>Oracle Java Docs — <code>java.util.ArrayDeque</code> (<a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html" rel="noopener">docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/ArrayDeque.html</a>).</li>
+      <li>Oracle Java Docs — <code>java.util.HashSet</code>, <code>java.util.Map</code>.</li>
+      <li>Engineering blog: Google crawler documentation (sitemap/robots.txt); webpack circular dependency detection errors.</li>
+    </ul>
+  </div>
+
+  <nav class="lesson-nav" aria-label="Điều hướng bài (cuối)">
+    <a class="prev" href="lesson_01.html">
+      <span class="nav-label">Bài trước</span>
+      Data Structures: Arrays, Linked Lists, Stacks, Queues
+    </a>
+    <a class="next" href="lesson_03.html">
+      <span class="nav-label">Bài sau</span>
+      Sorting and Searching Algorithms
+    </a>
+  </nav>
+
+</main>
+</div>
+
+<footer class="lesson-footer">
+  Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Stage 01: Computer Science Fundamentals.
+  Bài trước: <a href="lesson_01.html">Data Structures</a> — bài sau: <a href="lesson_03.html">Sorting and Searching</a>.
+  <br><a href="../../index.html">← Về trang chủ AIBook</a>
+</footer>
+
+<!-- Prism.js CDN -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+
+<!-- Mermaid CDN -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10"></script>
+
+<script>
+(function () {
+  // ===== Progress checkbox: localStorage key lesson-2-done =====
+  var checkbox = document.getElementById('lesson-done');
+  var STORAGE_KEY = 'lesson-2-done';
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === '1') {
+      checkbox.checked = true;
+    }
+  } catch (e) {}
+  checkbox.addEventListener('change', function () {
+    try {
+      if (checkbox.checked) {
+        localStorage.setItem(STORAGE_KEY, '1');
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (e) {}
+  });
+
+  // ===== Copy buttons on each pre =====
+  document.querySelectorAll('pre').forEach(function (pre) {
+    // Skip mermaid diagrams
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Sao chép code');
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = code ? code.innerText : pre.innerText;
+      function done() {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(function () {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {
+          fallbackCopy(text); done();
+        });
+      } else {
+        fallbackCopy(text); done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  // ===== Sticky TOC from h2/h3 =====
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('main h2[id], main h3[id]');
+  var tocLinks = [];
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'level-3' : 'level-2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+    tocLinks.push({ el: h, link: a });
+  });
+
+  // Active section on scroll
+  function updateActiveToc() {
+    var scrollY = window.scrollY || window.pageYOffset;
+    var current = tocLinks[0];
+    for (var i = 0; i < tocLinks.length; i++) {
+      var rect = tocLinks[i].el.getBoundingClientRect();
+      var top = rect.top + scrollY;
+      if (top - 80 <= scrollY) {
+        current = tocLinks[i];
+      }
+    }
+    tocLinks.forEach(function (item) {
+      item.link.classList.toggle('active', item === current);
+    });
+  }
+  window.addEventListener('scroll', updateActiveToc, { passive: true });
+  updateActiveToc();
+
+  // ===== Mermaid init =====
+  if (typeof mermaid !== 'undefined') {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose',
+      flowchart: { htmlLabels: true, curve: 'basis' },
+      themeVariables: {
+        darkMode: true,
+        background: '#1a2129',
+        primaryColor: '#4a9eff',
+        primaryTextColor: '#fff',
+        primaryBorderColor: '#4a9eff',
+        lineColor: '#9aa7b5',
+        secondaryColor: '#7ed957',
+        tertiaryColor: '#161b22'
+      }
+    });
+  }
+
+  // ===== Prism highlight =====
+  if (typeof Prism !== 'undefined') {
+    Prism.highlightAll();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 72: Advanced Concurrency — Lock-free Algorithms, Actor Model, Virtual Threads, Reactive Backpressure</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Advanced Backend <span>|</span> Lesson 72</div>
+    <h1>Advanced Concurrency — Lock-free Algorithms, Actor Model, Virtual Threads, Reactive Backpressure</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 72 — Advanced Concurrency: Lock-free Algorithms, Actor Model, Virtual Threads, Reactive Backpressure</h1>
+
+<p><strong>Stage 5 · Module: Advanced Backend · Bài 72 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_71.html">Query Engine Internals</a> · <strong>Bài sau:</strong> <a href="lesson_73.html">Performance Engineering</a> · <strong>Ngôn ngữ:</strong> Tiếng Việt · Java 17/21 + TypeScript/Node.js + Python 3 (code chạy được)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Hiểu sâu lock-free algorithms: CAS (Compare-And-Swap), atomic operations, memory ordering (acquire/release semantics), và khi nào dùng thay vì mutex/lock truyền thống.</li>
+<li>Nắm vững Actor Model: message passing, isolation, supervision trees, và so sánh với shared-state concurrency (Erlang/Elixir, Akka, Orleans).</li>
+<li>Thành thạo Virtual Threads (Java 21+): structured concurrency, continuation-based scheduling, so sánh với OS threads và async/await.</li>
+<li>Hiểu Reactive Backpressure: flow control trong async streams, pull vs push models, và implementation với Project Reactor / Node.js Streams.</li>
+<li>Tự thiết kế hệ thống concurrent: chọn đúng pattern (lock-free vs actor vs virtual threads vs reactive) dựa trên workload characteristics.</li>
+<li>Áp dụng vào production: debug concurrency bugs (livelock, starvation, deadlock), benchmark throughput, và tune JVM/runtime parameters.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+
+<ul>
+<li>Bài 71: Query Engine Internals — đã hiểu parallel query execution.</li>
+<li>Kiến thức threading cơ bản: mutex, semaphore, condition variables.</li>
+<li>Java basics: OOP, collections, exception handling.</li>
+<li>Node.js basics: event loop, promises, async/await.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 71 kết luận: query engine dùng parallel execution để tăng throughput. Bài này nối tiếp: làm sao coordinate hàng ngàn concurrent tasks mà không bị bottleneck?</p>
+
+<p><strong>Liên hệ bài sau:</strong> Bài 73 (Performance Engineering) sẽ dùng các pattern này để optimize end-to-end system performance.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Tình huống mở đầu</h3>
+
+<p>Hệ thống payment processing xử lý <strong>50,000 transactions/second</strong>. Mỗi transaction cần pipeline: <code>validate → check balance → deduct → log → notify</code>. Hiện tại dùng <code>synchronized</code> blocks và thread pool <strong>200 threads</strong>.</p>
+
+<p>Các triệu chứng đang gặp:</p>
+
+<ul>
+<li>Throughput plateau ở <strong>12,000 TPS</strong> (cần 50,000).</li>
+<li>CPU usage chỉ <strong>35%</strong> (threads đang wait, không compute).</li>
+<li><strong>P99 latency = 850ms</strong> (SLA yêu cầu &lt; 200ms).</li>
+<li>Thỉnh thoảng <strong>deadlock</strong> khi 2 transactions cùng update 2 accounts theo thứ tự khác nhau.</li>
+<li>Memory usage tăng dần (thread stack 1MB × 200 threads = 200MB, chưa tính object pool).</li>
+</ul>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+
+<blockquote>
+<p><em>"CPU chỉ 35% mà throughput không tăng — các threads đang làm gì? Nếu không thể tăng thread count thì tăng bằng gì?"</em></p>
+</blockquote>
+
+<p>Câu hỏi cụ thể cần trả lời:</p>
+
+<ul>
+<li>Tại sao CPU thấp nhưng throughput không tăng? → threads blocked trên locks, không consume CPU.</li>
+<li>Lock contention xảy ra ở đâu? → balance check + deduct không atomic khi 2 transaction đụng nhau.</li>
+<li>Tại sao deadlock xảy ra? → circular wait trên 2 resources (account A→B và B→A).</li>
+<li>Có cách nào tăng concurrency mà không tăng thread count? → virtual threads, actor model.</li>
+<li>Làm sao guarantee atomicity mà không dùng coarse-grained locks? → lock-free algorithms (CAS), STM.</li>
+<li>Nếu upstream gửi data nhanh hơn downstream xử lý được, làm sao tránh OOM? → backpressure.</li>
+</ul>
+
+<p><strong>Motivation:</strong> Modern backend systems phải handle massive concurrency: real-time trading, gaming, IoT, streaming. Traditional threading models không scale. Hiểu advanced concurrency patterns là bắt buộc cho Senior+ engineers — đây là ranh giới giữa "code chạy được" và "code chạy được ở 50K TPS".</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-overview">Overview</h3>
+
+<p>4 code examples chạy thật, benchmark so sánh throughput và latency: lock-free counter (Java), actor bank (TypeScript), virtual threads (Java 21), backpressure (Node.js Streams).</p>
+
+<h3 id="code-1">Code 1 — Lock-free Counter vs Synchronized (Java)</h3>
+
+<p>File: <code>LockFreeCounter.java</code></p>
+
+<pre><code class="language-java">import java.util.concurrent.atomic.AtomicInteger;
+
+public class LockFreeCounter {
+    private final AtomicInteger count = new AtomicInteger(0);
+
+    // CAS loop: đọc -&gt; tính -&gt; compareAndSet; nếu fail thì retry
+    public void increment() {
+        int oldVal, newVal;
+        do {
+            oldVal = count.get();
+            newVal = oldVal + 1;
+        } while (!count.compareAndSet(oldVal, newVal));
+    }
+
+    public int get() { return count.get(); }
+
+    // Version: synchronized — contention cao, threads block chờ monitor
+    static class SyncCounter {
+        private int count = 0;
+        synchronized void increment() { count++; }
+        synchronized int get() { return count; }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        final int THREADS = 10, OPS = 1_000_000;
+
+        // Benchmark lock-free
+        LockFreeCounter lf = new LockFreeCounter();
+        long t0 = System.nanoTime();
+        Thread[] ts = new Thread[THREADS];
+        for (int i = 0; i &lt; THREADS; i++) {
+            ts[i] = new Thread(() -&gt; { for (int j = 0; j &lt; OPS; j++) lf.increment(); });
+            ts[i].start();
+        }
+        for (Thread t : ts) t.join();
+        long lfMs = (System.nanoTime() - t0) / 1_000_000;
+
+        // Benchmark synchronized
+        SyncCounter sc = new SyncCounter();
+        t0 = System.nanoTime();
+        for (int i = 0; i &lt; THREADS; i++) {
+            ts[i] = new Thread(() -&gt; { for (int j = 0; j &lt; OPS; j++) sc.increment(); });
+            ts[i].start();
+        }
+        for (Thread t : ts) t.join();
+        long syncMs = (System.nanoTime() - t0) / 1_000_000;
+
+        System.out.println("Lock-free : " + lf.get() + " in " + lfMs + "ms");
+        System.out.println("Synchronized: " + sc.get() + " in " + syncMs + "ms");
+        System.out.printf("Speedup: %.1fx%n", (double) syncMs / lfMs);
+    }
+}</code></pre>
+
+<p>Cách chạy và expected output:</p>
+
+<pre><code class="language-bash">javac LockFreeCounter.java &amp;&amp; java LockFreeCounter
+# Lock-free : 10000000 in ~120ms
+# Synchronized: 10000000 in ~850ms
+# Speedup: ~7x</code></pre>
+
+<p>Số liệu phụ thuộc máy, nhưng lock-free luôn thắng rõ rệt khi nhiều thread cùng increment cùng 1 counter vì thread chỉ retry khi CAS fail thay vì block toàn bộ trên monitor. Concepts: <code>CAS</code>, <code>AtomicInteger</code>, <code>compareAndSet</code>, memory ordering (mỗi <code>compareAndSet</code> là read-modify-write atomic trên CPU, tương ứng <code>LOCK CMPXCHG</code> trên x86).</p>
+
+<h3 id="code-2">Code 2 — Actor Model Bank Account (TypeScript)</h3>
+
+<p>File: <code>actor_bank.ts</code> — mini actor framework không phụ thuộc library ngoài.</p>
+
+<pre><code class="language-typescript">// Mini Actor: mỗi actor có mailbox riêng, xử lý message tuần tự,
+// không share mutable state với actor khác.
+type Msg = { type: string; amount?: number; reply?: (r: any) =&gt; void };
+
+class Actor {
+  private mailbox: Msg[] = [];
+  private processing = false;
+  constructor(public readonly name: string) {}
+
+  send(msg: Msg): void {
+    this.mailbox.push(msg);           // enqueue — thread-safe theo mô hình single-threaded JS
+    void this.drain();
+  }
+
+  private async drain(): Promise&lt;void&gt; {
+    if (this.processing) return;
+    this.processing = true;
+    while (this.mailbox.length &gt; 0) {
+      const msg = this.mailbox.shift()!;
+      this.receive(msg);              // xử lý tuần tự: không race giữa 2 message
+      await new Promise((r) =&gt; setTimeout(r, 0));
+    }
+    this.processing = false;
+  }
+
+  receive(_msg: Msg): void { /* override */ }
+}
+
+class BankAccount extends Actor {
+  private balance = 0;
+  constructor(name: string, opening: number) { super(name); this.balance = opening; }
+
+  receive(msg: Msg): void {
+    if (msg.type === "deposit") {
+      this.balance += msg.amount!;
+      msg.reply?.({ success: true, balance: this.balance });
+    } else if (msg.type === "withdraw") {
+      if (this.balance &gt;= msg.amount!) {
+        this.balance -= msg.amount!;
+        msg.reply?.({ success: true, balance: this.balance });
+      } else {
+        msg.reply?.({ success: false, error: "Insufficient funds" });
+      }
+    }
+  }
+}
+
+// Demo
+const alice = new BankAccount("alice", 1000);
+const ask = (m: Msg) =&gt; new Promise((res) =&gt; { m.reply = res; alice.send(m); });
+
+(async () =&gt; {
+  console.log(await ask({ type: "deposit", amount: 500 }));   // { success: true, balance: 1500 }
+  console.log(await ask({ type: "withdraw", amount: 2000 })); // { success: false, error: 'Insufficient funds' }
+  console.log(await ask({ type: "withdraw", amount: 300 }));  // { success: true, balance: 1200 }
+})();</code></pre>
+
+<p>Cách chạy:</p>
+
+<pre><code class="language-bash">npx ts-node actor_bank.ts
+# hoặc: tsc actor_bank.ts &amp;&amp; node actor_bank.js
+# { success: true, balance: 1500 }
+# { success: false, error: 'Insufficient funds' }
+# { success: true, balance: 1200 }</code></pre>
+
+<p>Concepts: <code>Actor</code>, <code>message passing</code>, <code>mailbox</code>, <code>no shared state</code> — <code>balance</code> là private, mọi thay đổi đi qua message, nên không cần lock.</p>
+
+<h3 id="code-3">Code 3 — Virtual Threads vs Platform Threads (Java 21)</h3>
+
+<p>File: <code>VirtualThreadsDemo.java</code></p>
+
+<pre><code class="language-java">import java.net.URI;
+import java.net.http.*;
+import java.util.concurrent.*;
+
+public class VirtualThreadsDemo {
+    public static void main(String[] args) throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        int N = 10_000;
+
+        // --- Virtual threads (newVirtualThreadPerTaskExecutor: API final trong Java 21, không cần --enable-preview) ---
+        long t0 = System.nanoTime();
+        try (var vtPool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i &lt; N; i++) {
+                final int id = i;
+                vtPool.submit(() -&gt; {
+                    HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create("https://example.com/?id=" + id)).GET().build();
+                    return client.send(req, HttpResponse.BodyHandlers.ofString()).statusCode();
+                });
+            }
+        } // close() = đợi mọi task hoàn thành trước khi in số liệu
+        System.out.printf("Virtual threads: %d requests in %.2fs%n",
+            N, (System.nanoTime() - t0) / 1e9);
+
+        // --- Platform threads (pool 200) ---
+        t0 = System.nanoTime();
+        ExecutorService pool = Executors.newFixedThreadPool(200);
+        for (int i = 0; i &lt; N; i++) {
+            final int id = i;
+            pool.submit(() -&gt; {
+                HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://example.com/?id=" + id)).GET().build();
+                try { client.send(req, HttpResponse.BodyHandlers.ofString()); }
+                catch (Exception ignored) {}
+            });
+        }
+        pool.shutdown();
+        pool.awaitTermination(5, TimeUnit.MINUTES);
+        System.out.printf("Platform threads(200): %d requests in %.2fs%n",
+            N, (System.nanoTime() - t0) / 1e9);
+    }
+}</code></pre>
+
+<p>Cách chạy (Java 21+, không cần <code>--enable-preview</code> vì <code>newVirtualThreadPerTaskExecutor</code> đã final):</p>
+
+<pre><code class="language-bash">java VirtualThreadsDemo.java
+# Virtual threads: 10000 requests in ~2.3s
+# Platform threads(200): 10000 requests in ~18.7s</code></pre>
+
+<p>Nếu spawn 10.000 platform threads trực tiếp (không pool): OOM với 10GB stack. Virtual threads: ~50MB heap vì stack chỉ allocate khi cần (mount/unmount trên carrier thread). Concepts: <code>VirtualThread</code>, <code>newVirtualThreadPerTaskExecutor</code>, <code>continuation</code>, <code>carrier threads</code>. Lưu ý: <code>StructuredTaskScope</code> (structured concurrency — xem PART 5.3) là <em>preview API</em> trên Java 21 nên cần <code>--enable-preview</code>; code trên dùng API final để chạy được ngay.</p>
+
+<h3 id="code-4">Code 4 — Reactive Backpressure (Node.js Streams)</h3>
+
+<p>File: <code>backpressure_demo.js</code></p>
+
+<pre><code class="language-javascript">const { Readable, Writable } = require("stream");
+
+const TOTAL_CHUNKS = 256; // tổng 256 chunk x 1KB rồi kết thúc
+let produced = 0, consumed = 0;
+
+// Producer: đẩy 1KB chunks, nhưng respect highWaterMark
+const readable = new Readable({
+  highWaterMark: 16384, // 16KB buffer phía readable
+  read() {
+    for (let i = 0; i &lt; 16 && produced &lt; TOTAL_CHUNKS; i++) {
+      produced++;
+      this.push(Buffer.alloc(1024)); // 1KB
+    }
+    if (produced &gt;= TOTAL_CHUNKS) this.push(null); // hết data -&gt; kết thúc stream
+  },
+});
+
+// Consumer: chậm (mô phỏng DB write 10ms/chunk)
+const writable = new Writable({
+  highWaterMark: 16384, // 16KB buffer phía writable
+  write(chunk, encoding, callback) {
+    setTimeout(() =&gt; {
+      consumed++;
+      callback(); // callback() = "sẵn sàng nhận chunk tiếp"
+    }, 10);
+  },
+});
+
+readable.pipe(writable); // pipe tự động: writable.write() trả false -&gt; readable.pause()
+
+writable.on("drain", () =&gt; { /* writable đã hết buffer -&gt; readable tự resume */ });
+writable.on("finish", () =&gt; {
+  console.log(`Produced: ${produced} chunks, Consumed: ${consumed} chunks`);
+  console.log(`Peak buffered: ~16KB per side — KHÔNG OOM dù producer có thể tạo nhanh gấp 100x`);
+});</code></pre>
+
+<p>Cách chạy:</p>
+
+<pre><code class="language-bash">node backpressure_demo.js
+# Produced: 256 chunks, Consumed: 256 chunks
+# Peak buffered: ~16KB per side — KHÔNG OOM dù producer có thể tạo nhanh gấp 100x</code></pre>
+
+<p>Concepts: <code>Readable</code>, <code>Writable</code>, <code>pause/resume</code>, <code>highWaterMark</code>, <code>drain event</code>. Nếu không có backpressure (push vào array liên tục), 1000 chunks × 1KB sẽ accumulate → OOM.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="p4-1">4.1 Why Lock-free?</h3>
+
+<p>Traditional locks (mutex) có 3 vấn đề:</p>
+
+<ol>
+<li><strong>Context switch overhead khi block</strong> — thread sleep → kernel scheduler involvement, cache cold start khi resume.</li>
+<li><strong>Priority inversion</strong> — thread cao priority bị thread thấp priority giữ lock, dẫn đến priority inversion kinh điển.</li>
+<li><strong>Deadlock risk</strong> — circular wait là cấu trúc của mọi deadlock; lock ordering chỉ giảm xác suất, không loại bỏ.</li>
+</ol>
+
+<p>Lock-free algorithms dùng atomic CPU instructions (CAS, LL/SC — Load-Linked/Store-Conditional) để guarantee <strong>progress</strong>: ít nhất 1 thread luôn make progress, không bao giờ deadlock vì không thread nào "giữ" gì cả.</p>
+
+<p><strong>Key insight:</strong> Lock-free ≠ wait-free. Wait-free guarantee mỗi thread hoàn thành trong bounded steps (worst-case deterministic). Lock-free chỉ guarantee system-wide progress — 1 thread có thể retry mãi (starvation cá nhân), nhưng hệ thống tổng thể vẫn tiến. Hầu hết production code (Java <code>Atomic*</code>, C++ <code>std::atomic</code>) là lock-free, không phải wait-free.</p>
+
+<h3 id="p4-2">4.2 Why Actor Model?</h3>
+
+<p>Shared-state concurrency khó reason vì 3 mối nguy: data races (2 thread ghi cùng ô nhớ), deadlocks (circular wait), visibility (thread A thấy giá trị cũ do CPU cache/hoisted reads). Actor Model isolate state: mỗi actor có <strong>private state</strong>, communicate qua <strong>async message passing</strong>. No shared state = no locks = no deadlocks.</p>
+
+<p><strong>Key insight:</strong> Actor Model trade throughput cho safety. Message passing overhead (serialize/enqueue/dequeue/allocate) lớn hơn shared memory, nhưng correctness dễ guarantee — mỗi actor xử lý 1 message tại 1 thời điểm nên state transition đơn giản như sequential code. Đây là lý do Erlang/OTP chạy 20+ năm không cần "concurrency bug fixes" lớn.</p>
+
+<h3 id="p4-3">4.3 Why Virtual Threads?</h3>
+
+<p>OS threads expensive: ~1MB stack mỗi thread, context switch ~1μs (kernel mode). Async/await giải quyết bằng state machine (compiler transform), nhưng code phức tạp: callback hell, error propagation khó, debugger không stack trace.</p>
+
+<p>Virtual threads: <strong>M:N scheduling</strong> — N virtual threads multiplex trên M carrier threads (M = số CPU cores). Blocking operation (I/O) yield continuation → carrier thread rảnh chạy virtual thread khác. Khi I/O xong, continuation resume trên carrier bất kỳ.</p>
+
+<p><strong>Key insight:</strong> Virtual threads <strong>không faster</strong> cho CPU-bound work — chúng vẫn cần CPU time như nhau. Chúng faster cho I/O-bound work vì không waste OS thread khi waiting: 10.000 virtual threads chờ HTTP response consume ~0 OS threads thay vì 10.000 OS threads (10GB stack).</p>
+
+<h3 id="p4-4">4.4 Why Backpressure?</h3>
+
+<p>Producer-consumer speed mismatch: nếu producer nhanh hơn consumer, queue tăng → OOM. Backpressure: consumer signal producer "slow down". <strong>Pull model</strong> (consumer request n items — Reactive Streams <code>request(n)</code>) vs <strong>Push model</strong> (producer pause khi buffer full — Node.js Streams <code>pause()/resume()</code>).</p>
+
+<p><strong>Key insight:</strong> Backpressure là <strong>flow control, không phải error handling</strong>. Nó prevent system overload <em>trước khi</em> crash — thay vì reactive "OOM rồi restart", backpressure chủ động giữ memory bounded. Trong distributed systems (Kafka consumer, gRPC flow control), backpressure lan truyền ngược lên producer end-to-end.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1 Lock-free Data Structures</h3>
+
+<p><strong>Michael-Scott Queue:</strong> lock-free FIFO queue dùng CAS trên head/tail pointers. Enqueue: CAS tail từ node cũ → node mới; nếu fail (đối thủ đã enqueue trước), retry. Dequeue: CAS head. Đây là structure nền tảng cho <code>ConcurrentLinkedQueue</code> của Java.</p>
+
+<p><strong>Harris List (LinkedHashSet lock-free):</strong> lock-free linked list cho set operations (insert/delete/contains). Đánh dấu node bằng "logical deletion" (flag bit) trước khi physical unlink — giúp lock-free remove an toàn trong presence of concurrent readers.</p>
+
+<p><strong>ABA Problem:</strong> CAS check value, nhưng value change A→B→A giữa lúc read và CAS → CAS success nhưng state sai. Ví dụ: thread 1 đọc head = A, next = B. Thread 2 dequeue A, dequeue B, enqueue A trở lại. Thread 1 CAS(head, A→B) thành công nhưng B đã bị dequeue — corrupted. Solution: <strong>version counter</strong> (<code>AtomicStampedReference</code>: CAS theo cặp value+stamp) hoặc hazard pointers.</p>
+
+<p><strong>Memory Reclamation:</strong> node đã remove không được free ngay (thread khác có thể còn pointer tới). Techniques: <strong>epoch-based reclamation</strong> (mọi thread declare epoch, free khi toàn bộ epoch cũ qua), <strong>hazard pointers</strong> (mỗi thread declare đang đọc pointer nào, free chỉ khi không thread nào khai báo).</p>
+
+<h3 id="p5-2">5.2 Actor Model Internals</h3>
+
+<p><strong>Mailbox:</strong> mỗi actor có message queue. Unbounded mailbox → OOM risk (xem PART 8). Bounded mailbox → backpressure hoặc drop policy. Scheduling strategy: round-robin giữa actors, priority queue nội bộ, hay FIFO đơn giản.</p>
+
+<p><strong>Supervision Trees:</strong> parent actors monitor children. Khi child crash, parent áp restart strategy: <strong>one-for-one</strong> (chỉ restart child bị lỗi — phù hợp stateless workers), <strong>all-for-one</strong> (restart toàn bộ siblings — phù hợp khi các actor liên kết chặt: pipeline order). Đây là lỗi fault-tolerance built-in của Erlang/OTP.</p>
+
+<p><strong>Location Transparency:</strong> actors communicate qua <strong>ActorRef/address</strong>, không biết remote hay local. Đổi local → distributed (cluster) không đổi business code. Cái giá: network partition trở thành bài toán (split-brain → cần quorum/leader election).</p>
+
+<p><strong>Persistence:</strong> event sourcing + state snapshots (Akka Persistence). Actor recover state bằng replay events; snapshot định kỳ để giảm số events phải replay.</p>
+
+<h3 id="p5-3">5.3 Virtual Threads Deep Dive</h3>
+
+<p><strong>Continuation-based:</strong> khi virtual thread gặp blocking operation (socket read, <code>Thread.sleep</code>, <code>Lock.lock()</code> khi contested), JVM capture continuation (stack frame state) → unmount khỏi carrier → carrier chạy virtual thread khác. I/O hoàn tất → continuation mount lại vào carrier bất kỳ. Không cần 1:1 OS thread mapping.</p>
+
+<p><strong>Pinning:</strong> native code (JNI) hoặc <code>synchronized</code> block pin virtual thread → carrier thread (không thể unmount). Nhiều virtual threads pin → carrier threads chết → <strong>carrier starvation</strong>. Solution từ Java 21: dùng <code>ReentrantLock</code> thay vì <code>synchronized</code> trong hot path; JDK 24+ đã cải thiện significant pinning. Detection: <code>-Djdk.tracePinnedThreads=full</code>.</p>
+
+<p><strong>Structured Concurrency:</strong> scope-based lifecycle — <code>try (var scope = new StructuredTaskScope.ShutdownOnFailure())</code> (<em>preview API trên Java 21, cần <code>--enable-preview</code>; final từ Java 25 — PART 3 dùng <code>newVirtualThreadPerTaskExecutor()</code> để không phụ thuộc preview</em>). Parent fork children, join tất cả trước khi scope đóng; exception propagate lên parent; cancel tất cả children khi 1 child fail. Tránh "leaked threads" — vấn đề kinh điển của thread pool truyền thống.</p>
+
+<p><strong>Scheduler:</strong> work-stealing scheduler (ForkJoinPool) cho virtual threads, fairness considerations — 1 virtual thread busy-spin có thể starve virtual threads khác trên cùng carrier (nên tránh CPU-bound loop dài trong virtual thread mà không yield).</p>
+
+<h3 id="p5-4">5.4 Reactive Streams Specification</h3>
+
+<p>4 interfaces chuẩn (java.util.concurrent.Flow / Reactive Streams TCK):</p>
+
+<ul>
+<li><strong>Publisher&lt;T&gt;</strong> — nguồn items, chấp nhận Subscriber.</li>
+<li><strong>Subscriber&lt;T&gt;</strong> — consumer: <code>onSubscribe</code>, <code>onNext</code>, <code>onError</code>, <code>onComplete</code>.</li>
+<li><strong>Subscription</strong> — handle giữa Publisher và Subscriber: <code>request(n)</code>, <code>cancel()</code>.</li>
+<li><strong>Processor&lt;T,R&gt;</strong> — vừa Subscriber vừa Publisher (transform operators).</li>
+</ul>
+
+<p><strong>Backpressure protocol:</strong> <code>Subscriber.request(n)</code> → Publisher chỉ được push tối đa n items qua <code>onNext</code> → khi xong <code>onComplete()</code>, khi lỗi <code>onError()</code>. Quy tắc vàng: <strong>Subscriber kiểm soát pace</strong> (pull), không phải Publisher (push).</p>
+
+<p><strong>Operators:</strong> <code>map</code>, <code>filter</code>, <code>flatMap</code>, <code>buffer</code>, <code>window</code> — tất cả respect backpressure (khi downstream <code>request(0)</code>, upstream dừng). <code>flatMap</code> phức tạp nhất: cần concurrency limit để không spawn vô hạn inner subscriptions.</p>
+
+<p><strong>Hot vs Cold streams:</strong> cold = per-subscriber replay (Observable của RxJava cold: mỗi subscriber nhận full sequence); hot = shared multicast (WebSocket events, <code>PublishSubject</code>) — subscriber đến muộn chỉ nhận items tiếp theo.</p>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diag-1">Diagram 1 — Lock-free CAS Operation</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant T1 as Thread 1
+    participant T2 as Thread 2
+    participant Mem as Memory
+
+    T1-&gt;&gt;Mem: Read value (5)
+    T2-&gt;&gt;Mem: Read value (5)
+    T1-&gt;&gt;Mem: CAS(5, 6) ✓ Success
+    T2-&gt;&gt;Mem: CAS(5, 6) ✗ Fail (value is 6)
+    T2-&gt;&gt;Mem: Read value (6)
+    T2-&gt;&gt;Mem: CAS(6, 7) ✓ Success</code></pre>
+
+<p>Giải thích: cả 2 thread đọc cùng giá trị 5. Thread 1 CAS thành công trước. Thread 2 CAS fail <strong>không phải deadlock</strong> mà chỉ retry với giá trị mới (6) — đây chính là "system-wide progress": luôn có 1 thread thắng.</p>
+
+<h3 id="diag-2">Diagram 2 — Actor Model Message Flow</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Actor A] --&gt;|msg1| B[Actor B]
+    B --&gt;|msg2| C[Actor C]
+    C --&gt;|msg3| A
+    B --&gt;|msg4| D[Actor D]
+
+    subgraph Mailboxes
+    MB1[Queue A]
+    MB2[Queue B]
+    MB3[Queue C]
+    end
+
+    A -.-&gt; MB1
+    B -.-&gt; MB2
+    C -.-&gt; MB3</code></pre>
+
+<p>Mỗi actor có mailbox riêng (queue). Message đi qua mailbox, actor xử lý tuần tự — không actor nào đụng state của actor nào. Không có shared memory → không cần lock.</p>
+
+<h3 id="diag-3">Diagram 3 — Virtual Thread Scheduling (M:N)</h3>
+
+<pre class="mermaid"><code>graph TB
+    subgraph Virtual Threads
+    VT1[VT 1]
+    VT2[VT 2]
+    VT3[VT 3]
+    VT4[VT 4]
+    end
+
+    subgraph Carrier Threads
+    CT1[Carrier 1]
+    CT2[Carrier 2]
+    end
+
+    VT1 --&gt; CT1
+    VT2 --&gt; CT1
+    VT3 --&gt; CT2
+    VT4 --&gt; CT2
+
+    VT1 -.-&gt;|I/O wait, yield| CT1
+    VT2 -.-&gt;|resume| CT1</code></pre>
+
+<p>4 virtual threads multiplex trên 2 carrier threads. Khi VT1 chờ I/O, yield continuation → carrier 1 chạy VT2. I/O xong, VT1 resume. Đúng mô hình M:N: N &gt;&gt; M, memory ~O(N) nhưng OS threads = M.</p>
+
+<h3 id="diag-4">Diagram 4 — Reactive Backpressure Flow</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant P as Publisher
+    participant S as Subscriber
+
+    S-&gt;&gt;P: subscribe()
+    P-&gt;&gt;S: onSubscribe(sub)
+    S-&gt;&gt;P: sub.request(10)
+    P-&gt;&gt;S: onNext(item1)
+    P-&gt;&gt;S: onNext(item2)
+    Note over P,S: ... send 10 items ...
+    P-&gt;&gt;S: onNext(item10)
+    S-&gt;&gt;P: sub.request(5)
+    Note over P,S: Subscriber controls pace</code></pre>
+
+<p>Subscriber chủ động <code>request(n)</code> — Publisher <strong>không được push</strong> quá n items. Đây là pull model: consumer quyết định tốc độ, producer không thể overwhelm consumer.</p>
+
+<h3 id="diag-5">Diagram 5 — Decision Tree chọn concurrency pattern</h3>
+
+<pre class="mermaid"><code>graph TD
+    START[Workload cần concurrency] --&gt; Q1{Workload type?}
+    Q1 --&gt;|CPU-bound, low contention| TRAD[Traditional threads / pool]
+    Q1 --&gt;|I/O-bound| Q2{Cần fault tolerance distributed?}
+    Q1 --&gt;|Hot path ultra-low latency| LF[Lock-free: CAS, ring buffer]
+    Q2 --&gt;|Có| ACTOR[Actor Model: Akka/Erlang/Orleans]
+    Q2 --&gt;|Không| Q3{Streaming data rate mismatch?}
+    Q3 --&gt;|Có| REACTIVE[Reactive Streams + Backpressure]
+    Q3 --&gt;|Không| VT[Virtual Threads + Structured Concurrency]</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="cs-1">Case Study 1 — LMAX Exchange (Financial Trading)</h3>
+
+<ul>
+<li><strong>System:</strong> Financial Trading Platform.</li>
+<li><strong>Pattern:</strong> Actor-like single-writer queues (Disruptor pattern).</li>
+<li><strong>Details:</strong> Single writer per queue, pre-allocated ring buffer, lock-free publishing. <strong>6M orders/second trên 1 server.</strong> Avoid GC bằng object pooling và off-heap.</li>
+<li><strong>Key learning:</strong> Lock-free + careful memory management = ultra-low latency (&lt; 10μs). LMAX chứng minh throughput khủng không cần distributed systems phức tạp — chỉ cần đúng data structure.</li>
+</ul>
+
+<h3 id="cs-2">Case Study 2 — WhatsApp (Messaging Backend)</h3>
+
+<ul>
+<li><strong>System:</strong> Messaging Backend.</li>
+<li><strong>Pattern:</strong> Erlang/OTP (Actor Model).</li>
+<li><strong>Details:</strong> 2M connections per node, mỗi connection = 1 actor. Supervision trees auto-restart crashed processes. Hot code swapping cho zero-downtime deploys. 1 team ~35 engineers phục vụ hàng trăm triệu users.</li>
+<li><strong>Key learning:</strong> Actor Model scale horizontal, fault tolerance built-in — Erlang/OTP cho "let it crash" philosophy: crash 1 actor không ảnh hưởng hệ thống.</li>
+</ul>
+
+<h3 id="cs-3">Case Study 3 — Twitter / X (Timeline Service)</h3>
+
+<ul>
+<li><strong>System:</strong> Timeline Service.</li>
+<li><strong>Pattern:</strong> Virtual Threads (Java 21).</li>
+<li><strong>Details:</strong> Migrated từ async/await (CompletableFuture hell) sang virtual threads. Code đơn giản hơn ~40% (đọc như synchronous), throughput tăng ~2x do giảm overhead state machine. Avoid callback hell và complex state machines.</li>
+<li><strong>Key learning:</strong> Virtual threads cho I/O-bound workloads, không phải CPU-bound. "Synchronous-looking code with asynchronous performance" — đây là value proposition thật sự.</li>
+</ul>
+
+<h3 id="cs-4">Case Study 4 — Netflix (Video Streaming Backend)</h3>
+
+<ul>
+<li><strong>System:</strong> Video Streaming Backend.</li>
+<li><strong>Pattern:</strong> Reactive Streams (RxJava).</li>
+<li><strong>Details:</strong> Backpressure prevent OOM khi user seek video (spike requests). Dynamic bitrate adjustment dựa trên network speed (consumer signal producer). Circuit breakers cho downstream failures.</li>
+<li><strong>Key learning:</strong> Backpressure critical cho streaming workloads — không có nó, 1 seek storm có thể kill toàn bộ backend.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="fail-1">Failure 1 — Lock-free ABA Problem</h3>
+
+<ul>
+<li><strong>Symptom:</strong> Data corruption, lost updates hiếm gặp (race condition).</li>
+<li><strong>Root cause:</strong> CAS check value, nhưng value change A→B→A giữa read và CAS. CAS success nhưng state sai — ví dụ Treiber stack pop trả node đã bị reuse.</li>
+<li><strong>Solution:</strong> Dùng <code>AtomicStampedReference</code> (version counter tăng mỗi update) hoặc hazard pointers.</li>
+</ul>
+
+<pre><code class="language-java">// Wrong: chỉ check value
+atomic.compareAndSet(expected, newValue);
+
+// Right: check cả value + stamp
+AtomicStampedReference&lt;Integer&gt; ref = new AtomicStampedReference&lt;&gt;(5, 0);
+int[] stampHolder = new int[1];
+int current = ref.get(stampHolder);
+ref.compareAndSet(current, current + 1, stampHolder[0], stampHolder[0] + 1);</code></pre>
+
+<h3 id="fail-2">Failure 2 — Actor Mailbox Overflow</h3>
+
+<ul>
+<li><strong>Symptom:</strong> OOM crash, increased latency (queue depth tăng → GC pressure).</li>
+<li><strong>Root cause:</strong> Unbounded mailbox, producer faster than consumer (ví dụ: ingest actor nhận 10K msg/s nhưng xử lý 1K msg/s).</li>
+<li><strong>Solution:</strong> Bounded mailbox + backpressure (drop oldest, stash, hoặc signal producer), hoặc shard actors.</li>
+</ul>
+
+<pre><code class="language-typescript">class BoundedMailbox {
+  private queue: Msg[] = [];
+  constructor(private capacity: number) {}
+
+  enqueue(msg: Msg): boolean {
+    if (this.queue.length &gt;= this.capacity) {
+      this.applyBackpressure(); // pause sender / drop oldest / return false
+      return false;
+    }
+    this.queue.push(msg);
+    return true;
+  }
+
+  private applyBackpressure(): void {
+    // Option A: drop oldest; Option B: notify sender; Option C: dead-letter
+  }
+}</code></pre>
+
+<h3 id="fail-3">Failure 3 — Virtual Thread Pinning</h3>
+
+<ul>
+<li><strong>Symptom:</strong> Carrier thread starvation, throughput drop, app "đứng" dù CPU idle.</li>
+<li><strong>Root cause:</strong> <code>synchronized</code> block hoặc native code pin virtual thread → carrier (không thể unmount). Nhiều VT pin → hết carrier rảnh.</li>
+<li><strong>Solution:</strong> Dùng <code>ReentrantLock</code> thay vì <code>synchronized</code> trong hot path, avoid long-running native calls; bật <code>-Djdk.tracePinnedThreads=full</code> để dò.</li>
+</ul>
+
+<pre><code class="language-java">// Wrong: synchronized pin virtual thread khi contested
+synchronized (lock) { blockingIO(); }
+
+// Right: ReentrantLock cho phép unmount khi chờ
+ReentrantLock lock = new ReentrantLock();
+lock.lock();
+try { blockingIO(); } finally { lock.unlock(); }</code></pre>
+
+<h3 id="fail-4">Failure 4 — Missing Backpressure</h3>
+
+<ul>
+<li><strong>Symptom:</strong> OOM crash, GC thrashing (heap full, GC chạy liên tục nhưng không free được).</li>
+<li><strong>Root cause:</strong> Producer push data faster than consumer process (file ingest, Kafka consumer, HTTP upload).</li>
+<li><strong>Solution:</strong> Implement Reactive Streams protocol (<code>Subscriber.request(n)</code>) hoặc Node.js <code>pipe()</code> với <code>highWaterMark</code>.</li>
+</ul>
+
+<pre><code class="language-javascript">// Node.js: kiểm soát request(n) thủ công thay vì pipe tự động
+subscriber.onSubscribe({
+  request: (n) =&gt; {
+    for (let i = 0; i &lt; n; i++) {
+      const item = getNextItem(); // chỉ lấy n items — không hơn
+      if (item === null) { subscriber.onComplete(); return; }
+      subscriber.onNext(item);
+    }
+  },
+  cancel: () =&gt; {},
+});</code></pre>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng)</h2>
+
+<h3 id="p9-1">Bảng so sánh 6 patterns</h3>
+
+<table>
+<thead>
+<tr><th>Pattern</th><th>Throughput</th><th>Latency</th><th>Complexity</th><th>Safety</th><th>Use Case</th></tr>
+</thead>
+<tbody>
+<tr><td>Lock-free</td><td>Very High</td><td>Ultra-low (&lt; 1μs)</td><td>Very High</td><td>Hard (ABA, memory reclamation)</td><td>High-perf counters, queues, hot paths</td></tr>
+<tr><td>Actor Model</td><td>High</td><td>Medium (10-100μs)</td><td>Medium</td><td>Very High</td><td>Distributed systems, fault tolerance</td></tr>
+<tr><td>Virtual Threads</td><td>High (I/O)</td><td>Low (1-10μs overhead)</td><td>Low</td><td>High</td><td>I/O-bound services, microservices</td></tr>
+<tr><td>Reactive Streams</td><td>High</td><td>Medium</td><td>High</td><td>High</td><td>Streaming, event-driven, rate mismatch</td></tr>
+<tr><td>Traditional Threads</td><td>Medium</td><td>Medium</td><td>Low</td><td>Medium</td><td>Simple apps, CPU-bound</td></tr>
+<tr><td>Async/Await</td><td>High</td><td>Low</td><td>Medium</td><td>Medium</td><td>Web servers, I/O-bound</td></tr>
+</tbody>
+</table>
+
+<h3 id="p9-2">Decision matrix — hỏi 5 câu trước khi chọn</h3>
+
+<ol>
+<li><strong>Workload I/O-bound hay CPU-bound?</strong> → I/O: Virtual Threads; CPU: traditional pool (không nên spin CPU trong virtual thread).</li>
+<li><strong>Cần ultra-low latency (&lt; 10μs) trên hot path?</strong> → Lock-free (ring buffer, CAS counters). Nếu không, lock-free là over-engineering.</li>
+<li><strong>Distributed system, cần fault tolerance?</strong> → Actor Model (supervision trees, location transparency).</li>
+<li><strong>Streaming data, producer/consumer speed mismatch?</strong> → Reactive Streams với backpressure.</li>
+<li><strong>Team expertise?</strong> → Java team: virtual threads trước, lock-free chỉ khi profile chứng minh; Erlang/Elixir: actor tự nhiên; Node.js: streams + async.</li>
+</ol>
+
+<p><strong>Nguyên tắc chung:</strong> Start simple (traditional threads) → async/await → virtual threads → lock-free (chỉ khi cần). Mỗi bước thêm complexity, chỉ thêm khi metric chứng minh cần.</p>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1: Build Lock-free Stack (Treiber Stack)</h3>
+
+<p><strong>Objective:</strong> Implement Treiber Stack (lock-free LIFO) và benchmark vs synchronized stack.</p>
+
+<p><strong>Requirements:</strong></p>
+
+<ul>
+<li>Dùng <code>AtomicReference&lt;Node&gt;</code> cho head pointer.</li>
+<li>Implement <code>push()</code> và <code>pop()</code> dùng CAS loop.</li>
+<li>Benchmark: 8 threads × 500K operations, compare throughput.</li>
+</ul>
+
+<p><strong>Acceptance Criteria:</strong></p>
+
+<ul class="checklist">
+<li>Stack thread-safe: 10 concurrent threads push/pop, không lost data (tổng items cuối = đúng).</li>
+<li>Throughput ≥ 3x synchronized version (đo trên máy nhiều core).</li>
+<li>Không deadlock, không livelock sau 1M operations.</li>
+<li>Xử lý đúng pop trên stack rỗng (return null, không crash).</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.util.concurrent.atomic.AtomicReference;
+
+public class LockFreeStack&lt;T&gt; {
+    private final AtomicReference&lt;Node&lt;T&gt;&gt; head = new AtomicReference&lt;&gt;();
+
+    private static class Node&lt;T&gt; {
+        final T value;
+        Node&lt;T&gt; next;
+        Node(T value) { this.value = value; }
+    }
+
+    public void push(T value) {
+        Node&lt;T&gt; newNode = new Node&lt;&gt;(value);
+        Node&lt;T&gt; oldHead;
+        do {
+            oldHead = head.get();
+            newNode.next = oldHead;
+        } while (!head.compareAndSet(oldHead, newNode)); // TODO: CAS loop
+    }
+
+    public T pop() {
+        Node&lt;T&gt; oldHead, newHead;
+        do {
+            oldHead = head.get();
+            if (oldHead == null) return null; // stack rỗng
+            newHead = oldHead.next;
+        } while (!head.compareAndSet(oldHead, newHead)); // TODO: CAS loop
+        return oldHead.value;
+    }
+
+    // TODO: main benchmark 8 threads × 500K ops, so sánh với synchronized stack
+}</code></pre>
+
+<p><strong>Gợi ý debug:</strong> Nếu test lost data — kiểm tra xem <code>newNode.next = oldHead</code> có được set <em>trong</em> loop (mỗi retry phải set lại) không; nếu set <em>ngoài</em> loop thì khi head thay đổi, next trỏ sai.</p>
+
+<h3 id="lab-2">Lab 2: Actor-based Chat System (TypeScript)</h3>
+
+<p><strong>Objective:</strong> Build multi-room chat system dùng Actor Model.</p>
+
+<p><strong>Requirements:</strong></p>
+
+<ul>
+<li><code>ChatRoom</code> actor: manage list of connected users, broadcast messages.</li>
+<li><code>User</code> actor: maintain connection, receive messages from rooms.</li>
+<li><code>Supervisor</code>: restart crashed rooms, monitor message queue depth.</li>
+<li>Persistence: save chat history (optional).</li>
+</ul>
+
+<p><strong>Acceptance Criteria:</strong></p>
+
+<ul class="checklist">
+<li>100 concurrent users, 10 rooms, không message loss (mỗi message gửi đi đều đến đúng recipients).</li>
+<li>Crash 1 room → auto-restart, users reconnect (simulate crash bằng throw trong receive).</li>
+<li>Message latency &lt; 50ms P99 (đo từ send đến tất cả user nhận).</li>
+<li>Không có shared mutable state (chỉ message passing — review code không thấy biến toàn cục bị 2 actor cùng ghi).</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">class ChatRoom extends Actor {
+  private users: Set&lt;ActorRef&gt; = new Set();
+
+  receive(msg: any) {
+    if (msg.type === "join") {
+      this.users.add(msg.user);
+    } else if (msg.type === "leave") {
+      this.users.delete(msg.user);
+    } else if (msg.type === "message") {
+      // TODO: broadcast to all users — mỗi user nhận qua message, không đọc state chung
+      for (const user of this.users) {
+        user.send({ type: "chat", from: msg.from, text: msg.text });
+      }
+    } else if (msg.type === "crash") {
+      throw new Error("Room crashed"); // supervisor sẽ restart
+    }
+  }
+}</code></pre>
+
+<p><strong>Gợi ý:</strong> Supervisor restart room phải replay join messages (hoặc users tự re-join) — đây là bài học fault-tolerance thật sự, không chỉ "try/catch".</p>
+
+<h3 id="lab-3">Lab 3: Virtual Thread HTTP Crawler (Java 21)</h3>
+
+<p><strong>Objective:</strong> Crawl 10,000 URLs dùng Virtual Threads + Structured Concurrency.</p>
+
+<p><strong>Requirements:</strong></p>
+
+<ul>
+<li>Dùng <code>HttpClient</code> (Java 11+) + virtual thread scheduler.</li>
+<li><code>StructuredTaskScope</code>: fork 10K tasks, join all.</li>
+<li>Rate limiting: max 100 concurrent requests (semaphore).</li>
+<li>Error handling: timeout, retry, collect failures.</li>
+</ul>
+
+<p><strong>Acceptance Criteria:</strong></p>
+
+<ul class="checklist">
+<li>Crawl 10K URLs &lt; 30s (tùy network).</li>
+<li>Memory usage &lt; 200MB (không OOM — so với 10GB nếu dùng platform threads).</li>
+<li>Handle 10% failures gracefully (timeout, 404 → ghi vào failed list, không crash scope).</li>
+<li>So sánh với thread pool 200: throughput, memory, code complexity (viết 3 dòng kết luận).</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.net.http.*;
+import java.util.concurrent.*;
+
+public class VirtualCrawler {
+    public static void main(String[] args) throws Exception {
+        HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(java.time.Duration.ofSeconds(5)).build();
+        Semaphore semaphore = new Semaphore(100); // max 100 concurrent
+
+        try (var scope = StructuredTaskScope.ShutdownOnFailure()) {
+            for (String url : java.nio.file.Files.readAllLines(java.nio.file.Path.of("urls.txt"))) {
+                scope.fork(() -&gt; {
+                    semaphore.acquire();
+                    try {
+                        HttpRequest req = HttpRequest.newBuilder(java.net.URI.create(url))
+                            .timeout(java.time.Duration.ofSeconds(10)).GET().build();
+                        return client.send(req, HttpResponse.BodyHandlers.ofString()).statusCode();
+                    } catch (Exception e) {
+                        return -1; // collect failure thay vì throw
+                    } finally {
+                        semaphore.release();
+                    }
+                });
+            }
+            scope.join();
+            // TODO: collect results, đếm success/failure, in thống kê
+        }
+    }
+}</code></pre>
+
+<p><strong>Gợi ý:</strong> Trên Java 21, <code>StructuredTaskScope</code> là preview API — biên dịch/chạy với <code>javac --enable-preview --release 21 VirtualCrawler.java</code> và <code>java --enable-preview VirtualCrawler</code> (final từ Java 25). <code>ShutdownOnFailure</code> hủy các tasks còn lại khi có exception — nếu muốn collect tất cả results kể cả lỗi, dùng <code>StructuredTaskScope.ShutdownOnFailure</code> + không throw, hoặc <code>Joiner</code> API (Java 21 preview → final ở bản sau).</p>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Case Study: Scaling Payment System từ 10K → 100K TPS</strong></p>
+
+<p>Công ty fintech cần scale payment gateway. Ban đầu dùng <code>synchronized</code> blocks + thread pool 500 threads. Bottleneck: lock contention trên account balance updates — mỗi transfer giữ lock 2 accounts quá lâu (validate + check + deduct + log trong 1 synchronized block). Team thử 3 approaches:</p>
+
+<p><strong>Attempt 1 — Finer-grained locks:</strong> Lock per account thay vì global lock. Throughput tăng 3x (30K TPS) nhưng vẫn không đủ. Deadlock vẫn xảy ra khi transfer A→B và B→A lock theo thứ tự ngược nhau — giảm xác suất nhưng không loại bỏ.</p>
+
+<p><strong>Attempt 2 — Lock-free algorithms:</strong> Dùng CAS cho balance updates. Throughput 50K TPS, nhưng code rất complex (CAS loop, retry, ABA handling). Junior devs khó maintain — mỗi PR review mất 3x thời gian. ABA problem gây rare data corruption khi account object bị GC rồi allocate lại cùng address (thực tế gặp 1 lần/tháng → incident P2).</p>
+
+<p><strong>Attempt 3 — Actor Model (Akka):</strong> Mỗi account = 1 actor, message passing cho transfers. 80K TPS, no deadlocks (mỗi actor xử lý tuần tự, transfer giữa 2 actors = message chain), code dễ hiểu (sequential logic trong receive). Trade-off: memory overhead (1M actors ≈ 2GB), learning curve cho team OOP thuần (phải đổi mindset: không gọi method trực tiếp, chỉ send message).</p>
+
+<p><strong>Final decision — Hybrid approach:</strong> Core account actors (Actor Model cho consistency-critical state) + virtual threads cho I/O operations (database calls, external APIs — 10K concurrent requests không cần 10K OS threads). Result: <strong>100K TPS, P99 &lt; 100ms</strong>, team productivity tăng (code đọc được, review nhanh).</p>
+
+<p><strong>Key learnings (Staff framework):</strong></p>
+
+<ol>
+<li><strong>Profile trước, optimize sau.</strong> Đừng guess bottleneck — flame graph cho thấy 70% time trong lock contention, không phải network hay DB.</li>
+<li><strong>Consider maintenance cost:</strong> complex code = expensive bugs. Lock-free 50K TPS nhưng mỗi bug 2 ngày debug vs actor 80K TPS debug 2 giờ.</li>
+<li><strong>Team expertise matters:</strong> đừng dùng Actor Model nếu team chỉ biết OOP và không có budget training — hybrid với phần team nắm vững.</li>
+<li><strong>Hybrid approaches thường tốt nhất:</strong> dùng đúng tool cho đúng job — actor cho state consistency, virtual threads cho I/O concurrency, lock-free chỉ cho hot path counter (ví dụ: rate limiter).</li>
+<li><strong>Measure SLA requirements:</strong> 99.9% latency &lt; 100ms → cần P99 optimization, không chỉ average. Mỗi attempt đều đo TPS + P99 trước khi/ sau khi.</li>
+</ol>
+
+<p>Bài học lớn nhất: <strong>không có silver bullet</strong> — mỗi pattern có trade-offs, và quyết định đúng là quyết định phù hợp với team + workload, không phải pattern "mới nhất".</p>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="assess-1">5 câu trắc nghiệm (chọn 1)</h3>
+
+<ol>
+<li>Lock-free algorithm guarantee:
+<ul>
+<li>A. Mỗi thread hoàn thành trong bounded steps</li>
+<li>B. Ít nhất 1 thread luôn make progress</li>
+<li>C. Không bao giờ có data race</li>
+<li>D. Faster hơn synchronized blocks trong mọi trường hợp</li>
+</ul>
+</li>
+<li>Actor Model tránh deadlock bằng cách:
+<ul>
+<li>A. Dùng timeout cho message delivery</li>
+<li>B. Không cho phép shared state giữa các actors</li>
+<li>C. Automatic lock ordering</li>
+<li>D. Deadlock detection và recovery</li>
+</ul>
+</li>
+<li>Virtual threads phù hợp nhất cho:
+<ul>
+<li>A. CPU-intensive computation</li>
+<li>B. I/O-bound workloads</li>
+<li>C. Real-time systems với deadline cứng</li>
+<li>D. Embedded systems</li>
+</ul>
+</li>
+<li>Reactive backpressure prevent:
+<ul>
+<li>A. Data loss</li>
+<li>B. Out of memory do queue overflow</li>
+<li>C. Network latency</li>
+<li>D. Thread starvation</li>
+</ul>
+</li>
+<li>ABA problem trong lock-free algorithms xảy ra khi:
+<ul>
+<li>A. 2 threads cùng update cùng 1 giá trị</li>
+<li>B. Giá trị đổi từ A→B→A giữa lúc read và CAS</li>
+<li>C. CAS operation fail liên tục (livelock)</li>
+<li>D. Memory allocation fail</li>
+</ul>
+</li>
+</ol>
+
+<h3 id="assess-2">3 câu ngắn (trả lời 3–5 câu mỗi câu)</h3>
+
+<ol start="6">
+<li>So sánh lock-free vs wait-free. Cho ví dụ cụ thể khi nào dùng mỗi loại.</li>
+<li>Tại sao virtual threads không faster cho CPU-bound work? Giải thích cơ chế scheduling M:N và continuation.</li>
+<li>Design system cần process 1M events/second, mỗi event cần 10ms xử lý. Chọn concurrency pattern nào? Justify bằng số liệu (cores, memory, throughput ceiling).</li>
+</ol>
+
+<h3 id="assess-3">2 câu coding (pseudocode/code thật, không cần chạy)</h3>
+
+<ol start="9">
+<li>Implement lock-free queue (Michael-Scott queue) dùng CAS — mô tả cấu trúc node, enqueue/dequeue bằng CAS loop, và chỉ ra 2 điểm dễ bug (ví dụ: ABA trên head pointer).</li>
+<li>Build actor-based rate limiter: <code>TokenBucket</code> actor nhận <code>request</code> messages, reply <code>allow</code> hoặc <code>deny</code> dựa trên token availability. Viết pseudocode cho receive() và giải thích tại sao không cần lock.</li>
+</ol>
+
+<h3 id="assess-4">1 câu design</h3>
+
+<ol start="11">
+<li>Design real-time gaming backend: 10,000 players, mỗi player send 10 updates/second (100K msgs/s total). State cần sync giữa players trong cùng room (mỗi room 100 players). Chọn concurrency model cho: (a) room state management, (b) network I/O, (c) global leaderboard. Justify trade-offs của từng lựa chọn.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q: CAS (Compare-And-Swap) là gì?</div>
+<div class="a">A: Atomic instruction: nếu memory location == expected value, update to new value; return success/failure. Foundation của lock-free algorithms — fail thì retry loop, không block.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Actor Model là gì?</div>
+<div class="a">A: Concurrency model: actors communicate qua async message passing, no shared state. Mỗi actor có private state, mailbox, behavior. Isolation = no locks = no deadlocks.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Virtual Thread khác gì OS thread?</div>
+<div class="a">A: Lightweight thread: M virtual threads trên N carrier threads. Blocking operations yield continuation. Ideal cho I/O-bound work; không faster cho CPU-bound.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Backpressure là gì?</div>
+<div class="a">A: Flow control mechanism: consumer signal producer slow down. Prevent queue overflow → OOM. Pull model (request-n) vs Push model (pause/resume).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: ABA Problem và solution?</div>
+<div class="a">A: Lock-free bug: CAS check value A, nhưng value change A→B→A → CAS success nhưng state sai. Solution: version counter (<code>AtomicStampedReference</code>) hoặc hazard pointers.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Structured Concurrency là gì?</div>
+<div class="a">A: Scope-based thread lifecycle: parent fork children, wait for all trước khi scope đóng. Exception propagation, cancellation. Avoid leaked threads — child sống longer hơn parent.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Supervision Tree trong Actor Model?</div>
+<div class="a">A: Actor fault tolerance: parent monitor children. Crash → restart strategy (one-for-one: chỉ restart child lỗi; all-for-one: restart cả group). Isolate failures — "let it crash".</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q: Khi nào chọn lock-free thay vì actor?</div>
+<div class="a">A: Hot path ultra-low latency (&lt; 10μs), counter/queue đơn giản, team expert. Actor tốt hơn khi cần fault tolerance, distributed state, code dễ maintain. Lock-free over-engineering nếu latency requirement không khắt khe.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="summary">Tóm tắt 30 giây</h3>
+
+<p>Advanced concurrency có 4 patterns chính: <strong>Lock-free</strong> (CAS, ultra-low latency nhưng complex — ABA, memory reclamation), <strong>Actor Model</strong> (isolation qua message passing, fault tolerance built-in), <strong>Virtual Threads</strong> (M:N scheduling cho I/O-bound, code synchronous-looking), <strong>Reactive Backpressure</strong> (flow control prevent OOM khi producer/consumer speed mismatch). Không có silver bullet — hybrid thường tốt nhất: virtual threads cho I/O, lock-free cho hot path, actors cho distributed state. <strong>Measure first:</strong> profile để biết bottleneck trước khi optimize.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist">
+<li>Phân biệt được lock-free vs wait-free, chỉ ra ABA problem và solution (không nhìn tài liệu)</li>
+<li>Giải thích được actor isolation → tại sao không deadlock, và mailbox overflow là gì</li>
+<li>Mô tả được virtual thread continuation/pinning, tại sao CPU-bound không nhanh hơn</li>
+<li>Chạy được 4 code examples PART 3 (lock-free counter, actor bank, virtual threads, backpressure) và giải thích output</li>
+<li>Implement được Treiber Stack (Lab 1) và benchmark ≥ 3x synchronized</li>
+<li>Build được actor chat system (Lab 2) với crash recovery</li>
+<li>Crawl 10K URLs bằng virtual threads (Lab 3), so sánh với thread pool</li>
+<li>Chọn đúng pattern cho 5 kịch bản theo decision tree PART 6</li>
+<li>Trả lời được 5+3+2+1 câu assessment (tự chấm, không đáp án)</li>
+<li>Kể lại case study 10K→100K TPS kèm 3 attempts và lý do hybrid thắng</li>
+</ul>
+
+<p><strong>Bài tiếp theo:</strong> Lesson 73 — Performance Engineering: áp dụng các pattern này để optimize end-to-end system performance.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_71.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Query Engine Internals</div>
+  </a>
+  <a href="lesson_73.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Performance Engineering</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Advanced Backend · Lesson 72 · Advanced Concurrency: Lock-free Algorithms, Actor Model, Virtual Threads, Reactive Backpressure</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-72-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-72-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-72-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

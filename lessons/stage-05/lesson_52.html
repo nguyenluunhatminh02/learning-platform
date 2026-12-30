@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 52: Kubernetes Core — Deployment, Service, Ingress, HPA, Probes, RBAC — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.8em 0;
+}
+.flashcard .q{font-weight:600; color:var(--text); margin-bottom:6px}
+.flashcard .a{display:none; color:var(--muted); margin-top:8px; padding-top:8px; border-top:1px dashed var(--border)}
+.flashcard.open .a{display:block}
+.flashcard .toggle{
+  margin-top:8px; background:var(--bg-2); color:var(--accent);
+  border:1px solid var(--border); border-radius:6px;
+  padding:4px 12px; font-size:.82rem; cursor:pointer;
+}
+.flashcard .toggle:hover{background:var(--bg); border-color:var(--accent)}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 5</span>
+      <span class="badge module">Module: Infrastructure &amp; DevOps</span>
+      <span class="badge">Lesson 52</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson52done">
+        <input type="checkbox" id="lesson52done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 52 — Kubernetes Core: Deployment, Service, Ingress, HPA, Probes, RBAC — Đưa container lên cluster</h1>
+
+<blockquote>
+<p><strong>Stage 5 — Infrastructure &amp; DevOps · Module Kubernetes · Estimated time: 120–150 phút</strong><br>
+Bài trước: <a href="lesson_51.html">Lesson 51 — Docker Fundamentals</a> · Bài sau: <a href="lesson_53.html">Lesson 53 — CI/CD and GitOps</a><br>
+Ngôn ngữ manifest: <strong>Kubernetes YAML</strong> (apps/v1, networking.k8s.io/v1, rbac.authorization.k8s.io/v1) · Code ứng dụng mẫu: <strong>Java 17</strong> (Spring Boot actuator) và <strong>TypeScript/Node.js</strong> (health endpoint)</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives (Mục tiêu học tập)</h2>
+
+<p><strong>Tên bài</strong>: Kubernetes Core — Đưa container lên cluster với Deployment, Service, Ingress, HPA, Probes và RBAC</p>
+
+<p><strong>Module</strong>: Infrastructure &amp; DevOps (Stage 5)</p>
+
+<p><strong>Estimated time</strong>: 120–150 phút (đọc 45' + chạy lab 75' + assessment 30')</p>
+
+<p><strong>Objectives (SMART)</strong> — sau bài này bạn có thể:</p>
+
+<ol>
+<li><strong>Giải thích</strong> được Kubernetes giải quyết vấn đề gì mà Docker Compose không giải quyết được: orchestration trên nhiều node, self-healing, scaling, rolling update — kèm kịch bản cụ thể chứng minh.</li>
+<li><strong>Viết</strong> được YAML hợp lệ cho 6 đối tượng cốt lõi: Deployment, Service (ClusterIP / NodePort / LoadBalancer), Ingress, HPA, Probe (liveness / readiness / startup), RBAC (ServiceAccount / Role / RoleBinding).</li>
+<li><strong>Giải thích</strong> được control loop reconciliation: desired state (<code>spec</code>) vs actual state (<code>status</code>), và chỉ ra controller tương ứng cho từng object (Deployment controller, ReplicaSet, scheduler, kube-proxy, HPA controller, ingress controller, authorizer).</li>
+<li><strong>Chẩn đoán</strong> được Pod ở trạng thái Pending / CrashLoopBackOff / ImagePullBackOff bằng <code>kubectl describe</code>, <code>kubectl get events</code>, <code>kubectl logs --previous</code>.</li>
+<li><strong>Nhận diện</strong> các bẫy production: thiếu resource limits, probe sai (liveness check dependency ngoài), HPA không scale vì metrics-server thiếu, RBAC quá rộng dẫn tới privilege escalation.</li>
+<li><strong>Nối tiếp</strong> kiến thức: Docker (Lesson 51: image, container, network, volume) → K8s (bài này: scheduling, service discovery, ingress, autoscaling, security context) → CI/CD GitOps (Lesson 53).</li>
+</ol>
+
+<p><strong>Prerequisites</strong>: Lesson 51 Docker Fundamentals (biết <code>docker run</code>, <code>docker network</code>, <code>docker volume</code>, <code>docker compose</code>); biết đọc YAML cơ bản; có sẵn minikube hoặc kind + kubectl.</p>
+
+<p><strong>Liên hệ bài trước — Lesson 51 (Docker)</strong>: Docker trả lời "chạy <em>một</em> container thế nào". Khi container chết, máy chủ chết, traffic tăng 10x — Docker Compose trên 1 node không còn đủ. Bài này là câu trả lời: mô tả <em>desired state</em> cho cluster, để control plane lo phần còn lại.</p>
+
+<p><strong>Liên hệ bài sau — Lesson 53 (CI/CD and GitOps)</strong>: các manifest YAML viết trong bài này sẽ trở thành input của pipeline: build image → test → bump tag → Argo CD / Flux sync. Part 7 (cấu trúc repo GitOps) và Part 11 (operational maturity) của bài này chính là cầu nối sang bài 53.</p>
+
+<p><strong>Checklist objectives</strong> (tick được khi học xong, lưu localStorage):</p>
+
+<ul class="checklist">
+<li>Giải thích được desired state vs actual state và chỉ ra controller cho từng object</li>
+<li>Viết từ memory 1 Deployment có resources + 2 probes + 1 Service + 1 Ingress hợp lệ</li>
+<li>Chẩn đoán được 3 lỗi: Pending, CrashLoopBackOff, ImagePullBackOff</li>
+<li>Phân biệt đúng liveness / readiness / startup bằng 1 ví dụ tình huống</li>
+<li>Giải thích được ClusterIP là virtual IP và tại sao curl từ ngoài không vào được</li>
+<li>Dùng <code>kubectl auth can-i</code> kiểm chứng least privilege cho ServiceAccount</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First (Bắt đầu từ vấn đề)</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu: "Tối thứ Sáu"</h3>
+
+<blockquote>
+<p>Container Node.js của bạn chạy hoàn hảo trên laptop với <code>docker compose up</code>. Đặt lên server, mọi thứ tốt cho 2 ngày. Tối thứ Sáu, traffic tăng 10x → container ăn hết RAM → <strong>OOM kill</strong>. Bạn restart tay, 3 phút sau sập tiếp. Bạn muốn thêm server thứ hai để chia tải — nhưng không có load balancing, không có health check, không có rollback, và service B vẫn đang gọi <code>localhost:3000</code> của service A.</p>
+</blockquote>
+
+<p><strong>Bạn trả lời được câu nào trong số này bằng Docker Compose thuần?</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Câu hỏi</th><th>Docker Compose (1 node)</th><th>Kubernetes</th></tr></thead>
+<tbody>
+<tr><td>Container chết thì sao?</td><td><code>restart: always</code> — chạy lại trên <strong>cùng node</strong>; node chết = chết luôn</td><td>Self-healing trên <strong>nhiều node</strong>: scheduler tìm node sống khác</td></tr>
+<tr><td>Traffic 10x thì sao?</td><td>Scale tay <code>docker compose up --scale</code>, vẫn 1 node</td><td>HPA tự scale theo metric, kèm Cluster Autoscaler cho node</td></tr>
+<tr><td>Cần 2 node thì phân phối thế nào?</td><td>Không có — Compose không quản lý cluster</td><td>Deployment + scheduler + topologySpread</td></tr>
+<tr><td>Ai cho service B tìm service A?</td><td><code>depends_on</code> + network alias tĩnh</td><td>Service DNS: <code>web-svc.default.svc.cluster.local</code></td></tr>
+<tr><td>Rollback khi deploy lỗi?</td><td><code>docker compose</code> không có version history</td><td><code>kubectl rollout undo</code> — ReplicaSet history</td></tr>
+<tr><td>Container có "sẵn sàng nhận traffic" chưa?</td><td>Không khái niệm</td><td>readinessProbe</td></tr>
+<tr><td>Ai được làm gì trong cluster?</td><td>Container thường chạy root</td><td>ServiceAccount + RBAC least privilege</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Lộ trình 6 khái niệm của bài chính là lời giải cho bảng trên:</strong></p>
+
+<ul>
+<li><strong>Deployment</strong> — quản lý lifecycle + replicas + rolling update + rollback.</li>
+<li><strong>Service</strong> — discovery và load balancing nội bộ (virtual IP + Endpoints + DNS).</li>
+<li><strong>Ingress</strong> — entry point HTTP bên ngoài (host/path routing, TLS termination).</li>
+<li><strong>HPA</strong> — tự scale theo tải (CPU / memory / custom metric).</li>
+<li><strong>Probes</strong> — contract "healthy" với orchestrator (liveness / readiness / startup).</li>
+<li><strong>RBAC</strong> — ai (identity) được làm gì (verb + resource) tại API server.</li>
+</ul>
+
+<h3 id="bang-doi-chieu-docker-kubernetes">Bảng đối chiếu Docker → Kubernetes</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Docker / Compose</th><th>Kubernetes</th><th>Khác biệt cốt lõi</th></tr></thead>
+<tbody>
+<tr><td><code>docker run</code></td><td><code>Deployment</code> (+ ReplicaSet + Pod)</td><td>Declarative, self-healing, multi-node</td></tr>
+<tr><td><code>docker network</code> / alias</td><td><code>Service</code> (ClusterIP + DNS)</td><td>Virtual IP ổn định, Endpoints động</td></tr>
+<tr><td><code>ports:</code> host mapping</td><td><code>Ingress</code> (L7) / <code>NodePort</code> / <code>LoadBalancer</code></td><td>Route theo host/path, entry point tập trung</td></tr>
+<tr><td><code>docker compose up --scale</code></td><td><code>HPA</code></td><td>Tự động theo metric, có stabilization window</td></tr>
+<tr><td><code>restart: always</code> (1 node)</td><td>Self-healing multi-node + PDB</td><td>Node chết → pod hồi phục nơi khác</td></tr>
+<tr><td>Chạy bằng root (mặc định)</td><td>ServiceAccount + RBAC + securityContext</td><td>Identity + least privilege tại API server</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote class="socratic">
+<p><strong>Câu hỏi Socratic dẫn dắt:</strong></p>
+<ol>
+<li>Nếu bạn <em>mô tả kết quả</em> ("phải luôn có 3 pod nginx chạy") thay vì <em>mô tả thao tác</em> ("docker start X, Y, Z"), ai sẽ lo phần thao tác? — Đó chính là control plane.</li>
+<li>Khi container "chạy mà không phục vụ được khách" (process sống nhưng app chưa load xong model), orchestrator biết bằng cách nào?</li>
+<li>"Phá" 1 pod trong 3 pod thì hệ thống vẫn sống — tại sao 1 pod lớn không làm được điều đó?</li>
+</ol>
+</blockquote>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First (Code chạy được trước)</h2>
+
+<h3 id="buoc-0-tien-de">Bước 0 — tiền đề</h3>
+
+<p>Cần minikube (hoặc kind) + kubectl:</p>
+
+<pre><code class="language-bash">minikube start --cpus=2 --memory=2048
+kubectl version --client
+# Client Version: v1.31.x
+# Kustomize Version: v5.x</code></pre>
+
+<h3 id="code-1-deployment">Code 1 — Deployment (multi-doc YAML)</h3>
+
+<p>File <code>deployment.yaml</code>:</p>
+
+<pre><code class="language-yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-deploy
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: web
+        version: v1
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5</code></pre>
+
+<p>Cách chạy &amp; expected output:</p>
+
+<pre><code class="language-bash">kubectl apply -f deployment.yaml
+kubectl get deploy,pods -o wide
+# NAME                    READY   UP-TO-DATE   AVAILABLE   AGE
+# deploy/web-deploy       3/3     3            3           12s
+# NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE
+# web-deploy-7d9f4c8b5-aaa       1/1     Running   0          12s   10.244.0.5   minikube
+# web-deploy-7d9f4c8b5-bbb       1/1     Running   0          12s   10.244.0.6   minikube
+# web-deploy-7d9f4c8b5-ccc       1/1     Running   0          11s   10.244.0.7   minikube</code></pre>
+
+<p>Giải thích nhanh: <code>replicas: 3</code> là desired state; ReplicaSet controller giữ actual = 3; <code>maxUnavailable: 0</code> + <code>maxSurge: 1</code> nghĩa là rolling update không bao giờ giảm số pod Ready xuống dưới 3.</p>
+
+<h3 id="code-2-service-ingress">Code 2 — Service + Ingress</h3>
+
+<p>File <code>service-ingress.yaml</code>:</p>
+
+<pre><code class="language-yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: web-svc
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-ing
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - host: web.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-svc
+                port:
+                  number: 80</code></pre>
+
+<pre><code class="language-bash">minikube addons enable ingress
+kubectl apply -f service-ingress.yaml
+minikube ip
+# 192.168.49.2
+echo "192.168.49.2 web.local" | sudo tee -a /etc/hosts
+curl http://web.local
+# =&gt; 200, nginx welcome page
+kubectl exec -it deploy/web-deploy -- wget -qO- http://web-svc
+# =&gt; HTML nginx welcome (ClusterIP hoạt động trong cluster)</code></pre>
+
+<h3 id="code-3-hpa">Code 3 — HPA</h3>
+
+<pre><code class="language-bash">minikube addons enable metrics-server
+kubectl autoscale deployment web-deploy --cpu-percent=70 --min=3 --max=10
+kubectl get hpa
+# NAME         REFERENCE               TARGETS   MINPODS   MAXPODS   REPLICAS   AGE
+# web-deploy   Deployment/web-deploy   5%/70%    3         10        3          15s
+kubectl run load-gen --rm -it --image=busybox --restart=Never -- \
+  /bin/sh -c "while true; do wget -qO- http://web-svc &gt; /dev/null; done"
+# sau ~60s: TARGETS 72%/70%, REPLICAS tăng 3 → 5 → ...</code></pre>
+
+<div class="callout warn">
+<strong>Lưu ý:</strong> HPA CPU metric yêu cầu metrics-server; nếu thiếu, TARGETS hiển thị <code>&lt;unknown&gt;/70%</code>.
+</div>
+
+<h3 id="code-4-rbac">Code 4 — RBAC (ServiceAccount + Role + RoleBinding)</h3>
+
+<p>File <code>rbac.yaml</code>:</p>
+
+<pre><code class="language-yaml">apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: read-pods
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+subjects:
+  - kind: ServiceAccount
+    name: app-reader
+    namespace: default</code></pre>
+
+<pre><code class="language-bash">kubectl apply -f rbac.yaml
+kubectl auth can-i list pods --as=system:serviceaccount:default:app-reader -n default
+# yes
+kubectl auth can-i delete pods --as=system:serviceaccount:default:app-reader -n default
+# no
+kubectl run debug --rm -it --serviceaccount=app-reader --image=bitnami/kubectl -- get pods
+# =&gt; danh sách pod (được phép)</code></pre>
+
+<h3 id="code-5-health-endpoint">Code 5 — Health endpoint cho probe (Java 17 / TypeScript)</h3>
+
+<p>Probe cần endpoint trả 200 khi app sẵn sàng. Spring Boot đã có <code>/actuator/health</code>:</p>
+
+<pre><code class="language-java">// Java 17 — Spring Boot 3.x: bật health endpoint cho probe
+// pom.xml: spring-boot-starter-actuator
+// application.yml:
+//   management:
+//     endpoints:
+//       web:
+//         exposure:
+//           include: health
+//     endpoint:
+//       health:
+//         probes:
+//           enabled: true   # sinh /health/liveness và /health/readiness
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class WebApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(WebApplication.class, args);
+    }
+}
+// Chạy: ./mvnw spring-boot:run
+// Expected: curl localhost:8080/actuator/health/liveness =&gt; {"status":"UP"}</code></pre>
+
+<pre><code class="language-typescript">// TypeScript/Node.js — health endpoint cho readiness/liveness
+import express from "express";
+const app = express();
+let ready = false;
+setTimeout(() =&gt; { ready = true; console.log("warmup done"); }, 15_000);
+
+app.get("/healthz", (_req, res) =&gt; res.status(200).send("ok")); // liveness: process sống
+app.get("/readyz", (_req, res) =&gt;
+  res.status(ready ? 200 : 503).send(ready ? "ready" : "warming")); // readiness
+app.listen(3000, () =&gt; console.log("listening :3000"));
+// Chạy: npx tsx server.ts
+// Expected: curl -i localhost:3000/readyz → 503 trong 15s đầu, sau đó 200</code></pre>
+
+<p>YAML trỏ probe vào các endpoint này (thay <code>httpGet.path</code> tương ứng) — đây là lý do startupProbe quan trọng với app warmup 15–60s.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles (Giải thích từ nguyên lý)</h2>
+
+<h3 id="declarative-vs-imperative">4.1 Declarative vs Imperative</h3>
+
+<p>Docker CLI thiên <strong>imperative</strong>: <code>docker run</code>, <code>docker stop</code> — bạn khai báo <em>thao tác</em>. Kubernetes thiên <strong>declarative</strong>: bạn khai báo <em>kết quả mong muốn</em> (<code>spec</code>), control plane tự nghĩ cách đạt được và duy trì nó.</p>
+
+<p>Đây là nguyên lý gốc của mọi thứ trong bài: <strong>"khai báo kết quả, không khai báo thao tác"</strong>. Hệ quả:</p>
+
+<ul>
+<li>Bạn không viết "tạo 3 pod, nếu chết thì tạo lại" — bạn viết <code>replicas: 3</code>.</li>
+<li>Bạn không viết "restart khi unhealthy" — bạn viết livenessProbe.</li>
+<li>Mọi diff giữa desired (<code>spec</code>) và actual (<code>status</code>) đều là <em>công việc phải làm</em> của controller — gọi là <strong>reconciliation</strong>.</li>
+</ul>
+
+<h3 id="control-loop-tung-object">4.2 Control loop của từng object</h3>
+
+<p>Mỗi object K8s có controller riêng chạy loop vô hạn: đọc spec → so với status → hành động → lặp.</p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Object</th><th>Controller</th><th>Việc làm trong loop</th></tr></thead>
+<tbody>
+<tr><td>Pod (chưa scheduled)</td><td>kube-scheduler</td><td>Bind Pod → node có đủ resources, taint/affinity phù hợp</td></tr>
+<tr><td>ReplicaSet</td><td>kube-controller-manager</td><td>Đảm bảo đúng số pod khớp selector đang Running/Ready</td></tr>
+<tr><td>Deployment</td><td>kube-controller-manager</td><td>Tạo/cập nhật ReplicaSet theo phiên bản, điều phối rolling update</td></tr>
+<tr><td>Service</td><td>kube-proxy (iptables/IPVS) + Endpoints</td><td>Giữ virtual IP → chuyển traffic sang pod Ready</td></tr>
+<tr><td>Service (DNS)</td><td>CoreDNS</td><td><code>web-svc.default.svc.cluster.local</code> → ClusterIP</td></tr>
+<tr><td>Ingress</td><td>ingress controller (nginx…)</td><td>Đọc rule host/path → ghi config proxy tương ứng</td></tr>
+<tr><td>HPA</td><td>HPA controller</td><td>Đọc metric → tính desiredReplicas → scale ReplicaSet</td></tr>
+<tr><td>RBAC</td><td>kube-apiserver authorizer</td><td>Mỗi request qua SubjectAccessReview → allow/deny</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="pod-la-don-vi-scheduling">4.3 Pod là đơn vị scheduling, không phải container</h3>
+
+<p>Pod = 1+ container <strong>share network namespace</strong> (nên giao tiếp qua <code>localhost</code>) + share volume. Container restart <em>trong</em> Pod ≠ Pod mới. Điều này giải thích:</p>
+
+<ul>
+<li>Probes đo <em>container</em> nhưng Pod là đơn vị Endpoints/Scheduling.</li>
+<li>Sidecar (log shipper, proxy) sống cùng Pod vì cần share network/filesystem.</li>
+</ul>
+
+<h3 id="service-va-virtual-ip">4.4 Service &amp; virtual IP</h3>
+
+<p><code>ClusterIP</code> là IP <strong>ảo</strong> không gắn với NIC nào. <code>kube-proxy</code> trên mỗi node cài iptables/IPVS rule chuyển packet tới các Endpoints (IP:port của pod Ready). DNS: <code>web-svc.default.svc.cluster.local</code> → ClusterIP. Discovery nội bộ hoàn toàn chạy trong cluster, không cần service mesh.</p>
+
+<h3 id="probes-contract-voi-orchestrator">4.5 Probes = contract với orchestrator</h3>
+
+<p>K8s không biết app bạn "sống" thế nào — bạn phải định nghĩa <em>healthy</em> bằng probe:</p>
+
+<ul>
+<li><strong>liveness</strong>: process có chết không → FAIL ⇒ <strong>restart container</strong>.</li>
+<li><strong>readiness</strong>: có sẵn sàng nhận traffic không → FAIL ⇒ <strong>gỡ khỏi Endpoints</strong>, traffic chờ ở pod khác — <em>không</em> restart.</li>
+<li><strong>startup</strong>: app chậm khởi động → chặn liveness đánh giá cho tới khi startup pass, tránh restart vô hạn với JVM / load model ML.</li>
+</ul>
+
+<h3 id="hpa-feedback-loop">4.6 HPA = feedback loop trên metric</h3>
+
+<pre><code class="language-bash">desiredReplicas = ceil(currentReplicas × currentMetric / targetMetric)</code></pre>
+
+<p>Có stabilization window (<code>behavior.scaleDown.stabilizationWindowSeconds</code>) để tránh flapping (lên/xuống liên tục). Lưu ý nền tảng: CPU% của HPA là % của <strong>requests.cpu</strong>, không phải limit.</p>
+
+<h3 id="rbac-least-privilege">4.7 RBAC = least privilege tại API server</h3>
+
+<p>Mọi request tới API server đi qua Authentication → Authorization. Với RBAC: SubjectAccessReview (subject = user / group / ServiceAccount) + verb + resource + namespace. <code>Role</code> gắn namespace; <code>ClusterRole</code> cluster-wide. ServiceAccount là <strong>identity của Pod</strong> — không phải "user thật" nhưng là principal duy nhất để gán quyền cho workload.</p>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration (Khám phá kỹ thuật chuyên sâu)</h2>
+
+<h3 id="deployment-replicaset-pod">5.1 Deployment → ReplicaSet → Pod</h3>
+
+<ul>
+<li>Selector của ReplicaSet là <strong>immutable</strong> — đổi selector = tạo object mới.</li>
+<li><code>maxSurge</code>: số pod vượt trên <code>replicas</code> trong lúc update (pod mới). <code>maxUnavailable</code>: số pod được phép không Ready cùng lúc. <code>maxSurge: 1, maxUnavailable: 0</code> = zero-downtime, tiến chậm hơn.</li>
+<li>History: <code>kubectl rollout history deploy/web-deploy</code>; rollback: <code>kubectl rollout undo deploy/web-deploy</code> (Deployment tạo ReplicaSet mới trỏ lại image cũ — không "sửa tại chỗ").</li>
+<li><code>revisionHistoryLimit</code> (mặc định 10) giữ số ReplicaSet cũ.</li>
+</ul>
+
+<h3 id="service-types-nang-cao">5.2 Service types nâng cao</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Type</th><th>Phạm vi</th><th>Dùng khi</th></tr></thead>
+<tbody>
+<tr><td>ClusterIP (default)</td><td>Trong cluster</td><td>service-to-service</td></tr>
+<tr><td>NodePort</td><td>Port 30000–32767 trên <strong>mọi node</strong></td><td>dev test nhanh, không dùng production làm entry chính</td></tr>
+<tr><td>LoadBalancer</td><td>Cloud LB gắn vào</td><td>expose public trên cloud</td></tr>
+<tr><td>ExternalName</td><td>CNAME DNS</td><td>trỏ ra service ngoài cluster</td></tr>
+<tr><td>Headless (<code>clusterIP: None</code>)</td><td>Không IP ảo</td><td>StatefulSet, client tự resolve từng pod IP</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="ingress-vs-gateway-api-vs-mesh">5.3 Ingress vs Gateway API vs Service mesh</h3>
+
+<ul>
+<li><strong>Ingress</strong>: chỉ L7 HTTP/HTTPS theo host/path; cần ingress controller (ingress-nginx, traefik); TLS termination qua annotation/cert-manager.</li>
+<li><strong>Gateway API</strong> (successor, adoption dần): model role-based (infra vs app team), hỗ trợ backendRef linh hoạt hơn.</li>
+<li><strong>Service mesh</strong> (Istio, Linkerd): mTLS, gRPC deep, traffic policy L7/4 — khi Ingress không đủ.</li>
+<li>Rule thực tế: bắt đầu với ingress-nginx; cần nhiều protocol/role separation → Gateway API; cần mTLS giữa service → mesh.</li>
+</ul>
+
+<h3 id="probe-chi-tiet">5.4 Probe chi tiết</h3>
+
+<ul>
+<li><code>failureThreshold</code>, <code>timeoutSeconds</code>, <code>successThreshold</code> (chỉ readiness hỗ trợ <code>successThreshold &gt; 1</code>).</li>
+<li>3 kiểu: <code>httpGet</code>, <code>tcpSocket</code>, <code>exec</code>.</li>
+<li><strong>Anti-pattern</strong>: liveness probe gọi DB/Redis ngoài → DB chậm ⇒ mọi pod restart cùng lúc ⇒ outage lan. Nguyên tắc: <strong>liveness chỉ check process nội bộ; readiness mới check dependency</strong>.</li>
+</ul>
+
+<h3 id="hpa-sau">5.5 HPA sâu</h3>
+
+<ul>
+<li>Metric types: <code>Resource</code> (CPU/memory), <code>Pods</code>, <code>External</code>, <code>Object</code> (ví dụ queue depth của object).</li>
+<li>Custom metric cần prometheus-adapter / metrics API tương ứng; <code>kubectl top</code> dùng cùng metrics-server.</li>
+<li><code>behavior.scaleUp</code> / <code>behavior.scaleDown</code> (policies + stabilizationWindowSeconds).</li>
+<li>Tương tác với Cluster Autoscaler / Karpenter: HPA thêm pod → nếu node thiếu CPU ⇒ cluster scale node. HPA kẹt <code>Unschedulable</code> khi node không tăng kịp.</li>
+</ul>
+
+<h3 id="rbac-sau">5.6 RBAC sâu</h3>
+
+<ul>
+<li>Role (namespaced) vs ClusterRole; RoleBinding gán Role trong namespace, ClusterRoleBinding gán cluster-wide.</li>
+<li>Verbs nguy hiểm: <code>escalate</code>, <code>bind</code>, <code>impersonate</code> — gần như không bao giờ gán cho app SA.</li>
+<li>Aggregation label <code>rbac.authorization.k8s.io/aggregate-to-*</code> cho cluster addon.</li>
+<li>Audit: <code>kubectl auth can-i &lt;verb&gt; &lt;resource&gt; --as=system:serviceaccount:&lt;ns&gt;:&lt;name&gt;</code>.</li>
+<li>Quy tắc: app SA chỉ cần đúng verbs/resources của nó; <code>cluster-admin</code> cho SA app = sau khi compromise container, attacker leo thang toàn cluster.</li>
+</ul>
+
+<h3 id="resource-management-qos">5.7 Resource management &amp; QoS</h3>
+
+<ul>
+<li><strong>requests</strong>: số liệu scheduler dùng để xếp pod lên node. <strong>limits</strong>: trần cgroup (CPU throttling / OOM kill khi vượt memory limit — exit code <strong>137</strong> = 128+9 SIGKILL).</li>
+<li>QoS classes: <strong>Guaranteed</strong> (requests = limits cho mọi container) → được evict cuối cùng; <strong>Burstable</strong>; <strong>BestEffort</strong> (không có requests/limits) → bị evict đầu tiên khi node thiếu RAM.</li>
+<li>LimitRange (mặc định cho namespace) và ResourceQuota (trần tổng namespace) ngăn team "ăn hết" node.</li>
+</ul>
+
+<h3 id="security-context">5.8 Security context</h3>
+
+<pre><code class="language-yaml">securityContext:
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  seccompProfile:
+    type: RuntimeDefault</code></pre>
+
+<p>Kết hợp PodSecurity Admission (profile <code>restricted</code>) để enforce — xem thêm ở Part 7/11.</p>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="so-do-1-kien-truc">Sơ đồ 1 — Kiến trúc cluster &amp; luồng request</h3>
+
+<pre class="mermaid">
+flowchart TB
+    User[Client] --> DNS[web.local DNS]
+    DNS --> LB[Cloud LB / minikube ip]
+    LB --> Ingress[Ingress Controller nginx]
+    Ingress --> Svc[Service ClusterIP 10.96.x.x]
+    Svc -->|iptables/IPVS + Endpoints| P1[Pod web-1]
+    Svc --> P2[Pod web-2]
+    Svc --> P3[Pod web-3]
+    subgraph Node1[Node 1]
+        P1
+        P2
+    end
+    subgraph Node2[Node 2]
+        P3
+    end
+    CP[Control Plane: API Server / Scheduler / Controller Manager / etcd]
+    CP -.desired state.-> Deploy[Deployment/ReplicaSet]
+    Deploy -.owns.-> P1
+    Deploy -.owns.-> P2
+    HPA[HPA controller] -.scale.-> Deploy
+    KubeProxy[kube-proxy + CoreDNS] -.endpoint.-> Svc
+</pre>
+
+<h3 id="so-do-2-rolling-update">Sơ đồ 2 — Rolling update của Deployment</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant Dev as kubectl apply
+    participant API as API Server
+    participant DS as Deployment Controller
+    participant RS1 as ReplicaSet v1 (3 pods)
+    participant RS2 as ReplicaSet v2 (0 pods)
+    Dev->>API: set image nginx:1.27 → 1.28
+    API->>DS: spec.image = v2
+    DS->>RS2: scale up maxSurge=1 → 1 pod v2
+    RS2-->>DS: pod v2 Ready (readiness probe pass)
+    DS->>RS1: scale down maxUnavailable=0 → 2 pod v1
+    loop cho tới khi v1 = 0
+        DS->>RS2: +1 pod v2
+        DS->>RS1: -1 pod v1
+    end
+    DS-->>API: status: updatedReplicas=3, availableReplicas=3
+</pre>
+
+<h3 id="so-do-3-probes-lifecycle">Sơ đồ 3 — Probes &amp; Pod lifecycle</h3>
+
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --> Pending
+    Pending --> Running: scheduled + image pulled
+    Running --> Ready: readiness PASS
+    Ready --> NotReady: readiness FAIL (rút khỏi Endpoints)
+    NotReady --> Ready: readiness PASS lại
+    Running --> Restart: liveness FAIL failureThreshold
+    Restart --> Running: container restart (CrashLoopBackOff nếu lặp)
+    Running --> Terminated: Pod deleted / evicted
+</pre>
+
+<h3 id="so-do-4-rbac">Sơ đồ 4 — RBAC authorization</h3>
+
+<pre class="mermaid">
+flowchart LR
+    Req[Request + ServiceAccount token] --> AuthN[Authentication]
+    AuthN --> AuthZ{Authorization mode RBAC?}
+    AuthZ -->|yes| SAR[SubjectAccessReview]
+    SAR --> RBAC[Role/ClusterRoleBinding]
+    RBAC -->|match verb+resource| Allow[Allow]
+    RBAC -->|no match| Deny[403 Forbidden]
+    AuthZ -->|no| AlwaysAllow[AlwaysAllow mode - KHÔNG dùng production]
+</pre>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering (Kỹ thuật thực tế)</h2>
+
+<h3 id="patterns-manifest-production">7.1 Patterns khi viết manifest production</h3>
+
+<ul>
+<li><strong>Labels nhất quán</strong> theo khuyến nghị <code>app.kubernetes.io/*</code>: <code>name</code>, <code>instance</code>, <code>version</code>, <code>component</code>, <code>managed-by</code> — để <code>kubectl get -l</code>, GitOps diff, và metric grouping hoạt động.</li>
+<li><strong>Namespace theo team/env</strong>: <code>team-a-dev</code>, <code>team-a-prod</code> — căn cứ cho RBAC và ResourceQuota.</li>
+<li><strong>ConfigMap/Secret thay env hardcode</strong>; secret đừng commit Git (tiến tới external secret manager — nối tiếp bài 53).</li>
+<li><strong><code>preStop</code> sleep 10s</strong>: cho ingress/kube-proxy propagation trước khi pod chết, tránh 502 ngắn.</li>
+<li><strong>PodDisruptionBudget</strong> cho voluntary eviction (node drain, upgrade): ví dụ <code>minAvailable: 2</code>.</li>
+</ul>
+
+<h3 id="cau-truc-repo-gitops">7.2 Cấu trúc repo GitOps (mở đầu Lesson 53)</h3>
+
+<pre><code class="language-bash">k8s/
+  base/            # manifest chung (deployment, service, ingress)
+    kustomization.yaml
+  overlays/
+    dev/           # replicas=1, image tag dev, resources nhỏ
+      kustomization.yaml
+    prod/          # replicas=3, HPA, PDB, resource lớn
+      kustomization.yaml</code></pre>
+
+<p>Hoặc Helm chart; <strong>image tag bất biến</strong> — không dùng <code>latest</code> (không rollback được, không audit được).</p>
+
+<h3 id="ci-cd-integration">7.3 CI/CD integration (preview bài 53)</h3>
+
+<p>Pipeline: build image → push registry → test → bump image tag vào Git → Argo CD/flux sync → <code>kubectl rollout status</code>. Canary/blue-green: chạy song song 2 ReplicaSet, Service selector đổi dần weight (hoặc qua Argo Rollouts).</p>
+
+<h3 id="observability-gan-k8s">7.4 Observability gắn với K8s</h3>
+
+<pre><code class="language-bash">kubectl top pods                              # CPU/RAM thực (cần metrics-server)
+kubectl get events --sort-by=.lastTimestamp   # sự kiện mới nhất trước
+kubectl describe pod &lt;name&gt;                   # Events + Last State + Exit Code
+kubectl logs deploy/web-deploy --previous     # log của container vừa crash</code></pre>
+
+<p>Prometheus + kube-state-metrics cho custom metric HPA; logs sidecar (Fluent Bit) cho cluster-scale.</p>
+
+<h3 id="case-study-1">7.5 Case study 1 — e-commerce flash sale</h3>
+
+<p>Flash sale 10x traffic: HPA scale <code>checkout</code> từ 3 → 10 replicas trong ~40s (scale-up policy nhanh), PDB <code>minAvailable: 2</code> đảm bảo surge/rolling không giết hết pod cũ cùng lúc. Kết hợp <code>topologySpreadConstraints</code> để 10 pod trải đều node — 1 node chết không mất 7/10 capacity.</p>
+
+<h3 id="case-study-2">7.6 Case study 2 — multi-tenant SaaS</h3>
+
+<ul>
+<li>Namespace per tenant; ResourceQuota <code>cpu: "2", memory: 4Gi</code> mỗi namespace.</li>
+<li>NetworkPolicy mặc định <strong>deny all</strong>, cho phép ingress theo label app.</li>
+<li>Role chỉ <code>get/list/watch</code> pods trong namespace của tenant — không thể đọc namespace khác.</li>
+<li>PodSecurity Admission <code>restricted</code>: runAsNonRoot, drop ALL capabilities.</li>
+</ul>
+
+<h3 id="checklist-ra-production">7.7 Checklist ra production</h3>
+
+<ul class="checklist">
+<li><code>resources.requests</code> + <code>limits</code> cho mọi container</li>
+<li>Cả 3 probe (startup nếu app khởi động &gt;10s; liveness nội bộ; readiness có dependency)</li>
+<li>PDB + topologySpreadConstraints</li>
+<li>HPA (+ Cluster Autoscaler ở tầng node)</li>
+<li>NetworkPolicy default-deny</li>
+<li>securityContext restricted + ServiceAccount riêng từng app</li>
+<li>image tag immutable / digest pinning</li>
+<li>Manifest trong Git (GitOps — bài 53)</li>
+</ul>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios (Kịch bản thất bại)</h2>
+
+<ol>
+<li><strong>CrashLoopBackOff</strong> — app crash khi khởi động → liveness FAIL → restart → exponential backoff. Chẩn đoán: <code>kubectl logs --previous</code>, <code>kubectl describe pod</code> (Last State: Error, <strong>Exit Code 137 = OOM kill</strong>). Nguyên nhân thường: thiếu memory limit, exception khi kết nối DB lúc boot.</li>
+
+<li><strong>Pending mãi</strong> — node không đủ CPU/RAM theo <code>requests</code>, node bị taint, PVC chưa bound, quota hết. Fix: <code>kubectl describe pod</code> → Events: <code>"0/3 nodes are available: 3 Insufficient cpu"</code>.</li>
+
+<li><strong>ImagePullBackOff</strong> — sai tag, registry private thiếu <code>imagePullSecret</code>, image bị xóa khỏi registry. Fix: <code>kubectl get secret regcred</code>, test <code>docker pull</code> tay với cùng tag.</li>
+
+<li><strong>Readiness probe fail → Endpoints trống → Service 503</strong> — app chậm warmup, <code>timeoutSeconds</code> quá ngắn. Fix: tăng timeout, thêm <code>startupProbe</code> cho app Java/ML load model 30–60s (<code>failureThreshold: 30</code>, <code>periodSeconds: 10</code>).</li>
+
+<li><strong>Liveness probe qua external dependency</strong> — DB down → mọi pod restart cùng lúc → outage lan. Rule: liveness chỉ check process nội bộ; readiness mới check dependency.</li>
+
+<li><strong>HPA không scale</strong> — metrics-server thiếu → <code>kubectl top</code> lỗi <code>Metrics API not available</code>, HPA TARGETS <code>&lt;unknown&gt;/70%</code>. Ngoài ra CPU% = usage/<code>requests.cpu</code> — request đặt quá cao thì % luôn thấp, HPA không bao giờ kích hoạt. Fix: <code>minikube addons enable metrics-server</code>, cân đối requests sát usage thực.</li>
+
+<li><strong>Rolling update treo 2/3</strong> — pod mới không qua readiness → <code>maxUnavailable: 0</code> chặn tiến trình. Chẩn đoán: <code>kubectl rollout status deploy/...</code> (dừng ở <code>2 of 3 updated</code>); cân bằng probe/threshold, hoặc <code>kubectl rollout undo</code>.</li>
+
+<li><strong>RBAC 403 "forbidden: User cannot get resource pods"</strong> — thiếu RoleBinding hoặc sai namespace (Role là namespaced!). Phân biệt: <strong>RBAC từ chối API call</strong> (403 từ apiserver); <strong>NetworkPolicy từ chối kết nối mạng</strong> (timeout/drop packet) — 2 layer hoàn toàn khác.</li>
+
+<li><strong>Node chết</strong> (kubelet down) — Pod trên node NotReady; taint <code>node.kubernetes.io/unreachable</code> + eviction sau ~5 phút (pod <code>deletionGracePeriod</code>); PDB + topologySpread quyết định tốc độ hồi phục trên node sống.</li>
+
+<li><strong>Crash do ConfigMap mount sai</strong> — <code>CreateContainerConfigError</code>; key trong ConfigMap không tồn tại → <code>kubectl describe pod</code> thấy lỗi mount, container chưa từng start.</li>
+</ol>
+
+<p><strong>Bảng nhanh chẩn đoán:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Trạng thái</th><th>Lệnh đầu tiên</th><th>Ý nghĩa</th></tr></thead>
+<tbody>
+<tr><td>Pending</td><td><code>kubectl describe pod</code> → Events</td><td>scheduling/thiếu resource/thiếu PVC</td></tr>
+<tr><td>ImagePullBackOff</td><td><code>kubectl describe pod</code> → Failed to pull image</td><td>sai tag / thiếu pull secret</td></tr>
+<tr><td>CrashLoopBackOff</td><td><code>kubectl logs --previous</code> + Exit Code</td><td>app crash / OOM (137)</td></tr>
+<tr><td>CreateContainerConfigError</td><td><code>kubectl describe pod</code></td><td>env/configMap/secret sai</td></tr>
+<tr><td>Running nhưng 503</td><td><code>kubectl get endpoints</code> + readiness</td><td>readiness fail hoặc selector sai</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs (Bảng đánh đổi)</h2>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Khi nào chọn A</th><th>Khi nào chọn B</th></tr></thead>
+<tbody>
+<tr><td>Service type</td><td>ClusterIP (nội bộ)</td><td>NodePort / LoadBalancer</td><td>service-to-service trong cluster</td><td>cần expose ra ngoài; dev test nhanh</td></tr>
+<tr><td>Entry point</td><td>Ingress (nginx)</td><td>Gateway API / LoadBalancer service</td><td>L7 HTTP host/path, cert-manager</td><td>gRPC/streaming sâu, nhiều protocol, mesh</td></tr>
+<tr><td>Liveness probe</td><td>Có (httpGet)</td><td>Tắt (chỉ readiness)</td><td>app có bug loop rõ ràng (zombie process)</td><td>app restart đắt (JVM warmup), liveness gây flapping</td></tr>
+<tr><td>HPA metric</td><td>CPU (Resource)</td><td>Custom/external (Prometheus adapter)</td><td>workload CPU-bound, metrics-server sẵn</td><td>IO-bound / queue-length (cần adapter)</td></tr>
+<tr><td>Replica count</td><td>2–3 pod nhỏ</td><td>1 pod lớn</td><td>high availability, rolling update mượt</td><td>đơn giản, chi phí node thấp, stateful cần sticky</td></tr>
+<tr><td>RBAC scope</td><td>Role (namespace)</td><td>ClusterRole</td><td>team multi-tenant, least privilege</td><td>cluster addon (metrics-server, CNI)</td></tr>
+<tr><td>Manifest manager</td><td>Kustomize overlays</td><td>Helm chart</td><td>overlay nhẹ, dễ diff</td><td>nhiều biến thể, cần templating/dependency</td></tr>
+<tr><td>Scheduling</td><td><code>.nodeName</code> hardcode</td><td>scheduler + affinity/topologySpread</td><td>node GPU đặc thù</td><td>đa zone, anti-affinity ngẫu nhiên</td></tr>
+<tr><td>Probe type</td><td>httpGet</td><td>exec (check file/logic)</td><td>app HTTP chuẩn</td><td>app không mở port (worker, batch)</td></tr>
+<tr><td>maxUnavailable</td><td>0 (zero-downtime)</td><td>&gt;0 (nhanh hơn)</td><td>production bắt buộc</td><td>staging/dev, pod khởi động nhanh</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="lab-1">Lab 1 — Deploy ứng dụng web hoàn chỉnh với self-healing (45 phút)</h3>
+
+<p><strong>Mục tiêu</strong>: từ minikube, deploy Deployment + Service + probes; giết pod và chứng minh self-healing; rolling update zero-downtime.</p>
+
+<p><strong>Các bước</strong>:</p>
+
+<ol>
+<li><code>minikube start</code>; tạo <code>deployment.yaml</code> (3 replicas, nginx, requests/limits, liveness + readiness) như Code 1.</li>
+<li><code>kubectl apply -f deployment.yaml</code>; xác nhận 3 pod Running; <code>kubectl get endpoints web-svc</code> có 3 IP (áp dụng thêm Code 2 trước bước này nếu muốn có Service).</li>
+<li><code>kubectl delete pod -l app=web</code> → quan sát ReplicaSet tạo lại pod mới trong &lt;30s.</li>
+<li>Sửa image (<code>nginx:1.27-alpine</code> → tag khác cùng dòng, ví dụ đổi sang <code>nginx:1.27</code>) → <code>kubectl rollout status deploy/web-deploy</code> → <code>kubectl rollout history</code>.</li>
+<li>Trong lúc update, hammer curl qua <code>minikube service web-svc --url</code> (hoặc <code>kubectl port-forward svc/web-svc 8080:80</code> rồi <code>curl localhost:8080</code>) → không có 5xx.</li>
+<li><code>kubectl scale deploy/web-deploy --replicas=5</code> → <code>kubectl get pods</code> thấy 5.</li>
+</ol>
+
+<p><strong>Starter (tóm tắt YAML tối thiểu cần có)</strong>: <code>replicas: 3</code>, <code>resources.requests/limits</code>, <code>livenessProbe.httpGet</code>, <code>readinessProbe.httpGet</code>, <code>strategy.rollingUpdate {maxSurge: 1, maxUnavailable: 0}</code>.</p>
+
+<p><strong>Acceptance criteria</strong>:</p>
+
+<ul class="checklist">
+<li>(a) 3/3 pods Ready</li>
+<li>(b) Sau khi delete 1 pod, tự động thay thế ≤30s</li>
+<li>(c) <code>kubectl rollout history</code> có ≥2 revisions</li>
+<li>(d) Hammer curl 60s không trả về 5xx/000</li>
+<li>(e) <code>kubectl get endpoints</code> phản ánh đúng số pod Ready</li>
+</ul>
+
+<h3 id="lab-2">Lab 2 — Ingress + Service networking với DNS nội bộ (30 phút)</h3>
+
+<p><strong>Mục tiêu</strong>: truy cập qua hostname, chứng minh service discovery bằng DNS và namespace scoping.</p>
+
+<p><strong>Các bước</strong>:</p>
+
+<ol>
+<li><code>minikube addons enable ingress</code>; tạo Service (ClusterIP) + Ingress host <code>web.local</code> như Code 2.</li>
+<li>Thêm <code>$(minikube ip) web.local</code> vào <code>/etc/hosts</code>.</li>
+<li><code>curl http://web.local</code> → 200; <code>curl -H "Host: wrong.local" http://$(minikube ip)</code> → 404 (chứng minh host routing).</li>
+<li>Vào 1 pod: <code>kubectl exec -it deploy/web-deploy -- sh</code> → <code>wget -qO- http://web-svc</code> và <code>nslookup web-svc.default.svc.cluster.local</code>.</li>
+<li><code>kubectl run tmp --rm -it --image=busybox --restart=Never -- nslookup web-svc</code> từ namespace khác → FAIL hoặc phải dùng tên đầy đủ (chứng minh namespace scoping).</li>
+</ol>
+
+<p><strong>Acceptance criteria</strong>:</p>
+
+<ul class="checklist">
+<li>(a) <code>curl http://web.local</code> trả 200</li>
+<li>(b) Host header sai → 404</li>
+<li>(c) Resolve <code>web-svc</code> thành 10.96.x.x (ClusterIP) từ trong cluster</li>
+<li>(d) Truy cập từ namespace khác thất bại / phải dùng <code>web-svc.&lt;ns&gt;.svc.cluster.local</code></li>
+<li>(e) <code>kubectl get ingress</code> có cột ADDRESS</li>
+</ul>
+
+<h3 id="lab-3">Lab 3 — HPA tự động scale + RBAC least privilege (45 phút)</h3>
+
+<p><strong>Mục tiêu</strong>: chứng minh autoscaling theo CPU và kiểm chứng RBAC bằng <code>kubectl auth can-i</code>.</p>
+
+<p><strong>Các bước</strong>:</p>
+
+<ol>
+<li><code>minikube addons enable metrics-server</code>; chờ <code>kubectl top pods</code> hoạt động.</li>
+<li><code>kubectl autoscale deployment web-deploy --cpu-percent=50 --min=3 --max=10</code>; lấy <code>kubectl get hpa</code> (TARGETS <code>?/50%</code> → số thật sau vài lần scrape).</li>
+<li>Chạy load generator (Code 3) 2–3 phút → quan sát REPLICAS tăng; dừng load → sau scaleDown stabilization window, replicas giảm về 3.</li>
+<li>Tạo ServiceAccount + Role (chỉ <code>get/list/watch</code> pods) + RoleBinding như Code 4.</li>
+<li><code>kubectl auth can-i list pods --as=system:serviceaccount:default:app-reader</code> → <code>yes</code>; <code>kubectl auth can-i delete pods --as=...</code> → <code>no</code>; chạy debug pod với SA đó: <code>kubectl get pods</code> hoạt động, <code>kubectl delete pod &lt;tên&gt;</code> → 403.</li>
+<li>Gỡ RoleBinding (<code>kubectl delete rolebinding read-pods</code>), thử lại → 403 (chứng minh binding là điểm quyết định).</li>
+</ol>
+
+<p><strong>Acceptance criteria</strong>:</p>
+
+<ul class="checklist">
+<li>(a) HPA hiển thị TARGETS số thực (metrics-server OK)</li>
+<li>(b) Dưới load ≥60s, replicas &gt; min</li>
+<li>(c) Sau khi dừng load, replicas quay về ≤min trong vài phút</li>
+<li>(d) <code>can-i list</code> = yes, <code>can-i delete</code> = no</li>
+<li>(e) Pod chạy bằng SA app-reader nhận 403 khi <code>kubectl delete pod</code></li>
+</ul>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective (Góc nhìn Staff)</h2>
+
+<h3 id="tai-sao-chon-k8s">11.1 Tại sao chọn K8s thay vì VM + Ansible / ECS / Nomad</h3>
+
+<ul>
+<li><strong>K8s</strong>: standard de facto — portability đa cloud, ecosystem CRD/operator phong phú, hiring pool lớn. Chi phí: độ phức tạp control plane, cần team/platform dedicated, steep learning curve.</li>
+<li><strong>ECS</strong>: dễ hơn nhiều nếu AWS-only và đội nhỏ — nhưng portable thấp.</li>
+<li><strong>Nomad</strong>: đơn giản hơn K8s, scheduler gọn — nhưng ecosystem addon/operator nhỏ hơn.</li>
+<li>Quyết định Staff: <strong>đội có sẵn platform capability không?</strong> Có → K8s; không và AWS-only → ECS; muốn tối giản → cân Nomad.</li>
+</ul>
+
+<h3 id="scale-thinking">11.2 Scale thinking: 2 vòng loop</h3>
+
+<p>HPA scale <strong>app</strong>; Cluster Autoscaler / Karpenter scale <strong>node</strong>. Staff engineer cân cả 2: HPA muốn thêm 5 pod nhưng node kẹt <code>Unschedulable</code> do CPU request tổng &gt; capacity ⇒ HPA kẹt ở trạng thái "muốn scale mà không được". Giải pháp: capacity buffer, node pool riêng, hoặc request hợp lý.</p>
+
+<h3 id="multi-tenancy-security">11.3 Multi-tenancy &amp; security posture</h3>
+
+<p>Namespace + NetworkPolicy + ResourceQuota + PodSecurity Admission (<code>restricted</code>) thay vì cluster-per-team (chi phí cao, drift lớn). <strong>RBAC review định kỳ</strong>: không bao giờ gán <code>cluster-admin</code> cho SA của app — sau khi attacker compromise container, đó là privilege escalation lên toàn cluster. Audit định kỳ bằng <code>kubectl auth can-i</code> + Kubernetes Audit Policy.</p>
+
+<h3 id="cost-vs-reliability">11.4 Cost vs reliability trade-off</h3>
+
+<p>PDB <code>minAvailable</code> cao + topologySpread đa AZ → chi phí cao hơn (để dư capacity) nhưng SLO tốt hơn. Staff quyết định theo <strong>tier workload</strong> (gold / silver / bronze), không phải "mọi thứ 3 replicas". BestEffort pod (job batch) có thể chấp nhận eviction — app critical thì không.</p>
+
+<h3 id="evolution-path">11.5 Evolution path</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Nay</th><th>Sau này</th></tr></thead>
+<tbody>
+<tr><td>Ingress</td><td>Gateway API</td></tr>
+<tr><td>Deployment</td><td>Argo Rollouts (canary / progressive delivery)</td></tr>
+<tr><td>HPA CPU</td><td>KEDA (event-driven, scale-to-zero cho worker/queue)</td></tr>
+<tr><td>kubectl apply tay</td><td>GitOps Argo CD / Flux (Lesson 53)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="operational-maturity">11.6 Operational maturity checklist</h3>
+
+<p>Manifest in Git; image digest pinning; PDB; probes đầy đủ; resource limits; network policy; backup etcd; upgrade policy version n-1 (không nhảy nhiều minor versions); control plane HA; etcd encryption at rest cho Secret.</p>
+
+<h3 id="raci">11.7 Phân định trách nhiệm (RACI nhỏ)</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Hạng mục</th><th>Dev</th><th>Platform</th><th>Security</th></tr></thead>
+<tbody>
+<tr><td>Deployment/Service/Ingress + probes</td><td><strong>R/A</strong></td><td>C</td><td>I</td></tr>
+<tr><td>Cluster, addon (ingress, metrics, cert-manager), template</td><td>C</td><td><strong>R/A</strong></td><td>I</td></tr>
+<tr><td>RBAC review, PodSecurity policy, secret management</td><td>I</td><td>C</td><td><strong>R/A</strong></td></tr>
+<tr><td>ResourceQuota / namespace theo team</td><td>C</td><td><strong>R/A</strong></td><td>I</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><em>R = Responsible, A = Accountable, C = Consulted, I = Informed.</em></p>
+
+<h3 id="case-multitenancy-novapay">11.8 Case study đa-team: namespace + ResourceQuota hay cluster-per-team? (NovaPay)</h3>
+
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): NovaPay — fintech 60 kỹ sư, 4 team dùng chung <strong>1 cluster EKS production</strong> (+1 staging). Cluster hiện tại <strong>không có ResourceQuota, không default-deny NetworkPolicy</strong>: quý trước có <strong>2 lần OOM node</strong> do pod Growth không limit kéo sập pod Payments; Finance thấy đúng <strong>1 hoá đơn $26K/tháng</strong> nhưng không showback được team nào tiêu bao nhiêu; Platform nhận <strong>~22 ticket/tuần</strong> kiểu "pod tôi bị evicted / cho tôi thêm CPU". Đây là quyết định Principal-level: ràng buộc compliance, budget và velocity của 4 team cùng lúc.</p>
+
+<p><strong>4 team liên quan:</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr></thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>12 eng</td><td>PCI-DSS scope — yêu cầu isolation chặt; SLO 99.95%; muốn <strong>dedicated cluster</strong> cho chắc</td></tr>
+<tr><td><strong>Growth</strong></td><td>8 eng</td><td>Ship A/B experiment liên tục — muốn <strong>không quota</strong>, tự deploy không qua Platform</td></tr>
+<tr><td><strong>Data/ML</strong></td><td>6 eng</td><td>Batch + training — muốn <strong>spot node</strong> giá rẻ, chấp nhận eviction</td></tr>
+<tr><td><strong>Platform</strong></td><td>5 eng</td><td>Sở hữu cluster — muốn quota + showback để giảm toil, nhưng sợ đụng velocity team khác</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr></thead>
+<tbody>
+<tr><td>Mô hình isolation</td><td>Payments: dedicated cluster (PCI)</td><td>Platform: namespace + NetworkPolicy là đủ</td><td>Chưa list requirement compliance <em>thật</em> và chưa quantify chi phí 4 cluster</td></tr>
+<tr><td>Policy quota</td><td>Growth: không quota, ship nhanh</td><td>Platform: ResourceQuota bắt buộc mọi namespace</td><td>Chưa ai chia theo <strong>tier workload</strong> → quota "một kích thước cho tất cả" gây friction</td></tr>
+<tr><td>Showback chi phí</td><td>Finance: tách bill theo team</td><td>Payments: không muốn trả share GPU của Data</td><td>Không có metric cost-per-namespace — mọi tranh luận là cảm tính</td></tr>
+<tr><td>Chiến lược node</td><td>Data: spot nodes giá rẻ</td><td>Payments: on-demand, không xen ngang</td><td>Chưa tách node pool + taint/toleration + PriorityClass</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Cách resolve — 6 bước, Staff làm decider-facilitator, Principal approve one-way door:</strong></p>
+<ol>
+<li><strong>Classify reversibility trước khi họp</strong>: dedicated-cluster = one-way door (migration + contract cloud) → bắt buộc RFC; giá trị quota = reversible (đổi YAML hàng tháng) → thử 1 tháng, không cần RFC.</li>
+<li><strong>Tách quyết định gộp thành 3 quyết định nhỏ:</strong>
+<ul>
+<li>(a) <strong>Tenancy model</strong>: shared cluster + namespace + default-deny NetPol + PSA <code>restricted</code> cho mọi team; dedicated cluster <strong>chỉ</strong> cho namespace <code>payments-pci</code> <em>nếu</em> auditor yêu cầu bằng văn bản — reversible theo quý;</li>
+<li>(b) <strong>Quota theo tier</strong> (gold / silver / bronze — bảng 11.10): Growth = silver (quota + HPA headroom), Data = bronze (burstable, spot được), Payments = gold (tight quota, no burst) — reversible 1 tháng/lần;</li>
+<li>(c) <strong>Showback dashboard</strong> (OpenCost / Kubecost): gán owner + budget cho từng namespace — reversible.</li>
+</ul>
+Gộp 3 quyết định có reversibility khác nhau thành 1 = deadlock. Tách ra: Payments thắng ở (a) với điều kiện kill criteria, Growth có template tự service ở (b), Finance có số ở (c).</li>
+<li><strong>Consult team sẽ MẤT lợi ích trước</strong>: Growth (bị quota), Data (bị tách spot pool) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm</strong> (chống reverse-engineer): Compliance 30% · TCO 25% · Velocity 25% · Ops burden 20%.</li>
+<li><strong>Chấm điểm + TCO 12 tháng + sensitivity</strong> (bảng bên dưới) — thay cho thương lượng cảm tính "chắc/đủ chắc".</li>
+<li><strong>Decision record 1 trang</strong>: 1 approver (Staff Platform), RFC async 5 ngày cho 4 team — silence = consent; <strong>revisit 90 ngày</strong>; kill criteria: <em>quota denial &gt; 2% deploy HOẶC audit PCI fail</em> → mở lại phương án dedicated cluster.</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Tiêu chí</th><th>Trọng số</th><th>A: 4 dedicated cluster</th><th>B: shared + namespace quota (<strong>chọn</strong>)</th><th>C: status quo (shared, không governance)</th></tr></thead>
+<tbody>
+<tr><td>Compliance</td><td>30%</td><td>5</td><td>4 (NetPol + PSA restricted + encryption at rest)</td><td>1</td></tr>
+<tr><td>TCO 12 tháng</td><td>25%</td><td>1</td><td>4</td><td>3</td></tr>
+<tr><td>Velocity team</td><td>25%</td><td>3</td><td>4 (self-service template)</td><td>2 (ticket + incident chặn deploy)</td></tr>
+<tr><td>Ops burden</td><td>20%</td><td>1 (upgrade 4 cluster)</td><td>4</td><td>2 (firefighting toil)</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>2.70</strong></td><td><strong>4.00</strong></td><td><strong>1.95</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Kết quả (mô phỏng, 6 tháng sau):</strong></p>
+<ul>
+<li><strong>0 dedicated cluster</strong> (auditor chấp nhận isolation controls có bằng chứng: NetPol default-deny + PSA restricted + etcd encryption) — Payments đạt compliance mà không tách cluster; RFC ghi rõ điều kiện mở lại.</li>
+<li>Noisy-neighbor incident (pod team này làm node team kia chết): <strong>3/tháng → 0</strong>.</li>
+<li>Growth deploy qua Platform ticket: <strong>22/tuần → 4/tuần</strong> (self-service namespace template có quota sẵn).</li>
+<li>Platform toil: <strong>0.8 → 0.45 FTE</strong>.</li>
+<li>Showback tháng 6: Payments $14.2K · Growth $3.1K · Data $4.8K · shared $2.4K — Finance hết tranh luận "ai trả cho GPU".</li>
+<li><strong>Anti-pattern đã tránh</strong>: "mua dedicated cluster cho chắc" (phương án A) — đắt hơn cả status quo vì chi phí control plane + FTE nhân sự nuốt hết benefit compliance chưa được chứng minh là bắt buộc.</li>
+</ul>
+
+<h3 id="tco-roi-org-metrics">11.9 Phân tích định lượng: TCO 12 tháng · ROI governance · Org metrics · Sensitivity</h3>
+
+<p>Principal không bàn "nên hay không nên quota" — bàn <em>tốn bao nhiêu, tiết kiệm gì, quyết định có robust trước sai lệch không</em>. Số liệu NovaPay (mô phỏng; loaded cost <strong>$165K/năm/FTE</strong> → $13.75K/tháng; discount bỏ qua vì &lt; 1 năm):</p>
+
+<p><strong>1. TCO 12 tháng — 3 phương án:</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Thành phần (12 tháng)</th><th>A: 4 dedicated clusters</th><th>B: shared + namespace quota (<strong>chọn</strong>)</th><th>C: status quo</th></tr></thead>
+<tbody>
+<tr><td>Infra (control plane + node)</td><td>$408K ($34K/tháng — mỗi cluster HA min footprint)</td><td>$264K ($22K/tháng — bin-pack chung)</td><td>$312K ($26K/tháng — buffer 40% vì không quota, ai cũng xin dư)</td></tr>
+<tr><td>Platform nhân sự</td><td>$247K (1.5 FTE — upgrade/patch 4 control plane)</td><td>$82K (0.5 FTE)</td><td>$132K (0.8 FTE toil firefighting)</td></tr>
+<tr><td>Migration / tooling (one-time)</td><td>$60K</td><td>$35K (quota templates + Kyverno + showback)</td><td>$0</td></tr>
+<tr><td>Incident noisy-neighbor</td><td>$15K</td><td>$20K</td><td>$90K</td></tr>
+<tr><td>Velocity loss (blocked deploy, ticket)</td><td>$0</td><td>$10K</td><td>$75K</td></tr>
+<tr><td><strong>TCO 12 tháng</strong></td><td><strong>≈ $730K</strong></td><td><strong>≈ $411K</strong> ✓</td><td><strong>≈ $609K</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Đọc bảng</strong>: B thắng cả hai — so với A tiết kiệm <strong>$319K/năm</strong> (không phải trả 4 control plane + 1.5 FTE); so với C tiết kiệm <strong>$198K/năm</strong> dù tốn thêm $35K tooling, vì incident + velocity + over-provision buffer nuốt hết tiền "không governance". Đây là lý do <strong>governance là investment, không phải overhead</strong>.</p>
+
+<p><strong>2. ROI của governance stack</strong> (Principal phải defend cả "tại sao tốn giờ đặt quota"):</p>
+<pre><code class="language-none">Cost năm 1  = $35K (tooling one-time) + $16.5K (0.1 FTE maintain) = $51.5K
+Benefit     = incident tránh được $70K (90→20)
+            + velocity loss tránh $65K (75→10)
+            + over-provision buffer $48K (26→22 node)
+            = $183K
+Net năm 1   = +$131.5K · ROI ≈ 2.6× · payback ≈ 3.4 tháng
+Năm 2+      = cost $16.5K → ROI ≈ 10× (tooling đã khấu hao)</code></pre>
+
+<p><strong>3. Org metrics — đo gì mỗi quarter để defend quyết định</strong> (không measure thì không improve):</p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Metric</th><th>Định nghĩa</th><th>Target</th><th>Nguồn</th></tr></thead>
+<tbody>
+<tr><td>Showback accuracy</td><td>% chi phí namespace gán đúng team</td><td>≥ 95%</td><td>OpenCost / Kubecost</td></tr>
+<tr><td>Quota denial rate</td><td>số AdmissionDenied (ResourceQuota) / tổng deploy</td><td>&lt; 2%</td><td>Kubernetes Audit Log</td></tr>
+<tr><td>Noisy-neighbor incident</td><td>incident do pod team khác evict / tháng</td><td>0</td><td>Incident DB</td></tr>
+<tr><td>RBAC drift</td><td>số SA có quyền vượt tier policy</td><td>0</td><td>sweep <code>kubectl auth can-i</code></td></tr>
+<tr><td>NetworkPolicy coverage</td><td>% pod prod sau default-deny</td><td>100%</td><td><code>kubectl get netpol</code></td></tr>
+<tr><td>Deploy lead time</td><td>median commit→prod theo team</td><td>gold ≤ 2h, silver ≤ 8h</td><td>DORA dashboard</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>4. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr></thead>
+<tbody>
+<tr><td>Auditor bắt dedicated cho PCI</td><td>B → hybrid: shared + 1 cluster nhỏ payments ($8K/tháng + 0.3 FTE)</td><td>B ≈ $474K</td><td><strong>Không</strong> — vẫn thắng A ($730K); đây chính là kill criteria đã ghi trong decision record</td></tr>
+<tr><td>Growth ×2 quy mô</td><td>velocity loss C: $75K → $150K</td><td>C ≈ $684K</td><td><strong>Không</strong> — C càng tệ hơn khi scale; B càng có lợi</td></tr>
+<tr><td>Giá node −30% (commit cloud)</td><td>A $286K · B $185K · C $219K (infra)</td><td>thứ tự giữ nguyên</td><td><strong>Không</strong> — chi phí lao động + incident không scale theo giá node</td></tr>
+<tr><td>Platform toil C chỉ 0.5 FTE (may mắn)</td><td>C ops: $132K → $82K</td><td>C ≈ $559K</td><td><strong>Không</strong> — B vẫn thắng nhờ incident + velocity + buffer</td></tr>
+<tr><td>Tooling overrun ×2 ($70K)</td><td>B one-time: $35K → $70K</td><td>B ≈ $446K</td><td><strong>Không</strong> — cushion so với C vẫn là $163K</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote>
+<p><strong>Quy tắc sensitivity cho Principal</strong>: Nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (hỏi auditor, đo ticket thật, xem bill cloud thật) rồi chốt. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date. NovaPay: B thắng mọi trục đã test — điểm break duy nhất chính là kill criteria đã ghi sẵn (audit PCI fail → hybrid), nên "one-way door có cửa thoát có plan".</p>
+</blockquote>
+
+<h3 id="template-tenancy-decision-record">11.10 Template: Tenancy Decision Record + Workload Tier rubric</h3>
+
+<p>Template dưới đây điền được cho mọi quyết định multi-tenant (dán vào RFC / issue tracker). Điền <strong>TRƯỚC khi họp</strong> — scorecard + TCO là bằng chứng chung để 4 team tự resolve, không phải bằng quyền lực:</p>
+
+<pre><code class="language-none">══════════════════════════════════════════════════
+K8S TENANCY DECISION RECORD (TDR-____) — điền trước RFC
+══════════════════════════════════════════════════
+Date: __/__    Decider: ________    Class: ONE-WAY / REVERSIBLE
+Affected teams: _________________________________
+
+1. WORKLOAD TIER cho namespace: GOLD / SILVER / BRONZE
+   SLO: ____%    PDB minAvailable: ____    HPA min/max: ____/____
+   requests: cpu ____  mem ____   (HPA target = % of request, xem PART 10)
+
+2. ISOLATION CONTROLS (tick những gì áp dụng):
+   [ ] ResourceQuota: pods ____  cpu ____  memory ____
+   [ ] LimitRange defaults: cpu ____  mem ____
+   [ ] NetworkPolicy default-deny + allow-list explicit
+   [ ] PodSecurity Admission: restricted / baseline
+   [ ] etcd encryption at rest cho Secret
+   [ ] Dedicated cluster? Y/N — nếu Y, ghi compliance clause: ______
+
+3. NODE POOL: on-demand / spot (chỉ bronze) / taint: ______
+
+4. SHOWBACK: cost owner team ____   budget $____/mo   reopen nếu lệch > 20%
+
+5. TCO 12 tháng: A ____  B ____  C ____   Winner: ____
+
+6. Sensitivity: worst case có đổi recommendation? Y/N
+   Nếu Y — data cần thu thập thêm: ____________________
+
+7. Revisit date: __/__    Kill criteria: ____________________</code></pre>
+
+<p><strong>Workload Tier rubric</strong> (áp cho từng namespace — tranh chấp quota thì nhìn bảng này, không nhìn cảm tính):</p>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Tier</th><th>SLO</th><th>Quota style</th><th>Spot?</th><th>PSA</th><th>PDB</th><th>Ví dụ</th></tr></thead>
+<tbody>
+<tr><td><strong>GOLD</strong></td><td>99.95%</td><td>dedicated namespace, tight quota, không burst vượt HPA max</td><td>Không</td><td><code>restricted</code></td><td><code>minAvailable</code> ≥ 2</td><td>Payments, checkout</td></tr>
+<tr><td><strong>SILVER</strong></td><td>99.5%</td><td>shared ns, quota + HPA headroom (max ≤ 80% quota)</td><td>Không</td><td><code>restricted</code></td><td><code>minAvailable</code> = 1</td><td>Growth, web API</td></tr>
+<tr><td><strong>BRONZE</strong></td><td>best-effort</td><td>soft quota, burstable, eviction chấp nhận được</td><td><strong>Có</strong></td><td><code>baseline</code></td><td>optional</td><td>Batch job, ML training, cron</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><em>Senior chạy template trên cho namespace của team mình; Staff chuẩn hoá template + tier rubric cho công ty; Principal viết policy một lần (kill criteria + review cadence) để mọi team tự resolve nhất quán — đúng mục 11.7 RACI ở trên: Platform R/A quota theo namespace, Security R/A isolation controls.</em></p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1, KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (Multiple choice — 4 đáp án, 1 đúng)</h3>
+
+<p><strong>1.</strong> Pod đang ở trạng thái CrashLoopBackOff; <code>kubectl describe pod</code> cho thấy Last State terminated với exit code 137. Nguyên nhân khả năng nhất?</p>
+<ul>
+<li>A) Sai image tag</li>
+<li>B) OOM kill do vượt memory limit</li>
+<li>C) ServiceAccount sai</li>
+<li>D) Ingress rule sai</li>
+</ul>
+
+<p><strong>2.</strong> Trong các probe của Kubernetes, probe nào quyết định Pod có nhận traffic từ Service hay không?</p>
+<ul>
+<li>A) livenessProbe</li>
+<li>B) readinessProbe</li>
+<li>C) startupProbe</li>
+<li>D) execProbe</li>
+</ul>
+
+<p><strong>3.</strong> Deployment có <code>replicas: 3</code>, <code>strategy.rollingUpdate.maxSurge: 1</code>, <code>maxUnavailable: 0</code>. Trong quá trình update image, số Pod tối đa tại một thời điểm là?</p>
+<ul>
+<li>A) 3</li>
+<li>B) 4</li>
+<li>C) 5</li>
+<li>D) 2</li>
+</ul>
+
+<p><strong>4.</strong> Role <code>pod-reader</code> được tạo trong namespace <code>team-a</code>. Điều gì xảy ra khi RoleBinding tương ứng cũng ở <code>team-a</code> nhưng ServiceAccount ở namespace <code>team-b</code>?</p>
+<ul>
+<li>A) Quyền áp dụng cả cluster</li>
+<li>B) Quyền không có hiệu lực cho SA đó</li>
+<li>C) SA được tự động chuyển namespace</li>
+<li>D) Role chuyển thành ClusterRole</li>
+</ul>
+
+<p><strong>5.</strong> HPA được tạo với <code>--cpu-percent=70</code> nhưng <code>kubectl get hpa</code> luôn hiển thị <code>&lt;unknown&gt;/70%</code>. Cách xử lý đúng nhất?</p>
+<ul>
+<li>A) Tăng replicas tối đa</li>
+<li>B) Cài/mở metrics-server</li>
+<li>C) Đổi sang NodePort</li>
+<li>D) Tăng memory limit</li>
+</ul>
+
+<h3 id="short-answer">3 câu Short answer (trả lời ngắn)</h3>
+
+<p><strong>6.</strong> Phân biệt vai trò của livenessProbe và readinessProbe; nêu 1 kịch bản mà cấu hình sai livenessProbe gây ra sự cố production.</p>
+
+<p><strong>7.</strong> Giải thích tại sao <code>kubectl get svc</code> cho thấy ClusterIP nhưng <code>curl</code> từ ngoài cluster không truy cập được; con đường nào một request đi qua từ client bên ngoài tới Pod?</p>
+
+<p><strong>8.</strong> Một Service <code>web-svc</code> và Pod cùng label <code>app: web</code>. Giải thích cụm từ "Service chỉ là virtual IP + Endpoints" — ba thành phần tham gia vào việc chuyển lưu lượng.</p>
+
+<h3 id="essay">2 câu phân tích (Essay/Scenario)</h3>
+
+<p><strong>9.</strong> Team deploy Java Spring Boot app (khởi động 40s, kết nối DB khi boot). Sau khi thêm livenessProbe <code>httpGet</code> với <code>initialDelaySeconds: 5</code>, <code>periodSeconds: 5</code>, hệ thống liên tục restart. Phân tích nguyên nhân root và đề xuất cấu hình probe đầy đủ (liveness, readiness, startup) kèm tham số hợp lý, giải thích từng lựa chọn.</p>
+
+<p><strong>10.</strong> Một namespace chạy 10 microservice, mỗi service 1 ServiceAccount riêng. Bạn phát hiện SA của service <code>payment</code> có quyền <code>delete</code> pods toàn cluster qua ClusterRoleBinding. Viết kế hoạch remediate: tối thiểu quyền cần giữ, cách kiểm chứng bằng <code>kubectl auth can-i</code>, và quy trình preventing tái diễn (review, policy engine, admission controller).</p>
+
+<h3 id="synthesis">1 câu tổng hợp (Synthesis)</h3>
+
+<p><strong>11.</strong> Vẽ/ghi mô tả end-to-end: developer <code>kubectl apply</code> YAML → những controller nào (Deployment, ReplicaSet, Scheduler, kube-proxy, HPA, ingress controller) can thiệp theo thứ tự nào để một request từ Internet tới đúng Pod healthy, và RBAC đóng vai trò ở đâu trong luồng đó?</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard"><div class="q">Q1 — Deployment và ReplicaSet khác nhau thế nào?</div><div class="a">ReplicaSet giữ đúng số pod theo selector; Deployment quản lý ReplicaSet theo phiên bản, hỗ trợ rolling update/rollback — không bao giờ tạo pod trực tiếp.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q2 — ClusterIP, NodePort, LoadBalancer khác nhau ở đâu?</div><div class="a">ClusterIP chỉ trong cluster (IP ảo); NodePort mở port 30000–32767 trên mọi node; LoadBalancer gắn cloud LB — cùng mechanism Endpoints phía sau.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q3 — readinessProbe fail thì sao?</div><div class="a">Pod giữ Running nhưng bị gỡ khỏi Endpoints của Service → không nhận traffic, tự hồi khi probe pass — không bị restart.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q4 — Khi nào dùng startupProbe?</div><div class="a">App khởi động chậm (JVM, load model ML) — startupProbe chặn liveness đánh giá cho tới khi app ready lần đầu, tránh restart vô hạn.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q5 — <code>kubectl auth can-i delete pods --as=system:serviceaccount:default:app-reader</code> dùng để làm gì?</div><div class="a">Kiểm tra SubjectAccessReview — xác nhận ServiceAccount có/không quyền đó (audit least privilege).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q6 — Tại sao HPA CPU dùng <code>requests.cpu</code> làm mẫu số?</div><div class="a">Target CPU% là % của request, không phải limit — nên request phải đặt sát usage thực để HPA nhạy.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q7 — <code>maxUnavailable: 0, maxSurge: 1</code> đảm bảo điều gì?</div><div class="a">Zero-downtime: luôn có ≥ replicas cũ Ready trong khi thêm 1 pod mới.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q8 — Role khác ClusterRole thế nào?</div><div class="a">Role chỉ hiệu lực trong namespace tạo nó; ClusterRole hiệu lực cluster-wide (hoặc qua ClusterRoleBinding), dùng cho tài nguyên cấp cluster như nodes.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q9 — Exit code 137 nghĩa là gì?</div><div class="a">128 + 9 (SIGKILL) — thường là OOM kill do vượt memory limit; xem <code>kubectl describe pod</code> Last State.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q10 — Phân biệt RBAC 403 và NetworkPolicy chặn?</div><div class="a">RBAC từ chối <em>API call</em> tại apiserver (403); NetworkPolicy từ chối <em>kết nối mạng</em> giữa pod (packet drop/timeout).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria (Tổng kết &amp; Tiêu chí hoàn thành)</h2>
+
+<h3 id="tom-tat-6-cot-tru">Tóm tắt 6 cột trụ</h3>
+
+<ul>
+<li><strong>Deployment</strong>: declarative lifecycle, replicas, rolling update, self-healing, rollback — không bao giờ tạo pod trực tiếp, luôn qua ReplicaSet.</li>
+<li><strong>Service</strong>: stable virtual IP + DNS + load balance nội bộ qua Endpoints (chỉ pod Ready).</li>
+<li><strong>Ingress</strong>: L7 routing host/path, TLS termination, single entry point cho HTTP.</li>
+<li><strong>HPA</strong>: autoscaling theo metric (CPU/memory/custom) — cặp với Cluster Autoscaler ở tầng node.</li>
+<li><strong>Probes</strong>: contract healthy — startup / liveness / readiness ba vai trò phân định rõ ràng.</li>
+<li><strong>RBAC</strong>: least privilege cho identity (ServiceAccount) tại API server qua SubjectAccessReview.</li>
+</ul>
+
+<h3 id="bang-kiem-hoan-thanh">Bảng kiểm hoàn thành (checkbox, lưu localStorage)</h3>
+
+<ul class="checklist">
+<li>Chạy được minikube và <code>kubectl apply</code> 4 file YAML của Part 3 với output đúng như mô tả</li>
+<li>Giải thích được desired state vs actual state và chỉ ra controller tương ứng cho từng object</li>
+<li>Viết từ memory 1 Deployment có resources + 2 probes + 1 Service + 1 Ingress hợp lệ</li>
+<li>Chẩn đoán được 3 lỗi: Pending, CrashLoopBackOff, ImagePullBackOff (biết lệnh nào xem)</li>
+<li>Phân biệt đúng liveness / readiness / startup bằng 1 ví dụ tình huống</li>
+<li>Hoàn thành Lab 1 + Lab 2 + Lab 3 đạt toàn bộ acceptance criteria</li>
+<li>Trả lời đúng ≥8/11 câu Assessment mà không cần xem đáp án</li>
+<li>Nêu được 3 trade-off quan trọng trong bảng Part 9 với lý do chọn</li>
+</ul>
+
+<h3 id="ket-noi-bai-sau">Kết nối bài sau</h3>
+
+<p><strong>Lesson 53 — CI/CD and GitOps</strong> sẽ biến các manifest này thành pipeline: build image → test → deploy qua Argo CD/Flux, nối tiếp Part 7 (cấu trúc repo <code>k8s/base</code> + <code>overlays</code>) và Part 11 (GitOps maturity, image digest pinning).</p>
+
+<hr>
+
+<h2 id="references">Tài liệu tham khảo (nguồn chính thức, không bịa)</h2>
+
+<ul>
+<li>Kubernetes Official Documentation — Concepts / Workloads: <a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployments</a>, <a href="https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/">ReplicaSet</a>, <a href="https://kubernetes.io/docs/concepts/workloads/pods/">Pods</a>.</li>
+<li>Kubernetes Official Documentation — <a href="https://kubernetes.io/docs/concepts/services-networking/service/">Services, Load Balancing and Networking</a>, <a href="https://kubernetes.io/docs/concepts/services-networking/ingress/">Ingress</a>, <a href="https://kubernetes.io/docs/concepts/services-networking/dns-for-services/">DNS for Services and Pods</a>.</li>
+<li>Kubernetes Official Documentation — <a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/">Configure Liveness, Readiness and Startup Probes</a>.</li>
+<li>Kubernetes Official Documentation — <a href="https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/">Horizontal Pod Autoscaling</a>.</li>
+<li>Kubernetes Official Documentation — <a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/">Using RBAC Authorization</a>, <a href="https://kubernetes.io/docs/concepts/security/service-accounts/">Service Accounts</a>.</li>
+<li>Kubernetes Official Documentation — <a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">Resource Management for Pods and Containers</a>, <a href="https://kubernetes.io/docs/concepts/security/pod-security-standards/">Pod Security Standards</a>.</li>
+<li>Kubernetes API Reference — <code>apps/v1</code> (Deployment), <code>v1</code> (Service, Pod), <code>networking.k8s.io/v1</code> (Ingress), <code>autoscaling/v2</code> (HorizontalPodAutoscaler), <code>rbac.authorization.k8s.io/v1</code> (Role, RoleBinding, ClusterRole, ClusterRoleBinding).</li>
+<li><a href="https://minikube.sigs.k8s.io/docs/">minikube Sigs docs</a> — <code>minikube start</code>, addons (ingress, metrics-server), <code>minikube ip</code>, <code>minikube service</code>.</li>
+<li><a href="https://kubernetes.github.io/ingress-nginx/">ingress-nginx docs</a> — annotations (<code>rewrite-target</code>), controller behavior.</li>
+<li><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/">Kubernetes API concepts — Dry Run and Server-Side Apply</a> — mô hình declarative/apply.</li>
+</ul>
+
+<hr>
+
+<p><em>Bài hoàn tất. Bài kế tiếp: <a href="lesson_53.html">Lesson 53 — CI/CD and GitOps</a>.</em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_51.html">
+    <span class="dir">← Bài trước</span>
+    Docker Fundamentals
+  </a>
+  <a class="next" href="lesson_53.html">
+    <span class="dir">Bài tiếp theo →</span>
+    CI/CD and GitOps
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash, yaml, docker) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-52-done ===== */
+  var KEY = "lesson-52-done";
+  var cb = document.getElementById("lesson52done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

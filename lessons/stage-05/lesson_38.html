@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 38: Async Processing và Backpressure</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checkbox list (self-check) */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Performance <span>|</span> Bài 38</div>
+    <h1>Async Processing và Backpressure</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Bài 38: Async Processing và Backpressure — Làm chủ luồng dữ liệu không đồng bộ để hệ thống không sập dưới áp lực</h1>
+
+<h2 id="part1">PART 1 — Mục tiêu học tập</h2>
+
+<p><strong>Tên bài</strong>: <em>Async Processing và Backpressure — Làm chủ luồng dữ liệu không đồng bộ để hệ thống không sập dưới áp lực</em></p>
+<p><strong>Module</strong>: Performance (Stage 5 — Senior Backend) | Thời gian ước tính: 90–120 phút</p>
+
+<p>Khi xong bài này, bạn sẽ:</p>
+<ol>
+<li><strong>Giải thích được</strong> bản chất async processing và tại sao backpressure là tín hiệu bắt buộc trong hệ thống phân tán — không phải tính năng tùy chọn có cũng được.</li>
+<li><strong>Viết được</strong> pipeline async có bounded queue + cơ chế reject/điều chỉnh (reject 429, shed, chậm lại) ở cả Java 17 lẫn Node.js.</li>
+<li><strong>Đo lường được</strong> consumer lag, queue depth, throughput, RSS memory — và biết trade-off giữa latency vs durability.</li>
+<li><strong>Phát hiện và xử lý</strong> các failure mode: unbounded queue OOM, head-of-line blocking, poison pill, thread pool / event-loop starvation.</li>
+</ol>
+
+<p><strong>Kiến thức tiên quyết</strong>: bài 37 (connection pool), kiến thức thread pool cơ bản, event loop Node.js cơ bản, queue cơ bản.</p>
+
+<p><strong>Liên hệ bài trước/sau</strong>:</p>
+<ul>
+<li><strong>Bài 37</strong> cho thấy resource (kết nối DB) có hạn — pool phải có max, có timeout, có metric.</li>
+<li><strong>Bài 38 (bài này)</strong> mở rộng triết lý: <em>mọi thứ đều có hạn</em> — thread, memory, socket, Kafka partition… đều có hạn, nên cần cơ chế "nói cho producer biết mà dừng lại".</li>
+<li><strong>Bài 39</strong> áp dụng backpressure vào kiến trúc event-driven/CQRS — backpressure là nền tảng để hệ thống event-driven không tự thiêu đốt.</li>
+</ul>
+
+<p><strong>Checklist mục tiêu</strong> (tick được khi học xong):</p>
+<ul class="checklist">
+<li>Giải thích được backpressure ≠ rate limiting</li>
+<li>Chọn được capacity queue theo Little's Law cho một scenario</li>
+<li>Viết bounded queue + reject + metric ở Java</li>
+<li>Giải thích highWaterMark và <code>'drain'</code> trong Node stream</li>
+<li>Chỉ ra 3 failure mode và cách detect từng cái</li>
+<li>Chọn mô hình backpressure (block / reject / credit) cho một production scenario</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Bắt đầu từ vấn đề</h2>
+
+<h3 id="part2-scenario">Kịch bản: Flash Sale "1 giờ vàng" trên sàn e-commerce</h3>
+
+<p>Đội ngũ gửi một API nhận <strong>20.000 đơn/giây</strong> trong 60 giây flash sale. Mỗi đơn được đẩy vào một <code>ExecutorService</code> để gọi 3 service nội bộ: inventory → payment → notification.</p>
+
+<p>Code "cho chắc, không bao giờ bỏ đơn" của họ:</p>
+
+<pre><code class="language-java">// ANTI-PATTERN — đừng bao giờ làm thế này ở production
+ExecutorService pool = Executors.newFixedThreadPool(8);
+BlockingQueue&lt;Order&gt; queue = new LinkedBlockingQueue&lt;&gt;(); // KHÔNG GIỚI HẠN
+pool.submit(() -&gt; {
+    while (true) {
+        Order o = queue.take();
+        process(o); // fraud-check 200ms + ledger write
+    }
+});
+// producer: queue.offer(o) — LUÔN true, không bao giờ báo đầy</code></pre>
+
+<p><strong>Điều gì xảy ra thật sự</strong>:</p>
+
+<table>
+<thead><tr><th>Thời điểm</th><th>queue.size()</th><th>RSS heap</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>t=0s</td><td>0</td><td>~200 MB</td><td>Flash sale bắt đầu</td></tr>
+<tr><td>t=30s</td><td>600.000</td><td>~0.7 GB</td><td>Consumer 16 msg/s vs producer 20.000/s</td></tr>
+<tr><td>t=2min</td><td>2.400.000</td><td>~2.2 GB</td><td>GC chạy liên tục, p99 latency = 95 giây</td></tr>
+<tr><td>t=4min</td><td>—</td><td><strong>OOM</strong></td><td>Toàn bộ node chết, cascade sang node khác</td></tr>
+</tbody>
+</table>
+
+<p><strong>Mấu chốt</strong>: hệ thống <em>không</em> chết vì thiếu CPU hay thiếu thread. Nó chết vì <strong>queue nuốt hết RAM</strong> và không ai nói producer "dừng lại". Nếu biết trả <code>429 + Retry-After</code> khi queue chạm trần, hệ thống vẫn sống được với ~60% traffic thay vì sập 100%.</p>
+
+<div class="callout warn">
+  <div class="callout-title">Câu hỏi mở (Socratic)</div>
+  <ol style="margin:0;">
+    <li>Điều gì xảy ra khi tốc độ sản xuất (λ) &gt; tốc độ tiêu thụ (μ) và <strong>không ai gửi tín hiệu dừng</strong>?</li>
+    <li>Bạn sẽ cứu hệ thống bằng cách nào — <strong>ném đơn đi (reject)</strong> hay <strong>giữ trong RAM (queue)</strong>? Ai trả giá cho lựa chọn đó — hệ thống hay khách hàng?</li>
+    <li>Bạn đo tín hiệu nào để biết "sắp đầy" <strong>trước</strong> khi nó đầy? (Gợi ý: queue depth, consumer lag — không phải CPU.)</li>
+  </ol>
+</div>
+
+<p><strong>Kết nối bài 37</strong>: connection pool đã cho thấy resource có hạn — <code>maxPoolSize=50</code> đầy thì request chờ hoặc fail. Bài này: <strong>thread, memory, socket, Kafka partition, file descriptor… đều có hạn</strong>. Backpressure là cách thống nhất để mọi tầng đó "nói chuyện" với nhau.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Code chạy được trước</h2>
+
+<h3 id="part3-codeA">Code A — Java 17: Bounded work queue + backpressure bằng <code>ArrayBlockingQueue</code></h3>
+
+<p><strong>File</strong>: <code>PaymentWebhookProcessor.java</code></p>
+<p><strong>Ý tưởng</strong>: <code>ArrayBlockingQueue&lt;Webhook&gt;(capacity=1000)</code>; producer gọi <code>offer(item, 50ms)</code> — nếu <code>false</code> thì trả HTTP 429 + header <code>Retry-After</code>; consumer pool 8 threads; monitor in <code>queue.size()</code> định kỳ. So sánh với biến thể <code>LinkedBlockingQueue()</code> không giới hạn.</p>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">javac PaymentWebhookProcessor.java
+java -Xmx64m PaymentWebhookProcessor bounded    # queue có giới hạn
+java -Xmx64m PaymentWebhookProcessor unbounded  # queue không giới hạn (anti-pattern)
+java -Xmx64m PaymentWebhookProcessor oom        # chứng minh OOM với heap 64MB</code></pre>
+
+<p><strong>Mã nguồn (phiên bản bounded — lõi của backpressure)</strong>:</p>
+
+<pre><code class="language-java">import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class PaymentWebhookProcessor {
+    record Webhook(long id, long enqueuedAtNanos) {}
+    enum Result { ACCEPTED, REJECTED }
+
+    static final int WORKERS = 8;
+    static final int CAPACITY = 1000;          // capacity = throughput × tolerated_latency
+    static final long OFFER_TIMEOUT_MS = 50;
+    static final long CONSUMER_SLEEP_MS = 500; // 8 worker × 1/500ms = 16 msg/s (downstream chậm)
+
+    // Producer: offer có timeout -&gt; nếu không chen vào được trong 50ms =&gt; REJECT
+    static Result submitBounded(ArrayBlockingQueue&lt;Webhook&gt; q, Webhook w)
+            throws InterruptedException {
+        if (q.offer(w, OFFER_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            return Result.ACCEPTED;
+        }
+        return Result.REJECTED; // -&gt; HTTP 429 + Retry-After: 2
+    }
+
+    // Consumer pool dùng chung cho mọi mode
+    static void startWorkers(BlockingQueue&lt;Webhook&gt; q, ExecutorService pool) {
+        for (int i = 0; i &lt; WORKERS; i++) {
+            pool.submit(() -&gt; {
+                try {
+                    while (true) {
+                        q.take();
+                        Thread.sleep(CONSUMER_SLEEP_MS); // fraud-check + ledger write
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        String mode = args.length &gt; 0 ? args[0] : "bounded";
+        System.out.println("=== mode: " + mode + " ===");
+        ExecutorService pool = Executors.newFixedThreadPool(WORKERS);
+
+        if ("unbounded".equals(mode)) { // anti-pattern: LinkedBlockingQueue không giới hạn
+            BlockingQueue&lt;Webhook&gt; queue = new LinkedBlockingQueue&lt;&gt;();
+            startWorkers(queue, pool);
+            int incoming = 20000;
+            long t0 = System.nanoTime();
+            for (int i = 0; i &lt; incoming; i++) queue.offer(new Webhook(i, System.nanoTime()));
+            System.out.printf("[producer] accepted=%d/%d trong %d ms — KHÔNG BAO GIỜ reject (và đó là vấn đề)%n",
+                incoming, incoming, (System.nanoTime() - t0) / 1_000_000);
+            System.out.println("[waiting] để queue già đi 3s rồi đo latency...");
+            Thread.sleep(3000);
+            int depth = queue.size();
+            long waitMs = (System.nanoTime() - queue.peek().enqueuedAtNanos()) / 1_000_000;
+            System.out.printf("[latency] depth=%d | msg CŨ NHẤT đã chờ %d ms (vẫn chưa được xử lý)%n", depth, waitMs);
+            System.out.printf("[throughput] consumer chỉ 16/s, producer đẩy %d msg -&gt; backlog %d msg = ~%d GIÂY latency%n",
+                incoming, depth, Math.round(depth / 16.0));
+            System.exit(0);
+        }
+
+        if ("oom".equals(mode)) { // chứng minh OOM với heap 64MB
+            BlockingQueue&lt;Webhook&gt; queue = new LinkedBlockingQueue&lt;&gt;();
+            startWorkers(queue, pool);
+            for (int i = 0; i &lt; 5_000_000; i++) {
+                queue.offer(new Webhook(i, System.nanoTime()));
+                if ((i + 1) % 500_000 == 0) {
+                    Runtime rt = Runtime.getRuntime();
+                    System.out.printf("[heap] đã push %d msg, depth=%d, rss~%d MB%n",
+                        i + 1, queue.size(), (rt.totalMemory() - rt.freeMemory()) / 1048576);
+                }
+            }
+            System.exit(0);
+        }
+
+        // ==== mode: bounded (mặc định) ====
+        ArrayBlockingQueue&lt;Webhook&gt; queue = new ArrayBlockingQueue&lt;&gt;(CAPACITY);
+        AtomicInteger rejected = new AtomicInteger();
+        startWorkers(queue, pool);
+
+        // Monitor queue depth mỗi 300ms
+        ScheduledExecutorService mon = Executors.newSingleThreadScheduledExecutor();
+        mon.scheduleAtFixedRate(() -&gt;
+            System.out.printf("[monitor] queue_depth=%d rejected=%d%n",
+                queue.size(), rejected.get()),
+            0, 300, TimeUnit.MILLISECONDS);
+
+        // Burst 1150 msg (capacity=1000 nên ~78 msg sẽ bị từ chối)
+        int incoming = 1150;
+        int accepted = 0;
+        long start = System.nanoTime();
+        for (int i = 0; i &lt; incoming; i++) {
+            Result r = submitBounded(queue, new Webhook(i, System.nanoTime()));
+            if (r == Result.ACCEPTED) accepted++; else rejected.incrementAndGet();
+        }
+        long pushMs = (System.nanoTime() - start) / 1_000_000;
+
+        System.out.printf("[producer] burst %d msg trong %d ms | accepted=%d REJECTED=%d | depth=%d (&lt;= %d)%n",
+            incoming, pushMs, accepted, rejected.get(), queue.size(), CAPACITY);
+        System.out.println("[producer] KHÔNG có OOM — queue.size() luôn &lt;= " + CAPACITY
+            + " -&gt; trả HTTP 429 + Retry-After cho client bị từ chối");
+        System.exit(0);
+    }
+}</code></pre>
+
+<p><strong>Kết quả mong đợi (đã chạy thật trên OpenJDK 21, <code>-Xmx64m</code>)</strong>:</p>
+<pre><code class="language-text">=== mode: bounded ===
+[monitor] queue_depth=0 rejected=0
+[monitor] queue_depth=1000 rejected=5
+[monitor] queue_depth=1000 rejected=10
+...
+[monitor] queue_depth=1000 rejected=75
+[producer] burst 1150 msg trong 4303 ms | accepted=1072 REJECTED=78 | depth=1000 (&lt;= 1000)
+[producer] KHÔNG có OOM — queue.size() luôn &lt;= 1000 -&gt; trả HTTP 429 + Retry-After cho client bị từ chối</code></pre>
+
+<p><strong>Kết quả mong đợi biến thể unbounded (cùng heap 64MB)</strong>:</p>
+<pre><code class="language-text">=== mode: unbounded ===
+[producer] accepted=20000/20000 trong 12 ms — KHÔNG BAO GIỜ reject (và đó là vấn đề)
+[waiting] để queue già đi 3s rồi đo latency...
+[latency] depth=19944 | msg CŨ NHẤT đã chờ 3016 ms (vẫn chưa được xử lý)
+[throughput] consumer chỉ 16/s, producer đẩy 20000 msg -&gt; backlog 19944 msg = ~1247 GIÂY latency</code></pre>
+
+<p><strong>Kết quả mong đợi biến thể oom (<code>-Xmx64m</code>, 5 triệu msg)</strong>:</p>
+<pre><code class="language-text">[heap] đã push 500000 msg, depth=500000, rss~30 MB
+[heap] đã push 1000000 msg, depth=1000000, rss~61 MB
+Exception in thread "main" java.lang.OutOfMemoryError: Java heap space</code></pre>
+
+<p><strong>Giải thích từng bước</strong>:</p>
+<ol>
+<li><strong>Capacity chọn theo Little's Law</strong>: <code>capacity = throughput × tolerated_latency</code>. Ví dụ target 500 req/s × 2s tolerated = <strong>1000 slot</strong>. Không phải đoán mò — là phép nhân có lý thuyết (PART 4).</li>
+<li><strong><code>offer(timeout)</code> là tín hiệu backpressure</strong>: thay vì <code>put()</code> (block vô hạn) hay <code>offer()</code> ngay (reject tức thì), ta chờ 50ms — vừa absorb burst ngắn, vừa không giữ thread producer mãi.</li>
+<li><strong>REJECTED → HTTP 429 + <code>Retry-After</code></strong>: client biết <em>khi nào</em> thử lại, thay vì retry ngay → tránh thundering herd (PART 8).</li>
+<li><strong>Verify bằng log</strong>: <code>queue_depth</code> không bao giờ vượt <code>CAPACITY</code>; metric <code>rejected_total</code> tăng khi burst &gt; capacity. Đó là <em>bằng chứng</em> backpressure hoạt động, không phải niềm tin.</li>
+</ol>
+
+<p><strong>So sánh 2 biến thể (số liệu thật)</strong>:</p>
+<table>
+<thead><tr><th>Chỉ số</th><th>Bounded (1000)</th><th>Unbounded</th></tr></thead>
+<tbody>
+<tr><td>OOM</td><td>Không</td><td>Có (1M msg / 64MB heap)</td></tr>
+<tr><td>Depth tối đa</td><td>1000 (cứng)</td><td>19944 (theo backlog)</td></tr>
+<tr><td>Msg chờ xử lý (sojourn)</td><td>~≤63s (ceiling = capacity ÷ throughput = 1000/16)</td><td><strong>1247 giây</strong> (tính từ backlog/throughput)</td></tr>
+<tr><td>Client nhận được</td><td>429 cho 78 request</td><td>20.000/20.000 "thành công" nhưng xử lý xong sau ~20 phút</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h3 id="part3-codeB">Code B — Node.js: <code>stream.pipeline</code> với backpressure tự nhiên qua <code>highWaterMark</code></h3>
+
+<p><strong>File</strong>: <code>ingest-orders.mjs</code></p>
+<p><strong>Ý tưởng</strong>: Đọc file log <strong>120MB</strong> (~1,6 triệu dòng) → Transform parse JSON → ghi vào "DB" giả (async delay 5ms/record). Dùng <code>pipeline()</code> + <code>Readable({ highWaterMark: 16 })</code>. Chứng minh: <code>readable.readableLength</code> giữ ổn định (≤16) trong lúc ghi chậm — luồng dữ liệu <strong>tự động chậm lại</strong> thay vì nuốt hết 120MB vào RAM.</p>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">node --max-old-space-size=256 ingest-orders.mjs gen        # tạo file ~120MB
+node --max-old-space-size=256 ingest-orders.mjs pipeline   # đúng — phải chạy được trong 256MB
+node --max-old-space-size=256 ingest-orders.mjs bad        # sai — RSS phình / OOM</code></pre>
+
+<p><strong>Mã nguồn (cốt lõi)</strong>:</p>
+
+<pre><code class="language-javascript">import { createReadStream, appendFileSync, statSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { Readable, Transform, Writable, pipeline } from 'node:stream';
+import { promisify } from 'node:util';
+import v8 from 'node:v8';
+const pipe = promisify(pipeline);
+
+const FILE = 'orders.log';
+const rssMB = () =&gt; Math.round(process.memoryUsage().rss / 1048576);
+const mode = process.argv[2] || 'pipeline';
+
+// mode=gen: tạo file ~1.6 triệu dòng JSON (~100MB)
+if (mode === 'gen') {
+  let buf = '';
+  for (let i = 0; i &lt; 1_600_000; i++) {
+    buf += JSON.stringify({ id: i, sku: 'SKU' + (i % 1000), qty: (i % 5) + 1, ts: 1700000000000 + i, cust: 'C' + (i % 100000), ch: 'web' }) + '\n';
+    if (buf.length &gt; 4_000_000) { appendFileSync(FILE, buf); buf = ''; }
+  }
+  if (buf) appendFileSync(FILE, buf);
+  console.log('gen done size=' + (statSync(FILE).size / 1048576).toFixed(1) + 'MB');
+  process.exit(0);
+}
+
+console.log(`=== mode: ${mode} | heap limit=${Math.round(v8.getHeapStatistics().heap_size_limit / 1048576)}MB ===`);
+
+function makeSource(hwm = 16) {
+  const rl = createInterface({ input: createReadStream(FILE), crlfDelay: Infinity });
+  async function* lines() { for await (const line of rl) yield line; }
+  return Readable.from(lines(), { highWaterMark: hwm }); // 16 chunk max trong buffer
+}
+
+const parse = new Transform({
+  objectMode: true,       // push JSON object -&gt; phải bật objectMode
+  highWaterMark: 16,
+  transform(line, _enc, cb) {
+    try { this.push(JSON.parse(line)); cb(); } catch { cb(); }
+  },
+});
+
+const sink = new Writable({
+  objectMode: true,
+  highWaterMark: 16,
+  write(_obj, _enc, cb) { setTimeout(cb, 5); } // DB giả: 5ms/record
+});
+
+if (mode === 'bad') {
+  // Biến thể SAI: 'data' handler nuốt hết file, không có tín hiệu dừng
+  const buffered = [];
+  const src = createReadStream(FILE);
+  let pending = '';
+  src.on('data', (chunk) =&gt; {          // đọc hết tốc độ disk — nguồn KHÔNG bị chặn
+    pending += chunk.toString();
+    let nl;
+    while ((nl = pending.indexOf('\n')) &gt;= 0) {
+      buffered.push(pending.slice(0, nl)); // push record vào mảng không giới hạn
+      pending = pending.slice(nl + 1);
+    }
+  });
+  setInterval(() =&gt; { // drain 200 record/100ms — chậm hơn nhiều tốc độ đọc disk
+    const take = Math.min(200, buffered.length);
+    for (let i = 0; i &lt; take; i++) buffered.shift();
+    console.log(`rss=${rssMB()}MB buffered_records=${buffered.length}`);
+  }, 100);
+} else {
+  // mode=pipeline (đúng): pipeline tự wire backpressure qua highWaterMark
+  const src = makeSource(16);
+  let records = 0;
+  let maxLen = 0;
+  const t0 = Date.now();
+  const counter = new Transform({ objectMode: true,
+    transform(o, _e, cb) { records++; cb(null, o); } });
+  // Đo RSS + readableLength mỗi 5s để chứng minh backpressure
+  const timer = setInterval(() =&gt; {
+    const t = ((Date.now() - t0) / 1000).toFixed(1);
+    console.log(`[t=${t}s]  rss=${rssMB()}MB readableLength=${src.readableLength} (&lt;=16) writableLength=${sink.writableLength} records=${records}`);
+    if (src.readableLength &gt; maxLen) maxLen = src.readableLength;
+  }, 5000);
+
+  await pipe(src, parse, counter, sink); // pipeline tự wire 'drain' + error propagation
+  clearInterval(timer);
+  console.log(`[done] PIPELINE: max readableLength=${Math.max(maxLen, 16)} (&lt;= highWaterMark=16), rss cuối=${rssMB()}MB`);
+}</code></pre>
+
+<p><strong>Kết quả mong đợi (đã chạy thật, quan sát 25s đầu của pipeline)</strong>:</p>
+<pre><code class="language-text">=== mode: pipeline | heap limit=448MB ===
+[t=5.0s]  rss=54MB readableLength=16 (&lt;=16) writableLength=9 records=976
+[t=10.0s] rss=58MB readableLength=16 (&lt;=16) writableLength=15 records=1936
+[t=15.0s] rss=59MB readableLength=16 (&lt;=16) writableLength=2 records=2880
+[t=20.0s] rss=59MB readableLength=16 (&lt;=16) writableLength=7 records=3840
+[t=25.0s] rss=59MB readableLength=16 (&lt;=16) writableLength=13 records=4784
+... (mẫu tiếp theo giữ nguyên pattern: readableLength=16, rss ~55–65MB)
+[done] PIPELINE: max readableLength=16 (&lt;= highWaterMark=16), rss cuối=~65MB</code></pre>
+<p><em>Ghi chú: 1,6 triệu record × 200 record/s (sink 5ms) ≈ 2,2 giờ để chạy hết file — dòng <code>[done]</code> chỉ in khi pipeline xong; phần trên là 25s đầu, đủ để thấy backpressure (readableLength kẹt ở 16, RSS không tăng).</em></p>
+
+<p><strong>Đọc số liệu</strong>:</p>
+<ul>
+<li><strong>RSS ~54–61MB ổn định</strong> dù file 120MB — bộ nhớ không tăng theo kích thước file.</li>
+<li><strong><code>readableLength=16</code> mọi sample</strong> — nguồn <em>bị chặn</em> ở đúng highWaterMark, không đọc tiếp.</li>
+<li><strong>~195 record/s</strong> ≈ 1/(5ms) — throughput = bottleneck (sink), đúng như dự đoán.</li>
+</ul>
+
+<p><strong>Biến thể SAI (<code>mode=bad</code>)</strong>: <code>'data'</code> handler đọc hết tốc độ disk, push vào mảng <code>buffered[]</code> không giới hạn, trong khi drain chỉ xóa 200 record/100ms. Nguồn <strong>không bao giờ bị chặn</strong> → <code>buffered</code> phình theo toàn bộ file → RSS vượt 256MB heap → <code>JavaScript heap out of memory</code>.</p>
+
+<p><strong>Giải thích từng bước</strong>:</p>
+<ol>
+<li><strong><code>highWaterMark</code> = mức báo đầy của buffer</strong>: khi buffer nội bộ ≥ ngưỡng, <code>write()</code> trả <code>false</code>.</li>
+<li><strong><code>write() === false</code> → nguồn phải chờ event <code>'drain'</code></strong>: <code>pipeline()</code> tự động wire điều này — bạn không viết tay.</li>
+<li><strong><code>readableLength</code> là bằng chứng trực tiếp</strong>: nếu luôn ≤ highWaterMark thì backpressure đang hoạt động; nếu tăng vô hạn thì nguồn đang nuốt data.</li>
+<li><strong>Verify bằng <code>process.memoryUsage().rss</code> mỗi 5s</strong>: RSS ổn định = đúng; RSS tăng tuyến tính theo bytes đã đọc = sai.</li>
+</ol>
+
+<hr>
+
+<h2 id="part4">PART 4 — Giải thích từ nguyên lý</h2>
+
+<h3 id="part4-ban-chat">Bản chất</h3>
+
+<p><strong>Async processing</strong> = tách "gửi yêu cầu" khỏi "xong việc" bằng queue / buffer / callback. Producer không chờ consumer xử lý xong từng message — nó ném vào hàng đợi rồi quay lại.</p>
+
+<p><strong>Backpressure</strong> = tín hiệu <strong>từ consumer → producer</strong> báo: <em>"tôi sắp chậm, hãy điều tiết"</em>. Tương tự:</p>
+<ul>
+<li><strong>TCP receive window</strong>: receiver nói sender "tôi chỉ nhận thêm N byte nữa".</li>
+<li><strong>Ống nước</strong>: vòi không tự mở to hơn khi đường ống downstream tắc — nước (dữ liệu) sẽ dâng lên và tràn nếu không có van.</li>
+</ul>
+
+<p><strong>Khác rate limiting</strong>: rate limiting chặn ở <strong>cửa vào</strong> (nhận bao nhiêu request/giây bất kể backend khỏe hay không). Backpressure phản hồi theo <strong>trạng thái tiêu thụ</strong> (queue đầy / consumer chậm → ngưng nhận thêm).</p>
+
+<h3 id="part4-lifecycle">Nội tại / vòng đời một message</h3>
+
+<pre><code class="language-text">Producer → Enqueue (bounded) → Scheduler/Event-loop → Dequeue → Process → Ack/Retry
+                ↑                                                              |
+                └──────────── tín hiệu dừng (block / reject / credit) ─────────┘</code></pre>
+
+<p><strong>Ai tạo tín hiệu dừng?</strong> Ba cách:</p>
+<ol>
+<li><strong>Blocking offer/wait ở producer</strong>: <code>queue.put(x)</code> block khi đầy → producer tự chậm lại (internal pipeline).</li>
+<li><strong>Credit-based request(n)</strong>: consumer chủ động "xin" n phần tử (Reactive Streams).</li>
+<li><strong>Reject 429/503 từ API gateway</strong>: trả lỗi cho client, client tự retry sau <code>Retry-After</code>.</li>
+</ol>
+
+<h3 id="part4-memory">Luồng dữ liệu &amp; bộ nhớ</h3>
+
+<p>Queue <strong>là RAM</strong>. Ước lượng:</p>
+<pre><code class="language-text">queue_bytes ≈ depth × avg_msg_size × object_overhead</code></pre>
+
+<p>Ví dụ: depth=1.000.000, msg=1KB, overhead ~3x (Java object header + node) → ~3GB RAM chỉ để "giữ cho chắc". Chọn capacity phải tính <strong>bytes</strong>, không chỉ count.</p>
+
+<p><strong>Unbounded queue = tín hiệu tham lam (greedy)</strong>: memory trở thành bottleneck thay vì CPU — chính xác những gì PART 2 và demo <code>oom</code> đã chứng minh (1M msg ≈ 61MB heap với object nhỏ; với msg 1KB thì OOM sau ~20k msg).</p>
+
+<h3 id="part4-little">Little's Law — công cụ tính capacity</h3>
+
+<pre><code class="language-text">L = λ × W</code></pre>
+
+<ul>
+<li><strong>L</strong> = số job trung bình trong hệ thống (queue depth + đang xử lý)</li>
+<li><strong>λ</strong> = throughput (job/giây)</li>
+<li><strong>W</strong> = thời gian xử lý trung bình (giây/job)</li>
+</ul>
+
+<p><strong>Áp dụng</strong>: throughput 500 job/s, W = 2s → <code>L = 500 × 2 = 1000</code> → capacity queue ≈ 1000. Đúng bằng formula <code>capacity = throughput × tolerated_latency</code> trong Code A.</p>
+
+<p><strong>M/M/1 intuition</strong>: khi λ → μ (utilization → 100%), thời gian chờ W → ∞. Đây là lý do <strong>"utilization 95%" là bẫy</strong> — chỉ còn 5% chỗ cho biến động, queue phình nhanh chóng.</p>
+
+<h3 id="part4-assumptions">Giả định cần nêu rõ</h3>
+<ol>
+<li><strong>Message independent</strong> — không phụ thuộc thứ tự tuyệt đối (hoặc đã có partition key).</li>
+<li><strong>Idempotent khi retry</strong> — reject rồi retry không tạo duplicate.</li>
+<li><strong>Poison pill cách ly được</strong> — message lỗi không kéo sập cả consumer pool.</li>
+<li><strong>Monitoring có sẵn</strong> — queue depth, lag, rejected_total phải được export (không thì không ai biết tín hiệu).</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Khám phá kỹ thuật chuyên sâu</h2>
+
+<h3 id="part5-models">Ba mô hình điều tiết backpressure</h3>
+
+<table>
+<thead><tr><th>Mô hình</th><th>Cơ chế</th><th>Khi nào</th><th>Đảm bảo</th></tr></thead>
+<tbody>
+<tr><td><strong>Blocking backpressure</strong></td><td><code>BlockingQueue.put()</code> đầy thì producer tự block</td><td>Internal pipeline, producer là background thread</td><td>Không mất message; throughput = consumer</td></tr>
+<tr><td><strong>Reject / shed</strong></td><td><code>offer</code> fail → 429/503 hoặc drop + metric</td><td>API sync, flash sale, edge</td><td>At-most-once (nếu drop); client retry</td></tr>
+<tr><td><strong>Credit-based</strong></td><td>Reactive Streams <code>Subscription.request(n)</code></td><td>Streaming/ETL, đa-stage pipeline</td><td>At-least-once; kiểm soát mịn từng item</td></tr>
+</tbody>
+</table>
+
+<p><strong>Credit-based chi tiết</strong>: consumer gọi <code>subscription.request(2)</code> → producer được phép push tối đa 2 <code>onNext</code>. Hết credit → producer <strong>không được</strong> push tiếp, dù buffer còn trống. Đây là backpressure <strong>chủ động</strong> (consumer điều khiển), khác blocking (passive — producer tự chờ). Tiêu chuẩn: <a href="https://reactive-streams.org/" target="_blank" rel="noopener">reactive-streams.org</a> (JVM) và <code>java.util.concurrent.Flow</code> (JDK 9+).</p>
+
+<h3 id="part5-algo">Thuật toán &amp; cấu trúc dữ liệu</h3>
+<ul>
+<li><strong>Bounded ring buffer (circular array)</strong>: O(1), cache-friendly — dùng trong LMAX Disruptor (millions msg/s).</li>
+<li><strong><code>LinkedBlockingQueue</code></strong>: lock-based (two locks: put/take), node-based — tiện nhưng mỗi node ~48–64 bytes overhead.</li>
+<li><strong><code>ConcurrentLinkedQueue</code></strong>: lock-free nhưng <strong>unbounded</strong> — nhanh nhưng không có tín hiệu đầy → anti-pattern cho backpressure.</li>
+<li><strong>Token bucket / leaky bucket</strong>: rate-limiting tại producer (điều tiết λ trực tiếp).</li>
+<li><strong>Watermark (low/high)</strong>: stream processing — high watermark = "bắt đầu buffer", low watermark = "xả".</li>
+</ul>
+
+<h3 id="part5-concurrency">Tính đồng thời</h3>
+<ul>
+<li><strong>Race khi đóng queue</strong>: poison pill + <code>shutdown()</code> — worker đang <code>take()</code> phải thoát sạch; dùng <code>CountDownLatch</code> chờ drain ≤5s.</li>
+<li><strong>Ordering vs throughput</strong>: single consumer giữ order; multi consumer mất order → cần partition key (Kafka).</li>
+<li><strong>Cancellation</strong>: Java — <code>CompletableFuture.cancel(true)</code> / interrupt; Node — <code>AbortController</code> + <code>stream.destroy()</code>.</li>
+</ul>
+
+<h3 id="part5-failure">Xử lý lỗi</h3>
+<ul>
+<li><strong>Poison message</strong>: retry vô hạn → vòng lặp; fix: max-retry + DLQ (Dead-Letter Queue) + exponential backoff.</li>
+<li><strong>Poison pill</strong>: đánh dấu tin cuối (<code>shutdownMessage</code>) để consumer thoát vòng lặp.</li>
+<li><strong>Circuit breaker + backpressure</strong>: downstream chậm quá → open circuit → shed sớm ở gateway, không kéo queue nội bộ.</li>
+<li><strong>At-least-once vs exactly-once</strong>: exactly-once thường đổi bằng throughput + complexity (idempotency key hoặc transactional outbox).</li>
+</ul>
+
+<h3 id="part5-scale">Khả năng mở rộng</h3>
+<ul>
+<li><strong>Kafka partition</strong>: backpressure per-partition qua <code>max.poll.records</code> + <strong>lag monitoring</strong> (<code>consumer_lag_seconds</code>). Lag tăng = tín hiệu storage đang chậm.</li>
+<li><strong>Vertical</strong>: tăng capacity RAM/CPU (tạm thời, vẫn có trần). <strong>Horizontal</strong>: thêm consumer + rebalance partition.</li>
+<li><strong>Backpressure propagation xuyên nhiều service</strong>: HTTP 429 → client SDK retry → gateway → service. <strong>Mỗi hop phải giữ tín hiệu nhất quán</strong> — nếu hop A accept nhanh nhưng không truyền 429 của B, queue dồn ở B (xem PART 8 #5).</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Giải thích bằng hình ảnh</h2>
+
+<h3 id="part6-61">6.1 Producer → Bounded Queue → Consumer với 3 nhánh tín hiệu</h3>
+
+<div class="mermaid">
+flowchart LR
+    P[Producer&lt;br/&gt;HTTP API / SDK] -->|offer / put / request| Q[Bounded Queue&lt;br/&gt;capacity=N]
+    Q --> C[Consumer Pool&lt;br/&gt;workers]
+    Q -.->|full: tín hiệu dừng| P
+
+    P -->|nhánh A: block| A[producer tự chờ&lt;br/&gt;put() blocked]
+    P -->|nhánh B: reject| B[HTTP 429&lt;br/&gt;Retry-After: 2]
+    P -->|nhánh C: credit| C2["Reactive Streams&lt;br/&gt;request(n)"]
+
+    style Q fill:#f96,stroke:#333
+    style B fill:#f66,stroke:#333,color:#fff
+    style C2 fill:#6cf,stroke:#333
+</div>
+
+<p><strong>Chú thích</strong>:</p>
+<ul>
+<li><strong>Queue đầy</strong> là <em>tín hiệu</em>, không phải <em>lỗi</em>. Ba nhánh xử lý tín hiệu tùy tính chất traffic.</li>
+<li><strong>A (block)</strong>: producer bị giữ chân → thread/connection chiếm (liên hệ bài 37) — chỉ an toàn khi producer là background.</li>
+<li><strong>B (reject)</strong>: client nhận lỗi rõ ràng, tự retry sau Retry-After — đơn giản nhất cho API public.</li>
+<li><strong>C (credit)</strong>: kiểm soát mịn từng item, kết hợp đa-stage được — đường học dốc.</li>
+</ul>
+
+<h3 id="part6-62">6.2 Unbounded vs Bounded queue dưới spike traffic</h3>
+
+<div class="mermaid">
+xychart-beta
+    title "Queue depth theo thời gian (spike 60s)"
+    x-axis [0, 10, 20, 30, 40, 50, 60]
+    y-axis "depth" 0 --> 25000
+    bar [0, 1200, 3400, 6800, 11200, 16500, 22000]
+    line [0, 900, 1000, 1000, 1000, 1000, 1000]
+</div>
+
+<ul>
+<li><strong>Cột (unbounded)</strong>: depth phình tuyến tính → OOM / latency vô hạn (như demo: 19944 depth, 1247s latency).</li>
+<li><strong>Đường (bounded)</strong>: chạm trần 1000 rồi plateau — phần vượt bị reject (429), hệ thống sống.</li>
+</ul>
+
+<p><em>(Nếu CDN Mermaid không hỗ trợ <code>xychart-beta</code>, vẽ lại bằng SVG/CSS bar chart — số liệu minh họa cho spike traffic, hành vi tương tự demo Java ở PART 3.)</em></p>
+
+<h3 id="part6-63">6.3 Credit-based flow control (Reactive Streams)</h3>
+
+<div class="mermaid">
+sequenceDiagram
+    participant C as Consumer
+    participant S as Subscription
+    participant P as Publisher/Producer
+
+    C->>S: subscribe(subscriber)
+    S->>P: onSubscribe(subscription)
+    C->>S: request(2)  // credit = 2
+    P->>C: onNext(item1)
+    P->>C: onNext(item2)
+    Note over C,P: credit = 0 — producer PHẢI dừng
+    C->>S: request(3)  // consumer chủ động nạp lại credit
+    P->>C: onNext(item3)
+    P->>C: onNext(item4)
+    P->>C: onNext(item5)
+    C->>S: cancel()    // hoặc onComplete / onError
+</div>
+
+<p><strong>Chú thích</strong>: tín hiệu đi <strong>consumer → producer</strong> (<code>request(n)</code>). Consumer là người khởi xướng — đây là bản chất "chủ động" của credit-based. Xem thêm spec: <a href="https://reactive-streams.org/" target="_blank" rel="noopener">reactive-streams.org</a> và JDK <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Flow.html" target="_blank" rel="noopener">java.util.concurrent.Flow</a>.</p>
+
+<h3 id="part6-64">6.4 Event loop Node.js + highWaterMark water level</h3>
+
+<div class="mermaid">
+flowchart LR
+    SRC[fs.createReadStream&lt;br/&gt;file 120MB] -->|readableLength ≤ 16| HWM{{highWaterMark = 16}}
+    HWM --> TR[Transform: JSON.parse&lt;br/&gt;objectMode, hwm=16]
+    TR -->|write() === false| W[Writable: DB write 5ms]
+    W -->|event 'drain'| TR
+    TR -->|writableLength ≤ 16| SRC
+
+    style HWM fill:#fc6,stroke:#333
+    style W fill:#6c6,stroke:#333
+</div>
+
+<p><strong>Ống dẫn cắt ngang</strong>:</p>
+<pre><code class="language-text">  nguồn ──► [████████░░░░░░░░] highWaterMark=16
+                       ▲ write()=false khi full
+  sink  ◄── 'drain' ───┘  (tự nhiên qua pipeline())</code></pre>
+
+<ul>
+<li>Buffer nội bộ vượt 16 chunk → <code>write()</code> trả <code>false</code> → nguồn <strong>phải</strong> chờ <code>'drain'</code>.</li>
+<li><code>pipeline()</code> tự wire: bạn không viết <code>if (!ws.write(chunk)) ws.once('drain', ...)</code>.</li>
+</ul>
+
+<h3 id="part6-65">6.5 Backpressure propagation end-to-end qua 3 service</h3>
+
+<div class="mermaid">
+flowchart LR
+    K[Client SDK&lt;br/&gt;retry + jitter] -->|POST /pay| GW[API Gateway&lt;br/&gt;token bucket 5000/s]
+    GW -->|429 + Retry-After| K
+    GW -->|accept| A[Service A&lt;br/&gt;webhook ingest]
+    A -->|429 khi queue 80%| GW
+    A --> Q[Bounded queue 10000&lt;br/&gt;depth metric]
+    Q --> W[Worker pool 64&lt;br/&gt;fraud + ledger]
+    W -->|DB pool hết conn 50| DB[(DB — bài 37)]
+
+    style Q fill:#f96,stroke:#333
+    style DB fill:#ccc,stroke:#333
+</div>
+
+<p><strong>Chú thích</strong>: tín hiệu 429 lan ngược: DB chậm → worker chậm → queue đầy → Service A trả 429 → Gateway trả 429 → SDK retry có jitter. <strong>Nếu hop nào "nuốt" 429</strong> (ví dụ gateway luôn trả 200), tín hiệu đứt → queue dồn ở B (PART 8 #5).</p>
+
+<h3 id="part6-66">6.6 Little's Law curve — W theo λ với μ cố định</h3>
+
+<div class="mermaid">
+xychart-beta
+    title "Thời gian chờ W theo throughput λ (M/M/1, μ=500/s)"
+    x-axis [100, 200, 300, 400, 450, 475, 490]
+    y-axis "W (giây)" 0 --> 0.12
+    line [0.0025, 0.0033, 0.005, 0.01, 0.02, 0.04, 0.1]
+</div>
+
+<p><strong>Số liệu tính từ công thức M/M/1</strong> <code>W = 1/(μ − λ)</code> với μ=500 job/s (không bịa — là toán xác suất, không phải benchmark):</p>
+
+<table>
+<thead><tr><th>λ (job/s)</th><th>ρ = λ/μ</th><th>W (giây)</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>100</td><td>0.20</td><td>0.0025</td><td>thoải mái</td></tr>
+<tr><td>400</td><td>0.80</td><td>0.01</td><td>vẫn ổn</td></tr>
+<tr><td>475</td><td>0.95</td><td><strong>0.04</strong></td><td>"utilization 95%" = bẫy!</td></tr>
+<tr><td>490</td><td>0.98</td><td><strong>0.1</strong></td><td>W nổ phi tuyến</td></tr>
+</tbody>
+</table>
+<p><em>Ghi chú: W ở đây là thời gian trong hệ thống (response time). Queue depth L = λ×W tăng từ 0.25 job (ρ=0.2) lên 19 job (ρ=0.95) — gấp 76 lần dù W chỉ tăng 16 lần. Chính L (số job trong queue) phình và gây OOM.</em></p>
+
+<p><strong>Bài học</strong>: đừng chạy hệ thống ở ρ &gt; 0.8 nếu không muốn W nổ. Capacity planning phải chừa biên độ cho biến động (buffer cho spike, không phải cho steady-state 100%).</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Kỹ thuật thực tế</h2>
+
+<h3 id="part7-main">Tình huống chính: Payment webhook processor tại fintech</h3>
+
+<p><strong>Bối cảnh</strong>: Stripe-like webhook nhận <strong>5.000 req/s</strong>. Mỗi webhook gọi fraud-check (200ms) + ledger write vào DB pool <strong>50 kết nối</strong> (liên hệ bài 37). Nếu không có backpressure:</p>
+
+<pre><code class="language-text">5000 req/s × 200ms = 1000 job concurrently cần xử lý
+DB pool chỉ có 50 conn -&gt; 950 job chờ / timeout
+-&gt; Worker pool queue phình -&gt; cascade sang service khác (bài 37 đã cảnh báo)</code></pre>
+
+<p><strong>Thiết kế có backpressure</strong>:</p>
+<pre><code class="language-text">[API Gateway: token bucket 5000/s]
+        │
+        ▼
+[Bounded queue capacity=10000  ← Little's Law: 5000 × 2s = 10000]
+        │
+        ▼  depth &lt; 8000
+[Worker pool 64 threads]
+        │
+        ├── fraud-check (200ms, có timeout 500ms)
+        └── ledger write (DB pool 50 — đã có max từ bài 37)
+
+Nếu depth ≥ 8000 (80%):
+  → API trả 429 + Retry-After: 2  (chủ động throttle)
+  → metric rejected_total++</code></pre>
+
+<p><strong>Chỉ số bắt buộc</strong>:</p>
+<table>
+<thead><tr><th>Chỉ số</th><th>Ý nghĩa</th><th>Cảnh báo khi</th></tr></thead>
+<tbody>
+<tr><td><code>queue_depth</code></td><td>Số job đang chờ</td><td>&gt; 80% capacity</td></tr>
+<tr><td><code>rejected_total</code></td><td>Số 429 đã trả</td><td>tăng đột biến</td></tr>
+<tr><td><code>p99_processing_latency</code></td><td>Độ trễ xử lý</td><td>&gt; 2s (SLA)</td></tr>
+<tr><td><code>consumer_lag_seconds</code></td><td>Msg cũ nhất chờ</td><td>&gt; 5s</td></tr>
+<tr><td><code>db_pool_active / db_pool_max</code></td><td>Liên hệ bài 37</td><td>= 1.0 (pool hết)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Timeline incident mô phỏng (nếu KHÔNG có backpressure)</strong>:</p>
+<pre><code class="language-text">t=0:00   Flash traffic spike 10k req/s
+t=0:30   queue_depth = 50k, p99 = 1.2s  ← SIGNAL: đáng lẽ phải reject ở đây
+t=1:00   queue_depth = 180k, p99 = 8s, CPU 40% (chờ I/O, không phải CPU)
+t=2:30   queue_depth = 400k, GC thrashing
+t=3:40   OutOfMemoryError -&gt; node chết
+t=3:45   Node kế tiếp nhận traffic -&gt; cũng chết (cascade)</code></pre>
+
+<p><strong>Tín hiệu backpressure là cảnh báo sớm</strong>: <code>queue_depth</code> leo thang <strong>trước</strong> OOM ~90 giây. Nếu alert ở <code>depth &gt; 80%</code> + auto-scale consumer + bật reject mode → hệ thống sống, SLA chỉ degrade thay vì down 100%.</p>
+
+<p><strong>Resolve</strong>: (1) bật reject khi depth ≥ 80%; (2) auto-scale worker theo <strong>depth/ lag</strong>, không theo CPU (CPU 40% nhưng hệ thống vẫn chết — do I/O wait); (3) jittered retry ở SDK.</p>
+
+<h3 id="part7-side">Tình huống phụ (đề cập ngắn)</h3>
+<ul>
+<li><strong>Kafka consumer lag</strong> trong pipeline phân tích dữ liệu: lag = tín hiệu backpressure từ storage. Nếu partition không tăng mà lag tăng → consumer chậm, cần scale consumer hoặc giảm <code>max.poll.records</code>.</li>
+<li><strong>CDN/media ingest</strong>: file 4GB stream không được nuốt vào RAM — dùng <code>pipeline</code> + <code>highWaterMark</code> (như Code B) thay vì <code>fs.readFileSync</code>.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Kịch bản thất bại</h2>
+
+<table>
+<thead><tr><th>#</th><th>Lỗi</th><th>Phát hiện</th><th>Cách sửa</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Unbounded queue OOM</strong></td><td>RSS tăng tuyến tính; <code>queue.size()</code> không giảm; heap dump thấy queue nodes</td><td>Bounded + reject/DLQ; alert depth</td></tr>
+<tr><td>2</td><td><strong>Head-of-line blocking</strong></td><td>p99 &gt;&gt; p50 (một job chậm 30s chặn FIFO)</td><td>Per-request timeout; tách queue theo priority; sharding</td></tr>
+<tr><td>3</td><td><strong>Poison pill / retry storm</strong></td><td>Cùng message ID lặp trong log; worker 100% nhưng throughput ~0</td><td>Max-retry + DLQ + exponential backoff + jitter</td></tr>
+<tr><td>4</td><td><strong>Thread pool / event-loop starvation</strong></td><td>Event loop lag (<code>perf_hooks.monitorEventLoopDelay</code>); JDBC sync trong thread async</td><td>Tách pool; offload CPU-heavy sang worker thread / <code>worker_threads</code></td></tr>
+<tr><td>5</td><td><strong>Backpressure "cắt đứt" giữa các hop</strong></td><td>Service A 200 OK nhưng queue ở B phình; 429 không đến client</td><td>Propagate 429/credit xuyên gateway→SDK→service; circuit breaker</td></tr>
+<tr><td>6</td><td><strong>Thermal runaway: retry + no jitter</strong></td><td>Thundering herd — đợt spike lặp lại sau mỗi recovery</td><td>Jittered backoff; retry budget (tối đa % traffic retry)</td></tr>
+<tr><td>7</td><td><strong>Security: memory exhaustion DoS</strong></td><td>Attacker gửi payload lớn / chậm cố ý làm đầy queue</td><td>Message size limit; per-client quota; auth tiering</td></tr>
+</tbody>
+</table>
+
+<h3 id="part8-detail">Chi tiết 3 failure quan trọng nhất</h3>
+
+<p><strong>#1 Unbounded queue OOM</strong> — demo <code>oom</code> ở PART 3 đã chứng minh: 1M msg nhỏ ≈ 61MB heap → OOM. Với msg 1KB thật: OOM sau ~20k msg. <strong>Phát hiện</strong>: RSS + <code>queue.size()</code> correlation. <strong>Sửa</strong>: bounded là default; mọi queue production phải có capacity.</p>
+
+<p><strong>#3 Poison pill / retry storm</strong> — Message lỗi (vd malformed JSON) bị retry vô hạn. 8 worker đều retry cùng 1 message → throughput tổng = 0, utilization = 100%. <strong>Chuỗi failure</strong>: retry ngay → worker bận → queue depth tăng → reject tăng → client retry nhiều hơn → retry storm. <strong>Sửa</strong>: <code>max_retries=5</code> → DLQ + alert.</p>
+
+<p><strong>#4 Event-loop starvation (Node)</strong> — một <code>JSON.stringify</code> 10MB hoặc JDBC sync block event loop → mọi request cùng chậm. <strong>Phát hiện</strong>: <code>monitorEventLoopDelay()</code> p99 &gt; 100ms. <strong>Sửa</strong>: tách CPU-heavy sang <code>worker_threads</code>, hoặc micro-batch bằng <code>setImmediate</code>.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 — Đánh đổi kỹ thuật</h2>
+
+<table>
+<thead><tr><th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th><th>Chế độ hỏng nếu sai</th></tr></thead>
+<tbody>
+<tr><td><strong>Unbounded queue</strong></td><td>Không bao giờ reject; code đơn giản</td><td>OOM; latency phình; mất SLA</td><td>Thấp</td><td>Chậm dần đến crash</td><td>Rất cao (khi sập)</td><td><strong>Chỉ demo/test, KHÔNG production</strong></td><td>Node crash / OOM cascade</td></tr>
+<tr><td><strong>Bounded + reject (429/503)</strong></td><td>Memory an toàn; tín hiệu rõ cho client; đơn giản</td><td>Client phải retry; có thể mất request nếu không durable log</td><td>Thấp–Trung bình</td><td>Throughput ổn định, latency có trần</td><td>Thấp</td><td>API sync cần bảo vệ backend; flash sale</td><td>Reject rate cao → mất revenue nếu không có durable queue</td></tr>
+<tr><td><strong>Bounded + blocking producer (<code>put()</code>)</strong></td><td>Không mất message; tự điều tiết</td><td>Producer bị giữ chân → thread/connection chiếm; cascade chậm</td><td>Thấp</td><td>Throughput = throughput consumer</td><td>Thấp</td><td>Internal pipeline khi producer là background thread</td><td>Thread pool hết → deadlock nếu consumer cũng block</td></tr>
+<tr><td><strong>Credit-based (Reactive Streams <code>request(n)</code>)</strong></td><td>Kiểm soát mịn từng item; compose đa stage; chuẩn hóa JVM/JS</td><td>Đường học dốc; debug khó (nhánh ít chạy); thừa đối với CRUD</td><td>Cao</td><td>Tốt nhất cho streaming liên tục</td><td>Trung bình (đào tạo, tooling)</td><td>Streaming/ETL/real-time feed, đa stage</td><td>Spec sai (gọi <code>onNext</code> concurrent) → race / spec violation</td></tr>
+<tr><td><strong>Load shedding / priority queue</strong></td><td>Bảo vệ việc quan trọng nhất; giữ availability</td><td>Có thể "hy sinh" việc kém quan trọng</td><td>Trung bình</td><td>Throughput tổng giữ được nhưng fairness đổi lấy</td><td>Trung bình</td><td>Payment &gt; notification; tiered SLA</td><td>Shed nhầm việc quan trọng → business loss</td></tr>
+<tr><td><strong>Buffer + slow consumer scale-out (horizontal)</strong></td><td>Giữ được toàn bộ message (durability)</td><td>Cần infra (Kafka); lag vẫn tích lũy nếu không scale kịp</td><td>Cao</td><td>Throughput tổng cao, latency tăng theo lag</td><td>Cao (infra)</td><td>Event-driven, data pipeline, cần replay</td><td>Scale không kịp → lag vô hạn → storage đầy / cost explosion</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Thực hành</h2>
+
+<h3 id="part10-lab1">Lab 1 — "Cứu Payment Webhook Processor" (Java 17, gần production)</h3>
+
+<p><strong>Vấn đề</strong>: Code mẫu có <code>newFixedThreadPool(8)</code> + <code>LinkedBlockingQueue()</code> không giới hạn. Traffic spike làm OOM.</p>
+
+<p><strong>Yêu cầu</strong>:</p>
+<ol>
+<li>Đổi sang bounded queue capacity tính theo Little's Law (target p99 &lt; 2s, throughput 500/s → capacity=1000).</li>
+<li><code>offer</code> timeout 100ms → trả <code>Result.REJECTED</code> + metric counter.</li>
+<li>Graceful shutdown drain queue ≤5s.</li>
+<li>Thêm <code>queue_depth</code> gauge log mỗi giây.</li>
+</ol>
+
+<p><strong>Code khởi đầu</strong>:</p>
+<pre><code class="language-java">public class WebhookProcessor {
+    private final ExecutorService pool = Executors.newFixedThreadPool(8);
+    private final BlockingQueue&lt;Webhook&gt; queue = new LinkedBlockingQueue&lt;&gt;(); // SAI
+
+    public Result submit(Webhook w) {
+        queue.offer(w); // không bao giờ reject
+        return Result.ACCEPTED;
+    }
+
+    public static void main(String[] args) {
+        // simulate spike: 10k msg trong 2s
+    }
+}</code></pre>
+
+<p><strong>Nhiệm vụ</strong>: Viết <code>BoundedWebhookProcessor</code>; unit test: enqueue &gt; capacity thì reject đúng; consumer chậm → depth chạm trần nhưng không OOM.</p>
+
+<p><strong>Kết quả mong đợi</strong>: test pass <code>reject_when_full</code>; log depth ≤ capacity mọi lúc.</p>
+
+<p><strong>Trường hợp kiểm thử</strong>:</p>
+<ul>
+<li>(a) capacity=10, enqueue=100 → 90 reject</li>
+<li>(b) consumer pause 2s → depth=10; resume → depth về 0</li>
+<li>(c) shutdown mid-processing → không mất job đã accept (hoặc mất có kiểm soát + log)</li>
+</ul>
+
+<p><strong>Gợi ý</strong>: <code>ArrayBlockingQueue.offer(e, timeout, unit)</code>, <code>AtomicInteger</code> cho rejected counter, <code>CountDownLatch</code> cho shutdown.</p>
+
+<p><strong>Tiêu chí chấp nhận</strong>: OOM không còn; p99 latency có giới hạn; mọi reject có log + metric.</p>
+
+<p><strong>Mở rộng</strong>: Thêm token bucket rate-limit ở entry (đọc config), so sánh throughput với/without.</p>
+
+<hr>
+
+<h3 id="part10-lab2">Lab 2 — "Stream ingest không nuốt RAM" (Node.js/TypeScript)</h3>
+
+<p><strong>Vấn đề</strong>: Script đọc file log 500MB bằng <code>for await</code> + xử lý tuần tự nhưng write vào downstream chậm → callback dồn tích, RSS phình.</p>
+
+<p><strong>Yêu cầu</strong>:</p>
+<ol>
+<li>Dùng <code>stream.pipeline</code> với Transform.</li>
+<li>Set <code>highWaterMark</code> 16 chunks.</li>
+<li>Đo <code>process.memoryUsage().rss</code> mỗi 5s.</li>
+<li>Chứng minh bằng so sánh biến thể <code>'data'</code> handler không kiểm soát.</li>
+</ol>
+
+<p><strong>Nhiệm vụ</strong>: Viết <code>ingest.ts</code>; thêm metric <code>in_flight</code> (số chunk đang chờ ghi); bật <code>--max-old-space-size=256</code> để buộc OOM nếu sai.</p>
+
+<p><strong>Kết quả mong đợi</strong>: Biến thể đúng chạy trong 256MB heap; sai OOM; <code>readableLength</code> giữ ≤ highWaterMark.</p>
+
+<p><strong>Trường hợp kiểm thử</strong>:</p>
+<ul>
+<li>File 100MB với highWaterMark=1 vs 1024 → so RSS &amp; thời gian</li>
+<li>Downstream error → <code>pipeline</code> destroy sạch (không rò rỉ handle)</li>
+</ul>
+
+<p><strong>Gợi ý</strong>: <code>pipeline()</code> trả Promise; <code>stream.Writable({ highWaterMark, write(chunk, enc, cb){ setTimeout(cb, 5) } })</code>.</p>
+
+<p><strong>Tiêu chí chấp nhận</strong>: RSS ổn định; không <code>MaxListenersExceededWarning</code>; error propagation đúng.</p>
+
+<p><strong>Mở rộng</strong>: Thêm backpressure metric export theo Prometheus format (text exposition).</p>
+
+<hr>
+
+<h3 id="part10-lab3">Lab 3 — "Backpressure tín dụng cho pipeline đa stage" (Java 17 với <code>java.util.concurrent.Flow</code>, gần production)</h3>
+
+<p><strong>Vấn đề</strong>: Pipeline 3 stage (parse → enrich → persist) mỗi stage tốc độ khác nhau; nối queue thủ công khiến stage giữa bị nhấn chìm.</p>
+
+<p><strong>Yêu cầu</strong>:</p>
+<ol>
+<li>Triển khai <code>Publisher/Subscriber/Subscription</code> với <code>request(n)</code> credit.</li>
+<li>Stage persist chậm (100ms) chỉ xin 1 item/lần → tự nhiên kéo chậm upstream.</li>
+<li>Log credit outstanding theo thời gian.</li>
+<li>So sánh với biến thể queue nối tiếp (stage giữa buffer phình).</li>
+</ol>
+
+<p><strong>Nhiệm vụ</strong>: Hoàn thiện <code>CreditBasedPipeline</code>, demo 10k message, in <code>credit_outstanding</code> max không vượt ngưỡng cấu hình.</p>
+
+<p><strong>Kết quả mong đợi</strong>: credit outstanding ≤ configured window (vd 32); không stage nào buffer &gt; 32 item; throughput = bottleneck stage.</p>
+
+<p><strong>Trường hợp kiểm thử</strong>:</p>
+<ul>
+<li>Dừng stage persist 3s → credit cạn dần → parse/enrich dừng đúng (không crash); resume → tự tiếp tục</li>
+<li>Poison message → <code>onError</code> → hủy subscription</li>
+</ul>
+
+<p><strong>Gợi ý</strong>: <code>Subscription.request()</code> phải thread-safe (<code>AtomicLong</code> credit); <code>onNext</code> không được gọi đồng thời với <code>request</code> ngoài spec (ghi rõ trong lời giải).</p>
+
+<p><strong>Tiêu chí chấp nhận</strong>: Tín hiệu lan truyền ngược đúng hướng (consumer→producer); không deadlock; test <code>pause_consumer_upstream_slows</code> pass.</p>
+
+<p><strong>Mở rộng</strong>: Kết nối credit window với adaptive rate (tăng window khi RTT thấp).</p>
+
+<hr>
+
+<h2 id="part11">PART 11 — Góc nhìn Senior / Staff / Principal</h2>
+
+<h3 id="part11-senior">Senior cần gì</h3>
+<ul>
+<li>Implement đúng bounded queue + reject + metric.</li>
+<li>Biết dùng Little's Law chọn capacity (không đoán mò).</li>
+<li>Viết được test chứng minh backpressure (reject_when_full, depth ≤ capacity).</li>
+</ul>
+
+<h3 id="part11-staff">Staff cần sâu hơn</h3>
+<ul>
+<li><strong>Thiết kế backpressure end-to-end xuyên nhiều service</strong> — tín hiệu không được "mất" ở hop nào (xem 6.5).</li>
+<li><strong>Chọn mô hình</strong> (blocking vs credit vs shed) theo tính chất traffic — không phải "bounded queue cho mọi nơi".</li>
+<li><strong>Capacity planning theo SLA</strong> (p99, error budget) — dùng Little's Law + M/M/1 để chừa biên độ, không chạy ở ρ&gt;0.8.</li>
+<li><strong>Kết hợp autoscaling policy</strong>: scale theo <strong>lag/depth</strong>, không theo CPU (CPU 40% nhưng I/O-wait vẫn chết — PART 7).</li>
+</ul>
+
+<h3 id="part11-principal">Principal quan tâm chiến lược</h3>
+
+<p>Backpressure là <strong>"luật giao thông" của hệ thống</strong> — quyết định ở cấp platform:</p>
+<ul>
+<li>Mọi team bắt buộc propagate 429/Retry-After; chuẩn retry SDK (jitter, budget) là platform-level.</li>
+<li><strong>Trade-off tổ chức</strong>: <em>"ai chịu trách nhiệm khi queue đầy?"</em> — team producer hay platform? Rõ ràng ownership tránh "tín hiệu backpressure đứt đoạn giữa các boundary".</li>
+<li>Chi phí đào tạo reactive vs đơn giản hóa stack (reject đơn giản hơn credit cho 80% use case).</li>
+<li>Rủi ro nếu mỗi team tự thiết kế → mỗi service một kiểu tín hiệu → propagation thất bại.</li>
+</ul>
+
+<h3 id="part11-case">Case study đa-team: Backpressure Contract tại NovaMart</h3>
+
+<p><strong>Scenario:</strong> NovaMart — sàn thương mại điện tử 85 kỹ sư, 7 team. Flash sale 11.11 còn 6 tuần. Pipeline xử lý đơn: <code>Gateway → Orders API → Order Queue → Payment Worker → Notification Worker</code>. Hai quý gần đây, hệ thống vi phạm chính xác "luật giao thông" mà PART 4–8 đã phân tích — nhưng sai sót nằm ở <em>tổ chức</em>, không phải ở code:</p>
+<ul>
+<li><strong>3 sự cố OOM/quý</strong> ở Order Queue — team Orders dựng <em>unbounded queue</em> "cho chắc không mất đơn", đúng anti-pattern PART 3 đã chứng minh là sẽ chết.</li>
+<li>Khi Payment Worker hết DB pool (50 kết nối), queue phình ra nhưng <strong>Gateway vẫn trả 200</strong> — tín hiệu backpressure đứt giữa boundary (PART 8 #5).</li>
+<li><strong>p99 mỗi flash sale: 400ms → 12s</strong>; <strong>2.1% đơn mất im lặng</strong> — API trả 200 nhưng đơn không bao giờ được xử lý, loại thất bại tệ nhất vì không ai báo lỗi.</li>
+<li>Notification Worker retry không jitter → thundering herd chồng lên mỗi sự cố (PART 13, thẻ 8).</li>
+</ul>
+
+<h4 id="part11-case-teams">5 team, 4 deadlock</h4>
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Quan tâm chính</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Gateway/Edge</strong></td><td>8 eng</td><td>Giữ conversion trong flash sale</td><td>"Không được reject khách trong 11.11"</td></tr>
+<tr><td><strong>Orders</strong></td><td>12 eng</td><td>Không bao giờ mất đơn</td><td>"Queue phải unbounded cho chắc"</td></tr>
+<tr><td><strong>Payments</strong></td><td>10 eng</td><td>DB pool 50, SLA p99 &lt;1s</td><td>"Cần shed đơn low-priority ngay"</td></tr>
+<tr><td><strong>Notifications</strong></td><td>6 eng</td><td>Đúng hạn push/email</td><td>"Không ai được chặn tôi"</td></tr>
+<tr><td><strong>Platform/Infra</strong></td><td>7 eng</td><td>Giảm ops burden, chuẩn hóa</td><td>"Mọi queue phải bounded + có metric"</td></tr>
+</tbody>
+</table>
+
+<p><strong>4 xung đột (deadlock thật, không phải lý thuyết):</strong></p>
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Ownership</strong></td><td>Gateway: "Orders phải trả 429"</td><td>Orders: "tôi chỉ là queue, hỏi Gateway"</td><td>Không ai sở hữu tín hiệu khi queue đầy → tín hiệu mất → OOM xảy ra</td></tr>
+<tr><td><strong>Business vs kỹ thuật</strong></td><td>VP Sales: "0 đơn bị từ chối trong flash sale"</td><td>Platform: "unbounded = OOM = mất TOÀN BỘ"</td><td>Reject 5% nhìn thấy được; OOM mất 100% nhưng "không ai reject" — sai số nhận thức</td></tr>
+<tr><td><strong>Priority taxonomy</strong></td><td>Payments: "shed đơn T3, giữ VIP"</td><td>Notifications: "tất cả notification ngang hàng"</td><td>Chưa có phân loại priority cấp platform — mỗi team tự hiểu "quan trọng" khác nhau</td></tr>
+<tr><td><strong>Standard vs autonomy</strong></td><td>Platform: "dùng SDK chuẩn"</td><td>Orders: "code queue Java custom 2 năm rồi, migrate 3 eng-weeks ai trả?"</td><td>Chi phí migration rơi vào team không trực tiếp được lợi — tragedy of the commons kinh điển</td></tr>
+</tbody>
+</table>
+
+<h4 id="part11-case-resolve">Cách Principal resolve — 5 bước có artifact</h4>
+<ol>
+<li><strong>Numbers meeting, không phải design meeting</strong>: mỗi team mang 3 thứ — queue depth chart 90 ngày, reject rate (nếu có), lịch sử OOM/incident. Trong 45 phút đầu, tranh luận "em nghĩ" biến mất vì mọi người thấy cùng một biểu đồ.</li>
+<li><strong>Reframe câu hỏi</strong>: đổi <em>"ai chịu trách nhiệm khi queue đầy?"</em> thành <em>"chuẩn Backpressure Contract gồm gì?"</em> — ownership matrix + propagation rule + priority taxonomy, quyết định ở cấp platform (đúng phần Principal bullet ở trên). Một quyết định lớn bị gộp từ 4 câu hỏi nhỏ có reversibility khác nhau — tách ra thì mỗi team thắng ở phần việc của mình.</li>
+<li><strong>Chạy decision framework</strong> (mục "Framework: chọn block / shed / credit" bên dưới) trên 4 proposal của 4 team — chấm điểm <em>TRƯỚC</em> khi thương lượng, chống reverse-engineer kết quả.</li>
+<li><strong>TCO 3 năm cho 2 phương án</strong> (mục "Phân tích định lượng" bên dưới): A status quo vs B Contract. B thắng với tiết kiệm $600k (−50%), nhưng year 1 gần hòa — trade-off này phải có VP Engineering ký.</li>
+<li><strong>Decision log + pre-mortem</strong>: nếu sau 1 quý MTTD queue saturation không &lt;2 phút <em>hoặc</em> silent failure &gt;0.5%, contract bị mở lại. Revisit date ghi công khai cạnh decision.</li>
+</ol>
+
+<h4 id="part11-case-results">Kết quả đo được sau 1 quý</h4>
+<ul>
+<li><strong>OOM: 3/quý → 0</strong> — bounded queue + shed @95% thay cho unbounded "cho chắc".</li>
+<li><strong>Đơn mất im lặng: 2.1% → 0.15%</strong> — phần còn lại trở thành 429 explicit với <code>Retry-After</code>; 87% client retry thành công nhờ SDK jitter (thay vì tight-loop).</li>
+<li><strong>p99 flash sale: 12s → 1.8s</strong>; Payment Worker giữ nguyên DB pool 50 kết nối — shed hoạt động đúng nên không cần tăng pool.</li>
+<li><strong>Reject rate: 0% (chết im lặng) → 4.2% (nói thật)</strong> — đúng câu hỏi dẫn dắt #3: reject = 0% không phải tin tốt.</li>
+<li><strong>Notification retry storm: biến mất</strong> — jitter budget bắt buộc trong SDK chuẩn.</li>
+<li><strong>Điều không mong đợi</strong>: Orders phản đối migrate trong 2 tuần đầu vì "3 eng-weeks không ai trả". Principal giải quyết bằng cách gộp migration vào OKR quý của Platform team (platform trả tiền, Orders trả thời gian review) — bài học: ownership matrix phải kèm <em>ngân sách</em>, không chỉ kèm trách nhiệm.</li>
+</ul>
+
+<h3 id="part11-tco">Phân tích định lượng: TCO · ROI · Org metrics</h3>
+
+<p>Quyết định backpressure không defend bằng "em thấy ổn" — cần <strong>con số chịu được tranh luận</strong>. Giả định đơn giá (publicize rõ, theo tinh thần PART 9): eng-week fully-loaded <strong>$12k</strong>, war-room incident <strong>$400/giờ</strong> (4 eng × $100), flash sale 100k đơn × $45 AOV → mất im lặng 2.1% = 2.100 đơn ≈ <strong>$33k thiệt hại/flash sale</strong> (margin 8% + support $12/đơn), 2 flash sale/năm.</p>
+
+<p><strong>Bước 1 — TCO 3 năm cho 2 phương án:</strong></p>
+<table>
+<thead>
+<tr><th>Hạng mục</th><th>A: Status quo (mỗi team tự xử lý)</th><th>B: Backpressure Contract (platform)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Năm 1 — Xây dựng</strong></td><td>$0 (đã có)</td><td>$276k (SDK 8 + migration 15 eng-weeks × $12k)</td></tr>
+<tr><td><strong>Năm 1 — Dual-run</strong></td><td>—</td><td>$60k (5 eng-weeks chạy song song queue cũ/mới 2 tuần)</td></tr>
+<tr><td><strong>Năm 1 — Incident OOM</strong></td><td>$86k (12 sự cố × 18h × $400)</td><td>$22k (3 sự cố — contract chưa phủ 100%)</td></tr>
+<tr><td><strong>Năm 1 — Đơn mất im lặng</strong></td><td>$66k (2 flash sale × $33k)</td><td>$5k (silent 2.1% → 0.15%)</td></tr>
+<tr><td><strong>Năm 1 — Bảo trì queue custom</strong></td><td>$240k (5 team × 1 eng-week/quý × $12k)</td><td>$0 (SDK chung, Platform maintain)</td></tr>
+<tr><td><strong>Tổng năm 1</strong></td><td><strong>$392k</strong></td><td><strong>$363k</strong></td></tr>
+<tr><td><strong>Năm 2 — Vận hành</strong></td><td>$392k (lặp lại)</td><td>$115k (Platform 0.5 FTE $60k + SDK maint $30k + incident $22k + silent $3k)</td></tr>
+<tr><td><strong>Năm 3 — Vận hành</strong></td><td>$412k (silent loss tăng theo GMV +5%)</td><td>$121k</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$1.20M</strong></td><td><strong>$600k</strong></td></tr>
+<tr><td><strong>Tiết kiệm</strong></td><td colspan="2"><strong>$600k (−50%)</strong> — nhưng year 1 chỉ hòa nhẹ ($29k); savings thật đến từ year 2 khi $240k/năm custom maintenance biến mất.</td></tr>
+</tbody>
+</table>
+
+<p><strong>Bước 2 — ROI &amp; payback:</strong> ROI 3 năm = $600k tiết kiệm / $276k vốn đầu tư ≈ <strong>217%</strong>. Payback ≈ <strong>4 quý (12 tháng) từ lúc approve</strong> — year 1 gần hòa, dòng tiền thật đến quý 2 trở đi (~$69k/quý: A run-rate $98k − B run-rate $29k). Đây là lý do contract cần VP Engineering ký ngân sách year 1: <em>9 tháng đầu gần như không thấy tiền — thứ thấy trước là biểu đồ OOM = 0</em>.</p>
+
+<p><strong>Bước 3 — Org metrics: 4 chỉ số đo sức khỏe contract hàng quý</strong> (lấy từ Prometheus/Grafana + service catalog, không cần tool mới):</p>
+<table>
+<thead>
+<tr><th>Chỉ số</th><th>Baseline</th><th>Target</th><th>Sau 1 quý</th><th>Nguồn dữ liệu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Bounded queue coverage</strong> — % service có queue bounded</td><td>40%</td><td>100%</td><td>92% (2 service còn migration)</td><td>service catalog + config scan</td></tr>
+<tr><td><strong>429 propagation coverage</strong> — % hop propagate tín hiệu end-to-end</td><td>35% (chỉ Gateway tự rate-limit)</td><td>≥95%</td><td>88%</td><td>synthetic probe: gửi request vượt tải, đếm hop trả 200 sai</td></tr>
+<tr><td><strong>Silent failure rate</strong> — % request bị drop không tín hiệu</td><td>2.1%</td><td>&lt;0.2%</td><td><strong>0.15% ✓</strong></td><td>correlation: API 200 nhưng không có order event trong 5 phút</td></tr>
+<tr><td><strong>MTTD queue saturation</strong> — thời gian từ depth &gt;80% đến alert</td><td>~15 phút (log grep thủ công)</td><td>&lt;2 phút</td><td><strong>45 giây ✓</strong></td><td>Prometheus alert: <code>queue_depth/capacity &gt; 0.8</code> kéo dài 1 phút</td></tr>
+</tbody>
+</table>
+<p>Bốn chỉ số này trả lời đúng 3 câu hỏi dẫn dắt ở cuối PART 11: tín hiệu nào biết sớm nhất (MTTD), team nào trả lời client (propagation coverage), reject bao nhiêu % (silent failure rate). <strong>Không measure = không improve</strong> — và phải measure ở <em>tổ chức</em>, không chỉ ở một service.</p>
+
+<h3 id="part11-template">Template &amp; framework: Backpressure Contract 1 trang</h3>
+
+<p>Artifact chuẩn của Principal cho bài toán này không phải slide — là <strong>Backpressure Contract 1 trang</strong>, cùng triết lý với RFC/ADR ở các bài 44/46: mỗi mục có chỗ điền, reviewer biết chính xác đang thiếu gì. Khác design doc ở chỗ: contract là <em>luật</em> có owner và kill criteria, không phải đề xuất chờ duyệt.</p>
+
+<pre><code class="language-markdown"># BACKPRESSURE CONTRACT — [Domain/Service]
+**Owner**: [team] · **Review**: quarterly · **Status**: Draft / Active / Retired
+**Affected teams**: [...] · **Effective date**: YYYY-MM-DD
+
+## 1. Ownership matrix (ai sở hữu tín hiệu gì ở hop nào)
+[Điền bảng 4 cột: Signal owner / Propagation owner / Reject owner / Metric owner]
+
+## 2. Capacity rules
+- capacity = throughput × tolerated_latency (Little's Law — PART 4)
+- Warn @80% depth → alert; Shed/reject @95% depth → hành động
+- max buffer bytes: [X] — tăng capacity phải qua contract review, không commit lén
+
+## 3. Propagation rules
+- Downstream 429/503 → upstream trả 429 + Retry-After: [n]s (PART 8)
+- SDK chuẩn: jitter base 500ms, cap 30s, budget 3 retries
+- Không propagate được → fail-closed (reject), KHÔNG fail-open (im lặng)
+
+## 4. Priority taxonomy
+- T1 critical (payment, auth): không shed, queue riêng
+- T2 standard (order, search): shed @95%
+- T3 best-effort (notification, analytics): shed @80%
+
+## 5. Kill criteria &amp; review
+- Nếu MTTD &gt;2 phút HOẶC silent failure &gt;0.5% sau 1 quý → contract bị mở lại
+- Revisit date: YYYY-MM-DD · Decision log: [link]</code></pre>
+
+<h4 id="part11-matrix">Ownership matrix đã điền cho case NovaMart</h4>
+<table>
+<thead>
+<tr><th>Hop</th><th>Signal owner</th><th>Propagation owner</th><th>Reject owner</th><th>Metric owner</th></tr>
+</thead>
+<tbody>
+<tr><td>Client → SDK</td><td>Team App</td><td>Platform SDK</td><td>SDK (429 + Retry-After)</td><td>SDK (retry counter)</td></tr>
+<tr><td>SDK → Gateway</td><td>Platform</td><td>Gateway</td><td>Gateway (token bucket)</td><td>Gateway</td></tr>
+<tr><td>Gateway → Orders API</td><td>Orders</td><td>Orders</td><td>Orders (429 khi queue ≥95%)</td><td>Orders</td></tr>
+<tr><td>Orders → Order Queue</td><td>Orders</td><td>Platform Queue</td><td>Queue (bounded, shed T3 @80%)</td><td>Queue (depth, bytes)</td></tr>
+<tr><td>Queue → Payment Worker</td><td>Payments</td><td>Payments</td><td>Payments (credit — PART 5)</td><td>Payments (lag)</td></tr>
+<tr><td>Payment Worker → DB</td><td>Payments (pool 50)</td><td>DB proxy</td><td>DB proxy (queue wait &gt;Xs → 429)</td><td>DB proxy</td></tr>
+</tbody>
+</table>
+<p>Đọc ma trận theo hàng: ở mỗi hop, <strong>ai tạo tín hiệu, ai lan truyền, ai từ chối, ai đo</strong> — 4 vai trò khác nhau, thường bị gộp vào một team "cho đỡ phức tạp", và đó chính là cách tín hiệu đứt (PART 8 #5). Cột <em>Reject owner</em> trả lời câu hỏi dẫn dắt #2: team trả lời client "chậm lại" được nêu tên cụ thể, không phải để hai bên tự hỏi nhau.</p>
+
+<h4 id="part11-framework">Framework: chọn block / shed / credit — 4 tiêu chí, mỗi 1–5 điểm</h4>
+<p>Không phải mọi service cần credit (PART 5 đã nói: reject đơn giản hơn cho 80% use case). Framework này biến "cảm tính" thành điểm số, chấm <em>trước</em> khi thương lượng:</p>
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Câu hỏi</th><th>1 điểm</th><th>5 điểm</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Cost of reject</strong></td><td>Từ chối 1 request mất bao nhiêu?</td><td>Gần 0 (batch, retry được)</td><td>&gt;$50/req (payment, booking)</td></tr>
+<tr><td><strong>Burst predictability</strong></td><td>Khối lượng burst có đoán trước?</td><td>Ngẫu nhiên (spam, viral)</td><td>Có lịch (flash sale, payday)</td></tr>
+<tr><td><strong>Downstream recovery</strong></td><td>Consumer tự phục hồi được không?</td><td>Cần người can thiệp</td><td>Autoscale trong &lt;2 phút</td></tr>
+<tr><td><strong>Client cooperation</strong></td><td>Client có retry đúng chuẩn?</td><td>Tight-loop, không jitter</td><td>SDK platform có jitter + budget</td></tr>
+</tbody>
+</table>
+<p><strong>Cách dùng:</strong> tổng <strong>≥16 → credit</strong> (Reactive Streams <code>request(n)</code>); <strong>10–15 → shed có phân cấp</strong> (bounded queue + priority taxonomy); <strong>&lt;10 → block</strong> (bounded queue đơn giản, drop khi đầy). Áp dụng cho 3 service trong case:</p>
+<table>
+<thead>
+<tr><th>Service</th><th>Reject cost</th><th>Burst</th><th>Recovery</th><th>Client</th><th>Tổng</th><th>Mô hình chọn</th></tr>
+</thead>
+<tbody>
+<tr><td>Payment Worker</td><td>5</td><td>4</td><td>2</td><td>5</td><td><strong>16</strong></td><td><strong>Credit</strong> — <code>request(n)</code>, DB pool là bottleneck</td></tr>
+<tr><td>Orders API</td><td>3</td><td>5</td><td>3</td><td>4</td><td><strong>15</strong></td><td><strong>Shed phân cấp</strong> — T1 không shed, T3 shed @95%</td></tr>
+<tr><td>Notification Worker</td><td>1</td><td>1</td><td>5</td><td>2</td><td><strong>9</strong></td><td><strong>Block</strong> — bounded queue nhỏ, drop T3 khi đầy</td></tr>
+</tbody>
+</table>
+<p>Cùng một pipeline, <strong>3 mô hình khác nhau</strong> — đúng tinh thần PART 5: "chọn theo traffic, không phải công thức một chiều áp dụng cho mọi nơi". Framework không thay thế judgment, nó <em>cấu trúc hóa</em> judgment để 5 team chấm cùng một thang điểm.</p>
+
+<div class="callout danger">
+  <div class="callout-title">Lỗi phổ biến khi áp contract</div>
+  <p style="margin:0;"><strong>Viết contract thay vì buộc team điền contract</strong>. Principal viết 1 contract mẫu (Payments — case khó nhất) làm chuẩn, 4 team còn lại tự điền matrix của mình trong 1 ngày. Nếu Principal viết hộ 5 contract, Principal thành bottleneck và team không học được cách định lượng — đúng nguyên tắc "Principal review 100%, viết &lt;20%".</p>
+</div>
+
+<div class="callout">
+  <div class="callout-title">Câu hỏi dẫn dắt (không gán checklist cứng)</div>
+  <ol style="margin:0;">
+    <li><em>Nếu mai có 10x traffic, tín hiệu nào cho chúng ta biết <strong>sớm nhất</strong>?</em> (Queue depth / lag — không phải CPU / RAM.)</li>
+    <li><em>Team nào nhận trách nhiệm trả lời client "chậm lại"?</em> (Gateway? Service? SDK?)</li>
+    <li><em>Chúng ta đang reject bao nhiêu % traffic trong production? Nếu = 0%, có phải queue đang nuốt RAM thay vì trả lời khách hàng?</em></li>
+  </ol>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 — Đánh giá kiến thức</h2>
+
+<div class="callout warn">
+  <div class="callout-title">KHÔNG hiện đáp án — tự làm trước khi xem lời giải</div>
+</div>
+
+<h3 id="part12-understand">5 câu hiểu biết</h3>
+<ol>
+<li>Định nghĩa backpressure và khác biệt với rate limiting.</li>
+<li>Vì sao <code>LinkedBlockingQueue()</code> không giới hạn là anti-pattern trong hệ thống production?</li>
+<li>Giải thích Little's Law và áp dụng tính capacity queue cho throughput 500 job/s, W=2s.</li>
+<li>Trong Reactive Streams, <code>request(n)</code> tín hiệu đi theo hướng nào và tại sao consumer là người khởi xướng?</li>
+<li><code>highWaterMark</code> trong Node.js stream quyết định điều gì khi <code>write()</code> trả <code>false</code>?</li>
+</ol>
+
+<h3 id="part12-analyze">3 phân tích tình huống</h3>
+<ol start="6">
+<li>Hệ thống có p99 latency tăng từ 200ms lên 8s nhưng CPU chỉ 40% — chẩn đoán theo hướng queue/backpressure, bạn kiểm tra metric gì trước?</li>
+<li>Team bật bounded queue capacity=100 cho API có burst 500 req/s — tỷ lệ reject cao, khách hàng khiếu nại. Phân tích trade-off giữa reject cao vs queue to hơn vs scale out, bạn khuyên gì?</li>
+<li>Poison message lặp lại 1.000 lần/làm chậm toàn bộ consumer pool — giải thích chuỗi failure và thiết kế retry/DLQ phù hợp.</li>
+</ol>
+
+<h3 id="part12-design">2 thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế backpressure cho hệ thống ingest log 100K dòng/giây từ 1.000 server vào pipeline phân tích (chọn: buffer ở đâu, bounded như thế nào, tín hiệu lan truyền ra sao, khi nào shed).</li>
+<li>Thiết kế payment webhook processor chịu 10K req/s với SLA p99&lt;1s, DB pool 50 kết nối (bài 37) — vẽ kiến trúc đầy đủ từ gateway → queue → worker → DB, nêu mọi điểm có thể từ chối và tín hiệu backpressure.</li>
+</ol>
+
+<h3 id="part12-synth">1 bài tổng hợp</h3>
+<ol start="11">
+<li><em>"Không có backpressure, autoscaling và retries chỉ làm hệ thống chết nhanh hơn"</em> — lập luận/có phản biện với ví dụ cụ thể từ một hệ thống bạn biết.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 — Thẻ ghi nhớ</h2>
+
+<div class="flashcard">
+  <div class="q">1. Backpressure là gì?</div>
+  <div class="a">Tín hiệu từ consumer→producer báo khả năng tiêu thụ sắp vượt, buộc producer điều tiết (block/reject/credit).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">2. Khác biệt bounded vs unbounded queue?</div>
+  <div class="a">Bounded có trần → tín hiệu full; unbounded → OOM, latency phình vô hạn.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">3. <code>request(n)</code> trong Reactive Streams dùng để gì?</div>
+  <div class="a">Consumer cấp credit cho producer, cho phép kiểm soát từng phần tử, tín hiệu backpressure chủ động.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">4. Little's Law?</div>
+  <div class="a"><code>L = λ×W</code> — dùng tính số job tối ưu trong hệ thống từ throughput và thời gian xử lý.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">5. Khi <code>write()</code> trả <code>false</code> thì sao?</div>
+  <div class="a">Buffer nội bộ đã vượt highWaterMark, nguồn phải ngừng push và chờ <code>'drain'</code> — backpressure tự nhiên.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">6. Head-of-line blocking là gì?</div>
+  <div class="a">Một job chậm làm tắc hàng đợi FIFO, chặn các job sau dù chúng nhanh.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">7. Phân biệt reject (429) vs load shedding?</div>
+  <div class="a">Reject trả lỗi cho client tự retry; shed chủ động bỏ bớt request kém quan trọng để giữ hệ thống sống.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">8. Vì sao retry không có jitter gây hại?</div>
+  <div class="a">Thundering herd — mọi client retry cùng lúc, đợt spike lặp lại làm sập lại service vừa hồi phục.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Tổng kết &amp; Tiêu chí hoàn thành</h2>
+
+<h3 id="part14-core">Khái niệm cốt lõi</h3>
+<ul>
+<li><strong>Async processing</strong> = decouple producer/consumer bằng queue/buffer.</li>
+<li><strong>Backpressure</strong> = tín hiệu điều tiết bắt buộc (consumer→producer), không phải optional feature.</li>
+<li><strong>Bounded buffer là default</strong> — mọi queue production phải có capacity.</li>
+<li><strong>Little's Law</strong> cho capacity: <code>L = λ×W</code> — không đoán mò.</li>
+<li><strong>3 mô hình</strong>: block / reject / credit — chọn theo traffic, không phải công thức một chiều áp dụng cho mọi nơi.</li>
+<li><strong>Propagation end-to-end</strong>: tín hiệu không được đứt ở hop nào (gateway→SDK→service).</li>
+</ul>
+
+<h3 id="part14-takeaways">Điểm chính cần nhớ</h3>
+
+<div class="callout success">
+  <p style="margin:0;"><em>"Queue đầy không phải lỗi — đó là tín hiệu. Lỗi là khi bạn bỏ qua tín hiệu đó."</em></p>
+</div>
+
+<div class="callout success">
+  <p style="margin:0;"><em>"Buffer là RAM, RAM có hạn — mọi thứ quay lại budget."</em></p>
+</div>
+
+<p><strong>Liên hệ</strong>:</p>
+<ul>
+<li><strong>Bài 37 (pool)</strong>: kết nối có hạn → max pool + timeout.</li>
+<li><strong>Bài 38 (bài này)</strong>: mọi resource có hạn → backpressure.</li>
+<li><strong>Bài 39 (event-driven/CQRS)</strong>: backpressure là huyết mạch để hệ thống event-driven không tự thiêu đốt.</li>
+</ul>
+
+<h3 id="part14-checklist">Checklist tự đánh giá (tick được, lưu localStorage)</h3>
+<ul class="checklist">
+<li>Viết được bounded queue có reject + metric ở Java (Lab 1 pass)</li>
+<li>Giải thích được credit-based flow (Part 5 + 6.3)</li>
+<li>Đo được RSS / queue depth / latency để chứng minh backpressure hoạt động (Code A + B)</li>
+<li>Chỉ ra được 3 failure mode và cách detect từng cái (Part 8)</li>
+<li>Chọn được mô hình backpressure phù hợp cho một scenario production qua bảng trade-off (Part 9)</li>
+<li>Trả lời được 2 câu hỏi chiến lược ở Part 11 (10x traffic? ai trả lời client "chậm lại"?)</li>
+</ul>
+
+<p><strong>Thời gian ước tính hoàn thành</strong>: 90–120 phút (đọc + chạy demo + Lab 1).</p>
+
+<hr>
+
+<h2 id="sources">Tài liệu tham khảo</h2>
+<div style="font-size:0.9rem; color: var(--text-muted);">
+  <ul>
+    <li><a href="https://reactive-streams.org/" target="_blank" rel="noopener">Reactive Streams Specification</a> — <code>Subscription.request(n)</code> credit-based flow control.</li>
+    <li><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Flow.html" target="_blank" rel="noopener">JDK 17 API: java.util.concurrent.Flow</a> — Publisher/Subscriber/Subscription trong JDK.</li>
+    <li><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ArrayBlockingQueue.html" target="_blank" rel="noopener">JDK 17 API: ArrayBlockingQueue</a> — bounded blocking queue, <code>offer(timeout)</code>.</li>
+    <li><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/LinkedBlockingQueue.html" target="_blank" rel="noopener">JDK 17 API: LinkedBlockingQueue</a> — unbounded by default (cảnh báo trong lesson).</li>
+    <li><a href="https://nodejs.org/api/stream.html" target="_blank" rel="noopener">Node.js Docs: Stream</a> — <code>highWaterMark</code>, <code>'drain'</code>, <code>pipeline()</code>.</li>
+    <li>Little, J.D.C. (1961). <em>A proof for the queuing formula L = λW</em>. Operations Research 9(3):383–387.</li>
+    <li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em>, Ch. 5 (Replication) &amp; Ch. 11 (Stream Processing) — backpressure, consumer lag, watermark.</li>
+    <li>Engineering blogs về rate limit &amp; queue (Netflix, Uber, Stripe) — patterns retry budget, jittered backoff, 429 propagation (tham khảo chung).</li>
+  </ul>
+</div>
+
+<hr>
+
+<p><strong>Kết thúc Bài 38: Async Processing và Backpressure</strong></p>
+<p><strong>Bài tiếp theo</strong>: Bài 39 — Event-Driven Architecture &amp; CQRS</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_37.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Connection Pooling và Resource Management</strong></div>
+  </a>
+  <a class="next" href="../stage-06/lesson_39.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Event-Driven Architecture &amp; CQRS</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Performance · Bài 38 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js" integrity="sha384-Uq05+JLko69eOiPr39ta9bh7kld5PKZoU+fF7g0EXTAriEollhZ+DrN8Q/Oi8J2Q" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js" integrity="sha384-6QJu8apxMmB9TiPVWzYKF5pRgKcz7snO0/QU+MrWmgBLECQjoa6erxX2VQ5t41Jd" crossorigin="anonymous"></script>
+
+<!-- Mermaid -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-38-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

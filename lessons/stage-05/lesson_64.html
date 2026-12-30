@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 64: PostgreSQL Concurrency — MVCC Deep Dive, XID Wraparound, Snapshot Isolation, Lock Manager</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Database Internals &amp; Reliability <span>|</span> Lesson 64</div>
+    <h1>PostgreSQL Concurrency — MVCC Deep Dive, XID Wraparound, Snapshot Isolation, Lock Manager</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <button id="theme-toggle" type="button" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 64 — PostgreSQL Concurrency: MVCC Deep Dive, XID Wraparound, Snapshot Isolation, Lock Manager</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_63.html">PostgreSQL Storage Internals</a> | Bài sau: <a href="lesson_65.html">PostgreSQL WAL &amp; Crash Recovery</a></p>
+
+<blockquote>
+<p><em>"Reader không block writer, writer không block reader — và rồi một ngày database từ chối mọi lệnh vì XID đã chạm mốc 2 tỷ."</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li>Giải thích cơ chế <strong>MVCC (Multi-Version Concurrency Control)</strong> trong PostgreSQL: tại sao reader không block writer và writer không block reader.</li>
+<li>Truy vết <strong>lifecycle của một Transaction ID (XID)</strong>: từ lúc <code>BEGIN</code>, qua snapshot, đến <code>COMMIT</code>/<code>ABORT</code>, và ý nghĩa của <code>xmin</code>/<code>xmax</code> trên mỗi tuple.</li>
+<li>Phân tích <strong>XID wraparound</strong>: tại sao 2 tỷ transaction có thể "xóa sạch" dữ liệu, cơ chế <code>VACUUM FREEZE</code> ngăn chặn điều đó như thế nào.</li>
+<li>So sánh <strong>4 isolation level</strong> (Read Uncommitted, Read Committed, Repeatable Read, Serializable) qua lens của snapshot: mỗi level lấy snapshot tại thời điểm nào, thấy gì, không thấy gì.</li>
+<li>Tháo lắp <strong>Lock Manager</strong>: heavyweight lock (table/row), lightweight lock (lwlock), advisory lock; deadlock detection qua wait-for graph.</li>
+<li>Đọc và diễn giải <code>pg_stat_activity</code>, <code>pg_locks</code>, <code>pg_stat_database</code> để chẩn đoán contention thực tế.</li>
+<li>Thiết kế <strong>application-level concurrency control</strong>: optimistic (version column) vs pessimistic (<code>SELECT FOR UPDATE</code>) và khi nào dùng cái nào.</li>
+<li>Ở mức Staff: đánh giá trade-off giữa throughput, latency tail, và correctness khi chọn isolation level cho hệ thống 10k+ QPS.</li>
+</ol>
+
+<div class="callout success">
+<div class="callout-title">Completion criteria</div>
+Học viên giải thích được snapshot visibility rule bằng chính pageinspect output của mình, tính được khoảng cách XID tới wraparound, tạo được một deadlock và đọc được wait-for graph từ <code>pg_locks</code>, và chọn được isolation level + concurrency strategy cho một bài toán banking với justification bằng số liệu.
+</div>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3>Câu chuyện: Bank core 8.000 TPS ngày lương</h3>
+
+<p>Một hệ thống banking core chạy <strong>PostgreSQL 16</strong>, peak <strong>8.000 TPS</strong> vào ngày lương. Đội dev report 3 triệu chứng:</p>
+
+<p><strong>Symptom 1 — "Ghost balance":</strong> Hai transaction chuyển tiền cùng lúc từ account A. Transaction T1 đọc <code>balance = 1000</code>, T2 đọc <code>balance = 1000</code>. Cả hai trừ 600 và commit. Kết quả: <code>balance = -200</code>. Không có constraint nào catch được vì mỗi transaction thấy state hợp lệ tại thời điểm đọc. Đây là <strong>lost update</strong> — Read Committed (mặc định) không ngăn được nó.</p>
+
+<p><strong>Symptom 2 — "Frozen database":</strong> Sau 3 tháng vận hành, database bắt đầu throw:</p>
+
+<pre><code class="language-text">ERROR: database is not accepting commands to avoid wraparound data loss in database "bank_core"
+HINT: To avoid this error, increase the configuration parameter "max_wal_size".</code></pre>
+
+<p>Mọi query đều fail. Ops phải downtime 4 tiếng để <code>VACUUM FREEZE</code> thủ công. 2 tỷ XID — giới hạn cứng của XID 32-bit — đã bị tiêu thụ trong 3 tháng.</p>
+
+<p><strong>Symptom 3 — "Mystery deadlock":</strong> Mỗi ngày khoảng 15:00, log xuất hiện <code>ERROR: deadlock detected</code>. Process A giữ row lock trên <code>order_id=42</code>, chờ row lock trên <code>inventory_id=7</code>. Process B giữ <code>inventory_id=7</code>, chờ <code>order_id=42</code>. Application retry 3 lần rồi fail, user thấy "Order failed".</p>
+
+<h3>Ba câu hỏi mở bài</h3>
+
+<ul>
+<li><strong>Q1:</strong> Tại sao isolation level mặc định (Read Committed) không ngăn được Symptom 1, và isolation level nào sẽ ngăn được — với giá bao nhiêu (throughput, retry rate)?</li>
+<li><strong>Q2:</strong> XID trong PostgreSQL là 32-bit, giới hạn cứng là ~2 tỷ. Tại sao database 3 tháng đã chạm wraparound? Cấu hình autovacuum đang sai chỗ nào?</li>
+<li><strong>Q3:</strong> Deadlock là hệ quả của việc acquire lock theo thứ tự không nhất quán. Làm sao phát hiện sớm từ <code>pg_locks</code> trước khi nó thành user-visible error?</li>
+</ul>
+
+<p><strong>Roadmap giải quyết:</strong> MVCC + tuple header (phần 4) → Snapshot visibility (4.3) → Isolation levels (4.4) → XID wraparound (4.5) → Lock Manager (4.6) → SSI, HOT, Multixact (phần 5) → Labs (phần 10) → Case study Staff (phần 11).</p>
+
+<p><strong>Nối bài trước (lesson 63 — Storage &amp; Data Layout):</strong> bài trước giải thích data page, TOAST, index layout. Bài này nhìn <strong>cùng những page đó</strong> qua lăng kính concurrency: mỗi page chứa nhiều version của cùng một row, và visibility là phép toán trên tuple header. Storage cho biết dữ liệu <em>đứng ở đâu</em>; MVCC cho biết dữ liệu <em>ai được thấy</em>.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First (Code chạy được trước lý thuyết)</h2>
+
+<p>Toàn bộ code chạy trên <strong>PostgreSQL 16 (Docker) + Python 3.11 (psycopg3) + Java 17 (JDBC)</strong>. Mỗi block đều self-contained.</p>
+
+<h3>3.1 Setup: Docker PostgreSQL 16 + bảng accounts cho banking scenario</h3>
+
+<pre><code class="language-sql">-- docker run -d --name pg16-concurrency -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+-- docker exec -it pg16-concurrency psql -U postgres
+
+CREATE TABLE accounts (
+    id BIGINT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    balance NUMERIC(15,2) NOT NULL CHECK (balance &gt;= 0),
+    version INT NOT NULL DEFAULT 1,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO accounts VALUES (1, 'Alice', 1000.00, 1, now()), (2, 'Bob', 1000.00, 1, now());
+
+-- Bảng để quan sát tuple header (xmin, xmax)
+CREATE TABLE observable (id INT PRIMARY KEY, val TEXT);
+INSERT INTO observable VALUES (1, 'v1');</code></pre>
+
+<p><strong>Cách chạy:</strong> paste vào psql. <strong>Expected output:</strong></p>
+
+<pre><code class="language-text">CREATE TABLE
+INSERT 0 2
+CREATE TABLE
+INSERT 0 1</code></pre>
+
+<h3>3.2 Demo 1: MVCC reader không block writer — psycopg3 với 2 connection song song</h3>
+
+<pre><code class="language-python"># demo1_mvcc_reader.py  — pip install psycopg[binary]
+import psycopg, threading, time
+
+CSN = 'postgresql://postgres:postgres@localhost:5432/postgres'
+
+def reader(conn_str, barrier, results):
+    with psycopg.connect(conn_str) as conn:
+        conn.execute('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+        row = conn.execute('SELECT val, xmin, xmax FROM observable WHERE id = 1').fetchone()
+        results['before'] = row
+        barrier.wait()            # đợi writer update
+        time.sleep(0.2)
+        row2 = conn.execute('SELECT val, xmin, xmax FROM observable WHERE id = 1').fetchone()
+        results['after'] = row2   # vẫn thấy v1 vì snapshot cố định
+        conn.execute('COMMIT')
+
+def writer(conn_str, barrier):
+    barrier.wait()                # đợi reader bắt đầu
+    with psycopg.connect(conn_str) as conn:
+        conn.execute("UPDATE observable SET val = 'v2' WHERE id = 1")
+        conn.execute('COMMIT')
+
+barrier = threading.Barrier(2)
+results = {}
+t1 = threading.Thread(target=reader, args=(CSN, barrier, results))
+t2 = threading.Thread(target=writer, args=(CSN, barrier))
+t1.start(); t2.start(); t1.join(); t2.join()
+print('before:', results['before'])
+print('after :', results['after'])</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python demo1_mvcc_reader.py</code> (server đã chạy, <code>observable</code> có <code>val='v1'</code>).</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text">before: (v1, 748, 0)
+after : (v1, 748, 0)</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Reader thấy <code>v1</code> cả 2 lần vì snapshot REPEATABLE READ cố định từ statement đầu.</li>
+<li>Writer commit thành công, không bị block — reader không giữ exclusive lock nào.</li>
+<li><code>xmin = 748</code> (XID của INSERT ban đầu), <code>xmax = 0</code> trong mắt reader: tuple mới (v2, <code>xmin = 749</code>) không visible với snapshot 748.</li>
+</ul>
+
+<h3>3.3 Demo 2: Lost update — Read Committed vs Repeatable Read vs SELECT FOR UPDATE</h3>
+
+<pre><code class="language-python"># demo2_lost_update.py
+import psycopg, threading, time
+
+CSN = 'postgresql://postgres:postgres@localhost:5432/postgres'
+
+def reset():
+    with psycopg.connect(CSN, autocommit=True) as conn:
+        # DEMO tạm bỏ CHECK để quan sát anomaly thuần (ghost balance).
+        # Production BẮT BUỘC giữ CHECK (balance &gt;= 0) như lớp phòng vệ cuối.
+        conn.execute("ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_balance_check")
+        conn.execute("UPDATE accounts SET balance = 1000.00, version = 1 WHERE id IN (1,2)")
+
+def transfer_rc(conn_str, from_id, to_id, amount, results, label):
+    '''Read Committed: mỗi statement thấy snapshot mới =&gt; lost update / double spend'''
+    try:
+        with psycopg.connect(conn_str) as conn:
+            conn.autocommit = False
+            bal = conn.execute('SELECT balance FROM accounts WHERE id = %s', (from_id,)).fetchone()[0]
+            time.sleep(0.1)  # tạo window cho race
+            conn.execute('UPDATE accounts SET balance = balance - %s WHERE id = %s', (amount, from_id))
+            conn.execute('UPDATE accounts SET balance = balance + %s WHERE id = %s', (amount, to_id))
+            conn.commit()
+            results[label] = 'committed'
+    except Exception as e:
+        results[label] = f'failed: {type(e).__name__}'
+
+def transfer_rr(conn_str, from_id, to_id, amount, results, label):
+    '''Repeatable Read: snapshot cố định =&gt; serialization_failure.
+    Lưu ý: PG ném SerializationFailure (40001) ngay tại UPDATE khi phát hiện
+    concurrent update — KHÔNG đợi tới COMMIT (khác MySQL).'''
+    try:
+        with psycopg.connect(conn_str) as conn:
+            conn.execute('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+            bal = conn.execute('SELECT balance FROM accounts WHERE id = %s', (from_id,)).fetchone()[0]
+            time.sleep(0.1)
+            try:
+                conn.execute('UPDATE accounts SET balance = balance - %s WHERE id = %s', (amount, from_id))
+                conn.execute('UPDATE accounts SET balance = balance + %s WHERE id = %s', (amount, to_id))
+                conn.execute('COMMIT')
+                results[label] = 'committed'
+            except psycopg.errors.SerializationFailure:
+                conn.execute('ROLLBACK')
+                results[label] = 'serialization_failure'
+    except Exception as e:
+        results[label] = f'failed: {type(e).__name__}'
+
+def transfer_for_update(conn_str, from_id, to_id, amount, results, label):
+    '''SELECT FOR UPDATE: pessimistic lock =&gt; tuần tự hóa + re-check số dư sau khi giữ lock'''
+    try:
+        with psycopg.connect(conn_str) as conn:
+            conn.autocommit = False
+            bal = conn.execute('SELECT balance FROM accounts WHERE id = %s FOR UPDATE', (from_id,)).fetchone()[0]
+            time.sleep(0.1)
+            if bal &lt; amount:
+                conn.rollback()
+                results[label] = 'insufficient_funds'
+                return
+            conn.execute('UPDATE accounts SET balance = balance - %s, version = version + 1 WHERE id = %s', (amount, from_id))
+            conn.execute('UPDATE accounts SET balance = balance + %s WHERE id = %s', (amount, to_id))
+            conn.commit()
+            results[label] = 'committed'
+    except Exception as e:
+        results[label] = f'failed: {type(e).__name__}'
+
+def run_pair(fn, label):
+    reset()
+    results = {}
+    threads = [
+        threading.Thread(target=fn, args=(CSN, 1, 2, 600, results, f'{label}_t1')),
+        threading.Thread(target=fn, args=(CSN, 1, 2, 600, results, f'{label}_t2')),
+    ]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    with psycopg.connect(CSN, autocommit=True) as conn:
+        alice = conn.execute('SELECT balance FROM accounts WHERE id = 1').fetchone()[0]
+        bob = conn.execute('SELECT balance FROM accounts WHERE id = 2').fetchone()[0]
+    print(f'{label}: results={results} =&gt; Alice={alice}, Bob={bob}, total={alice + bob}')
+
+run_pair(transfer_rc,        'RC')
+run_pair(transfer_rr,        'RR')
+run_pair(transfer_for_update,'FOR UPDATE')</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python demo2_lost_update.py</code>.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text">RC: results={'RC_t1': 'committed', 'RC_t2': 'committed'} =&gt; Alice=-200.00, Bob=2200.00, total=2000.00
+RR: results={'RR_t1': 'committed', 'RR_t2': 'serialization_failure'} =&gt; Alice=400.00, Bob=1600.00, total=2000.00
+FOR UPDATE: results={'FOR UPDATE_t1': 'committed', 'FOR UPDATE_t2': 'insufficient_funds'} =&gt; Alice=400.00, Bob=1600.00, total=2000.00</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>RC:</strong> cả 2 transaction trừ 600 từ cùng snapshot balance=1000 → Alice = 1000−600−600 = <strong>−200</strong> (double spend / ghost balance — đúng Symptom 1). Tổng hệ vẫn 2000, nhưng <strong>business invariant <code>balance &gt;= 0</code> bị vi phạm</strong>. Nếu bật lại CHECK, UPDATE thứ hai fail <code>CHECK constraint violation</code> — lớp phòng vệ cuối bắt được.</li>
+<li><strong>RR:</strong> transaction thứ hai cố UPDATE row đã bị modify sau snapshot của nó → <code>could not serialize access due to concurrent update</code> (<code>SerializationFailure</code>) → rollback. Alice = <strong>400</strong>, invariant giữ đúng — nhờ PG bắt write-write conflict.</li>
+<li><strong>FOR UPDATE:</strong> hai transaction tuần tự; transaction đến sau <strong>re-check số dư sau khi đã giữ lock</strong> → thấy 400 &lt; 600 → <code>insufficient_funds</code>. Đây là pattern banking chuẩn: lock ordering + re-check trong critical section. (Nếu không re-check, FOR UPDATE vẫn cho Alice = −200 — lock một mình không cứu business invariant, chỉ đảm bảo tuần tự hóa.)</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Bài học</div>
+Correctness đến từ <em>nhiều lớp</em>: isolation level (bắt conflict), application logic (re-check sau lock), constraint (bắt invariant). Chọn isolation level = chọn lớp <em>nào</em> bắt anomaly, không phải chọn thay cho hai lớp kia.
+</div>
+
+<h3>3.4 Demo 3: Quan sát tuple header trực tiếp qua pageinspect</h3>
+
+<pre><code class="language-sql">CREATE EXTENSION IF NOT EXISTS pageinspect;
+
+-- Xem tuple header của observable (trước UPDATE)
+SELECT lp, t_xmin, t_xmax, t_ctid,
+       t_infomask &amp; x'0080'::int AS xmax_is_commit,
+       substr(t_data, 1, 20) AS data_prefix
+FROM heap_page_items(get_raw_page('observable', 0));
+
+UPDATE observable SET val = 'v2';   -- chạy trong session khác hoặc cùng session
+
+-- Sau UPDATE, page sẽ có 2 tuple: v1 (xmax = XID update) và v2 (xmin = XID update)
+SELECT lp, t_xmin, t_xmax, t_ctid,
+       t_infomask &amp; x'0002'::int AS t_xmin_committed,
+       substr(t_data, 1, 20) AS data_prefix
+FROM heap_page_items(get_raw_page('observable', 0));
+
+-- Xem XID hiện tại và snapshot
+SELECT txid_current(), txid_current_snapshot();
+-- snapshot format: xmin:xmax:xip_list  (ví dụ 750:750:)</code></pre>
+
+<p><strong>Cách chạy:</strong> psql, đã <code>CREATE EXTENSION pageinspect</code>.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text"> lp | t_xmin | t_xmax | t_ctid | xmax_is_commit | data_prefix
+----+--------+--------+--------+----------------+-------------
+  1 |    748 |      0 | (0,1)  |              0 | \x01000000...
+
+(UPDATE)
+
+ lp | t_xmin | t_xmax | t_ctid | t_xmin_committed | data_prefix
+----+--------+--------+--------+------------------+-------------
+  1 |    748 |    752 | (0,2)  |                1 | \x01000000...
+  2 |    752 |      0 | (0,1)  |                0 | \x02000000...
+
+ txid_current |      txid_current_snapshot
+--------------+--------------------------------
+          752 | 750:752:750,751</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Tuple 1 (v1): <code>t_xmax = 752</code> → đã bị UPDATE bởi XID 752; <code>t_ctid = (0,2)</code> trỏ tới phiên bản mới.</li>
+<li>Tuple 2 (v2): <code>t_xmin = 752</code> → do XID 752 tạo ra.</li>
+<li>Snapshot <code>750:752:750,751</code> nghĩa là: xmin=750 (XID &lt; 750 đã commit), xmax=752 (XID ≥ 752 chưa commit), xip_list = [750, 751] đang active.</li>
+</ul>
+
+<h3>3.5 Demo 4: XID wraparound — đo khoảng cách tới wraparound và quan sát age()</h3>
+
+<pre><code class="language-python"># demo4_wraparound.py
+import psycopg
+
+CSN = 'postgresql://postgres:postgres@localhost:5432/postgres'
+
+with psycopg.connect(CSN) as conn:
+    # age của database = số transaction trước khi wraparound
+    age = conn.execute("SELECT datfrozenxid FROM pg_database WHERE datname = 'postgres'").fetchone()[0]
+    current_xid = conn.execute('SELECT txid_current()').fetchone()[0]
+    print(f'Current XID: {current_xid}, Frozen at: {age}, Distance: {current_xid - age}')
+
+    # age() của một tuple = số transaction từ khi tuple được tạo/sửa lần cuối
+    print(conn.execute('SELECT id, xmin, age(xmin) AS xmin_age FROM observable').fetchall())
+
+    # Khi age() của bất kỳ tuple nào vượt autovacuum_freeze_max_age (mặc định 200M),
+    # autovacuum sẽ chạy để FREEZE tuple đó (đổi xmin thành FrozenTransactionId = 2)
+    # Khi age() của database vượt autovacuum_freeze_max_age, anti-wraparound vacuum chạy
+    # Khi vượt vacuum_freeze_table_age (mặc định 150M), table được scan để freeze
+
+    # WARNING threshold: khi còn ~1M XID trước wraparound, PG từ chối mọi command
+    # ngoại trừ VACUUM. Đây chính là Symptom 2.
+    remaining = conn.execute('''
+        SELECT 2147483647 - (txid_current()::bigint - datfrozenxid::bigint)
+        FROM pg_database WHERE datname = current_database()
+    ''').fetchone()[0]
+    print(f'XIDs remaining before wraparound: {remaining:,.0f}')</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python demo4_wraparound.py</code>.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text">Current XID: 761, Frozen at: 1, Distance: 760
+[(1, 748, 13)]
+XIDs remaining before wraparound: 2,147,482,913</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><code>datfrozenxid</code> = XID mà tại đó database đã freeze tới; <code>age(datfrozenxid)</code> = số XID còn lại trước khi wraparound.</li>
+<li>Khi <code>age(datfrozenxid)</code> vượt <code>autovacuum_freeze_max_age</code> (200M), autovacuum anti-wraparound chạy.</li>
+<li>Khi còn ~1M XID, PG chuyển sang emergency mode: từ chối mọi lệnh trừ <code>VACUUM</code> — chính là Symptom 2.</li>
+</ul>
+
+<h3>3.6 Demo 5: Deadlock detection — Java JDBC tạo deadlock tường minh</h3>
+
+<pre><code class="language-java">// DeadlockDemo.java — Java 17 + postgresql JDBC 42.7.x
+// javac -cp postgresql-42.7.3.jar DeadlockDemo.java &amp;&amp; java -cp .:postgresql-42.7.3.jar DeadlockDemo
+// Setup: CREATE TABLE lock_a(id int); CREATE TABLE lock_b(id int);
+//        INSERT INTO lock_a VALUES (1); INSERT INTO lock_b VALUES (1);
+import java.sql.*;
+import java.util.concurrent.*;
+
+public class DeadlockDemo {
+    static final String URL = "jdbc:postgresql://localhost:5432/postgres?user=postgres&amp;password=postgres";
+
+    static void lockInOrder(String t1, String t2, CyclicBarrier barrier) throws Exception {
+        try (Connection c = DriverManager.getConnection(URL)) {
+            c.setAutoCommit(false);
+            c.createStatement().executeUpdate("LOCK TABLE " + t1);
+            barrier.await();
+            Thread.sleep(50);
+            c.createStatement().executeUpdate("LOCK TABLE " + t2);  // deadlock here
+            c.commit();
+        } catch (SQLTransientException e) {
+            System.out.println("Caught: " + e.getMessage());  // deadlock detected
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        var barrier = new CyclicBarrier(2);
+        var exec = Executors.newFixedThreadPool(2);
+        exec.submit(() -&gt; { try { lockInOrder("lock_a", "lock_b", barrier); } catch (Exception e) {} });
+        exec.submit(() -&gt; { try { lockInOrder("lock_b", "lock_a", barrier); } catch (Exception e) {} });
+        exec.shutdown();
+        exec.awaitTermination(10, TimeUnit.SECONDS);
+        // PG deadlock_timeout (mặc định 1s) sẽ detect và kill 1 backend
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> compile + run như comment; xem log PG.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text">Caught: ERROR: deadlock detected
+DETAIL:  Process 1001 waits for AccessExclusiveLock on relation lock_b; blocked by process 1002.
+         Process 1002 waits for AccessExclusiveLock on relation lock_a; blocked by process 1001.
+         See server log for query details.</code></pre>
+
+<p><strong>Giải thích:</strong> cả 2 thread cùng hold một table lock và chờ lock còn lại → wait-for graph có cycle → sau <code>deadlock_timeout</code> (1s), PG abort 1 backend (victim được chọn theo số work đã làm).</p>
+
+<h3>3.7 Demo 6: Đọc pg_locks + pg_stat_activity để chẩn đoán contention</h3>
+
+<pre><code class="language-sql">-- Query kinh điển: ai đang chờ ai
+SELECT
+    blocked.pid AS blocked_pid,
+    blocked.query AS blocked_query,
+    blocked.wait_event_type,
+    blocked.wait_event,
+    blocking.pid AS blocking_pid,
+    blocking.query AS blocking_query,
+    blocked.state,
+    now() - blocked.query_start AS duration
+FROM pg_stat_activity blocked
+JOIN pg_locks bl ON bl.pid = blocked.pid AND NOT bl.granted
+JOIN pg_locks gl ON gl.locktype = bl.locktype
+    AND gl.database IS NOT DISTINCT FROM bl.database
+    AND gl.relation IS NOT DISTINCT FROM bl.relation
+    AND gl.page IS NOT DISTINCT FROM bl.page
+    AND gl.tuple IS NOT DISTINCT FROM bl.tuple
+    AND gl.virtualxid IS NOT DISTINCT FROM bl.virtualxid
+    AND gl.transactionid IS NOT DISTINCT FROM bl.transactionid
+    AND gl.classid IS NOT DISTINCT FROM bl.classid
+    AND gl.objid IS NOT DISTINCT FROM bl.objid
+    AND gl.objsubid IS NOT DISTINCT FROM bl.objsubid
+    AND gl.pid != bl.pid
+    AND gl.granted
+JOIN pg_stat_activity blocking ON blocking.pid = gl.pid
+ORDER BY duration DESC;
+
+-- Phân bố lock theo loại
+SELECT locktype, mode, count(*)
+FROM pg_locks
+GROUP BY locktype, mode
+ORDER BY count DESC;
+
+-- Long-running transaction giữ snapshot =&gt; ngăn VACUUM cleanup
+SELECT pid, now() - xact_start AS xact_age, state, query
+FROM pg_stat_activity
+WHERE state != 'idle'
+ORDER BY xact_start ASC
+LIMIT 10;</code></pre>
+
+<p><strong>Cách chạy:</strong> mở 2 psql, tạo deadlock như Lab 3, chạy query này ở session thứ 3.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-text"> blocked_pid |      blocked_query       | wait_event_type | wait_event | blocking_pid |      blocking_query       | state  | duration
+-------------+--------------------------+-----------------+------------+--------------+--------------------------+--------+----------
+        1002 | LOCK TABLE lock_a        | Lock            | relation   |         1001 | LOCK TABLE lock_b        | active | 00:00:01.203</code></pre>
+
+<p><strong>Giải thích:</strong> <code>wait_event_type='Lock'</code> + <code>NOT granted</code> trong <code>pg_locks</code> = đang chờ lock; join 2 phía cho graph "ai chặn ai". Duration &gt; <code>deadlock_timeout</code> nghĩa là sắp bị detect.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles (Nguyên lý gốc)</h2>
+
+<h3>4.1 Tại sao cần MVCC? — Vấn đề cơ bản của concurrency</h3>
+
+<p>Trong bất kỳ hệ thống nào có nhiều reader và writer đồng thời, ta có 3 lựa chọn cơ bản:</p>
+
+<ol>
+<li><strong>Lock toàn bộ</strong> — đơn giản nhưng throughput = 0 khi có contention.</li>
+<li><strong>Lock chỉ writer, reader vẫn đọc được</strong> — nhưng reader có thể thấy state "nửa vời" (dirty read).</li>
+<li><strong>Copy-on-write</strong> — mỗi reader thấy một snapshot riêng, writer tạo version mới.</li>
+</ol>
+
+<p>PostgreSQL chọn (3): <strong>MVCC</strong>. Nguyên tắc: <strong>không bao giờ overwrite tuple cũ</strong>, chỉ mark nó "dead" và chèn tuple mới. Reader đọc từ snapshot của mình, không cần lock, không bao giờ thấy state nửa vời. Đây là lý do <code>SELECT</code> không bao giờ block <code>UPDATE</code> và ngược lại — mỗi bên làm việc trên version khác nhau của cùng dữ liệu.</p>
+
+<h3>4.2 Tuple structure — xmin, xmax, ctid</h3>
+
+<p>Mỗi row trong PostgreSQL thực chất là một "tuple" với header chứa:</p>
+
+<ul>
+<li><strong><code>t_xmin</code></strong>: XID của transaction tạo ra tuple này.</li>
+<li><strong><code>t_xmax</code></strong>: XID của transaction xóa/cập nhật tuple này (0 nếu chưa bị xóa).</li>
+<li><strong><code>t_ctid</code></strong>: con trỏ tới phiên bản mới nhất nếu tuple này đã bị update — tạo thành "chain".</li>
+<li><strong><code>t_infomask</code></strong>: bitmask: tuple đã commit? đã abort? đã freeze?</li>
+</ul>
+
+<p>Khi <code>UPDATE</code>, PG chèn tuple mới (<code>xmin</code> = XID hiện tại) và set <code>xmax</code> của tuple cũ = XID hiện tại. <code>DELETE</code> chỉ set <code>xmax</code>. Đây là lý do table "phình ra" sau nhiều UPDATE — dead tuple cần <code>VACUUM</code> dọn.</p>
+
+<h3>4.3 Snapshot — trái tim của MVCC</h3>
+
+<p>Snapshot = <code>(xmin, xmax, xip_list)</code>:</p>
+
+<ul>
+<li><strong>xmin</strong>: XID nhỏ nhất đang active khi snapshot được lấy — mọi XID &lt; xmin đã commit.</li>
+<li><strong>xmax</strong>: XID đầu tiên chưa được assign khi snapshot lấy — mọi XID &gt;= xmax chưa commit (hoặc chưa bắt đầu).</li>
+<li><strong>xip_list</strong>: danh sách XID đang active trong khoảng <code>[xmin, xmax)</code>.</li>
+</ul>
+
+<p><strong>Rule để quyết định tuple có 'visible' với snapshot S hay không:</strong></p>
+
+<ul>
+<li>Nếu <code>t_xmin &lt; S.xmin</code> và <code>t_xmin</code> không trong <code>S.xip_list</code> → đã commit trước snapshot → <strong>visible</strong> (về phần tạo).</li>
+<li>Nếu <code>t_xmin &gt;= S.xmax</code> → chưa commit → <strong>invisible</strong>.</li>
+<li>Nếu <code>t_xmin</code> trong <code>S.xip_list</code> → đang active → <strong>invisible</strong>.</li>
+<li>Nếu <code>t_xmax &gt; 0</code> và <code>t_xmax &lt; S.xmin</code> và <code>t_xmax</code> không trong <code>S.xip_list</code> → tuple đã bị xóa trước snapshot → <strong>invisible</strong>.</li>
+<li>Nếu <code>t_xmax &gt;= S.xmax</code> hoặc <code>t_xmax</code> trong <code>S.xip_list</code> → việc xóa chưa commit (hoặc đang active) → tuple vẫn <strong>visible</strong>.</li>
+</ul>
+
+<h3>4.4 Isolation level qua lens snapshot</h3>
+
+<ul>
+<li><strong>Read Committed:</strong> mỗi statement lấy snapshot mới. SELECT đầu thấy state T0, SELECT sau (sau khi statement khác commit) thấy state T1. → dirty read bị chặn (không thấy uncommitted), nhưng non-repeatable read + write skew vẫn có.</li>
+<li><strong>Repeatable Read:</strong> snapshot lấy ở statement đầu tiên của transaction, giữ nguyên đến COMMIT. → chặn non-repeatable read, phantom read; vẫn có write skew (PG bắt được write-write conflict → <code>serialization_failure</code>).</li>
+<li><strong>Serializable:</strong> giống Repeatable Read nhưng thêm "dangerous structure" detection (<strong>SSI</strong> — Serializable Snapshot Isolation). Nếu T1 đọc data mà T2 sau đó ghi, và T2 đọc data mà T1 sau đó ghi (read-write conflict), PG abort 1 transaction với <code>serialization_failure</code>.</li>
+<li><strong>Read Uncommitted:</strong> PG <strong>không support</strong> — treat như Read Committed.</li>
+</ul>
+
+<h3>4.5 XID lifecycle và wraparound</h3>
+
+<p>XID là 32-bit unsigned, nhưng PG dùng <strong>signed comparison</strong> để xử lý wraparound: XID 3 tỷ "nhỏ hơn" XID 1 tỷ vì nó coi wraparound như vòng tròn. <strong><code>FrozenTransactionId = 2</code></strong> là XID đặc biệt, luôn "đã commit" với mọi snapshot. Khi <code>VACUUM FREEZE</code> một tuple, nó đổi <code>t_xmin</code> từ XID thật thành 2, nghĩa là "tuple này đã tồn tại từ trước mọi transaction có thể thấy". Điều này cho phép PG discard thông tin về XID cũ, giải phóng không gian và ngăn wraparound.</p>
+
+<p>Lifecycle: <code>BEGIN</code> → XID được assign khi có write (hoặc <code>txid_current()</code>) → snapshot chứa XID này ở xip_list → <code>COMMIT</code> ghi commit record vào clog → <code>VACUUM</code> eventually freeze XID cũ → khi <code>age(datfrozenxid)</code> vượt <code>autovacuum_freeze_max_age</code> (200M mặc định) → anti-wraparound vacuum; vượt ~1M còn lại → emergency mode.</p>
+
+<h3>4.6 Lock Manager — 3 tầng</h3>
+
+<ul>
+<li><strong>Heavyweight lock:</strong> lock trên object cụ thể (table, row, page), lưu trong shared memory lock hash table, có thể gây contention và deadlock. Các mode: AccessShare (SELECT), RowShare (SELECT FOR UPDATE), RowExclusive (UPDATE/DELETE/INSERT), ShareUpdateExclusive (VACUUM), Share (CREATE INDEX), ShareRowExclusive, Exclusive, AccessExclusive (DDL). Ma trận tương thích quyết định lệnh nào block lệnh nào.</li>
+<li><strong>Lightweight lock (lwlock):</strong> bảo vệ cấu trúc nội bộ PG (buffer pool, WAL insert), chỉ giữ rất ngắn, <strong>không bao giờ deadlock</strong> (PG luôn acquire theo thứ tự cố định).</li>
+<li><strong>Advisory lock:</strong> lock do application tự quản lý (<code>pg_advisory_lock</code>), lưu trong session, PG không enforce — dùng cho coordination ngoài DB (ví dụ distributed job queue).</li>
+</ul>
+
+<p><strong>Deadlock detection:</strong> PG build wait-for graph; sau <code>deadlock_timeout</code> (mặc định 1s) quét graph, nếu có cycle → abort 1 transaction (victim được chọn để minimize wasted work).</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3>5.1 SSI (Serializable Snapshot Isolation) — thuật toán đằng sau SERIALIZABLE</h3>
+
+<p>PostgreSQL implement SERIALIZABLE bằng <strong>SSI (Cahill et al., 2008)</strong>, không phải 2PL truyền thống. SSI chạy trên MVCC, track <strong>read-write dependency</strong> giữa các transaction. Mỗi transaction có <code>rw-conflict in</code> và <code>rw-conflict out</code> set. Khi T1 đọc row R mà T2 sau đó ghi (T2 commit sau T1's snapshot), PG record edge T1 → T2. Nếu tạo thành cycle (T1 → T2 → ... → T1), PG abort transaction có "out-degree" nhỏ nhất (thường transaction làm ít work hơn). Chi phí: mỗi read-write conflict tốn ~40 bytes trong shared memory. <strong>Predicate lock</strong> (trang-level) cho range query: <code>SELECT WHERE id BETWEEN 1 AND 10</code> đặt predicate lock trên các page chứa range đó, ngăn phantom read.</p>
+
+<h3>5.2 HOT (Heap-Only Tuples) — optimization cho UPDATE không đổi index</h3>
+
+<p>Khi UPDATE một row mà các column được index KHÔNG thay đổi, PG dùng HOT: tuple mới được chèn vào <strong>CÙNG page</strong> với tuple cũ, và <code>t_ctid</code> trỏ tới nó. Index không cần update vì index entry vẫn trỏ tới "line pointer" gốc, line pointer này redirect tới tuple mới. Lợi ích: giảm WAL (không ghi index change), giảm I/O, giữ page locality. Điều kiện: tuple mới phải fit trong cùng page. Nếu không, PG fall back về regular update. HOT chain có thể dài — VACUUM "prune" chain bằng cách cập nhật line pointer trỏ thẳng tới tuple cuối cùng còn live.</p>
+
+<h3>5.3 Multixact — SHARE lock và FOR KEY SHARE</h3>
+
+<p>Khi nhiều transaction cùng <code>SELECT FOR SHARE</code> hoặc <code>FOR KEY SHARE</code> trên cùng row, PG không tạo nhiều tuple copy. Thay vào đó, nó dùng <strong>Multixact</strong>: một structure trỏ tới danh sách XID đang giữ lock trên tuple đó. Multixact ID lưu trong <code>t_xmax</code> (với bit đặc biệt trong <code>t_infomask</code> để phân biệt với "real xmax"). Khi một transaction trong multixact abort, nó được remove khỏi danh sách. Khi tất cả abort, tuple trở về "live". Multixact cũng cần được "freeze" bởi VACUUM, nếu không sẽ gây <strong>multixact wraparound</strong> (wraparound riêng, dùng <code>mxid_age</code>).</p>
+
+<h3>5.4 Subtransaction và subtrans — tại sao nhiều SAVEPOINT làm chậm database</h3>
+
+<p>Mỗi <code>SAVEPOINT</code> tạo một subtransaction với XID con. PG lưu parent-child relation trong <code>pg_subtrans</code> (2^32 entries, mỗi entry 4 bytes). Khi transaction commit, tất cả subtransaction được coi là committed. Vấn đề: subtrans cũ phải lookup trên disk nếu vượt cache → chậm. Ngoài ra, mỗi subtransaction tiêu tốn một XID, <strong>đẩy nhanh đến wraparound</strong>. Best practice: tránh nested SAVEPOINT trong loop; dùng application-level retry thay vì deep savepoint nesting. (Xem thêm: PL/pgSQL <code>EXCEPTION</code> blocks tạo implicit savepoint — exception trong loop = nhanh chết XID.)</p>
+
+<h3>5.5 Prepared transaction và 2PC — PREPARE TRANSACTION, COMMIT PREPARED</h3>
+
+<p><code>PREPARE TRANSACTION 'foo'</code> prepare một transaction để commit sau, thậm chí từ session khác. Transaction này <strong>giữ lock, giữ snapshot, và giữ XID</strong> cho đến khi <code>COMMIT PREPARED</code> hoặc <code>ROLLBACK PREPARED</code>. Nếu application crash sau PREPARE mà không COMMIT/ROLLBACK, XID bị "leak" — không tiến tới, không lùi, ngăn VACUUM cleanup. Đây là nguyên nhân phổ biến của "bloating" và "wraparound scare". <code>pg_prepared_xacts</code> view cho thấy các prepared transaction đang pending. Best practice: tránh 2PC trừ khi thực sự cần (distributed transaction across heterogeneous systems); nếu dùng, phải có recovery process COMMIT/ROLLBACK mọi prepared xact sau crash; <code>max_prepared_transactions = 0</code> nếu không dùng.</p>
+
+<h3>5.6 Lock timeout vs statement_timeout vs idle_in_transaction_session_timeout</h3>
+
+<p>Ba timeout khác nhau, bổ sung nhau:</p>
+
+<ul>
+<li><strong><code>lock_timeout</code></strong> (mặc định 0 = vô hạn): thời gian tối đa chờ acquire lock.</li>
+<li><strong><code>statement_timeout</code></strong>: thời gian tối đa một statement chạy (bao gồm cả thời gian chờ lock).</li>
+<li><strong><code>idle_in_transaction_session_timeout</code></strong>: thời gian tối đa một session có thể "idle in transaction" (đã BEGIN nhưng chưa COMMIT/ROLLBACK).</li>
+</ul>
+
+<p>Timeout cuối đặc biệt quan trọng: session idle trong transaction <strong>GIỮ snapshot</strong>, ngăn VACUUM cleanup dead tuple, dẫn đến bloat. Production setting khuyến nghị: <code>idle_in_transaction_session_timeout = '30min'</code>, <code>lock_timeout = '10s'</code>, <code>statement_timeout = '60s'</code> (tùy query pattern).</p>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3>6.1 MVCC tuple lifecycle — UPDATE tạo version chain</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant T1 as Transaction 750
+    participant T2 as Transaction 751
+    participant Heap as Heap Page
+    participant Snap as Snapshot 749
+
+    Note over Heap: Tuple A (xmin=700, xmax=0)
+    Note over Snap: Snapshot (xmin=749, xmax=749)
+
+    T1-&gt;&gt;Heap: UPDATE SET val='v2' (XID=750)
+    Note over Heap: Tuple A (xmin=700, xmax=750) [DEAD to 750+]
+    Note over Heap: Tuple B (xmin=750, xmax=0) [LIVE]
+
+    T2-&gt;&gt;Heap: SELECT (snapshot=749)
+    Heap--&gt;&gt;T2: Tuple A visible (xmin=700 &lt; 749, xmax=750 &gt;= 749)
+    Note over T2: Thấy 'v1' — state tại thời điểm snapshot
+
+    T1-&gt;&gt;T1: COMMIT (XID 750 committed)
+
+    Note over Heap: Sau VACUUM: Tuple A removed, chỉ còn Tuple B</code></pre>
+
+<p><strong>Giải thích:</strong> UPDATE không overwrite — tạo version mới; reader với snapshot cũ vẫn thấy version cũ; VACUUM dọn version dead khi không còn ai cần.</p>
+
+<h3>6.2 Snapshot visibility decision tree</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    A[Tuple có xmin, xmax] --&gt; B{xmin đã commit?}
+    B --&gt;|xmin &lt; snapshot.xmin&lt;br/&gt;và xmin không trong xip_list| C[Đã commit trước snapshot]
+    B --&gt;|xmin &gt;= snapshot.xmax| D[Chưa commit&lt;br/&gt;invisible]
+    B --&gt;|xmin trong xip_list| E[Đang active&lt;br/&gt;invisible]
+    C --&gt; F{xmax &gt; 0?}
+    F --&gt;|xmax = 0| G[VISIBLE — tuple đang live]
+    F --&gt;|xmax &lt; snapshot.xmin&lt;br/&gt;và xmax không trong xip_list| H[Đã xóa trước snapshot&lt;br/&gt;INVISIBLE]
+    F --&gt;|xmax &gt;= snapshot.xmax| I[Xóa chưa commit&lt;br/&gt;VISIBLE]
+    F --&gt;|xmax trong xip_list| J[Xóa đang active&lt;br/&gt;VISIBLE]</code></pre>
+
+<h3>6.3 XID wraparound timeline và VACUUM FREEZE</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    A[XID = 0] --&gt; B[FrozenTransactionId = 2]
+    B --&gt; C[First normal XID = 3]
+    C --&gt; D[... 2 tỷ XID ...]
+    D --&gt; E[autovacuum_freeze_max_age&lt;br/&gt;200M — autovacuum chạy]
+    E --&gt; F[Tuple cũ được FREEZE&lt;br/&gt;xmin → 2]
+    F --&gt; G[... tiếp 2 tỷ XID ...]
+    G --&gt; H[vacuum_freeze_min_age&lt;br/&gt;50M — tuple đủ già để freeze]
+    H --&gt; I[Anti-wraparound vacuum&lt;br/&gt;khi datfrozenxid quá cũ]
+    I --&gt; J[WARN: 1M XID còn lại]
+    J --&gt; K[EMERGENCY: database refuse commands]</code></pre>
+
+<h3>6.4 Lock mode compatibility matrix</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    subgraph LockModes[Heavyweight Lock Modes]
+        AS[AccessShare&lt;br/&gt;SELECT]
+        RS[RowShare&lt;br/&gt;SELECT FOR UPDATE]
+        RE[RowExclusive&lt;br/&gt;INSERT/UPDATE/DELETE]
+        SUE[ShareUpdateExclusive&lt;br/&gt;VACUUM]
+        S[Share&lt;br/&gt;CREATE INDEX]
+        SRE[ShareRowExclusive]
+        EX[Exclusive]
+        AX[AccessExclusive&lt;br/&gt;ALTER TABLE, DROP]
+    end
+
+    AS -.compatible.-&gt; RS
+    AS -.compatible.-&gt; RE
+    AS -.compatible.-&gt; SUE
+    RS -.compatible.-&gt; RE
+    RE -.NOT.-&gt; S
+    S -.NOT.-&gt; RE
+    AX -.NOT compatible with any.-&gt; AS</code></pre>
+
+<p><strong>Điểm chính:</strong> <code>SELECT</code> (AccessShare) hầu như không block gì — đây là gốc rễ "reader không block writer". <code>AccessExclusive</code> (DDL) block mọi thứ — lý do migration phải thận trọng.</p>
+
+<h3>6.5 Deadlock detection — wait-for graph</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    T1[Transaction A&lt;br/&gt;pid=1001] --&gt;|holds row 42&lt;br/&gt;waits row 7| T2[Transaction B&lt;br/&gt;pid=1002]
+    T2 --&gt;|holds row 7&lt;br/&gt;waits row 42| T1
+
+    Note1[Deadlock detector chạy&lt;br/&gt;mỗi deadlock_timeout = 1s]
+    Note1 --&gt; Detect{Cycle detected?}
+    Detect --&gt;|Yes| Kill[Abort transaction&lt;br/&gt;có 'cheapest' rollback]
+    Detect --&gt;|No| Wait[Continue waiting]</code></pre>
+
+<h3>6.6 Isolation level comparison — snapshot timing</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant App
+    participant RC as Read Committed
+    participant RR as Repeatable Read
+    participant SS as Serializable
+
+    App-&gt;&gt;RC: BEGIN
+    App-&gt;&gt;RC: SELECT (snap 1)
+    App-&gt;&gt;RC: ... other tx commits ...
+    App-&gt;&gt;RC: SELECT (snap 2 — mới)
+    App-&gt;&gt;RC: COMMIT
+
+    App-&gt;&gt;RR: BEGIN
+    App-&gt;&gt;RR: SELECT (snap 1 — giữ đến COMMIT)
+    App-&gt;&gt;RR: ... other tx commits ...
+    App-&gt;&gt;RR: SELECT (vẫn snap 1)
+    App-&gt;&gt;RR: COMMIT
+
+    App-&gt;&gt;SS: BEGIN
+    App-&gt;&gt;SS: SELECT (snap 1 + predicate locks)
+    App-&gt;&gt;SS: ... rw-conflict detected ...
+    SS--&gt;&gt;App: ERROR: serialization_failure</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3>7.1 E-commerce order placement — chọn isolation level</h3>
+
+<p><strong>Scenario:</strong> User đặt hàng, cần trừ inventory và tạo order atomically.</p>
+
+<ul>
+<li><strong>Option 1:</strong> Read Committed + <code>SELECT FOR UPDATE</code> trên inventory row — throughput cao, nhưng nếu 2 user cùng mua sản phẩm cuối, 1 sẽ chờ.</li>
+<li><strong>Option 2:</strong> Serializable — PG tự detect conflict, nhưng retry rate có thể 5-10% dưới contention cao.</li>
+<li><strong>Option 3:</strong> Optimistic locking với version column — application retry khi version mismatch.</li>
+</ul>
+
+<p><strong>Recommendation:</strong> Option 1 cho most cases; Option 3 cho high-contention flash sale (dùng Redis atomic decrement trước, sync DB sau).</p>
+
+<h3>7.2 Financial ledger — tại sao Serializable đáng giá</h3>
+
+<p>Ledger yêu cầu: tổng debit = tổng credit tại mọi thời điểm. Read Committed không guarantee điều này vì 2 transaction có thể đọc cùng balance, cùng ghi, tạo "phantom" money. Repeatable Read catch được write-write conflict nhưng <strong>không catch read-write skew</strong> (T1 đọc A và B tại time T0, T2 thay đổi A tại T1, T1 ghi B — kết quả sai). Serializable (SSI) catch tất cả. Chi phí: ~5% throughput giảm, nhưng correctness guarantee. Ngân hàng, fintech luôn dùng Serializable cho ledger.</p>
+
+<h3>7.3 Background job system — tránh giữ snapshot quá lâu</h3>
+
+<p>Worker process mở transaction, fetch job, process (có thể 30s-5 phút), commit. Vấn đề: transaction này giữ snapshot từ lúc BEGIN, <strong>ngăn VACUUM</strong> dọn dead tuple tạo ra bởi các transaction khác. Sau vài giờ, table bloat 10x, query chậm.</p>
+
+<p><strong>Fix:</strong></p>
+<ol>
+<li>Dùng <code>SKIP LOCKED</code> thay vì <code>SELECT FOR UPDATE</code> để tránh queue contention.</li>
+<li>Commit thường xuyên, mỗi job một transaction ngắn.</li>
+<li>Nếu cần long-running work, chia thành nhiều transaction nhỏ.</li>
+<li>Set <code>idle_in_transaction_session_timeout = '5min'</code> để kill session quên COMMIT.</li>
+</ol>
+
+<h3>7.4 Migration zero-downtime — lock và REINDEX</h3>
+
+<p><code>ALTER TABLE ... ADD COLUMN</code> với default value và NOT NULL trong PG 11+ không cần rewrite table, chỉ cần AccessExclusive lock rất ngắn (metadata change). Nhưng <code>ALTER TABLE ... ALTER COLUMN ... TYPE</code> thì cần rewrite, giữ AccessExclusive lock đến khi xong — có thể hàng giờ với table lớn. <code>CREATE INDEX</code> mặc định giữ Share lock, block mọi write. <strong>Solution:</strong> <code>CREATE INDEX CONCURRENTLY</code> giữ ShareUpdateExclusive, không block write, nhưng chạy lâu hơn và có thể fail giữa chừng (để index "invalid" — phải drop và tạo lại). Best practice: chạy migration trong transaction ngắn, dùng pt-online-schema-change pattern hoặc pg_repack cho rewrite. Chi tiết kỹ thuật index/rewrite: bài 63.</p>
+
+<h3>7.5 Multi-region replication — concurrency và conflict resolution</h3>
+
+<p>Logical replication (PG 10+) replay WAL trên subscriber. Nếu subscriber có write conflict (cùng row được update ở cả primary và subscriber), replication stop với error. Solution: (1) Subscriber là read-only (most common); (2) Multi-primary với conflict resolution (application-level, ví dụ last-write-wins với timestamp column); (3) Partition by region — mỗi region owns disjoint set of rows, không conflict. MVCC không giúp gì ở đây vì conflict resolution là application logic, không phải database isolation. (WAL/replication mechanics: bài 65.)</p>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios (phần quan trọng — "khi nào thì đau")</h2>
+
+<h3>Failure 1: Autovacuum bị disable hoặc quá conservative</h3>
+
+<ul>
+<li><strong>Symptom:</strong> Table bloat 50x kích thước thật. Query chậm dần đều. <code>pg_stat_user_tables</code> cho thấy <code>n_dead_tup &gt;&gt; n_live_tup</code>.</li>
+<li><strong>Root cause:</strong> Autovacuum bị disable ở table level (<code>autovacuum_enabled = false</code>), hoặc <code>autovacuum_vacuum_scale_factor = 0.2</code> (mặc định) quá lớn cho table 100M rows — vacuum chỉ chạy khi 20M row dead, quá muộn.</li>
+<li><strong>Fix:</strong> Set <code>autovacuum_vacuum_scale_factor = 0.01</code> cho large table (vacuum khi 1% dead). Monitor <code>pg_stat_user_tables.n_dead_tup</code> regularly. Alert khi <code>n_dead_tup / n_live_tup &gt; 0.1</code>.</li>
+<li><strong>Detection query:</strong></li>
+</ul>
+
+<pre><code class="language-sql">SELECT relname, n_live_tup, n_dead_tup,
+       round(100.0 * n_dead_tup / nullif(n_live_tup, 0), 2) AS dead_pct,
+       last_autovacuum
+FROM pg_stat_user_tables
+ORDER BY n_dead_tup DESC LIMIT 20;</code></pre>
+
+<h3>Failure 2: Long-running transaction ngăn VACUUM</h3>
+
+<ul>
+<li><strong>Symptom:</strong> XID age của database tăng nhanh, cảnh báo wraparound xuất hiện. VACUUM chạy nhưng không reclaim được space.</li>
+<li><strong>Root cause:</strong> Một session mở transaction (psql quên COMMIT, hoặc connection pool giữ connection với transaction open), giữ snapshot từ XID cũ. VACUUM không thể free tuple có xmin &gt; snapshot đó vì transaction đó có thể vẫn cần thấy chúng.</li>
+<li><strong>Fix:</strong> Query <code>pg_stat_activity</code> để tìm transaction có <code>xact_start</code> cũ nhất. Kill nếu cần (<code>pg_terminate_backend</code>). Set <code>idle_in_transaction_session_timeout = '30min'</code>. Monitor:</li>
+</ul>
+
+<pre><code class="language-sql">SELECT pid, now() - xact_start AS age, state, query
+FROM pg_stat_activity
+WHERE state = 'idle in transaction'
+ORDER BY xact_start;</code></pre>
+
+<ul>
+<li><strong>Detection query:</strong></li>
+</ul>
+
+<pre><code class="language-sql">SELECT datname, age(datfrozenxid) AS frozen_age,
+       CASE WHEN age(datfrozenxid) &gt; 200000000 THEN 'DANGER' ELSE 'OK' END
+FROM pg_database;</code></pre>
+
+<h3>Failure 3: Prepared transaction leak</h3>
+
+<ul>
+<li><strong>Symptom:</strong> <code>pg_prepared_xacts</code> có rows tồn tại hàng ngày. XID không tiến. Database bloat dù autovacuum chạy bình thường.</li>
+<li><strong>Root cause:</strong> Application dùng 2PC, crash sau <code>PREPARE TRANSACTION</code> mà không COMMIT/ROLLBACK. Prepared transaction giữ XID, giữ lock, giữ snapshot — triple whammy.</li>
+<li><strong>Fix:</strong> Set <code>max_prepared_transactions = 0</code> nếu không dùng 2PC. Nếu có dùng, viết recovery script chạy lúc startup: <code>ROLLBACK PREPARED</code> mọi transaction older than 1 hour. Alert khi <code>count(pg_prepared_xacts) &gt; 0</code>.</li>
+<li><strong>Detection query:</strong></li>
+</ul>
+
+<pre><code class="language-sql">SELECT * FROM pg_prepared_xacts;
+SELECT database, count(*) FROM pg_prepared_xacts GROUP BY database;</code></pre>
+
+<h3>Failure 4: Lock contention dưới high concurrency</h3>
+
+<ul>
+<li><strong>Symptom:</strong> <code>pg_stat_activity</code> cho thấy nhiều session ở state <code>active</code> với <code>wait_event_type = 'Lock'</code>. Throughput giảm, latency P99 tăng 10x.</li>
+<li><strong>Root cause:</strong> Nhiều transaction cùng UPDATE cùng hot row (counter column, queue table). RowExclusive lock trên cùng tuple tạo serialization. Hoặc DDL chạy trong peak hour giữ AccessExclusive lock, block mọi query.</li>
+<li><strong>Fix:</strong> Hot row: dùng atomic operation (<code>UPDATE counter = counter + 1</code> thay vì read-then-write), hoặc partition counter thành N row và UPDATE random row (scatter-gather pattern). DDL: chạy off-peak, dùng CONCURRENTLY variant. Monitor:</li>
+</ul>
+
+<pre><code class="language-sql">SELECT pid, wait_event_type, wait_event, query, now() - state_change AS wait_duration
+FROM pg_stat_activity
+WHERE wait_event_type = 'Lock'
+ORDER BY wait_duration DESC;</code></pre>
+
+<h3>Failure 5: Serializable failure rate quá cao</h3>
+
+<ul>
+<li><strong>Symptom:</strong> Application log đầy <code>ERROR: could not serialize access due to read/write dependencies among transactions</code>. Retry rate 30%, user thấy error.</li>
+<li><strong>Root cause:</strong> Quá nhiều transaction đọc-write conflict. SSI detect cycle trong dependency graph, abort transaction. Thường do transaction dài, đọc nhiều row rồi ghi, hoặc read pattern overlap cao.</li>
+<li><strong>Fix:</strong> Giữ transaction ngắn nhất có thể. Đọc và ghi cùng set row trong cùng transaction (giảm window cho conflict). Nếu retry rate &gt; 5%, xem xét downgrade sang Repeatable Read + application-level conflict detection. Hoặc partition data để giảm overlap.</li>
+<li><strong>Detection:</strong> monitor qua application log retry rate + <code>pg_stat_database.conflicts</code> khi có replication; alert theo % <code>SerializationFailure</code> trong app metrics.</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3>Bảng 1 — Isolation Level vs Concurrency Characteristics</h3>
+
+<table>
+<thead>
+<tr><th>Isolation Level</th><th>Snapshot Timing</th><th>Phantom Read</th><th>Write Skew</th><th>Throughput Impact</th><th>Retry Rate</th><th>Use Case</th></tr>
+</thead>
+<tbody>
+<tr><td>Read Committed</td><td>Mỗi statement</td><td>Có</td><td>Có</td><td>0% (baseline)</td><td>0%</td><td>Most OLTP, web app</td></tr>
+<tr><td>Repeatable Read</td><td>Đầu transaction</td><td>Không</td><td>Có</td><td>&lt;1%</td><td>&lt;1% (write-write)</td><td>Consistent report, batch read</td></tr>
+<tr><td>Serializable</td><td>Đầu transaction + predicate lock</td><td>Không</td><td>Không</td><td>3-10%</td><td>1-15% (contention)</td><td>Ledger, financial system</td></tr>
+<tr><td>Read Uncommitted</td><td>N/A (PG không support)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>PG treats as Read Committed</td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 2 — MVCC vs Lock-based (2PL)</h3>
+
+<table>
+<thead>
+<tr><th></th><th>MVCC (PostgreSQL)</th><th>2PL thuần</th><th>Hybrid (InnoDB)</th></tr>
+</thead>
+<tbody>
+<tr><td>Reader block writer?</td><td>Không</td><td>Có (khi cần lock)</td><td>Phần nào</td></tr>
+<tr><td>Space overhead</td><td>Cao (nhiều version)</td><td>Thấp</td><td>Trung bình</td></tr>
+<tr><td>VACUUM/cleanup</td><td>Cần (cost định kỳ)</td><td>Không</td><td>Có (purge)</td></tr>
+<tr><td>Read latency</td><td>Có thể cao (follow chain)</td><td>Thấp</td><td>Trung bình</td></tr>
+<tr><td>Phù hợp</td><td>Read-heavy OLTP</td><td>Write-heavy</td><td>Mixed</td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 3 — SELECT FOR UPDATE vs Serializable vs Optimistic</h3>
+
+<table>
+<thead>
+<tr><th></th><th>SELECT FOR UPDATE</th><th>Serializable (SSI)</th><th>Optimistic (version column)</th></tr>
+</thead>
+<tbody>
+<tr><td>Kiểu</td><td>Pessimistic</td><td>Optimistic-abort</td><td>Optimistic-retry</td></tr>
+<tr><td>Application complexity</td><td>Biết lock gì + thứ tự</td><td>Đơn giản nhất</td><td>Retry logic</td></tr>
+<tr><td>Deadlock risk</td><td>Có (nếu thứ tự sai)</td><td>Không (abort)</td><td>Không</td></tr>
+<tr><td>Retry rate</td><td>0% (chờ lock)</td><td>1-15%</td><td>Tùy conflict</td></tr>
+<tr><td>Throughput cao khi</td><td>Low contention</td><td>Low-medium</td><td>Read-heavy, conflict thấp</td></tr>
+<tr><td>Rule of thumb</td><td>conflict &gt; 10%</td><td>conflict &lt; 1%</td><td>conflict &lt; 5%, read nhiều</td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 4 — VACUUM frequency vs I/O cost</h3>
+
+<table>
+<thead>
+<tr><th></th><th>VACUUM ít</th><th>VACUUM thường (scale_factor=0.01)</th><th>Aggressive (cost delay thấp)</th></tr>
+</thead>
+<tbody>
+<tr><td>Table size</td><td>Bloat lớn</td><td>Ổn định</td><td>Ổn định</td></tr>
+<tr><td>Query latency</td><td>Chậm dần</td><td>Nhanh</td><td>Nhanh</td></tr>
+<tr><td>I/O cost</td><td>Thấp nhưng dồn</td><td>Phân tán</td><td>Cao, cạnh tranh query</td></tr>
+<tr><td>Wraparound risk</td><td>Cao</td><td>Thấp</td><td>Thấp nhất</td></tr>
+<tr><td>Khuyến nghị</td><td>chỉ debug</td><td>default cho large table</td><td>khi age tăng nhanh</td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 5 — max_connections vs connection pooling</h3>
+
+<table>
+<thead>
+<tr><th></th><th>max_connections=1000</th><th>PgBouncer pool 100</th></tr>
+</thead>
+<tbody>
+<tr><td>RAM</td><td>5-10GB (1 process/connection)</td><td>~1GB</td></tr>
+<tr><td>Snapshot potential</td><td>1000 snapshot → VACUUM chậm</td><td>100 snapshot</td></tr>
+<tr><td>Setup</td><td>Mặc định</td><td>Cần config</td></tr>
+<tr><td>Khuyến nghị</td><td>Không</td><td><strong>Luôn dùng cho &gt;100 client</strong></td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 6 — HOT update vs index maintenance</h3>
+
+<table>
+<thead>
+<tr><th></th><th>HOT update</th><th>Regular update</th></tr>
+</thead>
+<tbody>
+<tr><td>Điều kiện</td><td>Không đổi index column + fit page</td><td>Đổi index column hoặc tràn page</td></tr>
+<tr><td>WAL</td><td>Thấp (không ghi index)</td><td>Cao</td></tr>
+<tr><td>Index maintenance</td><td>Không</td><td>Có</td></tr>
+<tr><td>Khuyến nghị</td><td>Giữ index column ổn định</td><td>Tránh update index column thường xuyên</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3>Lab 64.1 — Quan sát MVCC tuple chain và visibility (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Trực tiếp thấy tuple version chain, hiểu xmin/xmax, và tại sao reader thấy state cũ.</p>
+
+<p><strong>Setup:</strong> Docker PostgreSQL 16, extension pageinspect installed.</p>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li>Tạo table <code>observable (id INT, val TEXT)</code>, INSERT 1 row. Ghi lại <code>ctid</code> (ví dụ <code>0,1</code>).</li>
+<li>Mở 2 psql session. Session A: <code>BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT * FROM observable;</code> (ghi lại xmin, xmax).</li>
+<li>Session B: <code>UPDATE observable SET val = 'v2'; SELECT txid_current();</code> (ghi lại XID).</li>
+<li>Session A: <code>SELECT * FROM observable;</code> — vẫn thấy <code>'v1'</code>. Giải thích tại sao.</li>
+<li>Session B: <code>COMMIT</code>.</li>
+<li>Session A: <code>SELECT * FROM observable;</code> — vẫn thấy <code>'v1'</code> vì snapshot cố định.</li>
+<li>Session A: <code>COMMIT; SELECT * FROM observable;</code> — bây giờ thấy <code>'v2'</code>.</li>
+<li>Dùng pageinspect: <code>SELECT lp, t_xmin, t_xmax, t_ctid FROM heap_page_items(get_raw_page('observable', 0));</code> — thấy 2 tuple: v1 (xmax = XID của B) và v2 (xmin = XID của B).</li>
+<li>Chạy <code>VACUUM observable;</code> SELECT lại pageinspect — chỉ còn 1 tuple (v1 đã bị remove).</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Giải thích được tại sao Session A thấy 'v1' sau khi B commit (snapshot isolation).</li>
+<li>Chỉ ra được t_xmin, t_xmax của mỗi tuple trong pageinspect output.</li>
+<li>Giải thích được tại sao VACUUM remove tuple v1 (xmax đã commit, không còn transaction nào cần thấy nó).</li>
+<li>Vẽ được tuple chain: v1 (ctid 0,1) → v2 (ctid 0,2) qua t_ctid.</li>
+</ul>
+
+<h3>Lab 64.2 — Simulate XID wraparound và quan sát anti-wraparound mechanism (60–90 phút)</h3>
+
+<p><strong>Objective:</strong> Hiểu XID wraparound, tại sao nó nguy hiểm, và VACUUM FREEZE ngăn chặn nó như thế nào.</p>
+
+<p><strong>Setup:</strong> Docker PostgreSQL 16 với custom config: <code>autovacuum_freeze_max_age = 100000</code> (thấp để test nhanh), <code>vacuum_freeze_min_age = 50000</code>.</p>
+
+<pre><code class="language-bash"># postgresql.conf (custom image hoặc ALTER SYSTEM + restart)
+autovacuum_freeze_max_age = 100000
+vacuum_freeze_min_age = 50000</code></pre>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li><code>SHOW autovacuum_freeze_max_age;</code> — verify = 100000.</li>
+<li>Tạo table <code>test_freeze (id SERIAL, val TEXT)</code>, INSERT 1000 rows.</li>
+<li>Chạy loop: <code>DO $$ BEGIN FOR i IN 1..50000 LOOP PERFORM txid_current(); END LOOP; END $$;</code> — tiêu thụ 50000 XID.</li>
+<li><code>SELECT age(datfrozenxid) FROM pg_database WHERE datname = current_database();</code> — ghi lại age.</li>
+<li><code>UPDATE test_freeze SET val = 'updated';</code> — tạo dead tuple với XID mới.</li>
+<li>Lặp lại step 3-5 cho đến khi age &gt; <code>autovacuum_freeze_max_age</code>.</li>
+<li>Quan sát log: autovacuum chạy, freeze tuple cũ. <code>SELECT xmin, age(xmin), * FROM test_freeze LIMIT 5;</code> — thấy <code>xmin = 2</code> (FrozenTransactionId) cho tuple cũ.</li>
+<li>Thảo luận: tại sao xmin = 2 nghĩa là "tuple này đã tồn tại từ trước mọi transaction có thể thấy"?</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Giải thích được tại sao <code>age(datfrozenxid)</code> tăng và ý nghĩa của nó.</li>
+<li>Chỉ ra được tuple có xmin = 2 sau VACUUM FREEZE.</li>
+<li>Tính được: với <code>autovacuum_freeze_max_age = 200M</code> (mặc định), bao lâu thì wraparound nếu database có 1000 TPS liên tục? (Gợi ý: 200M / 1000 / 3600 / 24.)</li>
+<li>Giải thích được tại sao wraparound nguy hiểm: tuple cũ có thể "biến mất" vì XID comparison wrap around → data corruption.</li>
+</ul>
+
+<h3>Lab 64.3 — Deadlock detection và resolution (45 phút)</h3>
+
+<p><strong>Objective:</strong> Tạo deadlock tường minh, quan sát detection mechanism, và hiểu deadlock_timeout.</p>
+
+<p><strong>Setup:</strong> Docker PostgreSQL 16, 2 table <code>lock_a</code>, <code>lock_b</code>.</p>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li><code>CREATE TABLE lock_a (id INT); CREATE TABLE lock_b (id INT); INSERT INTO lock_a VALUES (1); INSERT INTO lock_b VALUES (1);</code></li>
+<li>Mở 2 psql session. Session A: <code>BEGIN; LOCK TABLE lock_a;</code></li>
+<li>Session B: <code>BEGIN; LOCK TABLE lock_b;</code></li>
+<li>Session A: <code>LOCK TABLE lock_b;</code> — session A block (chờ session B release lock_b).</li>
+<li>Session B: <code>LOCK TABLE lock_a;</code> — <strong>DEADLOCK</strong>. Session B nhận error <code>ERROR: deadlock detected</code>.</li>
+<li>Session B rollback, session A thành công.</li>
+<li><code>SHOW deadlock_timeout;</code> — mặc định 1s. Giải thích tại sao PG đợi 1s trước khi check deadlock.</li>
+<li>Xem log: <code>DETAIL: Process 1001 waits for AccessExclusiveLock on relation lock_b; blocked by process 1002. Process 1002 waits for AccessExclusiveLock on relation lock_a; blocked by process 1001.</code></li>
+<li>Chạy query "ai đang chờ ai" (PART 3.7) trong session thứ 3 để thấy wait-for graph từ pg_locks.</li>
+<li>Thảo luận: tại sao PG abort session B mà không phải session A? (Gợi ý: transaction đã làm nhiều work hơn sẽ được giữ lại — deadlock victim selection.)</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Tạo được deadlock và quan sát error message.</li>
+<li>Giải thích được wait-for graph: A → B → A (cycle).</li>
+<li>Giải thích được tại sao deadlock_timeout tồn tại (performance: check deadlock graph tốn CPU, chỉ check khi có vẻ như wait lâu).</li>
+<li>Đề xuất được 2 cách prevent deadlock trong application: (1) lock ordering nhất quán; (2) lock timeout + retry.</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective — Case Study</h2>
+
+<h3>Payment Gateway Migration: Read Committed → Serializable dưới 12.000 TPS</h3>
+
+<p><strong>Company:</strong> Fintech X, xử lý 12.000 payment/second peak, 500M USD GMV/tháng.</p>
+
+<p><strong>Team:</strong> 3 team: Payment Core (8 engineer), Platform Infra (5 engineer), Risk &amp; Compliance (3 engineer).</p>
+
+<p><strong>Context:</strong> Hệ thống legacy dùng Read Committed. Incident ngày Black Friday: 2 transaction cùng đọc ledger balance, cùng ghi, tạo "phantom money" — <strong>50.000 USD xuất hiện từ hư không</strong>. Audit fail, phải reconcile thủ công 3 ngày. CTO yêu cầu migrate lên Serializable trong 6 tuần.</p>
+
+<p><strong>Challenge:</strong></p>
+<ul>
+<li>12.000 TPS, P99 latency &lt; 50ms. Serializable thêm 5-10% latency overhead.</li>
+<li>200+ microservice, 40 service ghi vào payment DB. Không thể rewrite tất cả cùng lúc.</li>
+<li>Retry rate phải &lt; 0.1% để không ảnh hưởng user experience.</li>
+<li>Zero downtime migration — không thể lock table để ALTER.</li>
+</ul>
+
+<p><strong>Approach — 4 phase:</strong></p>
+<ul>
+<li><strong>Phase 1 (Week 1-2) — Instrumentation:</strong> Thêm middleware log mọi transaction: isolation level, duration, retry count. Build dashboard hiển thị conflict hotspot (table + query pattern). Phát hiện <strong>80% conflict đến từ 3 table</strong>: <code>ledger_balance</code>, <code>payment_order</code>, <code>idempotency_key</code>.</li>
+<li><strong>Phase 2 (Week 3-4) — Hotspot mitigation:</strong> <code>ledger_balance</code>: partition by region (4 partition, mỗi region owns disjoint set of account). <code>payment_order</code>: append-only, không UPDATE (chỉ INSERT + status transition qua INSERT new row). <code>idempotency_key</code>: dùng Redis atomic <code>SETNX</code> trước, sync DB sau — giảm 95% conflict.</li>
+<li><strong>Phase 3 (Week 5) — Gradual rollout:</strong> Canary 1% traffic lên Serializable. Monitor retry rate (0.03% — OK). Increase 5% → 20% → 50% → 100% over 3 ngày. Mỗi step, verify: P99 latency &lt; 60ms, retry rate &lt; 0.1%, no data inconsistency.</li>
+<li><strong>Phase 4 (Week 6) — Cleanup:</strong> Remove Read Committed fallback code path. Write post-mortem. Update engineering guideline: <em>"Default isolation level = Serializable. Dùng Read Committed chỉ khi có benchmark chứng minh Serializable quá tốn kém cho use case cụ thể."</em></li>
+</ul>
+
+<p><strong>Outcome (12 tháng sau):</strong></p>
+<ul>
+<li>Zero data inconsistency incident.</li>
+<li>P99 latency tăng 8ms (42ms → 50ms) — chấp nhận được so với SLA 100ms.</li>
+<li>Retry rate trung bình <strong>0.04%</strong>, peak 0.08% — dưới threshold 0.1%.</li>
+<li>Audit pass, reconcile time giảm từ 3 ngày → 0.</li>
+<li>Lesson learned: <em>"Isolation level là architectural decision, không phải configuration. Chọn sai tốn chi phí gấp 10x để fix sau."</em></li>
+</ul>
+
+<p><strong>Xung đột đa-team cụ thể (3 deadlock giữa các đội):</strong></p>
+
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Cách resolve</th></tr>
+</thead>
+<tbody>
+<tr><td>Retry rate tolerance</td><td>Payment Core: &lt; 0.1% (UX)</td><td>Risk: muốn Serializable cho mọi query</td><td>Phase 2 giảm conflict hotspot trước → retry tự nhiên xuống 0.03%, cả hai đạt mục tiêu</td></tr>
+<tr><td>Partition strategy</td><td>Platform Infra: partition theo region</td><td>Payment Core: partition theo account hash (balance query phân bố đều hơn)</td><td>Benchmark: region partition đúng compliance data-residency; hash partition chỉ tăng latency. Chọn region + secondary index theo hash</td></tr>
+<tr><td>Redis pre-check</td><td>Payment Core: Redis SETNX trước DB</td><td>Platform Infra: Redis là SPOF, tăng failure mode</td><td>Agree: Redis fail → fallback thẳng vào Serializable DB path (không fail-open mất idempotency); Redis chỉ là fast path</td></tr>
+</tbody>
+</table>
+
+<p><strong>Staff takeaway:</strong></p>
+<ol>
+<li><strong>Đo trước, optimize sau.</strong> Không thể migrate lên Serializable mà không biết conflict hotspot ở đâu.</li>
+<li><strong>Partition data là vũ khí mạnh nhất chống contention</strong> — giảm conflict rate trước khi đổi isolation level.</li>
+<li><strong>Gradual rollout với metric rõ ràng</strong> (retry rate, latency) quan trọng hơn "big bang" migration.</li>
+<li><strong>Document decision và rationale</strong> — 2 năm sau, người khác sẽ hỏi "tại sao dùng Serializable?" và cần câu trả lời.</li>
+</ol>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3>Câu hỏi ngắn (5 câu)</h3>
+
+<p><strong>Câu 1:</strong> Trong PostgreSQL, khi một tuple có <code>t_xmin = 750</code>, <code>t_xmax = 751</code>, và snapshot hiện tại là <code>(xmin=749, xmax=749, xip_list=[])</code>, tuple này có visible không? Giải thích bằng snapshot visibility rule.</p>
+
+<p><strong>Câu 2:</strong> Tại sao PostgreSQL cần VACUUM FREEZE? Mô tả những gì xảy ra với <code>t_xmin</code> và tại sao điều đó ngăn XID wraparound.</p>
+
+<p><strong>Câu 3:</strong> Isolation level nào trong PostgreSQL có thể ngăn được "write skew" anomaly? Giải thích bằng cách nó xử lý read-write conflict.</p>
+
+<p><strong>Câu 4:</strong> HOT (Heap-Only Tuple) update xảy ra khi nào? Liệt kê điều kiện và lợi ích.</p>
+
+<p><strong>Câu 5:</strong> <code>pg_prepared_xacts</code> hiển thị 1 row tồn tại 3 ngày. Vấn đề gì có thể xảy ra? Đề xuất fix.</p>
+
+<h3>Câu hỏi tình huống (3 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích tại sao MVCC cho phép "reader không block writer" và "writer không block reader". So sánh với 2PL truyền thống.</p>
+
+<p><strong>Câu 7:</strong> Một table có 100M rows, <code>autovacuum_vacuum_scale_factor = 0.2</code> (mặc định). Tại sao setting này có vấn đề? Đề xuất configuration cho large table.</p>
+
+<p><strong>Câu 8:</strong> Application của bạn có retry rate 15% khi dùng Serializable. Phân tích nguyên nhân và đề xuất 3 giải pháp.</p>
+
+<h3>Câu hỏi phân tích (2 câu)</h3>
+
+<p><strong>Câu 9 (Tracing):</strong> Cho 3 transaction T1 (XID=100), T2 (XID=101), T3 (XID=102). T1 BEGIN at snapshot (100, 100, []). T2 UPDATE row A (xmin=101, xmax=0). T3 DELETE row A (xmin=101, xmax=103). T2 COMMIT. T3 đang active. T1 SELECT row A. Kết quả? Explain step by step.</p>
+
+<p><strong>Câu 10 (Tracing):</strong> Trace lifecycle của một tuple từ INSERT → UPDATE → DELETE → VACUUM. Với mỗi step, chỉ ra xmin, xmax, t_ctid, và tuple có visible cho snapshot hiện tại hay không.</p>
+
+<h3>Câu hỏi Staff (1 câu)</h3>
+
+<p><strong>Câu 11 (System design):</strong> Thiết kế hệ thống payment ledger chịu tải 50.000 TPS với correctness guarantee (không phantom money). Chọn isolation level, partition strategy, conflict resolution mechanism. Trade-off giữa throughput, latency, và correctness — đưa ra con số ước tính cho mỗi phương án.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Flashcard 1: MVCC là gì? Tại sao PostgreSQL dùng MVCC?</div>
+<div class="a">Multi-Version Concurrency Control. Cho phép reader không block writer và ngược lại bằng cách giữ nhiều version của mỗi tuple. Reader đọc từ snapshot, writer tạo version mới. PostgreSQL chọn MVCC vì workload đọc nhiều hơn ghi, và MVCC cho throughput cao hơn lock-based approach dưới read-heavy workload.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 2: xmin và xmax trong tuple header nghĩa là gì?</div>
+<div class="a">xmin = XID của transaction tạo ra tuple này. xmax = XID của transaction xóa hoặc cập nhật tuple này (0 nếu chưa bị xóa/cập nhật). Khi UPDATE, PG chèn tuple mới (xmin = XID hiện tại) và set xmax của tuple cũ = XID hiện tại.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 3: Snapshot (xmin, xmax, xip_list) dùng để làm gì?</div>
+<div class="a">Snapshot quyết định tuple nào "visible" cho transaction. xmin: mọi XID &lt; xmin đã commit. xmax: mọi XID &gt;= xmax chưa commit. xip_list: XID đang active trong [xmin, xmax). Tuple visible nếu xmin đã commit (không trong xip_list) và xmax = 0 hoặc xmax chưa commit.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 4: XID wraparound là gì? Tại sao nó nguy hiểm?</div>
+<div class="a">XID là 32-bit, sau ~2 tỷ transaction sẽ wrap around về 0. PG dùng signed comparison, nên XID 3 tỷ "nhỏ hơn" XID 1 tỷ. Nếu không freeze tuple cũ, tuple có xmin = 3 tỷ có thể bị coi là "chưa commit" (vì 3 tỷ &gt; 1 tỷ trong signed comparison) → data corruption. VACUUM FREEZE đổi xmin thành FrozenTransactionId (2) để ngăn điều này.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 5: HOT (Heap-Only Tuple) update là gì? Điều kiện?</div>
+<div class="a">HOT update: khi UPDATE không thay đổi column được index, tuple mới chèn vào cùng page với tuple cũ, index không cần update. Điều kiện: (1) UPDATE không đổi index column; (2) tuple mới fit trong cùng page. Lợi ích: giảm WAL, giảm I/O, giữ page locality.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 6: Serializable Snapshot Isolation (SSI) khác Repeatable Read chỗ nào?</div>
+<div class="a">Repeatable Read: snapshot cố định, ngăn dirty read và non-repeatable read, nhưng không ngăn write skew. SSI (Serializable): thêm predicate lock và read-write dependency tracking, detect và abort transaction tạo write skew. Chi phí: 3-10% throughput giảm, retry rate 1-15%.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 7: Tại sao long-running transaction nguy hiểm cho VACUUM?</div>
+<div class="a">Transaction giữ snapshot từ lúc BEGIN. VACUUM không thể free tuple có xmin &gt; snapshot.xmin vì transaction đó có thể vẫn cần thấy chúng. Nếu transaction giữ snapshot 1 giờ, VACUUM không cleanup dead tuple tạo ra trong 1 giờ đó → table bloat. Fix: giữ transaction ngắn, set idle_in_transaction_session_timeout.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 8: SELECT FOR UPDATE vs Serializable — khi nào dùng cái nào?</div>
+<div class="a">FOR UPDATE: pessimistic lock, application phải biết mình cần lock gì. Throughput cao dưới low contention, nhưng có thể deadlock. Serializable: optimistic, PG tự detect conflict, application đơn giản hơn, nhưng retry rate cao dưới high contention. Rule: conflict rate &lt; 1% → Serializable; &gt; 10% → FOR UPDATE với lock ordering nhất quán.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3>Tóm tắt 7 ý chính</h3>
+
+<ol>
+<li><strong>MVCC là foundation của PostgreSQL concurrency:</strong> reader không block writer, writer không block reader. Mỗi tuple có xmin (creator XID) và xmax (deleter XID), tạo version chain khi UPDATE.</li>
+<li><strong>Snapshot (xmin, xmax, xip_list) quyết định tuple visibility.</strong> Isolation level khác nhau chỉ khác ở thời điểm lấy snapshot: Read Committed lấy mỗi statement, Repeatable Read và Serializable lấy đầu transaction.</li>
+<li><strong>XID wraparound là existential threat:</strong> 32-bit XID wrap sau ~2 tỷ transaction, gây data corruption. VACUUM FREEZE ngăn chặn bằng cách đổi xmin tuple cũ thành FrozenTransactionId (2). Monitor <code>age(datfrozenxid)</code>, cảnh báo sớm ở 1.5 tỷ.</li>
+<li><strong>SSI (Serializable Snapshot Isolation) ngăn tất cả anomaly</strong> (dirty read, non-repeatable read, phantom read, write skew) bằng cách track read-write dependency và abort transaction tạo cycle. Chi phí: 3-10% throughput, 1-15% retry rate.</li>
+<li><strong>Lock Manager có 3 tầng:</strong> heavyweight lock (table/row, có thể deadlock), lightweight lock (internal structure, không deadlock), advisory lock (application-managed). Lock mode compatibility matrix quyết định lệnh nào block lệnh nào.</li>
+<li><strong>Failure mode phổ biến:</strong> autovacuum quá conservative (table bloat), long-running transaction (ngăn VACUUM), prepared transaction leak (giữ XID), lock contention (hot row), Serializable retry rate cao (read-write conflict).</li>
+<li><strong>Staff-level insight:</strong> isolation level là architectural decision, không phải configuration. Đo conflict hotspot trước, partition data để giảm contention, gradual rollout với metric rõ ràng. Default = Serializable cho financial system; Read Committed + SELECT FOR UPDATE cho most OLTP.</li>
+</ol>
+
+<h3>Completion criteria (đạt bài)</h3>
+
+<ul class="checklist">
+<li>Giải thích được MVCC và snapshot visibility rule bằng chính pageinspect output của mình (Lab 64.1).</li>
+<li>Truy vết được lifecycle XID từ BEGIN đến FREEZE; tính được khoảng cách XID tới wraparound.</li>
+<li>Giải thích được tại sao Read Committed không chặn lost update, và cái giá của Serializable (retry rate, throughput).</li>
+<li>Tạo được deadlock, đọc được wait-for graph từ <code>pg_locks</code>/<code>pg_stat_activity</code> (Lab 64.3).</li>
+<li>Đề xuất được autovacuum config cho table 100M rows và giải thích tại sao scale_factor mặc định sai.</li>
+<li>Thiết kế được concurrency strategy (isolation level + lock/optimistic + partition) cho bài toán banking có justification bằng số liệu (Câu 11).</li>
+</ul>
+
+<h3>Liên hệ bài trước/sau</h3>
+
+<ul>
+<li><strong>Bài trước — lesson_63 (PostgreSQL Storage &amp; Data Layout):</strong> data page, TOAST, index layout — bài này thêm chiều <em>time</em> (nhiều version) và <em>concurrency</em> (visibility) lên cùng cấu trúc đó. HOT update (5.2) phụ thuộc trực tiếp vào page layout đã học ở 63.</li>
+<li><strong>Bài sau — lesson_65 (PostgreSQL WAL &amp; Recovery):</strong> mọi thay đổi tuple (INSERT/UPDATE/DELETE) đều được ghi vào WAL trước khi commit — đó là durability. MVCC trả lời "ai thấy gì"; WAL trả lời "điều gì đã persist sau crash". Crash recovery cũng phải tôn trọng snapshot: transaction abort sau crash sẽ bị rollback trong WAL replay, và tuple của nó sẽ bị mark abort trong clog — visibility rule ở bài 64 vẫn đúng sau khi database hồi sinh.</li>
+</ul>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="lesson_63.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>PostgreSQL Storage Internals</div>
+  </a>
+  <a href="lesson_65.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>PostgreSQL WAL &amp; Crash Recovery</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Database Internals &amp; Reliability · Lesson 64 · PostgreSQL Concurrency: MVCC Deep Dive, XID Wraparound, Snapshot Isolation, Lock Manager</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-64-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-64-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    const dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', function() {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const isDark = cur === 'dark' || (!cur && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = isDark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-64-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 49 — Quản Lý Technical Debt &amp; Refactoring</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content { min-width: 0; }
+.content h1 {
+  font-size: 1.9rem;
+  line-height: 1.3;
+  margin: 0 0 .6rem;
+  letter-spacing: -.01em;
+}
+.content h2 {
+  font-size: 1.4rem;
+  margin: 2.6rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--border);
+}
+.content h3 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  color: var(--accent);
+}
+.content h4 { font-size: 1rem; margin: 1.4rem 0 .6rem; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .92rem;
+  margin-bottom: 1.4rem;
+}
+.meta-line strong { color: var(--text); }
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 3rem 0 1.5rem;
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  max-width: 48%;
+  font-size: .9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+.lesson-nav .label { display: block; font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Progress checkbox */
+.progress-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  margin: 2rem 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.progress-box input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer;
+}
+.progress-box label { cursor: pointer; font-weight: 600; }
+.progress-box .status { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+/* Callouts */
+.callout {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: 1.2rem 0;
+}
+.callout.warning { border-left-color: var(--yellow); }
+.callout.danger { border-left-color: var(--red); }
+.callout.tip { border-left-color: var(--green); }
+.callout.note { border-left-color: var(--purple); }
+.callout-title {
+  font-weight: 700;
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: .35rem;
+  color: var(--accent);
+}
+.callout.warning .callout-title { color: var(--yellow); }
+.callout.danger .callout-title { color: var(--red); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.note .callout-title { color: var(--purple); }
+blockquote {
+  background: var(--bg-soft);
+  border-left: 4px solid var(--accent);
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .92rem;
+  background: var(--bg-soft);
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: .55rem .75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-elev); font-weight: 700; }
+tr:nth-child(even) td { background: rgba(127,127,127,.04); }
+/* Lists */
+.content ol, .content ul { padding-left: 1.4rem; }
+.content li { margin: .3rem 0; }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem; right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .75rem;
+  padding: .2rem .6rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+  font-family: inherit;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.2rem 0;
+  text-align: center;
+  overflow-x: auto;
+}
+/* Checklist */
+ul.checklist { list-style: none; padding-left: .2rem; }
+ul.checklist li::before { content: "\2610\00a0"; color: var(--text-muted); }
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: .9rem 0;
+}
+.flashcard .q { font-weight: 700; }
+.flashcard .q::before { content: "Q\00a0\00b7\00a0"; color: var(--cyan); }
+.flashcard .a { color: var(--text-muted); }
+.flashcard .a::before { content: "A\00a0\00b7\00a0"; color: var(--green); font-weight: 700; }
+/* Theme toggle */
+.theme-toggle {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: .85rem;
+  padding: .3rem .8rem;
+  font-family: inherit;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; }
+  .toc {
+    position: static; max-height: none;
+    order: -1;
+  }
+  .content h1 { font-size: 1.5rem; }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 7</span>
+      <span class="chip">Module: Innovation</span>
+      <span class="chip">Lesson 49</span>
+      <span>Senior → Staff → Principal</span>
+    </nav>
+    <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Chế độ sáng/tối">🌙 Tối</button>
+    <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 49 — Quản Lý Technical Debt &amp; Refactoring: Đo Lường, Phân Loại, Trả Nợ Có Chiến Lược</h1>
+    <p class="meta-line">
+      <strong>Stage 7 (Senior → Staff → Principal) · Module Innovation · Estimated time: 90–120 phút</strong><br>
+      Bài trước: <a href="lesson_48.html">Lesson 48 — Evaluating and Adopting Emerging Technologies</a> ·
+      Bài sau: <a href="lesson_50.html">Lesson 50 — Engineering Mentorship and Team Growth</a>
+    </p>
+
+    <hr>
+
+    <!-- ============ PART 1 ============ -->
+    <section id="part-1-learning-objectives">
+    <h2>Part 1 — Learning Objectives</h2>
+
+    <p><strong>Tên bài</strong>: Quản lý Technical Debt &amp; Refactoring: đo lường, phân loại, trả nợ có chiến lược</p>
+    <p><strong>Module</strong>: Innovation (Stage 7 — Senior → Staff → Principal)</p>
+    <p><strong>Estimated time</strong>: 90–120 phút (đọc lý thuyết 40', chạy code 30', labs 40–90' nếu làm hết)</p>
+
+    <p><strong>Objectives</strong> — sau bài này bạn có thể:</p>
+    <ol>
+      <li>Phân biệt 4 loại technical debt theo <strong>Fowler's Technical Debt Quadrant</strong> (deliberate/accidental × prudent/reckless) và gán đúng ví dụ code cho từng ô.</li>
+      <li>Đo lường debt bằng metric có ý nghĩa: code churn, cyclomatic complexity, test coverage, change-failure rate, review latency — đồng thời nhận biết anti-pattern "đo cho có" (vanity metrics).</li>
+      <li>Thực hiện refactoring <strong>an toàn</strong> bằng characterization test (golden master) + branch-by-abstraction / strangler fig — đổi cấu trúc mà không đổi hành vi.</li>
+      <li>Xây dựng một <strong>debt register</strong> (sổ cái nợ) và policy trả nợ 10–20% capacity, với công thức prioritise <code>interest × blastRadius / principal</code>.</li>
+      <li>Argument nợ kỹ thuật với stakeholder bằng <strong>kinh tế</strong> (cost of delay, lead time, change-failure rate) thay vì bằng thẩm mỹ code.</li>
+    </ol>
+
+    <p><strong>Prerequisites</strong>:</p>
+    <ul>
+      <li>SOLID &amp; design patterns (Stage 2–3).</li>
+      <li>Testing strategy: unit/characterization/contract test (module Testing).</li>
+      <li>CI/CD &amp; trunk-based development (Stage 4).</li>
+      <li>Kỹ năng đọc code lớn và code review (Stage 5–6).</li>
+    </ul>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài trước — Lesson 48 (Evaluating and Adopting Emerging Technologies)</div>
+      <p>Mỗi lần adopt công nghệ mới (framework mới, database mới, runtime mới) đều tạo debt mới — dependency cần upgrade, skill cần đào tạo, integration cần giữ hai đường chạy. Bài 48 dạy <em>có nên adopt</em>; bài 49 dạy <em>giá trị của adoption phải được ghi vào sổ cái nợ và trả đúng kỳ</em>. Một RFC adopt công nghệ mà không có dòng "debt created" là RFC chưa hoàn chỉnh.</p>
+    </div>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài sau — Lesson 50 (Engineering Mentorship and Team Growth)</div>
+      <p>codebase đã được dọn dẹp, có characterization test và debt register là <strong>giáo cụ mentorship</strong> tốt nhất. Mentee đọc được "tại sao file này được tách" trong lịch sử PR trả nợ, thay vì chỉ nghe lý thuyết. Bài 50 sẽ dùng chính những kỹ thuật ở bài 49 làm phương tiện dạy người.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 2 ============ -->
+    <section id="part-2-problem-first">
+    <h2>Part 2 — Problem First</h2>
+
+    <h3>Tình huống mở đầu</h3>
+    <blockquote>
+      <p><code>PaymentService</code> trong một nền tảng thương mại điện tử viết bằng <strong>Java 17</strong>, khoảng <strong>4.000 dòng</strong>, trong đó method <code>process()</code> dài <strong>~600 dòng</strong> làm hết: validate input → gọi pricing → áp discount → kiểm fraud → persist order → notify qua Kafka → ghi metrics. <strong>0 test nào covering nhánh fraud.</strong> Sprint nào sửa bug cũng mất ~3 ngày vì không ai biết 600 dòng đó có gì. Team mới nhận module 2 tháng, không ai dám đụng.</p>
+      <p>Product yêu cầu tích hợp <strong>payment provider thứ 3</strong> (QR + card) trong <strong>3 tuần</strong>. Ước tính của tech lead: nếu tiếp tục nhét vào god-class hiện tại thì mất <strong>6 tuần</strong> — và sau đó nợ còn nặng hơn.</p>
+    </blockquote>
+
+    <h3>Số liệu (ví dụ minh hoạ — không phải số liệu nội bộ thật)</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Hiện tại</th><th>Benchmark tham chiếu</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Change lead time (commit → production)</td><td>~9 ngày (tăng 4× so với quý trước)</td><td>DORA/Google State of DevOps: nhóm "elite" &lt; 1 ngày</td></tr>
+        <tr><td>Change-failure rate</td><td>18%</td><td>DORA: nhóm elite &lt; 15%</td></tr>
+        <tr><td>Coverage nhánh fraud</td><td>0%</td><td>—</td></tr>
+        <tr><td>Method length <code>process()</code></td><td>600 dòng</td><td>Thực tế khuyến nghị thường &lt; 50 dòng</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="callout note">
+      <div class="callout-title">Lưu ý nguồn</div>
+      <p>Các ngưỡng "elite" ở trên là benchmark công bố của <strong>DORA / Google State of DevOps Report</strong> (dora.dev), dùng để so sánh <em>tương đối</em>. Con số cột "Hiện tại" là <strong>ví dụ minh hoạ</strong> cho bài học, không phải số liệu của hệ thống thật nào.</p>
+    </div>
+
+    <h3>Câu hỏi Socratic dẫn dắt</h3>
+    <ol>
+      <li><strong>Nợ này từ đâu?</strong> — Vô tình (accidental) hay chủ đích (deliberate)? Người viết nó <em>biết</em> đang vay không?</li>
+      <li><strong>Trả hay không trả?</strong> — Có nợ không nên trả (code chết, spike exploratory). Cái gì quyết định?</li>
+      <li><strong>Trả bao nhiêu, khi nào?</strong> — Trả hết hay trả phần "lãi suất cao" trước? Lấy ngân sách đâu: từ feature capacity?</li>
+      <li><strong>Ai có quyền quyết định?</strong> — Tech lead một mình? PM? Director? Nếu PM không chịu cắt feature, nợ có tự hết không? (Không — nợ <em>lãi kép</em>.)</li>
+      <li><strong>Làm sao chứng minh nợ đang đắt?</strong> — Bằng ngôn ngữ nào để stakeholder hiểu: "code xấu" không thuyết phục ai, nhưng "lead time 9 ngày, CFR 18%, ước tính +3 tuần cho provider thứ 3" thì có.</li>
+    </ol>
+
+    <p>Bài này trả lời cả 5 câu, bằng code chạy được và quy trình vận hành thật.</p>
+    </section>
+
+    <!-- ============ PART 3 ============ -->
+    <section id="part-3-runnable-code-first">
+    <h2>Part 3 — Runnable Code First</h2>
+
+    <h3>Code A — TypeScript/Node: đo "debt proxy" bằng metric tự động</h3>
+    <p>Mục tiêu: một script đọc repo, trả về bảng debt-score theo module. Đây là <strong>proxy</strong>, không phải SAST đầy đủ — đủ để bắt đầu cuộc tranh luận về nợ bằng số liệu thay vì cảm tính.</p>
+    <p><strong>File: <code>debt-metrics.ts</code></strong></p>
+
+<pre><code class="language-typescript">/**
+ * debt-metrics.ts — đo "debt proxy" cho một thư mục source.
+ *
+ * Cách chạy:
+ *   npx tsx debt-metrics.ts ./src --since 90
+ *
+ * Output: bảng JSON + Markdown, score = weighted (0-100)
+ *   churn×0.3 + complexity×0.4 + todo×0.2 + coverageGap×0.1
+ */
+import { execSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { join, extname, relative, dirname, basename } from "node:path";
+
+interface ModuleMetric {
+  module: string;
+  files: number;
+  lines: number;
+  churn: number;        // tổng dòng +/- trong window
+  longFns: number;      // hàm &gt; 50 dòng
+  todo: number;         // TODO/FIXME/HACK
+  complexity: number;   // proxy: nhánh if/switch/case/?.
+  testFiles: number;
+  coverageGap: number;  // 1 - testFiles/sourceFiles (clamp 0..1)
+  score: number;        // 0..100
+  level: "LOW" | "MEDIUM" | "HIGH";
+}
+
+const BRANCH_RE = /\b(if|else\s+if|switch|case|catch)\b|\?\./g;
+const TODO_RE = /\/\/\s*(TODO|FIXME|HACK|XXX)\b|\*\s*(TODO|FIXME|HACK)\b/gi;
+const FN_RE = /(^|\n)[ \t]*(?:export\s+)?(?:async\s+)?function\s+\w+/g;
+
+function walk(dir: string, acc: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      if (name === "node_modules" || name === ".git" || name === "dist") continue;
+      walk(p, acc);
+    } else if ([".ts", ".tsx", ".js", ".mjs"].includes(extname(p)) &amp;&amp; !p.endsWith(".d.ts")) {
+      acc.push(p);
+    }
+  }
+  return acc;
+}
+
+/** Đếm churn (dòng thêm/xóa) 90 ngày qua git log --numstat */
+function gitChurn(files: string[], sinceDays: number): Map&lt;string, number&gt; {
+  const churn = new Map&lt;string, number&gt;();
+  if (!existsSync(".git")) return churn; // không phải git repo → churn = 0
+  try {
+    const out = execSync(
+      `git log --numstat --since=${sinceDays}.days --format=`, { encoding: "utf8" }
+    );
+    // dòng dạng: "12\t3\tsrc/billing/pricing.ts"
+    for (const line of out.split("\n")) {
+      const parts = line.split("\t");
+      if (parts.length === 3) {
+        const f = parts[2];
+        const n = Number(parts[0]) + Number(parts[1]);
+        if (Number.isFinite(n)) churn.set(f, (churn.get(f) ?? 0) + n);
+      }
+    }
+  } catch {
+    // git không khả dụng → giữ churn = 0
+  }
+  return churn;
+}
+
+/** Đếm số dòng của từng function gần đúng: từ "function" tới dòng "}" cùng cột mở */
+function countLongFns(src: string, threshold = 50): number {
+  let long = 0;
+  const lines = src.split("\n");
+  for (let i = 0; i &lt; lines.length; i++) {
+    if (/^\s*(export\s+)?(async\s+)?function\s+\w+/.test(lines[i])) {
+      const startIndent = lines[i].search(/\S/);
+      let j = i + 1;
+      // tìm dòng đóng ngoặc cùng cấp (indent &lt;= indent của "function")
+      for (j = i + 1; j &lt; lines.length; j++) {
+        if (/^\s{0,2}\}/.test(lines[j]) &amp;&amp; lines[j].search(/\S/) &lt;= startIndent + 2) break;
+      }
+      if (j - i &gt; threshold) long++;
+      i = j;
+    }
+  }
+  return long;
+}
+
+function moduleOf(file: string, root: string): string {
+  const rel = relative(root, file).split(/[\\/]/);
+  return rel.length &gt; 1 ? rel[0] : basename(dirname(file));
+}
+
+function levelOf(score: number): ModuleMetric["level"] {
+  return score &gt;= 60 ? "HIGH" : score &gt;= 35 ? "MEDIUM" : "LOW";
+}
+
+export function scoreModule(m: Omit&lt;ModuleMetric, "score" | "level"&gt;): ModuleMetric {
+  // chuẩn hoá từng trục về 0..1 rồi weighted-sum ×100
+  const churnN = Math.min(1, m.churn / 200);           // &gt;200 dòng đổi/90 ngày = bão hoà
+  const cplxN  = Math.min(1, m.complexity / 400);      // &gt;400 nhánh = bão hoà
+  const todoN  = Math.min(1, m.todo / 30);             // &gt;30 marker = bão hoà
+  const gapN   = m.coverageGap;
+  const score = Math.round((churnN * 0.3 + cplxN * 0.4 + todoN * 0.2 + gapN * 0.1) * 100);
+  return { ...m, score, level: levelOf(score) };
+}
+
+function analyse(root: string, sinceDays: number): ModuleMetric[] {
+  const files = walk(root);
+  const churnMap = gitChurn(files, sinceDays);
+  const byModule = new Map&lt;string, Omit&lt;ModuleMetric, "score" | "level"&gt;&gt;();
+
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    const mod = moduleOf(f, root);
+    const isTest = /\.test\.|\.spec\.|__tests__/.test(f);
+    const rel = relative(process.cwd(), f).replace(/\\/g, "/");
+    const m = byModule.get(mod) ?? {
+      module: mod, files: 0, lines: 0, churn: 0, longFns: 0,
+      todo: 0, complexity: 0, testFiles: 0, coverageGap: 0,
+    };
+    m.files++;
+    m.lines += src.split("\n").length;
+    m.churn += churnMap.get(rel) ?? 0;
+    m.todo += (src.match(TODO_RE) ?? []).length;
+    m.complexity += (src.match(BRANCH_RE) ?? []).length;
+    if (!isTest) m.longFns += countLongFns(src); else m.testFiles++;
+    byModule.set(mod, m);
+  }
+
+  const result: ModuleMetric[] = [];
+  for (const m of byModule.values()) {
+    const srcFiles = m.files - m.testFiles;
+    m.coverageGap = srcFiles &gt; 0 ? Math.max(0, 1 - m.testFiles / srcFiles) : 0;
+    result.push(scoreModule(m));
+  }
+  return result.sort((a, b) =&gt; b.score - a.score);
+}
+
+// ---- CLI ----
+const args = process.argv.slice(2);
+const root = args.find(a =&gt; !a.startsWith("--")) ?? "./src";
+const sinceIdx = args.indexOf("--since");
+const sinceDays = sinceIdx &gt;= 0 ? Number(args[sinceIdx + 1]) : 90;
+
+const metrics = analyse(root, sinceDays);
+console.log("## Debt report (" + sinceDays + " ngày gần nhất)\n");
+console.log("| module | churn | longFns | todo | complexity | testFiles | coverageGap | score | level |");
+console.log("|---|---|---|---|---|---|---|---|---|");
+for (const m of metrics) {
+  console.log(
+    `| ${m.module} | ${m.churn} | ${m.longFns} | ${m.todo} | ${m.complexity} | ${m.testFiles} | ${(m.coverageGap).toFixed(2)} | ${m.score} | ${m.level} |`
+  );
+}
+console.log("\n```json\n" + JSON.stringify(metrics, null, 2) + "\n```");</code></pre>
+
+    <p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">mkdir -p debt-demo/src/billing debt-demo/src/checkout
+# (tạo file .ts bất kỳ trong đó, hoặc chạy trên src/ thật của bạn)
+cd debt-demo
+git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "init"   # để có churn
+npx tsx ../debt-metrics.ts ./src --since 90</code></pre>
+
+    <p><strong>Expected output (ví dụ minh hoạ — số liệu mô phỏng):</strong></p>
+<pre><code class="language-none">## Debt report (90 ngày gần nhất)
+
+| module | churn | longFns | todo | complexity | testFiles | coverageGap | score | level |
+|---|---|---|---|---|---|---|---|---|
+| billing | 412 | 7 | 19 | 388 | 1 | 0.80 | 89 | HIGH |
+| checkout | 96 | 2 | 4 | 142 | 4 | 0.20 | 33 | LOW |</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ol>
+      <li><code>walk()</code> quét thư mục, bỏ <code>node_modules/.git/dist</code>, giữ file <code>.ts/.tsx/.js</code>.</li>
+      <li><code>gitChurn()</code> gọi <code>git log --numstat --since=90.days</code>, cộng <code>(added+deleted)</code> mỗi file — churn cao nghĩa là file đó <strong>hay bị sửa</strong> (hot-spot), là nơi debt "lãi" nhiều nhất vì mọi feature đều đi qua.</li>
+      <li><code>countLongFns()</code> ước tính số hàm &gt; 50 dòng — Long Method là một trong những code smell phổ biến nhất trong catalog của Fowler (<em>Refactoring</em>, 2nd ed.).</li>
+      <li><code>TODO_RE</code> đếm marker — density cao = nợ được <em>ghi nhận nhưng chưa trả</em>.</li>
+      <li><code>BRANCH_RE</code> đếm nhánh → proxy cho cyclomatic complexity (chưa đủ chính xác như PMD/ESLint <code>complexity</code>, nhưng không cần cài tool).</li>
+      <li><code>scoreModule()</code> chuẩn hoá từng trục về 0..1 rồi weighted-sum: <code>churn×0.3 + complexity×0.4 + todo×0.2 + coverageGap×0.1</code>. <strong>Weight và ngưỡng bão hoà phải nằm trong config</strong> (xem Lab 1) — hardcode trong logic là chống tái sử dụng.</li>
+    </ol>
+
+    <p><strong>Cách kiểm tra:</strong> chạy script 2 lần — trước refactor và sau refactor cùng window git; score module đích phải giảm. Nếu không giảm, refactor chưa đụng vào code hay thay đổi (hoặc metric sai).</p>
+
+    <div class="callout warning">
+      <div class="callout-title">Cảnh báo metric</div>
+      <p>Đây là <em>proxy</em>. Đừng biến score thành KPI cá nhân (xem Part 8 — lỗi gaming metric). Script này để <strong>tìm chỗ nhìn</strong>, không để chấm điểm người.</p>
+    </div>
+
+    <h3>Code B — Java 17: refactoring an toàn với Characterization Test + Extract Method</h3>
+    <p>Mục tiêu: chứng minh rằng <strong>cùng input → cùng output trước và sau refactor</strong> (golden master), rồi giảm độ phức tạp method.</p>
+    <p><strong>Trước (Before) — <code>OrderProcessor.java</code>, method <code>process()</code> ~600 dòng, 0 test (đoạn dưới đây là trích rút gọn, giữ nguyên cấu trúc các bước):</strong></p>
+
+<pre><code class="language-java">package com.shop.order;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+/** Snapshot lưu DB — tách khỏi Order input (8 field) để không trộn 2 shape. */
+record SavedOrder(String id, String customerId, long total, Instant createdAt) {}
+
+public class OrderProcessor {
+    private static final double VIP_DISCOUNT = 0.10;
+    private static final double TAX_RATE = 0.08;
+    private static final long FRAUD_AMOUNT_CENTS = 500_000;
+
+    private final OrderRepository repo;
+    private final Notifier notifier;
+    private final MetricsSink metrics;
+
+    public OrderProcessor(OrderRepository repo, Notifier notifier, MetricsSink metrics) {
+        this.repo = repo; this.notifier = notifier; this.metrics = metrics;
+    }
+
+    // BEFORE: một method làm hết, hardcode, không test
+    public Receipt process(Order order) {
+        // validate
+        if (order == null) throw new IllegalArgumentException("order null");
+        if (order.items() == null || order.items().isEmpty())
+            throw new IllegalArgumentException("empty items");
+        if (order.customerId() == null || order.customerId().isBlank())
+            throw new IllegalArgumentException("no customer");
+        // ... (validate email, currency, address) ...
+        boolean validEmail = order.email() != null &amp;&amp; order.email().contains("@");
+        if (!validEmail) throw new IllegalArgumentException("bad email");
+
+        // price
+        long subtotal = 0;
+        for (OrderItem item : order.items()) {
+            if (item.qty() &lt;= 0) throw new IllegalArgumentException("bad qty");
+            if (item.unitPriceCents() &lt; 0) throw new IllegalArgumentException("bad price");
+            subtotal += item.unitPriceCents() * item.qty();
+        }
+
+        // discount — magic number rải rác
+        double discountRate = 0;
+        if (order.customerTier().equals("VIP")) discountRate = 0.10;
+        else if (subtotal &gt; 1_000_000) discountRate = 0.05;
+        else if (order.coupon() != null &amp;&amp; order.coupon().equals("SAVE20")) discountRate = 0.20;
+        long discounted = Math.round(subtotal * (1 - discountRate));
+        long tax = Math.round(discounted * 0.08);
+        long total = discounted + tax;
+
+        // fraud — không test nào cover
+        boolean fraudHit = false;
+        String fraudReason = null;
+        if (total &gt; 500_000) {
+            int priorChargebacks = repo.chargebacks(order.customerId());
+            if (priorChargebacks &gt;= 3) { fraudHit = true; fraudReason = "chargeback_history"; }
+            else if (order.ipCountry() != null &amp;&amp; !order.ipCountry().equals(order.shipCountry())) {
+                fraudHit = true; fraudReason = "ip_geo_mismatch";
+            }
+        }
+        if (fraudHit) {
+            metrics.increment("fraud.blocked");
+            throw new FraudBlockedException(fraudReason);
+        }
+
+        // persist + notify + metrics
+        String id = order.id() != null ? order.id() : UUID.randomUUID().toString();
+        SavedOrder saved = new SavedOrder(id, order.customerId(), total, Instant.now());
+        repo.save(saved);
+        notifier.send("order.created", Map.of("orderId", id, "total", total));
+        metrics.increment("orders.processed");
+        return new Receipt(id, total, TAX_RATE, discountRate);
+    }
+}</code></pre>
+
+    <p><strong>Bước 1 — Chứng minh "không test" bằng test fail (red đầu tiên):</strong></p>
+<pre><code class="language-bash">mvn test -DfailIfNoTests=true
+# → BUILD FAILURE (failIfNoTests=true: không có test nào được chạy)</code></pre>
+
+    <p><strong>Bước 2 — Characterization test (golden master) bọc hành vi <em>hiện tại</em>, không phải hành vi <em>mong muốn</em>:</strong></p>
+
+<pre><code class="language-java">package com.shop.order;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class OrderProcessorCharacterizationTest {
+
+    private static final ObjectMapper M = new ObjectMapper();
+    private RecordingRepo repo;
+    private RecordingNotifier notifier;
+    private RecordingMetrics metrics;
+    private OrderProcessor processor;
+
+    @BeforeEach
+    void setUp() {
+        repo = new RecordingRepo();          // in-memory stub
+        notifier = new RecordingNotifier();
+        metrics = new RecordingMetrics();
+        processor = new OrderProcessor(repo, notifier, metrics);
+    }
+
+    private Order order(String tier, long unitPrice, int qty, String coupon) {
+        return new Order(null, "cust-1", "a@b.com", tier, coupon, "VN", "VN",
+                List.of(new OrderItem("sku-1", qty, unitPrice)));
+    }
+
+    @Test
+    void golden_happyPath_vip() {
+        Receipt r = processor.process(order("VIP", 100_000, 2, null));
+        // golden master: khóa output JSON hiện tại
+        assertThat(toJson(r)).isEqualTo(
+            "{\"orderId\":\"PRESERVE_DYNAMIC\",\"total\":194400,\"taxRate\":0.08,\"discountRate\":0.1}");
+    }
+
+    @Test
+    void golden_fraudBlock_chargebackHistory() {
+        repo.seedChargebacks("cust-1", 3);
+        assertThatThrownBy(() -&gt; processor.process(order("NONE", 600_000, 2, null)))
+            .isInstanceOf(FraudBlockedException.class)
+            .hasMessageContaining("chargeback_history");
+    }
+
+    @Test
+    void golden_fraudBlock_ipGeoMismatch() {
+        repo.seedChargebacks("cust-1", 0);
+        Order o = new Order(null, "cust-1", "a@b.com", "NONE", null, "US", "VN",
+                List.of(new OrderItem("sku-1", 1, 600_000)));
+        assertThatThrownBy(() -&gt; processor.process(o))
+            .isInstanceOf(FraudBlockedException.class)
+            .hasMessageContaining("ip_geo_mismatch");
+    }
+
+    @Test
+    void golden_badEmail_rejected() {
+        assertThatThrownBy(() -&gt; {
+            Order o = new Order(null, "cust-1", "nope", "NONE", null, "VN", "VN",
+                    List.of(new OrderItem("sku-1", 1, 1000)));
+            processor.process(o);
+        }).isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("bad email");
+    }
+
+    // ... 4 fixture nữa: coupon SAVE20, qty&lt;=0, subtotal lớn (5% tier), empty items ...
+    // Tổng 8 golden cases theo yêu cầu Lab 2.
+
+    private String toJson(Receipt r) throws Exception {
+        // LinkedHashMap: cố định thứ tự key để golden string so sánh ổn định trên mọi JDK
+        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();
+        m.put("orderId", "PRESERVE_DYNAMIC");  // id sinh ngẫu nhiên → thay bằng sentinel
+        m.put("total", r.total());
+        m.put("taxRate", r.taxRate());
+        m.put("discountRate", r.discountRate());
+        return M.writeValueAsString(m);
+    }
+}</code></pre>
+
+    <p><strong>Bước 3 — Extract Method từng bước, chạy test sau mỗi bước:</strong></p>
+<pre><code class="language-bash">mvn test          # sau MỖI bước Extract: phải xanh 8/8 golden</code></pre>
+
+    <p>Các move cụ thể, theo thứ tự an toàn:</p>
+    <ol>
+      <li><strong>Extract Method</strong>: <code>validate(Order)</code>, <code>subtotalOf(Order)</code>, <code>applyPricing(Order, long)</code>, <code>checkFraud(Order, long)</code>, <code>persistAndNotify(...)</code>.</li>
+      <li><strong>Replace Magic Number</strong>: <code>VIP_DISCOUNT</code>, <code>BULK_DISCOUNT</code>, <code>COUPON_DISCOUNT</code>, <code>TAX_RATE</code>, <code>FRAUD_AMOUNT_CENTS</code> (đã có sẵn vài hằng, bổ sung đủ).</li>
+      <li><strong>Introduce Parameter Object</strong>: <code>record PricingContext(long subtotal, double discountRate, long discounted, long tax, long total)</code>.</li>
+      <li><strong>Replace Conditional with Strategy</strong> cho fraud: interface <code>FraudRule { Optional&lt;String&gt; flag(Order o, long total); }</code> + <code>ChargebackRule</code>, <code>GeoMismatchRule</code>.</li>
+    </ol>
+
+    <p><strong>Sau (After) — <code>process()</code> còn ~12 dòng:</strong></p>
+<pre><code class="language-java">public Receipt process(Order order) {
+    validate(order);
+    long subtotal = subtotalOf(order);
+    PricingContext pricing = applyPricing(order, subtotal);   // gom discount + tax + total
+    checkFraudRules(order, pricing.total());   // FraudRule[] injected
+    String id = persistAndNotify(order, pricing.total());
+    return new Receipt(id, pricing.total(), TAX_RATE, pricing.discountRate());
+}</code></pre>
+
+    <p><strong>Expected output:</strong></p>
+<pre><code class="language-none">[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre>
+
+    <ul>
+      <li>8 golden case <strong>không đổi dù chỉ 1 byte</strong> → hành vi giữ nguyên.</li>
+      <li><code>process()</code> length: 600 → 12 dòng; cyclomatic complexity method: ~28 → ~3 (dưới ngưỡng 15 bạn tự đặt).</li>
+      <li>Kiểm tra diff: <code>git diff</code> giữa output JSON before/after là <strong>rỗng</strong> (cùng input → cùng output).</li>
+    </ul>
+
+    <p><strong>Giải thích từng bước (tại sao thứ tự này an toàn):</strong></p>
+    <ol>
+      <li>Test trước, refactor sau — characterization test ghi lại <em>hành vi hiện tại</em> kể cả khi nó "sai" (đó là mục đích: ghim hành vi, sửa hành vi là việc khác, tách riêng).</li>
+      <li>Extract Method thuần túy (behavior-preserving) không cần đổi signature ngoài → risk thấp.</li>
+      <li>Đổi cấu trúc dữ liệu (record) sau khi đã có safety net.</li>
+      <li>Đổi chiến lược (Strategy) sau cùng vì nó chạm DI/public API — cần thêm integration test.</li>
+    </ol>
+
+    <div class="callout note">
+      <div class="callout-title">Nguồn kỹ thuật</div>
+      <p>catalog code smell &amp; kỹ thuật refactoring lấy từ Martin Fowler, <em>Refactoring: Improving the Design of Existing Code</em>, 2nd ed. (Addison-Wesley, 2018); golden master / characterization test do Mike Feathers giới thiệu trong <em>Working Effectively with Legacy Code</em>.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 4 ============ -->
+    <section id="part-4-first-principles-explanation">
+    <h2>Part 4 — First Principles Explanation</h2>
+
+    <h3>Bản chất: nợ là lãi suất kép của shortcut</h3>
+    <p><strong>What</strong>: Technical debt — theo định nghĩa gốc của Ward Cunningham — là <em>hệ quả của việc chọn giải pháp nhanh hơn thay vì đúng đắn nhất, với niềm tin rằng ta sẽ trả lại sau</em>. Nợ không phải là "code dở"; nợ là <strong>khoản vay có kỳ hạn</strong>: hôm nay bạn mua velocity (ship feature nhanh hơn 3 ngày), mai bạn trả bằng delta cost cho MỌI thay đổi sau này đi qua đoạn code đó.</p>
+    <p><strong>Why</strong>: tại sao lại là <em>lãi kép</em>? Vì mỗi lần sửa code "gần debt", bạn trả thêm một khoản ngoài việc sửa:</p>
+<pre><code class="language-none">Cost thực tế = Cost sửa + Δunderstanding + Δregression-risk + Δcoordination</code></pre>
+    <ul>
+      <li><code>Δunderstanding</code>: đọc 600 dòng thay vì 50 dòng.</li>
+      <li><code>Δregression-risk</code>: không có test → sửa 1 nhánh, 3 nhánh còn lại âm thầm đổi hành vi.</li>
+      <li><code>Δcoordination</code>: 2 người cùng đụng god-class → conflict, review chậm.</li>
+    </ul>
+    <p>Khoản Δ đó <strong>tích luỹ</strong> (mọi change đều bị đánh thuế) và <strong>nhân lên</strong> (change nhiều hơn vì bug nhiều hơn) → lãi kép. Trả nợ = mua lại <em>optionality</em>: sau khi dọn, mọi lựa chọn tương lai (thêm provider, đổi DB, tách service) rẻ hơn.</p>
+
+    <h3>Internal model — 4 chiều của debt (Fowler's Technical Debt Quadrant)</h3>
+    <p>Martin Fowler chia debt thành ma trận 2×2 theo hai trục: <em>deliberate vs accidental</em> (team <strong>có biết</strong> mình vay không) và <em>prudent vs reckless</em> (team <strong>có cân nhắc</strong> không). Nguồn: <a href="https://martinfowler.com/bliki/TechnicalDebtQuadrant.html" target="_blank" rel="noopener">martinfowler.com/bliki/TechnicalDebtQuadrant.html</a>.</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th></th><th><strong>Prudent</strong> (cân nhắc)</th><th><strong>Reckless</strong> (bất cẩn)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th><strong>Deliberate</strong> (biết rõ)</th>
+          <td><em>"Chúng ta biết đang ship thiếu phần này; đây là danh mục việc cần làm."</em></td>
+          <td><em>"Không làm theo quy chuẩn, mặc kệ chất lượng — quality không quan trọng bằng tốc độ."</em></td>
+        </tr>
+        <tr>
+          <th><strong>Accidental</strong> (không ngờ)</th>
+          <td><em>"Chúng ta không biết cách nào tốt hơn vào lúc đó — giờ đã biết, và sẽ cải tiến dần."</em></td>
+          <td><em>"Chúng ta không hiểu cách làm tốt — technical ignorance, không hề biết mình đang nợ."</em></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Điểm mấu chốt: <strong>cả 4 ô đều là debt, nhưng không ô nào trả bằng cùng một cách</strong> — 2 ô <em>Prudent</em> trả được trực tiếp bằng backlog/refactor; ô <em>Reckless-Deliberate</em> là quyết định văn hoá (không phải kỹ thuật), ô <em>Accidental-Reckless</em> là khoảng trống năng lực (đào tạo, không phải backlog). Phân loại đúng ô quyết định cách xử lý: backlog ticket, RFC, training, hay chấp nhận rủi ro có ghi nhận.</p>
+
+    <p><strong>Debt vs Software Rot (Alistair Cockburn)</strong>: debt nhấn vào <strong>kinh tế</strong> (principal + interest), rot nhấn vào <strong>tính linh hoạt</strong> (reversibility) — code "mất khả năng thay đổi" dù chẳng mang nợ tài chính nào: module cứng đến mức mọi thay đổi nhỏ cũng phải sửa 7 nơi. Một codebase có thể <em>không nợ tí nào về metric</em> (test xanh, coverage cao) nhưng vẫn <em>rot</em> vì kiến trúc nén chặt mọi thứ vào nhau. Đo rot bằng: <em>số lượng thay đổi liên quan cho một feature bình thường</em> (change coupling), không phải bằng số dòng.</p>
+
+    <h3>Lifecycle: vòng xoáy lãi suất</h3>
+<pre><code class="language-none">shortcut (để ship) → hot-spot được sửa liên tục → churn cao
+→ test không theo kịp (coverage gap) → rủi ro change tăng
+→ lead time tăng → áp lực schedule tăng → nhiều shortcut hơn → ...</code></pre>
+    <p>Vòng xoáy này <strong>tự củng cố</strong>: mỗi vòng làm giảm capacity khả dụng (fix bug + hiểu code), nên sprint sau lại cắt thêm corners. Chỉ ngắt được bằng <em>can thiệp chủ đích</em>: đo → ghi nhận → ưu tiên → trả một phần đều đặn.</p>
+
+    <h3>Data flow của "lãi suất" (pipeline quản lý)</h3>
+<pre><code class="language-none">metric (CI, git, dashboard) → detection (threshold/alert)
+→ register (entry: type, interest, principal, blastRadius, owner)
+→ prioritise (interest × blastRadius / principal)
+→ schedule (10–20% capacity) → refactor (safety net: characterization test)
+→ verify (metric trước/sau) → close entry</code></pre>
+    <p>Mỗi ô trong pipeline đều có thể hỏng: metric sai (Part 8.7), register không ai giữ (không owner → nợ vô hình), verify thiếu → "trả nợ xong" nhưng score không giảm.</p>
+
+    <h3>Giả định (assumptions) — nếu sai thì phần còn lại của bài không chạy được</h3>
+    <ol>
+      <li><strong>Có test net</strong> (kể cả tối thiểu) — nếu không, mọi refactor đều là roulette (xem Part 8.1).</li>
+      <li><strong>Có CI</strong> chạy test tự động trên mỗi PR.</li>
+      <li><strong>Team có quyền tạo tech-debt ticket</strong> và PM chấp nhận capacity 10–20% cho nó — nếu không, bạn đang ở Part 8.3 (thiếu governance) và Part 11 (nghiệm vụ của Staff: đàm phán policy).</li>
+      <li><strong>Có git history</strong> đủ để đo churn (repo &gt; 90 ngày commit).</li>
+    </ol>
+    </section>
+
+    <!-- ============ PART 5 ============ -->
+    <section id="part-5-deep-technical-exploration">
+    <h2>Part 5 — Deep Technical Exploration</h2>
+
+    <h3>Architecture: Debt Register như một ledger</h3>
+    <p>Debt register không phải trang wiki liệt kê cho có — nó là <strong>sổ cái có chủ định</strong>, mỗi entry:</p>
+<pre><code class="language-typescript">interface DebtEntry {
+  id: string;                     // TD-042
+  title: string;                  // "PaymentService god-class"
+  quadrant: "D-P" | "D-R" | "A-P" | "A-R";  // Fowler quadrant
+  principalHours: number;         // giờ dọn ước tính
+  interestHoursPerSprint: number; // giờ CHÊNH lệch mỗi sprint vì nợ này
+  blastRadius: number;            // 1 (module) .. 5 (nhiều team/service)
+  linkedItems: string[];          // PR/issue/RFC liên quan
+  owner: string;                  // người trả nợ tiếp theo (đổi khi bàn giao)
+  status: "PLANNED" | "IN_PROGRESS" | "PAID" | "ACCEPTED_RISK";
+  detectedBy: "metrics" | "incident" | "rfc" | "review";
+}
+// ROI trả nợ ≈ (interestHoursPerSprint × blastRadius) / principalHours</code></pre>
+    <p>Bài học Staff-level: <strong>entry không có owner và không có interest ước tính = không tồn tại</strong> trong mọi cuộc prioritise. Giống sổ cái kế toán, register phải được "đối soát" định kỳ (ví dụ mỗi quarter: entry PAID thật chưa? entry mới từ RFC Lesson 48 đã vào chưa?).</p>
+
+    <h3>Algorithms &amp; Data Structures: code smell catalog và dependency graph</h3>
+    <p>Catalog smell của Fowler (<em>Refactoring</em>, 2nd ed.) — ứng dụng trực tiếp vào việc <strong>tìm</strong> debt:</p>
+    <ul>
+      <li><strong>Long Method</strong> → detection: length + complexity (Code A). Tactic: Extract Method.</li>
+      <li><strong>Feature Envy</strong> → method dùng dữ liệu class khác nhiều hơn class mình → Move Method.</li>
+      <li><strong>Duplicated Code</strong> → hai đoạn giống nhau ở 2 chỗ → Extract Common.</li>
+      <li><strong>Shotgun Surgery</strong> → <em>một</em> thay đổi phải sửa <em>nhiều</em> file rải rác → Xử lý: gom về một module (Move Method/Field, Extract Class). Detection algorithm: với mỗi PR (một logical change), đếm số file thuộc nhiều module khác nhau bị sửa song song — <strong>change coupling graph</strong>: nodes = file, edge weight = số PR sửa cả hai. Cụm file luôn đi cùng nhau nhưng nằm rải = candidate shotgun surgery.</li>
+      <li><strong>Divergent Change</strong> → một class bị 2 lý do khác nhau sửa thường xuyên → Split Phase / Extract Class.</li>
+    </ul>
+    <p>Cấu trúc dữ liệu cho dependency graph: adjacency map <code>Map&lt;string, Map&lt;string, number&gt;&gt;</code>, tính connected components theo ngưỡng weight (union-find hoặc BFS) — output là "nhóm file thực tế vận hành như một module nhưng chưa được thiết kế như vậy".</p>
+
+    <h3>Concurrency angle: debt trong code đồng thời</h3>
+    <p>Debt đồng thời là loại <strong>lãi suất cao nhất</strong> vì nó không lộ ra khi test đơn luồng:</p>
+    <ul>
+      <li>Shared mutable state không lock (ví dụ: <code>Map</code> static ghi từ nhiều request thread) — test pass 100% local, production nổ dưới load.</li>
+      <li>Lock ordering không nhất quán → deadlock hiếm, khó reproduce, incident đắt.</li>
+      <li>Check-then-act không atomic (<code>if (balance &gt;= x) withdraw(x)</code>) → race mất tiền.</li>
+    </ul>
+    <p>Tại sao lãi cao: mỗi lần sửa một phần của hệ thống, bạn phải <strong>chứng minh</strong> nó không vi phạm invariant đồng thời — chi phí proof cao gấp nhiều lần refactor tuần tự. Refactor thread-safety (đưa state vào actor/single-writer, immutable record, lock theo thứ tự cố định) là nợ "high interest": trả ngay khi còn 1-2 nơi, trả rất đắt khi đã 10 nơi (xem Part 7 — dual-write lệch ledger).</p>
+
+    <h3>Failure handling: đổi implementation không big-bang</h3>
+    <p>Ba kỹ thuật an toàn, đều có mặt trong Part 6.4:</p>
+    <ul>
+      <li><strong>Branch by Abstraction</strong>: đưa interface giữa caller và implementation cũ; thêm implementation mới cạnh bên; chọn qua config/flag. Cả hai tồn tại, rollback = đổi flag.</li>
+      <li><strong>Strangler Fig</strong>: façade bọc module cũ, dần "nuốt" các đường gọi sang module mới theo slice, module cũ co dần rồi bị gỡ (decommission) sau N release.</li>
+      <li><strong>Parallel run (shadow)</strong>: request đi cả 2 đường, đường mới chỉ ghi log/compare, không trả kết quả — đối chiếu ledger trước khi cắt (compare-then-cut). Tuyệt đối <strong>không dual-write trần</strong> vào 2 hệ thống không có reconciliation (Part 8.5).</li>
+    </ul>
+
+    <h3>Scalability của quy trình trả nợ</h3>
+    <ul>
+      <li><strong>Boy Scout vs dedicated sprint</strong>: boy scout (dọn nhỏ mỗi PR, "leave it better") scale được khi debt <em>phân tán</em> và nhỏ; dedicated sprint scale cho debt <em>tích luỹ</em> (god-class) nhưng hay bị feature pressure nuốt (cần capacity policy cứng).</li>
+      <li><strong>Small PR trên trunk-based</strong>: PR &gt; 400 dòng sống &gt; 1 tuần = tín hiệu refactoring quá to → cắt nhỏ (mỗi bước behavior-preserving, test xanh mỗi bước).</li>
+      <li><strong>Semantic vs syntactic diff</strong>: rename lớn tạo diff syntactic khổng lồ → chôn lỗi thật. Xử lý: tách PR "chỉ rename/format" (không đổi logic) khỏi PR "đổi logic", dùng IDE-safe refactor để compiler chứng minh equivalence.</li>
+    </ul>
+
+    <h3>Scalability: code chết, spike, pre-PMF</h3>
+    <p>Không phải debt nào cũng trả: debt trong code <strong>sắp bị xóa</strong> (feature flag tắt, module deprecated) → trả = vứt tiền; spike exploratory sẽ bị xoá trong 2 tuần → không cần test đầy đủ (và phải ghi rõ "spike, sẽ xoá"); startup pre-PMF → vận tốc sống còn hơn perfection (nhưng vẫn phải <em>ghi nhận</em> debt để không ngạc nhiên khi scale).</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 6 ============ -->
+    <section id="part-6-visual-explanation">
+    <h2>Part 6 — Visual Explanation</h2>
+
+    <h3>Diagram 1: Fowler's Technical Debt Quadrant</h3>
+<pre class="mermaid">quadrantChart
+    title Technical Debt Quadrant (Martin Fowler)
+    x-axis "Accidental" --> "Deliberate"
+    y-axis "Reckless" --> "Prudent"
+    quadrant-1 "Prudent-Deliberate: nợ có tính toán"
+    quadrant-2 "Prudent-Accidental: chưa biết cách tốt hơn"
+    quadrant-3 "Reckless-Accidental: thiếu năng lực"
+    quadrant-4 "Reckless-Deliberate: bất chấp chất lượng"
+    "Ship thiếu validation": [0.75, 0.78]
+    "Chưa biết design pattern": [0.25, 0.72]
+    "Junior viết god-class": [0.22, 0.28]
+    "Bỏ qua review để ship": [0.80, 0.25]
+</pre>
+
+    <p><strong>Giải thích</strong>:</p>
+    <ul>
+      <li><strong>Prudent-Deliberate</strong>: team biết đang vay, có kế hoạch trả — ví dụ: ship thiếu validation cho MVP, ghi rõ trong backlog.</li>
+      <li><strong>Prudent-Accidental</strong>: team làm hết sức nhưng giờ đã biết cách tốt hơn — ví dụ: dùng ORM cũ, giờ có pattern mới.</li>
+      <li><strong>Reckless-Accidental</strong>: team không biết mình đang nợ — ví dụ: junior viết god-class mà không ai review.</li>
+      <li><strong>Reckless-Deliberate</strong>: team biết nhưng mặc kệ — ví dụ: bỏ qua code review để ship kịp deadline, văn hoá "quality không quan trọng".</li>
+    </ul>
+
+    <h3>Diagram 2: Debt Lifecycle — Vòng xoáy lãi suất</h3>
+<pre class="mermaid">flowchart LR
+    A["Shortcut để ship"] --> B["Hot-spot được sửa liên tục"]
+    B --> C["Churn cao"]
+    C --> D["Test không theo kịp<br/>(coverage gap)"]
+    D --> E["Rủi ro change tăng"]
+    E --> F["Lead time tăng"]
+    F --> G["Áp lực schedule"]
+    G --> A
+
+    style A fill:#ff6b6b
+    style E fill:#ffd93d
+    style F fill:#ff6b6b
+</pre>
+
+    <p><strong>Giải thích</strong>: vòng xoáy tự củng cố — mỗi vòng làm giảm capacity khả dụng, nên sprint sau lại cắt thêm corners. Chỉ ngắt được bằng can thiệp chủ đích: đo → ghi nhận → ưu tiên → trả một phần đều đặn.</p>
+
+    <h3>Diagram 3: Refactoring Safety Flow</h3>
+<pre class="mermaid">flowchart TD
+    A["Code không có test"] --> B["Viết characterization test<br/>(golden master)"]
+    B --> C{"Test xanh?"}
+    C -->|Không| D["Fix test cho khớp<br/>hành vi HIỆN TẠI"]
+    D --> C
+    C -->|Có| E["Extract Method / Replace Magic Number"]
+    E --> F["Chạy test"]
+    F --> G{"Test xanh?"}
+    G -->|Không| H["Revert bước vừa rồi"]
+    H --> E
+    G -->|Có| I["Tiếp tục refactor<br/>hoặc commit"]
+    I --> J["Đo metric trước/sau"]
+    J --> K{"Score giảm?"}
+    K -->|Không| L["Refactor chưa đụng<br/>vào code hay thay đổi"]
+    K -->|Có| M["Đóng entry trong debt register"]
+
+    style B fill:#d4edda
+    style M fill:#d4edda
+    style H fill:#f8d7da
+    style L fill:#fff3cd
+</pre>
+
+    <p><strong>Giải thích</strong>: quy trình an toàn — characterization test ghi lại hành vi hiện tại (kể cả khi nó "sai"), rồi refactor từng bước, chạy test sau mỗi bước. Nếu test đỏ → revert. Nếu metric không giảm → refactor chưa đụng vào chỗ cần dọn.</p>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 7 ============ -->
+    <section id="part-7-real-world-engineering">
+    <h2>Part 7 — Real-World Engineering</h2>
+
+    <h3>Tình huống 1: E-commerce platform — PaymentService god-class</h3>
+    <p><strong>Context</strong>:</p>
+    <ul>
+      <li>Company: E-commerce 5M MAU, PaymentService Java 17, 4000 dòng, method <code>process()</code> 600 dòng.</li>
+      <li>Problem: Sprint nào sửa bug cũng mất 3 ngày, 0 test covering nhánh fraud.</li>
+      <li>Yêu cầu: Tích hợp payment provider thứ 3 trong 3 tuần.</li>
+    </ul>
+    <p><strong>Phân loại debt</strong>:</p>
+    <ul>
+      <li>Reckless-Deliberate: team biết god-class là xấu nhưng vẫn nhét thêm logic để ship nhanh.</li>
+      <li>Reckless-Accidental: junior viết mà không ai review, không có coding standard.</li>
+    </ul>
+    <p><strong>Decision</strong>:</p>
+    <ol>
+      <li>Dành 1 sprint (2 tuần) để viết characterization test (8 golden cases).</li>
+      <li>Extract Method từng bước, chạy test sau mỗi bước.</li>
+      <li>Thay vì tích hợp provider thứ 3 vào god-class, dùng Strategy pattern + Branch by Abstraction.</li>
+      <li>Đo metric trước/sau: churn, complexity, lead time.</li>
+    </ol>
+    <p><strong>Outcome</strong>: Sau 3 tuần, <code>process()</code> còn 12 dòng, cyclomatic complexity giảm từ 28 xuống 3, lead time giảm từ 9 ngày xuống 2 ngày. Provider thứ 3 tích hợp trong 1 tuần (thay vì ước tính 6 tuần).</p>
+    <p><strong>Bài học</strong>:</p>
+    <ul>
+      <li>Characterization test là safety net — không có nó, mọi refactor đều là roulette.</li>
+      <li>Đo metric trước/sau để chứng minh refactor có giá trị.</li>
+    </ul>
+
+    <h3>Tình huống 2: Fintech — Legacy monolith migration</h3>
+    <p><strong>Context</strong>:</p>
+    <ul>
+      <li>Company: Fintech processing 1M transactions/ngày, monolith Java 8, 500.000 dòng.</li>
+      <li>Problem: Mỗi feature mới cần sửa 15 file, deploy mất 4 giờ, rollback không khả thi.</li>
+      <li>Đề xuất: Migrate sang microservices + Kubernetes.</li>
+    </ul>
+    <p><strong>Phân tích debt</strong>:</p>
+    <ul>
+      <li>Debt tích luỹ 8 năm: shared database, tight coupling, 0 integration test.</li>
+      <li>Interest: mỗi feature mất 3 tuần (thay vì 3 ngày nếu kiến trúc tốt).</li>
+    </ul>
+    <p><strong>Decision</strong>: Strangler Fig pattern — không big-bang migration.</p>
+    <ol>
+      <li>Chọn 3 service ít risk nhất (notification, reporting, audit log) để tách trước.</li>
+      <li>Dùng Facade bọc monolith, dần chuyển đường gọi sang service mới.</li>
+      <li>Parallel run 3 tháng: cả monolith và service mới cùng chạy, so sánh output.</li>
+      <li>Sau 12 tháng, 80% logic đã chuyển sang microservices, monolith chỉ còn core transaction.</li>
+    </ol>
+    <p><strong>Outcome</strong>: Lead time giảm từ 3 tuần xuống 3 ngày, deploy từ 4 giờ xuống 15 phút, incident rate giảm 60%.</p>
+    <p><strong>Bài học</strong>:</p>
+    <ul>
+      <li>Big-bang migration cho monolith lớn = disaster — dùng Strangler Fig.</li>
+      <li>Parallel run (shadow) an toàn hơn dual-write trần.</li>
+    </ul>
+
+    <h3>Tình huống 3: SaaS platform — Microservices debt</h3>
+    <p><strong>Context</strong>:</p>
+    <ul>
+      <li>Company: B2B SaaS, 50 microservices, mỗi service có database riêng.</li>
+      <li>Problem: Distributed transaction không nhất quán, debug nightmare, operational cost cao.</li>
+      <li>Nguyên nhân: Adopt microservices quá sớm (khi chỉ có 5 engineers), không có capability để vận hành.</li>
+    </ul>
+    <p><strong>Phân tích debt</strong>:</p>
+    <ul>
+      <li>Reckless-Deliberate: CTO đọc blog "microservices là tương lai" → quyết định migrate mà không có evaluation framework.</li>
+      <li>Debt không phải code, mà là kiến trúc — khó trả vì liên quan nhiều team.</li>
+    </ul>
+    <p><strong>Decision</strong>: Consolidation — gộp 50 services xuống 15 services theo domain.</p>
+    <ol>
+      <li>Dùng Event Storming để xác định bounded contexts thật sự.</li>
+      <li>Gộp services có change coupling cao (luôn được sửa cùng nhau).</li>
+      <li>Giữ database riêng cho domain thật sự độc lập.</li>
+      <li>Dùng saga pattern cho distributed transaction thay vì 2PC.</li>
+    </ol>
+    <p><strong>Outcome</strong>: Operational cost giảm 40%, debug time giảm 70%, team satisfaction tăng.</p>
+    <p><strong>Bài học</strong>:</p>
+    <ul>
+      <li>Microservices không phải silver bullet — chỉ dùng khi có capability và scale thật sự.</li>
+      <li>Architecture debt đắt hơn code debt — trả bằng cách gộp services, không phải tách thêm.</li>
+    </ul>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 8 ============ -->
+    <section id="part-8-failure-scenarios">
+    <h2>Part 8 — Failure Scenarios</h2>
+
+    <h3>Failure 1: Refactor không có test net</h3>
+    <p><strong>Scenario</strong>:</p>
+    <ul>
+      <li>Senior engineer refactor PaymentService 600 dòng → 12 dòng, không viết test.</li>
+      <li>PR được merge, deploy lên production.</li>
+      <li>2 ngày sau, customer báo: đơn hàng VIP không được giảm giá.</li>
+      <li>Nguyên nhân: logic discount bị thay đổi trong quá trình refactor, không ai biết.</li>
+    </ul>
+    <p><strong>Detection</strong>:</p>
+    <ul>
+      <li>Không có characterization test trước khi refactor.</li>
+      <li>Không có integration test covering business logic.</li>
+      <li>Code review chỉ check structure, không check behavior.</li>
+    </ul>
+    <p><strong>Prevention</strong>:</p>
+    <ul>
+      <li>Bắt buộc viết characterization test (golden master) trước khi refactor.</li>
+      <li>Test phải cover tất cả nhánh quan trọng (discount, fraud, validation).</li>
+      <li>Chạy test sau MỖI bước refactor, không phải chỉ cuối cùng.</li>
+    </ul>
+
+    <h3>Failure 2: Big-bang migration</h3>
+    <p><strong>Scenario</strong>:</p>
+    <ul>
+      <li>Company quyết định migrate monolith → microservices trong 6 tháng.</li>
+      <li>Team dành 100% capacity cho migration, không ship feature nào.</li>
+      <li>Tháng thứ 4, migration mới hoàn thành 30%, customer churn tăng vì không có feature mới.</li>
+      <li>CEO cancel migration, team quay lại monolith, 4 tháng wasted.</li>
+    </ul>
+    <p><strong>Detection</strong>:</p>
+    <ul>
+      <li>Không có incremental migration plan.</li>
+      <li>Không có rollback plan.</li>
+      <li>Không balance giữa migration và feature development.</li>
+    </ul>
+    <p><strong>Prevention</strong>:</p>
+    <ul>
+      <li>Dùng Strangler Fig pattern — migrate từng slice, không phải toàn bộ.</li>
+      <li>Allocate 70% capacity cho feature, 30% cho migration.</li>
+      <li>Có rollback plan cho mỗi slice.</li>
+    </ul>
+
+    <h3>Failure 3: Gaming metric</h3>
+    <p><strong>Scenario</strong>:</p>
+    <ul>
+      <li>Company dùng debt score làm KPI cho team.</li>
+      <li>Team A: score cao → bị phạt → team bắt đầu xóa TODO comments, không sửa code thật.</li>
+      <li>Team B: score thấp → được thưởng → team chỉ refactor code dễ, không đụng vào code khó.</li>
+      <li>Result: debt score giảm, nhưng debt thật sự không giảm.</li>
+    </ul>
+    <p><strong>Detection</strong>:</p>
+    <ul>
+      <li>Score giảm nhưng lead time không giảm.</li>
+      <li>Score giảm nhưng incident rate không giảm.</li>
+      <li>Team chỉ refactor code dễ, tránh code khó.</li>
+    </ul>
+    <p><strong>Prevention</strong>:</p>
+    <ul>
+      <li>Không dùng debt score làm KPI cá nhân.</li>
+      <li>Dùng score để TÌM CHỖ NHÌN, không để chấm điểm người.</li>
+      <li>Đo outcome (lead time, incident rate), không chỉ output (score).</li>
+    </ul>
+
+    <h3>Failure 4: Dual-write không có reconciliation</h3>
+    <p><strong>Scenario</strong>:</p>
+    <ul>
+      <li>Team migrate từ PostgreSQL → MongoDB, dùng dual-write: ghi cả 2 database.</li>
+      <li>3 tháng sau, phát hiện PostgreSQL và MongoDB lệch nhau 5% data.</li>
+      <li>Nguyên nhân: network partition, timeout, race condition — không có reconciliation.</li>
+      <li>Result: customer báo sai balance, company phải refund 100.000 USD.</li>
+    </ul>
+    <p><strong>Detection</strong>:</p>
+    <ul>
+      <li>Không có reconciliation job so sánh 2 database.</li>
+      <li>Không có alert khi lệch quá ngưỡng.</li>
+      <li>Không có rollback plan khi phát hiện lệch.</li>
+    </ul>
+    <p><strong>Prevention</strong>:</p>
+    <ul>
+      <li>Dùng Parallel run (shadow) thay vì dual-write trần: đường mới chỉ ghi log, không trả kết quả.</li>
+      <li>Có reconciliation job chạy mỗi giờ, so sánh 2 database.</li>
+      <li>Có alert khi lệch quá 0.1%.</li>
+    </ul>
+
+    <h3>Failure 5: PM không chịu cấp capacity cho debt</h3>
+    <p><strong>Scenario</strong>:</p>
+    <ul>
+      <li>Tech lead đề xuất dành 20% capacity cho debt repayment.</li>
+      <li>PM phản đối: "feature mới mới có business value, debt không ai thấy".</li>
+      <li>Team tiếp tục ship feature, debt tích luỹ.</li>
+      <li>6 tháng sau, lead time tăng 3×, incident rate tăng 2×, PM mới hiểu vấn đề nhưng đã quá muộn.</li>
+    </ul>
+    <p><strong>Detection</strong>:</p>
+    <ul>
+      <li>Không có debt register để track debt.</li>
+      <li>Không có metric để chứng minh debt đang đắt.</li>
+      <li>Không có policy cứng về capacity cho debt.</li>
+    </ul>
+    <p><strong>Prevention</strong>:</p>
+    <ul>
+      <li>Xây dựng debt register với interest ước tính (giờ mỗi sprint).</li>
+      <li>Dùng ngôn ngữ kinh tế: "debt này đang tốn 40 giờ/sprint, trả hết mất 80 giờ → ROI = 2 sprint".</li>
+      <li>Có policy cứng: 10-20% capacity cho debt, không thương lượng.</li>
+    </ul>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 9 ============ -->
+    <section id="part-9-engineering-trade-offs">
+    <h2>Part 9 — Engineering Trade-offs</h2>
+
+    <h3>Bảng 1: Refactoring Strategy Comparison</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Strategy</th><th>Advantages</th><th>Disadvantages</th><th>Risk</th><th>When to Use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Boy Scout Rule</strong></td><td>Incremental, không cần dedicated sprint</td><td>Chậm, không giải quyết được debt lớn</td><td>Low</td><td>Debt phân tán, nhỏ</td></tr>
+        <tr><td><strong>Dedicated Sprint</strong></td><td>Nhanh, focus</td><td>Feature pressure hay nuốt capacity</td><td>Medium</td><td>Debt tích luỹ, god-class</td></tr>
+        <tr><td><strong>Branch by Abstraction</strong></td><td>Rollback dễ, incremental</td><td>Phức tạp, cần maintain 2 implementation</td><td>Low</td><td>Đổi implementation lớn</td></tr>
+        <tr><td><strong>Strangler Fig</strong></td><td>Low risk, incremental</td><td>Chậm, parallel maintenance</td><td>Low</td><td>Legacy monolith migration</td></tr>
+        <tr><td><strong>Big Bang</strong></td><td>Nhanh, clean break</td><td>High risk, no rollback</td><td>Very High</td><td>Legacy unsustainable, small scope</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Bảng 2: Debt Detection Tool Comparison</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>Advantages</th><th>Disadvantages</th><th>Cost</th><th>When to Use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>SonarQube</strong></td><td>Comprehensive, CI integration</td><td>Expensive, complex setup</td><td>High</td><td>Enterprise, compliance</td></tr>
+        <tr><td><strong>CodeClimate</strong></td><td>Easy to use, good UI</td><td>Expensive, limited customization</td><td>Medium</td><td>Small-medium team</td></tr>
+        <tr><td><strong>ESLint/PMD</strong></td><td>Free, customizable</td><td>Chỉ check syntax, không check design</td><td>Low</td><td>Complementary tool</td></tr>
+        <tr><td><strong>Custom script (Code A)</strong></td><td>Free, customizable, fast</td><td>Chỉ là proxy, không chính xác</td><td>Low</td><td>Quick assessment, finding hot-spots</td></tr>
+        <tr><td><strong>Git churn analysis</strong></td><td>Free, tìm hot-spots</td><td>Chỉ đo frequency, không đo quality</td><td>Low</td><td>Complementary metric</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Bảng 3: Debt Payment Strategy Comparison</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Strategy</th><th>Advantages</th><th>Disadvantages</th><th>ROI</th><th>When to Use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Trả lãi cao trước</strong></td><td>Giảm interest nhanh nhất</td><td>Có thể không giải quyết được root cause</td><td>High</td><td>Debt có interest cao, blast radius lớn</td></tr>
+        <tr><td><strong>Trả principal nhỏ trước</strong></td><td>Nhanh thấy kết quả, morale boost</td><td>Có thể bỏ qua debt lớn</td><td>Medium</td><td>Team cần quick win</td></tr>
+        <tr><td><strong>Trả theo blast radius</strong></td><td>Giảm risk cho nhiều team/service</td><td>Có thể tốn nhiều effort</td><td>High</td><td>Debt ảnh hưởng nhiều team</td></tr>
+        <tr><td><strong>Không trả (accept risk)</strong></td><td>Không tốn effort</td><td>Interest tiếp tục tích luỹ</td><td>Low</td><td>Code sắp bị xóa, spike exploratory</td></tr>
+      </tbody>
+    </table>
+    </div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 10 ============ -->
+    <section id="part-10-hands-on-labs">
+    <h2>Part 10 — Hands-on Labs</h2>
+
+    <h3>Lab 1: Build Debt Metrics Tool với Config</h3>
+    <p><strong>Problem Statement</strong>: Code A trong Part 3 hardcode weight và ngưỡng bão hoà. Hãy refactor thành configurable tool.</p>
+    <p><strong>Requirements</strong>:</p>
+    <ul>
+      <li>Tạo file <code>debt-config.json</code> chứa weights và thresholds.</li>
+      <li>Script đọc config, không hardcode.</li>
+      <li>Thêm metric mới: <code>reviewLatency</code> (thời gian trung bình để review PR).</li>
+      <li>Output: Markdown report + JSON.</li>
+    </ul>
+    <p class="code-file">Starter Code:</p>
+<pre><code class="language-json">// debt-config.json
+{
+  "weights": {
+    "churn": 0.3,
+    "complexity": 0.4,
+    "todo": 0.2,
+    "coverageGap": 0.1
+  },
+  "thresholds": {
+    "churn": 200,
+    "complexity": 400,
+    "todo": 30
+  },
+  "levels": {
+    "HIGH": 60,
+    "MEDIUM": 35
+  }
+}</code></pre>
+
+    <p><strong>Tasks</strong>:</p>
+    <ol>
+      <li>Tạo <code>debt-config.json</code> với weights và thresholds.</li>
+      <li>Refactor <code>scoreModule()</code> để đọc config.</li>
+      <li>Thêm metric <code>reviewLatency</code>: đọc từ git log, tính thời gian trung bình từ PR open → merge.</li>
+      <li>Thêm validation: weights phải tổng = 1.0.</li>
+      <li>Generate Markdown report với bảng và JSON output.</li>
+    </ol>
+    <p><strong>Expected Behavior</strong>:</p>
+    <ul>
+      <li>Script chạy được với config khác nhau mà không cần sửa code.</li>
+      <li>Review latency được tính đúng (ví dụ: 2.5 ngày).</li>
+      <li>Validation bắt lỗi weights không tổng = 1.0.</li>
+    </ul>
+    <p><strong>Acceptance Criteria</strong>:</p>
+    <ul class="checklist">
+      <li>Config file JSON hợp lệ, weights tổng = 1.0.</li>
+      <li>Script đọc config, không hardcode.</li>
+      <li>Review latency metric được tính đúng.</li>
+      <li>Validation bắt lỗi config sai.</li>
+      <li>Markdown report hiển thị đúng.</li>
+    </ul>
+    <p><strong>Extension</strong>:</p>
+    <ul>
+      <li>Thêm UI (HTML) để visualize debt score theo thời gian.</li>
+      <li>Export report to PDF.</li>
+    </ul>
+
+    <hr>
+
+    <h3>Lab 2: Characterization Test + Extract Method</h3>
+    <p><strong>Problem Statement</strong>: Code B trong Part 3 đã có characterization test. Hãy tiếp tục refactor bằng cách thay đổi cấu trúc dữ liệu và strategy pattern.</p>
+    <p><strong>Requirements</strong>:</p>
+    <ul>
+      <li>Thay đổi <code>OrderProcessor</code> để dùng <code>PricingService</code> (tách logic pricing ra).</li>
+      <li>Dùng Strategy pattern cho fraud rules.</li>
+      <li>Giữ 8 golden cases xanh.</li>
+      <li>Đo cyclomatic complexity trước/sau.</li>
+    </ul>
+    <p class="code-file">Starter Code:</p>
+<pre><code class="language-java">// PricingService.java
+public class PricingService {
+    public PricingContext price(Order order, long subtotal) {
+        double discountRate = calculateDiscount(order, subtotal);
+        long discounted = Math.round(subtotal * (1 - discountRate));
+        long tax = Math.round(discounted * 0.08);
+        long total = discounted + tax;
+        return new PricingContext(subtotal, discountRate, discounted, tax, total);
+    }
+
+    private double calculateDiscount(Order order, long subtotal) {
+        if (order.customerTier().equals("VIP")) return 0.10;
+        if (subtotal > 1_000_000) return 0.05;
+        if (order.coupon() != null && order.coupon().equals("SAVE20")) return 0.20;
+        return 0;
+    }
+}
+
+// FraudRule.java
+public interface FraudRule {
+    Optional&lt;String> flag(Order order, long total);
+}
+
+// ChargebackRule.java
+public class ChargebackRule implements FraudRule {
+    private final OrderRepository repo;
+    public ChargebackRule(OrderRepository repo) { this.repo = repo; }
+
+    @Override
+    public Optional&lt;String> flag(Order order, long total) {
+        if (total > 500_000) {
+            int priorChargebacks = repo.chargebacks(order.customerId());
+            if (priorChargebacks >= 3) return Optional.of("chargeback_history");
+        }
+        return Optional.empty();
+    }
+}</code></pre>
+
+    <p><strong>Tasks</strong>:</p>
+    <ol>
+      <li>Tạo <code>PricingService</code> với method <code>price()</code>.</li>
+      <li>Tạo interface <code>FraudRule</code> và 2 implementation: <code>ChargebackRule</code>, <code>GeoMismatchRule</code>.</li>
+      <li>Refactor <code>OrderProcessor</code> để inject <code>PricingService</code> và <code>FraudRule[]</code>.</li>
+      <li>Chạy 8 golden cases sau mỗi bước.</li>
+      <li>Đo cyclomatic complexity của <code>process()</code> trước/sau.</li>
+    </ol>
+    <p><strong>Expected Behavior</strong>:</p>
+    <ul>
+      <li>8 golden cases xanh.</li>
+      <li><code>process()</code> còn ~12 dòng.</li>
+      <li>Cyclomatic complexity giảm từ ~28 xuống ~3.</li>
+    </ul>
+    <p><strong>Acceptance Criteria</strong>:</p>
+    <ul class="checklist">
+      <li>PricingService tách được logic pricing.</li>
+      <li>FraudRule interface có 2 implementation.</li>
+      <li>OrderProcessor inject dependencies.</li>
+      <li>8 golden cases xanh.</li>
+      <li>Cyclomatic complexity giảm đáng kể.</li>
+    </ul>
+    <p><strong>Extension</strong>:</p>
+    <ul>
+      <li>Thêm integration test cho PricingService.</li>
+      <li>Dùng dependency injection framework (Spring, Guice).</li>
+    </ul>
+
+    <hr>
+
+    <h3>Lab 3: Build Debt Register với Prioritization</h3>
+    <p><strong>Problem Statement</strong>: Xây dựng debt register (sổ cái nợ) với khả năng prioritize và track progress.</p>
+    <p><strong>Requirements</strong>:</p>
+    <ul>
+      <li>Data structure: <code>DebtEntry</code> với các field: id, title, quadrant, principalHours, interestHoursPerSprint, blastRadius, owner, status.</li>
+      <li>Function: <code>addEntry()</code>, <code>updateEntry()</code>, <code>prioritize()</code>, <code>report()</code>.</li>
+      <li>Prioritization formula: <code>ROI = (interestHoursPerSprint × blastRadius) / principalHours</code>.</li>
+      <li>Output: Markdown report với ranked list.</li>
+    </ul>
+    <p class="code-file">Starter Code:</p>
+<pre><code class="language-typescript">// debt-register.ts
+interface DebtEntry {
+  id: string;
+  title: string;
+  quadrant: "D-P" | "D-R" | "A-P" | "A-R";
+  principalHours: number;
+  interestHoursPerSprint: number;
+  blastRadius: number;  // 1-5
+  owner: string;
+  status: "PLANNED" | "IN_PROGRESS" | "PAID" | "ACCEPTED_RISK";
+}
+
+class DebtRegister {
+  private entries: Map&lt;string, DebtEntry> = new Map();
+
+  addEntry(entry: DebtEntry): void {
+    this.entries.set(entry.id, entry);
+  }
+
+  prioritize(): DebtEntry[] {
+    // TODO: Implement prioritization
+    return [];
+  }
+
+  report(): string {
+    // TODO: Generate Markdown report
+    return "";
+  }
+}
+
+// Usage
+const register = new DebtRegister();
+register.addEntry({
+  id: "TD-001",
+  title: "PaymentService god-class",
+  quadrant: "D-R",
+  principalHours: 80,
+  interestHoursPerSprint: 20,
+  blastRadius: 3,
+  owner: "alice",
+  status: "PLANNED"
+});</code></pre>
+
+    <p><strong>Tasks</strong>:</p>
+    <ol>
+      <li>Implement <code>prioritize()</code>: sort by ROI descending.</li>
+      <li>Implement <code>report()</code>: generate Markdown table với id, title, ROI, status.</li>
+      <li>Thêm function <code>updateStatus(id, newStatus)</code>.</li>
+      <li>Thêm validation: blastRadius phải trong [1, 5], principalHours > 0.</li>
+      <li>Thêm function <code>quarterlyReview()</code>: tìm entry PAID nhưng metric không giảm.</li>
+    </ol>
+    <p><strong>Expected Behavior</strong>:</p>
+    <ul>
+      <li>Prioritize trả về list sorted by ROI.</li>
+      <li>Report hiển thị bảng Markdown đẹp.</li>
+      <li>Validation bắt lỗi input sai.</li>
+    </ul>
+    <p><strong>Acceptance Criteria</strong>:</p>
+    <ul class="checklist">
+      <li>Prioritization formula đúng.</li>
+      <li>Report hiển thị đúng.</li>
+      <li>Validation bắt lỗi.</li>
+      <li>Quarterly review tìm được entry problematic.</li>
+    </ul>
+    <p><strong>Extension</strong>:</p>
+    <ul>
+      <li>Persist register to JSON file.</li>
+      <li>Thêm UI để visualize register.</li>
+      <li>Integration với Jira để tự động tạo ticket.</li>
+    </ul>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 11 ============ -->
+    <section id="part-11-staff-engineer-perspective">
+    <h2>Part 11 — Staff Engineer Perspective</h2>
+
+    <h3>Senior Engineer cần gì</h3>
+    <ul>
+      <li>Hiểu Fowler's Technical Debt Quadrant và phân loại được debt.</li>
+      <li>Có thể viết characterization test (golden master).</li>
+      <li>Biết cách refactor an toàn: Extract Method, Replace Magic Number, từng bước, test xanh mỗi bước.</li>
+      <li>Có thể đo debt proxy bằng script (Code A).</li>
+    </ul>
+
+    <h3>Staff Engineer cần sâu hơn</h3>
+    <ul>
+      <li><strong>Design debt register platform</strong> cho toàn công ty: không chỉ track debt của 1 team, mà xây dựng hệ thống để mọi team có thể track.</li>
+      <li><strong>Xác định policy trả nợ (debt repayment policy)</strong>: 10–20% capacity, không thương lượng. Đàm phán với PM để có capacity cứng.</li>
+      <li><strong>Prioritize debt bằng kinh tế</strong>: không phải bằng thẩm mỹ code. Dùng ROI formula: <code>(interest × blastRadius) / principal</code>.</li>
+      <li><strong>Mentor senior engineers</strong>: dạy characterization test, kỹ thuật refactoring, cách đo lường debt.</li>
+      <li><strong>Cân bằng trả nợ vs phát triển feature</strong>: không quá thận trọng (debt tích luỹ), không quá liều lĩnh (không ship feature nào).</li>
+    </ul>
+
+    <h3>Principal Engineer quan tâm chiến lược</h3>
+    <ul>
+      <li><strong>Technology portfolio management</strong>: giống danh mục đầu tư, đa dạng hoá rủi ro. Không đặt tất cả trứng vào một giỏ (ví dụ: không dùng duy nhất một ngôn ngữ cho mọi service).</li>
+      <li><strong>Architecture debt</strong>: debt không chỉ là code, mà còn là kiến trúc. Architecture debt đắt hơn code debt — trả bằng cách gộp services, không phải tách thêm.</li>
+      <li><strong>Organizational capability</strong>: công ty có năng lực để adopt công nghệ này không? Ví dụ: microservices cần năng lực DevOps — công ty có không?</li>
+      <li><strong>Long-term bet</strong>: lộ trình công nghệ 5 năm. Ví dụ: đầu tư vào debt repayment bây giờ để cạnh tranh trong 5 năm tới.</li>
+    </ul>
+
+    <h3>Quyết định kiến trúc</h3>
+    <ul>
+      <li><strong>Staff/Principal quyết định "debt policy"</strong> chứ không quyết định từng debt cụ thể.</li>
+      <li><strong>Thiết lập "guardrails"</strong>: ví dụ, "mọi PR phải có test", "mọi refactor phải có characterization test", "mọi debt entry phải có owner".</li>
+      <li><strong>Xây dựng "khung quyết định"</strong> để các team tự prioritize debt, không cần micromanage.</li>
+    </ul>
+
+    <h3>Ảnh hưởng đa-team</h3>
+    <ul>
+      <li><strong>Trả nợ ảnh hưởng nhiều team</strong>: frontend, backend, DevOps, data.</li>
+      <li><strong>Staff/Principal phải điều phối sự nhất quán giữa các team</strong>: đảm bảo mọi team đồng nhất về debt policy.</li>
+      <li><strong>Giải quyết xung đột</strong>: team A muốn trả debt, team B muốn ship feature → điều phối quyết định, không áp đặt.</li>
+    </ul>
+
+    <h3>Trade-offs tổ chức</h3>
+    <ul>
+      <li><strong>Trả nợ vs phát triển feature</strong>: quá thận trọng → debt tích luỹ, quá liều lĩnh → không ship feature nào. Cân bằng: 70% feature, 20% incremental debt repayment, 10% experimental.</li>
+      <li><strong>Trung tâm hoá vs tự chủ</strong>: debt register tập trung vs quyền tự quyết của team. Cân bằng: guideline tập trung, quyết định để team.</li>
+      <li><strong>Ngắn hạn vs dài hạn</strong>: quick win (trả debt dễ) vs strategic bet (trả debt lớn). Cân bằng: trả debt lãi cao trước, nhưng không bỏ qua debt lớn.</li>
+    </ul>
+
+    <h3>Case study đa-team: trả nợ slice hay full module khi contract BNPL đang chờ? (Meridian Commerce)</h3>
+    <p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): Meridian Commerce — e-commerce 450K MAU, 90 kỹ sư, monolith Java 17 ~480K dòng. Nợ lớn nhất trong register: <strong>TD-042 — god-class <code>OrderProcessor</code></strong> trong OrderModule (45K dòng, method <code>process()</code> 800 dòng, cyclomatic 34, 0 characterization test). Đo bằng Code A (PART 3): churn top-1 repo; mỗi feature payment đụng 12 file. Đây là quyết định Principal-level: đụng 3 team, ràng buộc contract, và sai thì đắt cả hai hướng.</p>
+    <p><strong>3 team liên quan:</strong></p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Checkout</strong></td><td>10 eng</td><td>Ship BNPL với partner FinPay trong <strong>6 tuần</strong> — contract phạt <strong>$25K/tháng</strong> nếu trễ; Product đã cam kết từ quý trước</td></tr>
+        <tr><td><strong>Payments</strong></td><td>8 eng</td><td>Mỗi incident payment phải sửa trong 800-line <code>process()</code>; <strong>6 incident/tháng</strong> quý trước — muốn extract PaymentStep ra ngay</td></tr>
+        <tr><td><strong>Platform</strong></td><td>9 eng</td><td>Deploy monolith 45 phút, không rollback được theo module — muốn tách OrderModule thành deploy unit riêng</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Xung đột ưu tiên (3 deadlock):</strong></p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Capacity 6 tuần</td><td>Checkout: 100% cho BNPL</td><td>Platform: 1 sprint trả nợ TD-042 đầy đủ</td><td>Cùng một pool capacity; chưa ai quantify <strong>interest thật</strong> của TD-042</td></tr>
+        <tr><td>Trả nợ bao nhiêu</td><td>Payments: extract PaymentStep ngay (3–5 ngày)</td><td>Checkout: freeze OrderModule trọn 6 tuần BNPL</td><td>Payments thấy lãi cao nhất ở payment path; Checkout sợ regression khi ship việc lớn</td></tr>
+        <tr><td>Ai chịu trách nhiệm trễ?</td><td>PM: debt policy 20% là việc engineering tự quyết</td><td>Engineering: contract penalty $25K/tháng — ai approve cắt capacity feature?</td><td>Debt policy chưa có quy tắc cắt capacity khi đụng deadline contract</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Cách resolve — 5 bước, Staff làm decider-facilitator:</strong></p>
+    <ol>
+      <li><strong>Chấm scorecard TRƯỚC khi họp</strong> (template ở mục dưới): TD-042 = Severity 4 × Frequency 5 × Blast 4 = <strong>80 → band PAY NOW</strong>. Nhưng "PAY NOW" ≠ "big-bang" — xem bước 2.</li>
+      <li><strong>Tách quyết định theo reversibility</strong> (mục "Quyết định kiến trúc" ở trên):
+        <ul>
+          <li>(a) <strong>Extract PaymentStep</strong> — branch by abstraction + 8 characterization test, <strong>3 ngày</strong>, reversible (rollback = tắt flag) → làm ngay trong 20% capacity, <em>không</em> freeze BNPL;</li>
+          <li>(b) <strong>Tách OrderModule thành deploy unit</strong> — one-way door, cần RFC, lên <strong>Q+1</strong> sau khi BNPL ship;</li>
+          <li>(c) <strong>Ship BNPL</strong> — giữ nguyên ~80% capacity còn lại cho Checkout.</li>
+        </ul>
+        Gộp 3 quyết định có reversibility khác nhau thành 1 = deadlock (bài học L44). Tách ra: Payments thắng ở (a), Platform có lịch rõ ở (b), Checkout thắng ở (c).</li>
+      <li><strong>Quantify cost of delay CẢ HAI HƯỚNG</strong> trước khi chốt (bảng tài chính bên dưới): hoãn BNPL 1 tháng = $25K penalty; không trả slice = interest 40h/sprint × blast 3 + incident tiếp tục.</li>
+      <li><strong>Decision record 1 trang</strong>: 1 approver duy nhất (Staff Platform), RFC async 3 ngày cho 3 team — silence = consent; ghi rõ revisit date cho (b) và kill criteria.</li>
+      <li><strong>Measure trước/sau 90 ngày</strong>: interest giờ/sprint, incident/tháng, số file/feature — số từ git + dashboard, không phải cảm nhận.</li>
+    </ol>
+
+    <p><strong>Kết quả (mô phỏng, 90 ngày):</strong></p>
+    <ul>
+      <li>BNPL ship đúng <strong>tuần 6</strong> — 0 penalty FinPay (Checkout đạt mục tiêu).</li>
+      <li>PaymentStep extract xong <strong>3 ngày, 8/8 golden test xanh, 0 regression</strong> (Payments đạt mục tiêu).</li>
+      <li>RFC tách OrderModule approved với lịch Q+1 + kill criteria (Platform có đường đi, không bị bỏ rơi).</li>
+      <li>Incident payment liên quan <code>OrderProcessor</code>: <strong>6/tháng → 1.5/tháng (−75%)</strong>; interest: <strong>40h → 12h/sprint</strong>; ROI thực tế của 24h principal = (28 × 3) / 24 ≈ <strong>3.5</strong> — tiết kiệm ~70h mỗi sprint cho 3 team.</li>
+      <li><strong>Anti-pattern đã tránh</strong>: "big-bang paydown trước feature" — phương án B trong bảng TCO dưới <em>đắt hơn cả giữ nợ</em> vì cost of delay nuốt hết tiết kiệm.</li>
+    </ul>
+
+    <h3>Phân tích định lượng: lãi suất nợ, cost of delay, TCO 6 tháng, sensitivity</h3>
+    <p>Principal không bàn "nợ xấu hay đẹp" — bàn <em>lãi suất bao nhiêu, trả bao giờ, quyết định có robust trước sai lệch không</em>. Số liệu case study Meridian (mô phỏng; loaded cost <strong>$85/h</strong>; sprint = 2 tuần; 12 sprint / 6 tháng):</p>
+
+    <p><strong>1. Lãi suất tech debt — đo bằng giờ, không bằng cảm nhận:</strong></p>
+<pre><code class="language-none">interest/sprint ≈ (Δgiờ mỗi change vì nợ) × (số change/sprint) + giờ firefighting/sprint
+
+TD-042 đo được từ 6 tháng git + ticket history (cách đo, không phải ước lượng):
+  Δfeature   = 8 ngày (thực tế) − 3 ngày (baseline nếu module sạch) = 5 ngày
+  incident   = 6/tháng × 4h
+  → Cộng dồn theo sprint: interest ≈ 40h/sprint
+    (đã include cả Δfeature và firefighting — đừng cộng hai lần)
+  → Phân rã để trả nợ: payment-path extract được ≈ 28h,
+    phần OrderProcessor còn lại ≈ 12h — đúng số còn lại
+    sau khi extract PaymentStep ở case study
+interestRate $ = 40h × $85 = $3,400/sprint ≈ $6,800/tháng
+"Debt interest rate %" ≈ interestHours / capacityHours = 40/80 = 50% capacity team payment
+  — nợ này đang ăn một nửa năng suất: đó là ngôn ngữ stakeholder hiểu</code></pre>
+
+    <p><strong>2. Cost of delay (CoD) — giá của việc KHÔNG quyết định:</strong></p>
+<pre><code class="language-none">CoD/sprint = interest tránh được nếu trả + penalty contract bị trễ + cơ hội feature bị block
+
+Hướng 1 — hoãn BNPL để trả nợ full:  CoD ≈ $25K/tháng penalty FinPay
+Hướng 2 — không trả slice:            CoD ≈ interest tiếp tục 40h/sprint × $85
+                                      + incident 6/tháng × $4.5K business cost
+                                      ≈ $3.4K/sprint + $27K/tháng (mô phỏng)
+Cả hai hướng đều tốn tiền — câu hỏi không phải "trả hay không" mà là "trả bao nhiêu, khi nào"</code></pre>
+
+    <p><strong>3. TCO 6 tháng — giữ nợ vs trả nợ (3 phương án):</strong></p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Thành phần (6 tháng)</th><th>A: Giữ nợ (status quo)</th><th>B: Trả full 2 sprint rồi mới ship</th><th>C: Trả slice PaymentStep 3 ngày — <strong>đã chọn</strong></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Principal (giờ trả nợ)</td><td>—</td><td>160h = $13.6K</td><td>24h = $2.0K</td></tr>
+        <tr><td>Interest engineering (giờ)</td><td>40 × 12 = 480h = $40.8K</td><td>80h (2 sprint đầu) + 10 × 10 = 180h = $15.3K</td><td>40h (sprint đầu) + 12 × 11 = 172h = $14.6K</td></tr>
+        <tr><td>Incident eng. (giờ)</td><td>6 × 4 × 6 = 144h = $12.2K</td><td>~40h = $3.4K</td><td>~54h = $4.6K</td></tr>
+        <tr><td>Cost of delay BNPL</td><td>$0</td><td><strong>$25K</strong> (trễ ~1 tháng contract)</td><td>$0 (không cắt capacity feature)</td></tr>
+        <tr><td><strong>TCO 6 tháng</strong></td><td><strong>≈ $53.0K</strong></td><td><strong>≈ $57.3K</strong></td><td><strong>≈ $21.2K</strong> ✓</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p><strong>Đọc bảng</strong>: phương án B (trả nợ "cho đúng" trước khi ship) <em>đắt hơn cả giữ nợ</em> — $25K CoD nuốt hết $37.8K tiết kiệm interest. Đây là lý do "priority paydown" không phải "full paydown": slice lãi cao nhất (PaymentStep = 28h/sprint của 40h) lấy ROI ≈ 3.5 với CoD $0. <strong>Break-even phương án C</strong>: $2.0K principal ÷ tiết kiệm ~$5.3K/tháng so với A ≈ <strong>0.4 tháng (dưới 2 tuần)</strong>.</p>
+
+    <p><strong>4. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Interest ±30%</td><td>40h → 28h hoặc 52h/sprint</td><td>A: $41K–$65K; C: $17K–$26K</td><td><strong>Không</strong> — C vẫn thắng mọi mức; đừng dùng "chưa chắc interest" làm cái cớ trì hoãn</td></tr>
+        <tr><td>CoD BNPL = $0</td><td>Negotiate được hoãn penalty (rủi ro: mất partner)</td><td>B rơi xuống ≈ $32.3K</td><td>B vẫn thua C ($21.2K) — full paydown không thắng kể cả khi CoD = 0</td></tr>
+        <tr><td>Feature volume −50%</td><td>Quý chậm, chỉ 0.5 feature payment/sprint</td><td>A ≈ $32.6K; C ≈ $14K</td><td>C vẫn thắng, nhưng <strong>ROI trả nợ giảm ~2×</strong> → revisit register mỗi quarter, không set-and-forget</td></tr>
+        <tr><td>Chỉ big-bang được</td><td>Extract PaymentStep không khả thi (coupling cứng hơn ước tính)</td><td>C không tồn tại; phải chọn A hoặc B</td><td><strong>Đổi</strong> — khi đó B cần RFC + đàm phán CoD với FinPay <em>trước</em> khi commit; đây mới là lúc họp đa-team</td></tr>
+        <tr><td>Loaded cost $85 ± 30%</td><td>$60–$110/h</td><td>Thứ tự A/B/C giữ nguyên</td><td>Không — chi phí lao động scale đồng đều mọi phương án</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="callout tip">
+      <div class="callout-title">Quy tắc sensitivity cho Principal</div>
+      <p>Nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (verify contract, đo churn thật, ước tính lại principal) rồi chốt, đừng tin điểm số. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date vào decision record. Trường hợp C ở trên: thắng trên mọi trục hợp lý = chắc chắn; ngoại lệ "chỉ big-bang được" chính là lý do phải estimate principal bằng cách <em>spike 1 ngày</em>, không phải ngồi bàn vô hạn.</p>
+    </div>
+
+    <h3>Framework: Tech Debt Scorecard + rubric ưu tiên paydown</h3>
+    <p>ROI formula (PART 5) cho thứ tự; <strong>scorecard</strong> cho cánh cửa vào register; <strong>rubric</strong> cho lúc tranh chấp capacity. Cả ba đi cùng nhau — template dưới đây điền được cho mọi entry (dán vào issue tracker / spreadsheet):</p>
+<pre><code class="language-none">════════════════════════════════════════════════════════
+TECH DEBT SCORECARD — điền cho mỗi entry
+════════════════════════════════════════════════════════
+ID: TD-____    Date: __/__    Owner: ________
+Title: ______________________________
+Fowler quadrant: D-P / D-R / A-P / A-R   (bảng PART 4)
+Detected by: metrics / incident / rfc / review
+
+Severity (S) 1-5 — debt này gây hại đến mức nào?
+  1 = cosmetic      2 = khó hiểu nhưng không hỏng
+  3 = feature chậm / thêm effort           4 = incident định kỳ
+  5 = mất tiền / data / compliance
+
+Frequency (F) 1-5 — hot-spot được đụng bao often? (git churn)
+  1 = vài lần/năm   2 = mỗi tháng    3 = mỗi sprint
+  4 = vài PR/tuần   5 = hàng ngày, nhiều team đụng
+
+Blast radius (B) 1-5 — ảnh hưởng bao nhiêu nơi?
+  1 = 1 module      2 = nhiều module, 1 service
+  3 = 1 service production    4 = 2–3 team
+  5 = org-wide / multi-service
+
+SCORE = S × F × B   (thang 1–125)
+
+Interest (giờ/sprint): ____   Principal (giờ): ____
+ROI = (interest × B) / principal = ____
+
+Priority band (rubric dưới):
+  ≥ 60   → PAY NOW      (dedicated capacity sprint này)
+  25–59  → PLAN         (quận này, cắt từ 10–20% capacity)
+  10–24  → BOY SCOUT    (dọn mỗi PR tình cờ đụng tới)
+  &lt; 10   → ACCEPT / BACKLOG (ghi nhận, không trả — ghi lý do)
+
+Status: PLANNED / IN_PROGRESS / PAID / ACCEPTED_RISK
+Revisit date: __/__   (tối đa 90 ngày — entry không revisit = entry chết)
+Linked: PR / RFC / incident / dashboard
+════════════════════════════════════════════════════════</code></pre>
+
+    <p><strong>Rubric ưu tiên paydown khi tranh chấp capacity</strong> (dùng khi 2 entry cùng band, hoặc debt vs feature) — chấm theo thứ tự, tie-break ở dòng đầu tiên thắng:</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Thứ tự tie-break</th><th>Thắng khi</th><th>Thua khi</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>1. CoD của đối thủ đang chờ</strong></td><td>Feature đối diện có deadline contract/penalty (BNPL $25K/tháng) → tính cả hai hướng như bảng TCO</td><td>Feature là "nice to have" — CoD ≈ 0, debt thắng</td></tr>
+        <tr><td><strong>2. ROI cao trước</strong></td><td>(interest × B) / principal lớn — slice lãi cao nhất thắng dù "nợ gốc" chưa xong</td><td>Principal khổng lồ, interest nhỏ → trả sau, ghi ACCEPTED_RISK có kỳ hạn</td></tr>
+        <tr><td><strong>3. Slice được không?</strong></td><td>Tách được phần lãi cao nhất &lt; 1 tuần, reversible → làm ngay (PaymentStep 3 ngày)</td><td>Chỉ big-bang trả được → bắt buộc RFC đa-team + estimate spike 1 ngày, không quyết trong standup</td></tr>
+        <tr><td><strong>4. One-way door đóng options?</strong></td><td>Đang mỗi ngày tăng thêm chỗ phải sửa (đóng option: thêm provider, đổi DB) → khẩn cấp hơn interest thuần</td><td>Debt reversible, trả lúc nào cũng được → xếp lịch, không tranh capacity</td></tr>
+        <tr><td><strong>5. Code sắp chết?</strong></td><td>Module/feature flag sẽ bị xóa trong 1–2 sprint → <strong>không trả</strong>, ghi ACCEPTED_RISK + ngày xóa</td><td>Code sống &gt; 6 tháng nữa → không dùng cờ này để né trả nợ</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Map Fowler quadrant → cách xử lý</strong> (chi tiết bảng ở PART 4; ô quyết định treatment, không quyết định priority):</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Quadrant</th><th>Treatment chuẩn</th><th>Ví dụ (case study trên)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Prudent-Deliberate</strong></td><td>Backlog + scorecard + capacity 10–20% — nợ "có chủ đích"</td><td>TD-042 đã ghi register từ quý trước nhưng chưa capacity</td></tr>
+        <tr><td><strong>Prudent-Accidental</strong></td><td>Boy scout + kiến thức chia sẻ — đã biết cách tốt hơn, cải tiến dần</td><td>PaymentStep extract là kỹ thuật team đã biết nhưng chưa làm</td></tr>
+        <tr><td><strong>Reckless-Accidental</strong></td><td>Đào tạo + review guardrail — khoảng trống <em>năng lực</em>, không phải backlog</td><td>Junior viết god-class 800 dòng không ai review</td></tr>
+        <tr><td><strong>Reckless-Deliberate</strong></td><td>Văn hoá &amp; chính sách — RFC/ADR + leadership; ticket không chữa được</td><td>"Quality không quan trọng bằng tốc độ" — quyết định policy, không phải kỹ thuật</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="callout note">
+      <div class="callout-title">Ba công cụ, ba câu hỏi</div>
+      <p><strong>Scorecard</strong> trả lời "entry này có xứng đáng vào register không?" (S×F×B). <strong>ROI + TCO/sensitivity</strong> trả lời "trả bây giờ hay sau, slice hay full?" (bảng trên). <strong>Rubric tie-break</strong> trả lời "đụng nhau thì ai thắng?" (CoD → ROI → slice → one-way door → code chết). Senior chạy cả ba trên debt của team mình; Staff chuẩn hoá template cho công ty; Principal viết policy một lần để mọi team tự resolve nhất quán — đúng mục "Quyết định kiến trúc" ở đầu PART.</p>
+    </div>
+
+    <h3>Template RFC 1 trang cho debt decision đa-team</h3>
+    <p>Khi debt entry có blast radius &gt;1 team (ví dụ TD-042 ở case study trên đụng Checkout/Payments/Platform), Staff/Principal không quyết trong standup — yêu cầu owner viết RFC 1 trang theo template dưới. RFC tốt không dài; RFC tốt buộc người viết <em>định lượng</em> thay vì mô tả. Đây là template cụ thể thay vì "viết design doc đi" chung chung: mỗi mục có sẵn chỗ điền, reviewer biết chính xác đang thiếu gì.</p>
+<pre><code class="language-markdown"># RFC: [TD-ID] [Title] — Debt repayment decision
+**Author**: [Tên] · **Status**: Draft / In-review / Approved / Superseded-by-[X]
+**Date**: YYYY-MM-DD · **Review deadline**: YYYY-MM-DD (7 ngày kể từ gửi)
+**Affected teams**: [Team A, Team B, ...] · **Blast radius**: [1–5]
+**Fowler quadrant**: [D-P / D-R / A-P / A-R] · **Scorecard score**: [S×F×B = ?]
+
+## 1. Debt statement (3–4 dòng)
+[Debt là gì, đo được bằng số. Không kể chuyện.]
+Ví dụ: "TD-042 — god-class OrderProcessor 800 dòng, cyclomatic 34,
+0 characterization test. Interest đo được: 40h/sprint (≈$3,400).
+Incident liên quan: 6/tháng, mỗi incident 4h firefighting."
+
+## 2. Proposed repayment (5–7 dòng)
+[Làm gì, slice nào trước, slice nào sau. Kèm diagram nếu &gt;2 component.]
+Ví dụ: "Slice 1: Extract PaymentStep (3 ngày, branch-by-abstraction,
+8 characterization test, reversible). Slice 2: Tách OrderModule
+thành deploy unit (Q+1, cần RFC riêng)."
+
+## 3. Alternatives considered (mỗi alternative 2–3 dòng)
+| Alternative | Pros | Cons | Lý do loại |
+|---|---|---|---|
+| A: giữ nợ (status quo) | 0 chi phí | interest 40h/sprint × 12 = $40.8K/6 tháng | đắt hơn trả slice |
+| B: trả full 2 sprint rồi mới ship | debt hết hẳn | CoD $25K penalty BNPL | TCO $57.3K &gt; A ($53K) |
+| C: trả slice PaymentStep 3 ngày | CoD $0, ROI 3.5 | chỉ giảm 70% interest | **đã chọn** |
+
+## 4. Cost &amp; timeline
+- Principal: [X giờ] × [$Y/h loaded] = [$Z]
+- Interest tránh được: [W giờ/sprint] × [N sprint] = [$V]
+- Ship date dự kiến: [YYYY-MM-DD]
+- Break-even: [N tháng] (principal ÷ tiết kiệm/tháng)
+
+## 5. Risks &amp; pre-mortem
+Giả sử sau 90 ngày repayment FAIL. Nguyên nhân có thể là gì?
+1. [R1 — ví dụ: coupling cứng hơn ước tính, slice không tách được]
+2. [R2 — ví dụ: characterization test miss branch, regression production]
+3. [R3 — ví dụ: team Checkout bị pull vào feature khác, không có capacity review]
+
+## 6. Rollback conditions (điều kiện đảo ngược)
+Repayment bị HỦY nếu sau [N ngày]:
+- [Metric A] không đạt [ngưỡng] (ví dụ: incident rate không giảm 50%)
+- [Metric B] vượt [ngưỡng] (ví dụ: lead time tăng thay vì giảm)
+Rollback plan: [làm gì khi hủy — revert flag, giữ characterization test, ghi ACCEPTED_RISK]
+
+## 7. Decision requested
+[ ] Approve  [ ] Approve with changes  [ ] Reject  [ ] Defer to Q[N]
+Approvers: [@Staff-Platform, @affected-team-leads]
+
+## 8. Decision log (điền SAU khi review)
+- Quyết định: [approve/reject/defer]
+- Lý do: [1–2 dòng]
+- Ngày: YYYY-MM-DD
+- Revisit date: [tối đa 90 ngày]
+- Link đến PR / RFC update (nếu có):</code></pre>
+    <div class="callout tip">
+      <div class="callout-title">Tại sao 1 trang, không phải 10</div>
+      <p>RFC dài = người viết chưa nghĩ đủ. Nếu không nén được vào 1 trang, nghĩa là debt chưa được hiểu rõ hoặc scope chưa được cắt đúng. 1 trang A4 với 8 mục trên là đủ cho 90% debt decision đa-team; 10% còn lại (migration toàn công ty, thay đổi kiến trúc cốt lõi) có thể cần 3–5 trang, nhưng vẫn phải có 8 mục này.</p>
+    </div>
+
+    <h3>Decision framework cho debt prioritization — chọn debt nào trả trước</h3>
+    <p>Khi có N debt entry trong register, Principal cần cách chọn entry nào nên trả ngay, entry nào nên để team tự xử lý. Framework 4 tiêu chí, mỗi tiêu chí 1–5 điểm:</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Tiêu chí</th><th>Câu hỏi</th><th>1 điểm</th><th>5 điểm</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Interest rate</strong></td><td>Debt ăn bao nhiêu capacity mỗi sprint?</td><td>&lt;5% capacity team</td><td>&gt;30% capacity team</td></tr>
+        <tr><td><strong>Reversibility</strong></td><td>Quyết định trả nợ có đảo ngược được không?</td><td>One-way door (không quay lại được)</td><td>Two-way door (thử rồi hủy dễ)</td></tr>
+        <tr><td><strong>Blast radius</strong></td><td>Debt ảnh hưởng bao nhiêu team?</td><td>1 module, 1 team</td><td>&gt;3 team, org-wide</td></tr>
+        <tr><td><strong>Strategic alignment</strong></td><td>Khớp với roadmap công ty quý này?</td><td>Không khớp</td><td>Khớp trực tiếp 1 initiative</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Cách dùng:</p>
+    <ul class="checklist">
+      <li><strong>Tổng &gt;14</strong>: candidate mạnh cho dedicated capacity — Staff/Principal nên đầu tư artifact và điều phối.</li>
+      <li><strong>Tổng 10–14</strong>: gray zone — chạy TCO (mục trên) để quyết định; nếu ROI &gt;2.0 trong 6 tháng, trả ngay; ngược lại, boy scout.</li>
+      <li><strong>Tổng &lt;10</strong>: boy scout hoặc ACCEPTED_RISK — Staff/Principal không nên micromanage. Ghi decision log: "không phải debt ưu tiên quý này" để lần sau cùng câu hỏi xuất hiện, lịch sử trả lời thay.</li>
+    </ul>
+    <p>Áp dụng cho case study Meridian Commerce (TD-042):</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Debt entry</th><th>Interest rate</th><th>Reversibility</th><th>Blast radius</th><th>Alignment</th><th>Tổng</th><th>Quyết định</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>TD-042: Extract PaymentStep (slice)</td><td>5 (50% capacity team Payment)</td><td>4 (reversible, tắt flag)</td><td>4 (3 team)</td><td>4 (khớp BNPL launch)</td><td><strong>17</strong></td><td>Dedicated capacity sprint này</td></tr>
+        <tr><td>TD-042: Tách OrderModule thành deploy unit</td><td>3 (20% capacity team Platform)</td><td>2 (one-way door)</td><td>5 (org-wide)</td><td>3 (khớp Q+1 roadmap)</td><td><strong>13</strong></td><td>Gray zone — TCO xác nhận, lên Q+1</td></tr>
+        <tr><td>TD-043: Magic number trong discount logic</td><td>2 (5% capacity)</td><td>5 (reversible)</td><td>1 (1 module)</td><td>2 (không khớp)</td><td><strong>10</strong></td><td>Boy scout — dọn khi tình cờ đụng</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Khung này không thay thế judgment — nó <em>cấu trúc hóa</em> judgment. Khi 3 team lead ngồi cùng phòng, framework biến cuộc tranh luận từ "tôi nghĩ debt này quan trọng" thành "interest rate 5, reversibility 4, tổng 17 — đây là dedicated capacity, chúng ta thống nhất chưa?". Sự minh bạch đó chính là ảnh hưởng của Staff/Principal.</p>
+
+    <h3>RFC checklist — trước khi gửi review</h3>
+    <p>Staff/Principal (hoặc bất kỳ ai viết RFC debt) chạy checklist này trước khi gửi. Mỗi mục không đạt = RFC bị trả về, không cần đọc tiếp.</p>
+    <ul class="checklist">
+      <li>[ ] <strong>Debt statement có số</strong>: ít nhất 2 metric đo được (interest giờ/sprint, incident rate, lead time), có baseline, có nguồn dữ liệu (git + dashboard, không phải cảm nhận).</li>
+      <li>[ ] <strong>Scope cắt rõ</strong>: có mục "Out of scope" — nếu không có, scope đang phình. Ví dụ: "Slice 1: Extract PaymentStep. Out of scope: tách OrderModule (lên Q+1)."</li>
+      <li>[ ] <strong>Alternatives có lý do loại</strong>: không chỉ liệt kê, mà giải thích <em>tại sao</em> mỗi alternative bị loại — bằng số (TCO) hoặc bằng ràng buộc kỹ thuật (coupling cứng, không slice được).</li>
+      <li>[ ] <strong>Cost có đơn giá</strong>: giờ × đơn giá nội bộ ($85/h), không dùng "khoảng", "chừng", "tầm". Principal không approve cost mơ hồ.</li>
+      <li>[ ] <strong>Pre-mortem có ít nhất 3 nguyên nhân</strong>: nếu chỉ có 1, người viết chưa nghĩ đủ. Ví dụ: coupling cứng hơn ước tính, characterization test miss branch, team bị pull vào feature khác.</li>
+      <li>[ ] <strong>Rollback conditions định lượng</strong>: "nếu metric X không đạt Y sau N ngày" — không phải "nếu mọi thứ không ổn". Ví dụ: "nếu incident rate không giảm 50% sau 90 ngày, hủy slice, revert flag."</li>
+      <li>[ ] <strong>Affected teams được liệt kê tên</strong>: mỗi team có 1 người được chỉ định review, tên cụ thể trong RFC. Không ghi "các team liên quan" chung chung.</li>
+      <li>[ ] <strong>Review deadline có ngày</strong>: 7 ngày làm việc là chuẩn; dài hơn = RFC chết trong inbox. Silence = consent phải được ghi rõ.</li>
+      <li>[ ] <strong>Decision log trống</strong>: mục 8 để trống, điền SAU khi review — không điền trước.</li>
+      <li>[ ] <strong>Độ dài &lt;=1 trang A4</strong> (hoặc &lt;=3 trang với debt kiến trúc cốt lõi, kèm lý do ở đầu RFC).</li>
+    </ul>
+    <div class="callout danger">
+      <div class="callout-title">Lỗi phổ biến của Staff/Principal mới</div>
+      <p><strong>Viết RFC thay vì buộc team viết</strong>. Staff/Principal không viết RFC cho mọi debt entry — Staff/Principal viết RFC cho 1–2 entry đầu làm mẫu, rồi buộc team owner viết. Nếu Staff viết hộ, team không học được cách định lượng, và Staff thành bottleneck. Quy tắc: Staff/Principal review 100% RFC đa-team, nhưng viết &lt;20%.</p>
+    </div>
+
+    <h3>Org governance metrics — Principal đo sức khỏe debt toàn công ty</h3>
+    <p>Principal không track từng debt entry — Principal track <em>sức khỏe debt portfolio</em> toàn công ty theo 5 chỉ số hàng quý. Mỗi chỉ số có ngưỡng cảnh báo và hành động cụ thể:</p>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Cách đo</th><th>Ngưỡng khỏe mạnh</th><th>Ngưỡng cảnh báo</th><th>Hành động khi vượt ngưỡng</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Debt interest rate %</strong></td><td>Tổng interest giờ/sprint ÷ tổng capacity giờ/sprint (toàn công ty)</td><td>&lt;15%</td><td>&gt;25%</td><td>&gt;25%: nợ đang ăn năng suất — buộc mọi team allocate 20% capacity quý sau, không thương lượng</td></tr>
+        <tr><td><strong>Debt age distribution</strong></td><td>% entry có age &gt;180 ngày (từ ngày detect đến ngày PAID/ACCEPTED_RISK)</td><td>&lt;20%</td><td>&gt;40%</td><td>&gt;40%: debt đang tích luỹ — review register, đóng entry không còn relevant, escalate entry vẫn relevant nhưng không có capacity</td></tr>
+        <tr><td><strong>Paydown velocity</strong></td><td>Số entry PAID / quý ÷ tổng entry trong register</td><td>&gt;30%/quý</td><td>&lt;15%/quý</td><td>&lt;15%: trả nợ quá chậm — tăng capacity allocation, hoặc giảm scope entry (slice nhỏ hơn)</td></tr>
+        <tr><td><strong>Regression rate sau refactor</strong></td><td>% PR refactor gây incident P2/P3 trong 30 ngày sau merge</td><td>&lt;5%</td><td>&gt;15%</td><td>&gt;15%: characterization test không đủ — bắt buộc golden master test trước mọi refactor, training lại team</td></tr>
+        <tr><td><strong>Debt detection source</strong></td><td>% entry detect bởi metrics (Code A) vs incident vs review</td><td>&gt;50% từ metrics</td><td>&gt;60% từ incident</td><td>&gt;60% từ incident: proactive detection không hoạt động — deploy Code A dashboard, training team dùng scorecard</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>5 chỉ số này được hiển thị trên dashboard công khai (toàn công ty xem được), cập nhật hàng quý từ debt register + git + incident system. Principal review dashboard trong quarterly business review, escalate nếu &gt;2 chỉ số vượt ngưỡng cảnh báo.</p>
+    <div class="callout note">
+      <div class="callout-title">Tại sao 5 chỉ số này, không phải nhiều hơn</div>
+      <p>5 chỉ số là đủ để cover 5 khía cạnh then chốt: <em>lãi suất</em> (nợ đắt không), <em>tuổi nợ</em> (nợ có bị bỏ quên không), <em>tốc độ trả</em> (trả đủ nhanh không), <em>chất lượng trả</em> (trả có an toàn không), <em>proactive detection</em> (có tìm ra nợ trước khi nó nổ không). Thêm metric nữa = vanity metric, team gaming. Ít hơn = không cover đủ góc.</p>
+    </div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 12 ============ -->
+    <section id="part-12-knowledge-assessment">
+    <h2>Part 12 — Knowledge Assessment</h2>
+
+    <h3>5 câu hiểu biết</h3>
+    <ol>
+      <li><strong>Fowler's Technical Debt Quadrant có 4 ô. Ô nào mô tả team biết đang vay nhưng mặc kệ chất lượng?</strong>
+        <ul>
+          <li>a) Prudent-Deliberate</li>
+          <li>b) Prudent-Accidental</li>
+          <li>c) Reckless-Accidental</li>
+          <li>d) Reckless-Deliberate</li>
+        </ul>
+      </li>
+      <li><strong>Characterization test (golden master) khác unit test như thế nào?</strong>
+        <ul>
+          <li>a) Characterization test ghi lại hành vi MONG MUỐN, unit test ghi lại hành vi HIỆN TẠI</li>
+          <li>b) Characterization test ghi lại hành vi HIỆN TẠI, unit test ghi lại hành vi MONG MUỐN</li>
+          <li>c) Characterization test chỉ chạy 1 lần, unit test chạy mỗi lần build</li>
+          <li>d) Characterization test không cần assert, unit test cần assert</li>
+        </ul>
+      </li>
+      <li><strong>Trong debt register, ROI formula là gì?</strong>
+        <ul>
+          <li>a) ROI = principalHours / interestHoursPerSprint</li>
+          <li>b) ROI = (interestHoursPerSprint × blastRadius) / principalHours</li>
+          <li>c) ROI = interestHoursPerSprint / principalHours</li>
+          <li>d) ROI = principalHours × blastRadius</li>
+        </ul>
+      </li>
+      <li><strong>Strangler Fig Pattern thích hợp khi:</strong>
+        <ul>
+          <li>a) Cần migrate nhanh, chấp nhận risk</li>
+          <li>b) Legacy system quá lớn, cần incremental migration</li>
+          <li>c) Code nhỏ, dễ refactor</li>
+          <li>d) Team nhỏ, ít resources</li>
+        </ul>
+      </li>
+      <li><strong>Debt score cao nhưng lead time không giảm → nguyên nhân có thể là:</strong>
+        <ul>
+          <li>a) Team đang gaming metric (xóa TODO, không sửa code thật)</li>
+          <li>b) Refactor chưa đụng vào code hay thay đổi</li>
+          <li>c) Metric sai</li>
+          <li>d) Tất cả các nguyên nhân trên</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>3 câu phân tích tình huống</h3>
+    <ol start="6">
+      <li><strong>Tình huống</strong>: Công ty fintech 1000 engineers đang dùng Java 8 monolith 500.000 dòng. CTO đề xuất migrate sang microservices + Kubernetes. Team Lead phản đối: "migration risk cao, cần 12 tháng, không có business value rõ ràng". Bạn là Principal Engineer, bạn sẽ đánh giá thế nào?</li>
+      <li><strong>Tình huống</strong>: Team backend đề xuất refactor PaymentService 600 dòng → 12 dòng. Nhưng team không có thời gian viết characterization test. Bạn là Staff Engineer, bạn sẽ quyết định thế nào?</li>
+      <li><strong>Tình huống</strong>: Company đang dùng PostgreSQL cho mọi service. Data team đề xuất chuyển sang MongoDB cho product catalog (5M products) để cải thiện performance. Migration cost ước tính 4 tháng. Bạn sẽ đánh giá thế nào?</li>
+    </ol>
+
+    <h3>2 câu thiết kế hệ thống</h3>
+    <ol start="9">
+      <li><strong>Thiết kế</strong> debt register platform cho company 5000 engineers. Platform phải:
+        <ul>
+          <li>Cho phép engineers submit debt entries.</li>
+          <li>Tự động prioritize dựa trên ROI formula.</li>
+          <li>Dashboard cho leadership.</li>
+          <li>Tích hợp với Jira để track progress.</li>
+          <li>Audit trail cho mọi quyết định.</li>
+        </ul>
+      </li>
+      <li><strong>Thiết kế</strong> debt repayment strategy cho company có 50 microservices. Strategy phải:
+        <ul>
+          <li>Prioritize debt: debt nào trả trước?</li>
+          <li>Metrics: đo gì để đánh giá thành công?</li>
+          <li>Rollout plan: timeline, milestones.</li>
+          <li>Rollback plan: nếu refactor fail thì sao?</li>
+          <li>Training plan: làm sao đào tạo 200 engineers về kỹ thuật refactoring?</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>1 bài tổng hợp</h3>
+    <ol start="11">
+      <li><strong>Tổng hợp</strong>: Công ty bạn (e-commerce 10M MAU, 1000 engineers) đang đối mặt 4 debt:
+        <ul>
+          <li>PaymentService god-class 4000 dòng, 0 test.</li>
+          <li>Legacy monolith 500.000 dòng, deploy mất 4 giờ.</li>
+          <li>Microservices debt: 50 services, distributed transaction không nhất quán.</li>
+          <li>Documentation debt: 0 API documentation, onboarding mới mất 3 tháng.</li>
+        </ul>
+        Hãy:
+        <ul>
+          <li>a) Phân loại 4 debt theo Fowler's Quadrant.</li>
+          <li>b) Build debt register với ROI cho mỗi debt.</li>
+          <li>c) Prioritize 4 debt, chọn top 2 để trả trước.</li>
+          <li>d) Design repayment strategy cho top 1.</li>
+          <li>e) Xác định rủi ro và kế hoạch ứng phó (mitigation).</li>
+        </ul>
+      </li>
+    </ol>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 13 ============ -->
+    <section id="part-13-flashcards">
+    <h2>Part 13 — Flashcards</h2>
+
+    <div class="flashcard">
+      <p class="q">Fowler's Technical Debt Quadrant là gì? 4 ô?</p>
+      <p class="a">Ma trận 2x2 phân loại debt theo 2 trục: deliberate vs accidental (team có biết mình vay không) và prudent vs reckless (team có cân nhắc không). 4 ô: (1) Prudent-Deliberate: biết và có kế hoạch, (2) Prudent-Accidental: không biết nhưng sẽ cải tiến, (3) Reckless-Accidental: không biết và không quan tâm, (4) Reckless-Deliberate: biết nhưng mặc kệ.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Characterization test (golden master) là gì? Khi nào dùng?</p>
+      <p class="a">Test ghi lại hành vi HIỆN TẠI của code (không phải hành vi mong muốn). Dùng khi refactor code không có test: viết characterization test trước, refactor từng bước, chạy test sau mỗi bước để đảm bảo hành vi không đổi.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Debt register là gì? Các field quan trọng?</p>
+      <p class="a">Sổ cái track technical debt. Các field: id, title, quadrant (Fowler), principalHours (giờ dọn), interestHoursPerSprint (giờ chênh lệch mỗi sprint vì nợ), blastRadius (1-5, ảnh hưởng bao nhiêu team/service), owner, status (PLANNED/IN_PROGRESS/PAID/ACCEPTED_RISK).</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">ROI formula cho debt repayment là gì?</p>
+      <p class="a">ROI = (interestHoursPerSprint × blastRadius) / principalHours. Interest cao + blast radius lớn + principal nhỏ → ROI cao → trả trước.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Strangler Fig Pattern là gì? Khi nào dùng?</p>
+      <p class="a">Pattern di chuyển hệ thống legacy bằng cách dần thay thế chức năng của hệ thống cũ bằng hệ thống mới. Façade bọc module cũ, dần chuyển đường gọi sang module mới theo slice. Dùng khi legacy system quá lớn, không thể migrate big bang.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Branch by Abstraction là gì? Khi nào dùng?</p>
+      <p class="a">Pattern đổi implementation bằng cách: (1) đưa interface giữa caller và implementation cũ, (2) thêm implementation mới cạnh bên, (3) chọn qua config/flag. Cả hai tồn tại, rollback = đổi flag. Dùng khi cần đổi implementation lớn, cần rollback dễ.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Boy Scout Rule là gì? Khi nào dùng?</p>
+      <p class="a">"Leave it better than you found it" — mỗi PR dọn một chút debt. Dùng khi debt phân tán và nhỏ, không cần dedicated sprint. Không dùng cho debt lớn (god-class) — cần dedicated sprint.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Làm sao tránh gaming metric?</p>
+      <p class="a">(1) Không dùng debt score làm KPI cá nhân, (2) Dùng score để TÌM CHỖ NHÌN, không để chấm điểm người, (3) Đo outcome (lead time, incident rate), không chỉ output (score), (4) Review code thật sự, không chỉ check metric.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Dual-write khác Parallel run (shadow) như thế nào?</p>
+      <p class="a">Dual-write: ghi cả 2 hệ thống, trả kết quả từ hệ thống mới → risk cao nếu lệch. Parallel run: request đi cả 2 đường, đường mới chỉ ghi log/compare, không trả kết quả → an toàn hơn, có reconciliation trước khi cắt.</p>
+    </div>
+
+    <div class="flashcard">
+      <p class="q">Staff Engineer vs Principal Engineer trong debt management?</p>
+      <p class="a">Staff: xây dựng debt register platform, xác định policy trả nợ, prioritize debt bằng kinh tế, mentor senior engineers. Principal: quản lý danh mục công nghệ, xử lý architecture debt, năng lực tổ chức, lộ trình 5 năm, lợi thế cạnh tranh.</p>
+    </div>
+    </section>
+
+    <hr>
+
+    <!-- ============ PART 14 ============ -->
+    <section id="part-14-summary-completion">
+    <h2>Part 14 — Summary & Completion Criteria</h2>
+
+    <h3>Core Concepts</h3>
+    <ol>
+      <li><strong>Technical debt là lãi suất kép của shortcut</strong>: hôm nay mua velocity, mai trả bằng delta cost cho MỌI thay đổi sau này.</li>
+      <li><strong>Fowler's Technical Debt Quadrant</strong>: 4 ô (deliberate/accidental × prudent/reckless) — phân loại đúng ô quyết định cách xử lý.</li>
+      <li><strong>Characterization test (golden master)</strong>: ghi lại hành vi hiện tại, refactor an toàn bằng cách test xanh mỗi bước.</li>
+      <li><strong>Debt register</strong>: sổ cái có chủ định, mỗi entry có owner, interest, blast radius — prioritize bằng ROI formula.</li>
+      <li><strong>Refactoring techniques</strong>: Extract Method, Replace Magic Number, Branch by Abstraction, Strangler Fig — từng bước behavior-preserving.</li>
+    </ol>
+
+    <h3>Key Takeaways</h3>
+    <ul>
+      <li><strong>Debt không phải "code dở"</strong>: debt là khoản vay có kỳ hạn, có principal và interest.</li>
+      <li><strong>Đo debt bằng metric có ý nghĩa</strong>: churn, complexity, coverage gap, lead time, incident rate — không phải vanity metrics.</li>
+      <li><strong>Refactor an toàn</strong>: characterization test trước, refactor từng bước, test xanh mỗi bước, đo metric trước/sau.</li>
+      <li><strong>Debt policy cứng</strong>: 10-20% capacity cho debt repayment, không thương lượng.</li>
+      <li><strong>Argument debt bằng kinh tế</strong>: không phải bằng thẩm mỹ code. Dùng ROI, lead time, incident rate.</li>
+    </ul>
+
+    <h3>Checklist tự đánh giá</h3>
+    <ul class="checklist">
+      <li>Tôi có thể phân loại debt theo Fowler's Quadrant.</li>
+      <li>Tôi có thể viết characterization test (golden master).</li>
+      <li>Tôi có thể refactor an toàn: Extract Method, Replace Magic Number, từng bước.</li>
+      <li>Tôi có thể build debt register với ROI formula.</li>
+      <li>Tôi có thể đo debt proxy bằng script (Code A).</li>
+      <li>Tôi hiểu Branch by Abstraction và Strangler Fig pattern.</li>
+      <li>Tôi có thể argument debt với stakeholder bằng kinh tế.</li>
+      <li>Tôi hiểu Staff/Principal role trong debt management.</li>
+      <li>Tôi có thể balance debt repayment vs feature development.</li>
+      <li>Tôi biết cách tránh gaming metric.</li>
+    </ul>
+
+    <h3>Liên hệ bài sau</h3>
+    <ul>
+      <li><strong>Bài 49</strong> đã học cách quản lý và trả nợ technical debt — từ đo lường, phân loại, đến refactoring an toàn.</li>
+      <li><strong>Codebase đã được dọn dẹp</strong>, có characterization test và debt register là giáo cụ mentorship tốt nhất.</li>
+      <li><strong>Bài 50</strong>: Engineering Mentorship and Team Growth → dùng chính những kỹ thuật ở bài 49 làm phương tiện dạy người.</li>
+    </ul>
+
+    <p><strong>End of Lesson 49</strong></p>
+    </section>
+
+    <!-- Progress checkbox -->
+    <div class="progress-box">
+      <input type="checkbox" id="lesson49-done">
+      <label for="lesson49-done">Đã hoàn thành bài này</label>
+      <span class="status" id="lesson49-status">Chưa hoàn thành</span>
+    </div>
+
+    <!-- Prev / Next -->
+    <nav class="lesson-nav">
+      <a class="prev" href="lesson_48.html">
+        <span class="label">Bài trước</span>
+        Evaluating and Adopting Emerging Technologies
+      </a>
+      <a class="next" href="lesson_50.html">
+        <span class="label">Bài sau</span>
+        Engineering Mentorship and Team Growth
+      </a>
+    </nav>
+
+  </main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + "-" + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-49-done ===== */
+(function () {
+  var KEY = "lesson-49-done";
+  var box = document.getElementById("lesson49-done");
+  var status = document.getElementById("lesson49-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    if (box.checked) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+    render();
+  });
+  render();
+})();
+
+/* ===== Mermaid CDN (mermaid@10) ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+  s.onload = function () {
+    try {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark"
+      });
+    } catch (e) {}
+  };
+  document.head.appendChild(s);
+})();
+
+/* ===== Theme toggle — localStorage key: aibook:theme ===== */
+(function () {
+  var KEY = "aibook:theme";
+  var btn = document.querySelector("[data-theme-toggle]");
+  if (!btn) return;
+  function apply(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    btn.textContent = theme === "dark" ? "☀ Sáng" : "🌙 Tối";
+    btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+  }
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  var initial = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  apply(initial);
+  btn.addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme") || "dark";
+    apply(cur === "dark" ? "light" : "dark");
+  });
+})();
+</script>
+
+</body>
+</html>

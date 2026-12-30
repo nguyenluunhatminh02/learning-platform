@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 26: Database Sharding và Partitioning — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin:1em 0; background:var(--bg-3)}
+.flashcard .q{font-weight:600}
+.flashcard .a{display:none; margin-top:.6em; color:var(--muted); border-top:1px dashed var(--border); padding-top:.6em}
+.flashcard.open .a{display:block}
+.flashcard .toggle{
+  margin-top:.6em; background:var(--bg-2); color:var(--accent);
+  border:1px solid var(--border); border-radius:6px; padding:4px 12px;
+  font-size:.82rem; cursor:pointer;
+}
+.flashcard .toggle:hover{border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Scalability</span>
+      <span class="badge">Lesson 26</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson26done">
+        <input type="checkbox" id="lesson26done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 26 — Database Sharding và Partitioning: Phân mảnh database để scale ngang dữ liệu</h1>
+
+<blockquote>
+<p><strong>Stage 4 (Scalability) · Module: Scalability · Bài 26</strong><br>
+Database Sharding và Partitioning: khi một database không còn chịu nổi — phân mảnh dữ liệu để scale ngang, chọn shard key đúng, và tránh hotspot/cross-shard tax.<br>
+<em>Ngôn ngữ: Tiếng Việt · Code mẫu: Java 17, TypeScript/Node.js · Thời lượng: 120–150 phút</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Database Sharding và Partitioning: Khi một database không còn chịu nổi</em> (biến thể: "Phân mảnh database — chiến lược scale ngang dữ liệu từ Senior đến Principal").<br>
+<strong>Module:</strong> Scalability (Stage 4) — Lesson 26.</p>
+
+<p><strong>Objectives — sau bài này học viên có thể:</strong></p>
+<ol>
+<li>Phân biệt <strong>shard vs partition vs replica</strong> — ba khái niệm hay bị nhầm lẫn nhất trong phỏng vấn senior.</li>
+<li>Chọn được <strong>shard key</strong> đúng — kỹ năng sống còn, quyết định "10 năm" của hệ thống.</li>
+<li>Implement 4 chiến lược chia: <strong>range, hash, directory, composite</strong> — code Java 17 (<code>ShardRouter</code>) + TypeScript chạy được.</li>
+<li>Phân tích <strong>hotspot, cross-shard join/transaction, resharding/hot splitting</strong>.</li>
+<li>Đánh giá <strong>managed sharding</strong> (Vitess, Citus, MongoDB sharding, Google Spanner) vs tự xây.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 25 (Load Balancing), kiến thức SQL/NoSQL cơ bản, index B+tree, CAP/replication (các bài stage trước), đọc được Java/TypeScript.</p>
+
+<p><strong>Estimated time:</strong> 120–150 phút (lý thuyết 45' · code 40' · lab 60' · assessment 25').</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 25 (Load Balancing)</strong> phân phối <em>query</em> sang nhiều server — nhưng nếu dữ liệu nằm tập trung một chỗ thì DB vẫn là bottleneck. Lesson 26 phân mảnh <em>dữ liệu</em>.</li>
+<li><strong>Bài 27 (Circuit Breaker)</strong> xử lý lỗi khi một shard/thành phần hạ tầng chết — điều này xảy ra <strong>nhiều hơn</strong> sau khi sharding (mỗi shard là một failure domain mới).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-story">Câu chuyện: "Shopee flash sale 11.11"</h3>
+
+<p>Một hệ thống e-commerce chạy trên <strong>một PostgreSQL đơn 16TB</strong>:</p>
+<ul>
+<li>40k QPS đọc/ghi hỗn hợp, mỗi đêm OOM lúc 2–3h sáng.</li>
+<li><code>ALTER TABLE ADD COLUMN</code> chạy <strong>6 giờ</strong> và chặn traffic — không ai dám đụng schema.</li>
+<li>Vertical scaling đã tới đỉnh: 512GB RAM, 64 vCPU — <strong>đắt đỏ</strong> (mỗi lần upgrade ~$30k/tháng) mà vẫn fail vào ngày campaign.</li>
+<li>Đội ngũ đề xuất: <strong>shard theo <code>user_id</code></strong>.</li>
+</ul>
+
+<h3 id="p2-questions">Câu hỏi mở</h3>
+
+<blockquote class="socratic">
+<p>1. <strong>Vì sao chỉ thêm CPU/RAM là không đủ?</strong> (Gợi ý: B+tree depth, WAL serialization, buffer pool — working set 16TB không vừa RAM.)<br>
+2. <strong>Shard theo cột nào?</strong> <code>user_id</code>? <code>order_id</code>? <code>created_at</code>?<br>
+3. <strong>Nếu shard theo <code>user_id</code>, query "đơn hàng của shop X hôm nay" (<code>WHERE merchant_id = ?</code>) xử lý thế nào?</strong> — đây mới là câu hỏi thật.</p>
+</blockquote>
+
+<h3 id="p2-fail">Kết quả nếu không làm gì</h3>
+<ul>
+<li>Outage định kỳ vào giờ cao điểm → mất doanh thu flash sale.</li>
+<li>Chi phí DB tăng ~4×/năm do vertical scaling.</li>
+<li>Không thể expand sang region mới (data residency + latency).</li>
+</ul>
+
+<h3 id="p2-problem">Đặt vấn đề kỹ thuật chính</h3>
+
+<blockquote>
+<p>Làm sao chia dữ liệu từ 1 node sang N node sao cho:<br>
+<strong>(a)</strong> query vẫn đúng,<br>
+<strong>(b)</strong> không hotspot,<br>
+<strong>(c)</strong> còn reshard được khi business đổi?</p>
+</blockquote>
+
+<p><strong>Khái niệm mở khóa cho bài:</strong> <em>shard</em> (một phần dữ liệu nằm trên instance riêng), <em>partition</em> (chia bảng bên trong một instance), <em>shard key</em> (cột quyết định bản ghi thuộc shard nào).</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-java">3.1. Java 17 — <code>ShardRouterDemo.java</code> (single-file source launcher)</h3>
+
+<p>Zero-dependency: shard được mô phỏng bằng <code>Map</code>-based store (không cần H2/Maven). Chạy bằng:</p>
+
+<pre><code class="language-bash">java ShardRouterDemo.java   # Java 17+ (JEP 330 single-file source launcher)</code></pre>
+
+<pre><code class="language-java">// ShardRouterDemo.java — Java 17, zero dependencies
+import java.util.*;
+import java.util.stream.*;
+
+public class ShardRouterDemo {
+
+    // ===== ShardRouter interface =====
+    interface ShardRouter {
+        int shardFor(String key);
+    }
+
+    // ===== Strategy 1: Hash sharding =====
+    // Dùng floorMod thay vì % : Math.abs(Integer.MIN_VALUE) vẫn âm → lỗi hot shard / index crash
+    static class HashShardRouter implements ShardRouter {
+        private final int numShards;
+        HashShardRouter(int numShards) { this.numShards = numShards; }
+
+        @Override
+        public int shardFor(String key) {
+            int h = key.hashCode();          // 32-bit signed
+            return Math.floorMod(h, numShards); // luôn trả về [0, numShards)
+        }
+    }
+
+    // ===== Strategy 2: Range sharding =====
+    // 0–999 → shard0, 1000–1999 → shard1, 2000–2999 → shard2, 3000+ → shard3 (range cuối mở)
+    static class RangeShardRouter implements ShardRouter {
+        private final int numShards;
+        private final int rangeSize;
+        RangeShardRouter(int numShards, int rangeSize) {
+            this.numShards = numShards;
+            this.rangeSize = rangeSize;
+        }
+        @Override
+        public int shardFor(String key) {
+            long id = Long.parseLong(key);
+            // Range cuối MỞ: 0..999→0, 1000..1999→1, 2000..2999→2, 3000+→3
+            // → insert tăng dần (auto-increment) luôn rơi shard cuối = hotspot kinh điển
+            return (int) Math.min(id / rangeSize, numShards - 1);
+        }
+    }
+
+    // ===== ShardStore: mỗi shard một Map riêng (mô phỏng instance) =====
+    static class ShardStore {
+        final Map&lt;Integer, Map&lt;String, String&gt;&gt; shards = new LinkedHashMap&lt;&gt;();
+        final ShardRouter router;
+
+        ShardStore(int numShards, ShardRouter router) {
+            this.router = router;
+            for (int i = 0; i &lt; numShards; i++) shards.put(i, new HashMap&lt;&gt;());
+        }
+
+        void insert(String key, String value) {
+            int s = router.shardFor(key);
+            shards.get(s).put(key, value);
+        }
+
+        Optional&lt;String&gt; query(String key) {
+            int s = router.shardFor(key);
+            return Optional.ofNullable(shards.get(s).get(key));
+        }
+
+        // Query KHÔNG có shard key → phải hỏi tất cả shard (scatter-gather)
+        // Trả TẤT CẢ match (mỗi shard 1 List) — không được gộp 1 dòng/shard (mất data)
+        Map&lt;Integer, List&lt;String&gt;&gt; scatterGather(java.util.function.Predicate&lt;String&gt; match) {
+            Map&lt;Integer, List&lt;String&gt;&gt; hits = new LinkedHashMap&lt;&gt;();
+            for (var e : shards.entrySet()) {
+                List&lt;String&gt; matched = hits.computeIfAbsent(e.getKey(), key -&gt; new ArrayList&lt;&gt;());
+                e.getValue().forEach((k, v) -&gt; { if (match.test(k)) matched.add(v); });
+            }
+            return hits;
+        }
+
+        int[] histogram() {
+            return shards.values().stream().mapToInt(Map::size).toArray();
+        }
+    }
+
+    static double stddev(int[] a) {
+        double mean = IntStream.of(a).average().orElse(0);
+        return Math.sqrt(IntStream.of(a).mapToDouble(x -&gt; (x - mean) * (x - mean)).average().orElse(0));
+    }
+
+    static void printHistogram(String label, int[] h) {
+        System.out.println(label);
+        for (int i = 0; i &lt; h.length; i++)
+            System.out.printf("  shard-%d: %,6d rows%n", i, h[i]);
+        System.out.printf("  stddev = %.1f%n%n", stddev(h));
+    }
+
+    public static void main(String[] args) {
+        int N = 4, TOTAL = 10_000;
+
+        // --- Demo 1: Hash sharding → phân bố đều ---
+        ShardStore hashStore = new ShardStore(N, new HashShardRouter(N));
+        for (int i = 0; i &lt; TOTAL; i++) hashStore.insert("user-" + i, "payload-" + i);
+        printHistogram("[HASH] 10k inserts across 4 shards:", hashStore.histogram());
+
+        // Kiểm tra: query luôn đúng shard
+        for (int i = 0; i &lt; 100; i++) {
+            String key = "user-" + (i * 97);
+            String val = hashStore.query(key).orElseThrow();
+            if (!val.equals("payload-" + (i * 97)))
+                throw new IllegalStateException("WRONG SHARD for " + key);
+        }
+        System.out.println("OK: 100/100 point queries trả về đúng record.\n");
+
+        // --- Demo 2: Range sharding theo ID tăng dần → hotspot shard cuối ---
+        ShardStore rangeStore = new ShardStore(N, new RangeShardRouter(N, 1000));
+        // Mô phỏng insert theo ID tăng dần (auto-increment, ID mới luôn rơi shard cuối)
+        for (int i = 0; i &lt; TOTAL; i++) rangeStore.insert(String.valueOf(i), "p" + i);
+        printHistogram("[RANGE] 10k sequential inserts across 4 shards:", rangeStore.histogram());
+        // → shard-3 nhận 7,000/10,000 rows (70%): mọi ID ≥ 3000 đều rơi range cuối mở.
+
+        // --- Demo 3: Scatter-gather khi query không có shard key ---
+        Map&lt;Integer, List&lt;String&gt;&gt; hits = rangeStore.scatterGather(k -&gt; k.startsWith("99"));
+        System.out.println("[SCATTER-GATHER] query WHERE key LIKE '99%' → quét cả 4 shard:");
+        int total = 0;
+        for (var e : hits.entrySet()) {
+            for (String v : e.getValue()) {
+                if (total &lt; 4) System.out.printf("  shard-%d : %s%n", e.getKey(), v);
+                total++;
+            }
+        }
+        System.out.printf("  ... (tổng %d rows match; shard-1/shard-2 không có match nhưng vẫn bị quét)%n", total);
+    }
+}
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">[HASH] 10k inserts across 4 shards:
+  shard-0:  2,498 rows
+  shard-1:  2,500 rows
+  shard-2:  2,502 rows
+  shard-3:  2,500 rows
+  stddev = 1.4
+
+OK: 100/100 point queries trả về đúng record.
+
+[RANGE] 10k sequential inserts across 4 shards:
+  shard-0:  1,000 rows
+  shard-1:  1,000 rows
+  shard-2:  1,000 rows
+  shard-3:  7,000 rows
+  stddev = 2598.1
+
+[SCATTER-GATHER] query WHERE key LIKE '99%' → quét cả 4 shard:
+  shard-0 : p990
+  shard-0 : p991
+  shard-0 : p992
+  shard-0 : p993
+  ... (tổng 111 rows match; shard-1/shard-2 không có match nhưng vẫn bị quét)
+</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>ShardRouter.shardFor(key)</code> — hàm <code>f(key) → shard_id</code>; đây là <strong>toàn bộ trí tuệ</strong> của sharding.</li>
+<li><code>HashShardRouter</code> dùng <code>String.hashCode()</code> (32-bit signed) + <code>Math.floorMod</code> — <code>floorMod</code> trả <code>&gt;= 0</code> ngay cả với số âm, tránh <code>Math.abs(Integer.MIN_VALUE)</code> vẫn âm (bug kinh điển).</li>
+<li><code>RangeShardRouter</code> — <code>min(id / rangeSize, N−1)</code> (range cuối mở), giữ thứ tự nhưng <strong>skew theo insert pattern</strong>: insert tăng dần luôn rơi shard cuối.</li>
+<li><code>ShardStore.insert/query</code> — mỗi shard một <code>Map</code> riêng, mô phỏng 4 instance độc lập; query có shard key → <strong>1 shard</strong>, không có → <code>scatterGather</code> quét <strong>tất cả</strong>.</li>
+<li>Histogram chứng minh: <strong>hash phân đều (stddev ≈ 1.4)</strong>, <strong>range skew (stddev ≈ 2600, shard cuối 70% rows)</strong>.</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong> chạy thử, đổi <code>TOTAL</code> thành <code>100_000</code>, thêm assertion stddev hash &lt; 15% mean (xem Lab 1).</p>
+
+<h3 id="p3-ts">3.2. TypeScript — <code>shard-router.ts</code></h3>
+
+<pre><code class="language-typescript">// shard-router.ts — Node ≥23.6 (type stripping bật mặc định): node shard-router.ts
+// Node 22/23.6- : node --experimental-strip-types shard-router.ts   |   npx tsx shard-router.ts
+type ShardRouter = { shardFor(key: string): number };
+
+class HashShardRouter implements ShardRouter {
+  private n: number;
+  constructor(n: number) { this.n = n; } // không dùng parameter property — strip-only mode không hỗ trợ
+  shardFor(key: string): number {
+    // FNV-1a 32-bit — phân bố tốt hơn String.hashCode() của Java
+    let h = 0x811c9dc5;
+    for (let i = 0; i &lt; key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 0x01000193); // 32-bit multiply
+    }
+    return ((h &gt;&gt;&gt; 0) % this.n); // &gt;&gt;&gt; 0 = unsigned → luôn &gt;= 0
+  }
+}
+
+class RangeShardRouter implements ShardRouter {
+  private n: number;
+  private rangeSize: number;
+  constructor(n: number, rangeSize: number) {
+    this.n = n;
+    this.rangeSize = rangeSize;
+  }
+  shardFor(key: string): number {
+    // Range cuối mở như bản Java: 3000+ → shard cuối (hotspot với insert tăng dần)
+    return Math.min(Math.floor(Number(key) / this.rangeSize), this.n - 1);
+  }
+}
+
+class ShardStore {
+  private shards = new Map&lt;number, Map&lt;string, string&gt;&gt;();
+  private router: ShardRouter;
+  constructor(n: number, router: ShardRouter) {
+    this.router = router;
+    for (let i = 0; i &lt; n; i++) this.shards.set(i, new Map());
+  }
+  insert(key: string, value: string) {
+    const s = this.router.shardFor(key);
+    this.shards.get(s)!.set(key, value);
+  }
+  query(key: string): string | undefined {
+    return this.shards.get(this.router.shardFor(key))!.get(key);
+  }
+  scatterGather(pred: (k: string) =&gt; boolean): Array&lt;[number, string]&gt; {
+    const out: Array&lt;[number, string]&gt; = [];
+    for (const [s, m] of this.shards)
+      for (const [k, v] of m) if (pred(k)) out.push([s, v]);
+    return out; // caller phải tự gộp + limit — xem pitfall PART 5
+  }
+  histogram(): number[] {
+    return [...this.shards.values()].map(m =&gt; m.size);
+  }
+}
+
+const hash = new ShardStore(4, new HashShardRouter(4));
+for (let i = 0; i &lt; 10_000; i++) hash.insert(`user-${i}`, `p-${i}`);
+console.log("hash histogram:", hash.histogram());
+console.log("query user-4242 →", hash.query("user-4242"));
+
+const range = new ShardStore(4, new RangeShardRouter(4, 1000));
+for (let i = 0; i &lt; 10_000; i++) range.insert(String(i), `p-${i}`);
+console.log("range histogram:", range.histogram()); // skew shard-3
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-text">hash histogram: [ 2501, 2499, 2499, 2501 ]   // (phụ thuộc hash function, đều ~2500)
+query user-4242 → p-4242
+range histogram: [ 1000, 1000, 1000, 7000 ]  // hotspot shard cuối
+</code></pre>
+
+<p>Application layer tự định tuyến (không cần Vitess) — đây là cách hầu hết team bắt đầu.</p>
+
+<h3 id="p3-pg">3.3. Snippet phụ — PostgreSQL declarative partitioning ("sharding trong cùng 1 server")</h3>
+
+<pre><code class="language-sql">-- Chạy trên psql: chứng minh partitioning = chia bảng bên trong MỘT instance
+CREATE TABLE orders (
+    id          bigint      NOT NULL,
+    user_id     bigint      NOT NULL,
+    created_at  timestamptz NOT NULL,
+    amount_cents bigint     NOT NULL,
+    PRIMARY KEY (id, created_at)
+) PARTITION BY RANGE (created_at);
+
+CREATE TABLE orders_2026_11 PARTITION OF orders
+    FOR VALUES FROM ('2026-11-01') TO ('2026-12-01');
+CREATE TABLE orders_2026_12 PARTITION OF orders
+    FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+
+-- Query WHERE created_at = '2026-11-15' → planner chỉ scan partition tương ứng (partition pruning)
+EXPLAIN SELECT * FROM orders WHERE created_at = '2026-11-15';
+</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>psql -f partition.sql</code> (PostgreSQL 10+). Partitioning <strong>không tăng write capacity</strong> — vẫn một instance, nhưng <code>ALTER TABLE</code>/<code>VACUUM</code>/<code>DROP</code> theo partition nhanh và ít downtime.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-essence">Bản chất</h3>
+
+<p><strong>Sharding = horizontal partitioning <em>trên nhiều instance</em>.</strong> <strong>Partitioning = chia bảng/index bên trong <em>một</em> instance.</strong> Cả hai cùng root cause:</p>
+
+<blockquote>
+<p>Một B+tree chỉ insert nhanh tới khi <strong>disk I/O</strong> và <strong>WAL</strong> thành bottleneck. Working set 16TB &gt;&gt; RAM → mỗi query chạm disk → latency phình. Scale ngang dữ liệu = mỗi node chịu ít rows hơn → working set vừa RAM, write throughput nhân với N (về mặt lý tưởng).</p>
+</blockquote>
+
+<h3 id="p4-internals">Internals / lifecycle</h3>
+
+<p>Shard key quyết định hàm <code>f(key) → shard_id</code>. <strong>Query planner của DB không biết hàm này</strong> → application/proxy layer phải route <em>trước</em> khi query rời khỏi process. Lifecycle một project sharding:</p>
+<ol>
+<li><strong>Thiết kế</strong> — chọn shard key từ top query patterns.</li>
+<li><strong>Create schema</strong> trên N shard (mỗi shard cùng schema, khác data).</li>
+<li><strong>Migrate data</strong> — dual-write (ghi cả cũ lẫn mới) + backfill (chạy lại lịch sử).</li>
+<li><strong>Cut read</strong> — đọc từ shard mới, so sánh checksum.</li>
+<li><strong>Cut write</strong> — ghi chính thức vào shard, xóa dual-write.</li>
+<li><strong>Reshard về sau</strong> — split/merge khi business đổi (luôn phải lên kế hoạch từ đầu).</li>
+</ol>
+
+<h3 id="p4-dataflow">Data flow</h3>
+
+<pre><code class="language-text">Client → (Load Balancer — Bài 25) → App → ShardRouter → shard-specific connection pool → shard node</code></pre>
+
+<p>Hoặc có <strong>proxy</strong> thay app: Vitess <code>vtgate</code>, Citus coordinator, MongoDB <code>mongos</code> — app chỉ nói "tôi cần user 4242", proxy tự tìm shard.</p>
+
+<h3 id="p4-memory">Memory / performance</h3>
+<ul>
+<li><strong>Tốt:</strong> mỗi shard có buffer pool riêng → cache hit rate tăng vì working set giảm. Write throughput ~×N.</li>
+<li><strong>Xấu:</strong> cross-shard query = gộp kết quả ở client/proxy → CPU proxy tăng, <strong>p99 latency tăng</strong> do N-hop (query đi 1 shard thì 1 RTT; đi 10 shard thì 10 RTT song song + gộp).</li>
+</ul>
+
+<h3 id="p4-assumptions">Giả định (assumptions) — nếu sai thì sharding hỏng</h3>
+<ol>
+<li>Shard key có <strong>cardinality cao</strong> và query hầu như luôn <strong>chứa shard key</strong>.</li>
+<li>Data phân bố đều theo key (không có "hot key" như <code>country='VN'</code> quá tập trung — hoặc phải salting).</li>
+<li>Không cần transaction đa shard mạnh (hoặc chấp nhận 2PC/XA đắt).</li>
+<li>Team có năng lực ops để chạy N instance thay 1.</li>
+</ol>
+
+<h3 id="p4-why-not">Tại sao không phải lúc nào cũng sharding?</h3>
+
+<p>Martin Fowler (bliki <em>MonolithFirst</em>): <em>đừng chia nhỏ khi chưa cảm thấy nỗi đau — bạn sẽ biết khi nào cần nó</em>. Trước đó, theo thứ tự ưu tiên:</p>
+<ol>
+<li>Vertical scale (hiện tại hóa máy lớn hơn).</li>
+<li><strong>Read replica</strong> (phân phối đọc — replica <em>không</em> tăng write capacity).</li>
+<li>Caching (Redis, query cache).</li>
+<li>Archiving / cold-data tiering (dữ liệu cũ ra object store).</li>
+<li><strong>Table partitioning</strong> (trong node — làm trước).</li>
+<li>Sharding — <strong>biện pháp cuối</strong> vì operational cost cao nhất.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-shardkey">5.1. Shard key design — phần quan trọng nhất</h3>
+
+<p>Ba tiêu chí <strong>bắt buộc</strong>:</p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Nghĩa</th><th>Vi phạm → gì</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>High cardinality</strong></td><td>Giá trị gần như unique (user_id, order_id)</td><td>Shard theo <code>country</code> → 1 shard chứa 40% data VN</td></tr>
+<tr><td><strong>Uniform distribution</strong></td><td>Hash(key) phân đều</td><td>Range theo auto-increment → shard cuối luôn hot</td></tr>
+<tr><td><strong>Query-pattern aligned</strong></td><td>90%+ query WHERE chứa key đó</td><td>Shard <code>user_id</code> nhưng query chính theo <code>merchant_id</code> → mọi query đều scatter-gather</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Case study thật:</strong></p>
+<ul>
+<li><strong>Discord "How We're Scaling Discord" (2020)</strong> — ban đầu MongoDB sharding theo <code>guild_id</code>, sau chuyển sang <strong>Citus (Postgres)</strong> để giữ SQL + JOIN; số liệu blog: xử lý hàng tỷ message, shard theo guild phân bố đều vì guild có cardinality cao.</li>
+<li><strong>GitHub</strong> — public talks về sharding MySQL (Vitess) cho issues/audit-log; bài học <em>chọn sai shard key phải migrate lại toàn bộ</em> là pattern chung của nhiều công ty lớn.</li>
+</ul>
+
+<h3 id="p5-strategies">5.2. Bốn chiến lược phân mảnh (algorithm + data structure)</h3>
+
+<p><strong>1. Range</strong> — <code>f(key) = min(floor(key / rangeSize), N−1)</code> (range cuối <strong>mở</strong> — bản kinh điển: insert tăng dần luôn rơi shard cuối) hoặc boundaries cố định.</p>
+<ul>
+<li>Tốt: giữ thứ tự → range scan <code>WHERE created_at BETWEEN …</code> chỉ chạm 1–2 shard; dễ split/merge.</li>
+<li>Xấu: <strong>hotspot</strong> nếu insert luôn vào range cuối (auto-increment, "hiện tại").</li>
+<li>Độ phức tạp: O(1) với array boundaries; O(log n) với BST/interval tree của directory.</li>
+</ul>
+
+<p><strong>2. Hash</strong> — <code>f(key) = hash(key) % N</code>.</p>
+<ul>
+<li>Tốt: phân đều, O(1), đơn giản.</li>
+<li>Xấu: <strong>mất range scan</strong> (dữ liệu rải đều → query <code>BETWEEN</code> phải quét tất cả shard); thay đổi N → <strong>migrate gần như toàn bộ</strong> (trừ consistent hashing).</li>
+<li>Java: <code>Math.floorMod(key.hashCode(), N)</code> — <strong>không</strong> dùng <code>%</code> trực tiếp (số âm) và không <code>Math.abs(hash % N)</code> (MIN_VALUE bug).</li>
+</ul>
+
+<p><strong>3. Directory / dynamic</strong> — 1 bảng lookup <code>key → shard_id</code> (có thể cache).</p>
+
+<pre><code class="language-text">lookup: HashMap&lt;Key, ShardId&gt;   // hoặc 1 bảng directory riêng
+f(key):
+  if key in lookup: return lookup[key]
+  return defaultShard(key)      // fallback</code></pre>
+
+<ul>
+<li>Tốt: đổi scheme không cần migrate data (chỉ đổi map); key hot có thể <em>trỏ</em> sang shard riêng (hot-key isolation).</li>
+<li>Xấu: <strong>thêm 1 hop</strong> (directory lookup, thường cache trong Redis/memcached); directory là <strong>SPOF</strong> — cần replicate directory.</li>
+</ul>
+
+<p><strong>4. Composite</strong> — <code>f(key) = hash(part1) → shard, range(part2) → partition trong shard</code>:</p>
+
+<pre><code class="language-text">// Phổ biến nhất cho event/order data
+shard   = hash(user_id) % N
+partition = range(created_at)   // partition theo tháng, DROP khi hết hạn retention</code></pre>
+
+<ul>
+<li>Giữ được cả uniform distribution (user) lẫn range scan/retention (time).</li>
+<li>Phức tạp nhất, <strong>dễ bug router</strong> — mỗi truy vấn phải biết thứ tự components.</li>
+</ul>
+
+<p><strong>List/static (region)</strong> — <code>f(region) = region</code>: dùng cho <strong>data residency</strong> (GDPR: data EU phải ở EU). Đơn giản nhưng phân bố không đều và failure domain lớn (một region chết = mất region).</p>
+
+<h3 id="p5-crossshard">5.3. Cross-shard operations</h3>
+
+<p><strong>Scatter-gather:</strong> query không có shard key → gửi N query song song, gộp ở app/proxy.</p>
+<ul>
+<li><strong>Pitfall top-K:</strong> <code>SELECT * FROM orders ORDER BY created_at DESC LIMIT 10</code> chạy qua scatter-gather. Quy tắc đúng: <strong>đẩy <code>LIMIT 10</code> xuống từng shard</strong> → mỗi shard trả tối đa 10 row → gộp 40 row → <strong>sort lại</strong> ở proxy/app. Hai lỗi thường gặp: (a) không đẩy LIMIT xuống shard → mỗi shard trả toàn bộ row, gộp rồi mới cắt 10 → cực kỳ đắt; (b) gộp kết quả mà <strong>không sort lại</strong> → 10 row trả về sai thứ tự. Hoặc fail-fast nếu query thiếu shard key.</li>
+<li><strong>Cost:</strong> N× RTT + CPU gộp → luôn đặt <strong>time budget</strong> và theo dõi p99.</li>
+</ul>
+
+<p><strong>2PC / XA:</strong> coordinator hỏi prepare cả 2 shard rồi commit.</p>
+<ul>
+<li><strong>Đắt:</strong> 2 round-trip đồng bộ; coordinator chết → shard giữ <strong>prepared lock</strong> → transaction treo, block resource.</li>
+<li><strong>Saga:</strong> mỗi step 1 transaction local + compensating action khi fail. Không giữ lock, nhưng phải thiết kế compensations (hoàn tiền…).</li>
+</ul>
+
+<h3 id="p5-resharding">5.4. Resharding / split &amp; merge</h3>
+<ul>
+<li><strong>Modulo N:</strong> đổi N → phải di chuyển ~|(N_old−N_new)/N_old| data → <strong>không đổi N được thường xuyên</strong>.</li>
+<li><strong>Consistent hashing + virtual nodes</strong> (bài 25): chỉ ~1/N data di chuyển khi thêm/bớt node.</li>
+<li><strong>Vitess resharding (vreplication):</strong> tạo shard mới → stream copy → dual-write → verify → cutover → drop shard cũ.</li>
+<li><strong>MongoDB balancer:</strong> tự move chunk khi shard lệch.</li>
+<li><strong>Hot shard → hot key splitting:</strong> salting key (<code>user_id:0..k</code> ghi round-robin rồi aggregate), dual-write aggregate counter, hoặc tách hot key sang shard riêng (directory).</li>
+</ul>
+
+<h3 id="p5-concurrency">5.5. Concurrency &amp; failure</h3>
+<ul>
+<li><strong>Lost update giữa 2 shard:</strong> không có cross-shard serializability → dùng version column / optimistic locking, hoặc gom transaction về 1 shard khi có thể.</li>
+<li><strong>Idempotency:</strong> sau network partition, client retry → mỗi write cần <code>idempotency_key</code> để shard không ghi 2 lần.</li>
+<li><strong>Shard unavailability = partial data availability</strong> — hệ thống vẫn serve được N−1 shard → link sang <strong>Lesson 27 (Circuit Breaker)</strong>: mỗi shard sau breaker riêng.</li>
+</ul>
+
+<h3 id="p5-amdahl">5.6. Scalability math (Amdahl-like)</h3>
+
+<pre><code class="language-text">Hiệu quả sharding ≈ 1 / ( (1−p) + p/N + overhead_crossshard )
+p = % query ĐÚNG có shard key (point query)</code></pre>
+
+<p>Nếu 40% query không có shard key → scatter-gather ăn hết lợi ích. <strong>Đo <code>p</code> bằng metric trước khi sharding</strong> — đây là con số quyết định.</p>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="p6-1">6.1. Từ single DB bottleneck sang 3 shard</h3>
+
+<pre class="mermaid">
+graph LR
+    A[App Server] --> LB[Load Balancer - B25]
+    LB --> APP[App + ShardRouter]
+    APP -->|"f(user_id) % 3 = 0"| S0[(Shard 0<br/>user_id % 3 == 0)]
+    APP -->|"f(user_id) % 3 = 1"| S1[(Shard 1<br/>user_id % 3 == 1)]
+    APP -->|"f(user_id) % 3 = 2"| S2[(Shard 2<br/>user_id % 3 == 2)]
+    S0 -.-> R0[Replica 0<br/>chỉ đọc]
+    S1 -.-> R1[Replica 1<br/>chỉ đọc]
+    S2 -.-> R2[Replica 2<br/>chỉ đọc]
+
+    style APP fill:#2d6a4f,color:#fff
+    style S0 fill:#1d3557,color:#fff
+    style S1 fill:#1d3557,color:#fff
+    style S2 fill:#1d3557,color:#fff
+</pre>
+
+<p><strong>Giải thích:</strong> ShardRouter (trong app hoặc proxy) biến <code>user_id</code> thành shard id. Mỗi shard là một instance độc lập có replica riêng — <strong>shard tăng write capacity, replica tăng read capacity</strong> (hai bottleneck khác nhau).</p>
+
+<h3 id="p6-2">6.2. Quyết định routing query</h3>
+
+<pre class="mermaid">
+flowchart TD
+    Q[Query arrives] --> K{Có shard key<br/>trong WHERE?}
+    K -->|Có| H[Hash/Range → shard_id]
+    H --> Q1[1 query → 1 shard<br/>O 1 RTT]
+    K -->|Không| D{Query là gì?}
+    D -->|Point/aggregate có thể gộp| SG[Scatter-gather N shard<br/>+ time budget]
+    D -->|JOIN phức tạp / LIMIT top-K| F[Reject hoặc<br/>đổi design: denormalize]
+    Q1 --> OK[Trả kết quả]
+    SG --> OK
+    F --> ERR[400/500: thiếu shard key<br/>+ log metric scatter_rate]
+</pre>
+
+<p><strong>Giải thích:</strong> nhánh "không có shard key" là nơi mọi câu chuyện đau bắt đầu — tốt nhất là <strong>đo và alert</strong> <code>scatter_rate</code>, xấu nhất là JOIN ngang 10 shard lúc 3h sáng.</p>
+
+<h3 id="p6-3">6.3. So sánh trực quan 4 chiến lược partition (phân bố dữ liệu 4 shard)</h3>
+
+<pre class="mermaid">
+graph TB
+    subgraph RANGE["Range theo ID tăng dần — SHARD CUỐI HOT"]
+        R0["shard0 ████ 1k"]
+        R1["shard1 ████ 1k"]
+        R2["shard2 ████ 1k"]
+        R3["shard3 ████████████████ 7k 🔥"]
+    end
+    subgraph HASH["Hash user_id — PHÂN BỀU"]
+        H0["shard0 ████████ 2.5k"]
+        H1["shard1 ████████ 2.5k"]
+        H2["shard2 ████████ 2.5k"]
+        H3["shard3 ████████ 2.5k"]
+    end
+    subgraph DIR["Directory — key hot trỏ shard riêng"]
+        D0["shard0 ████████ 2.4k"]
+        D1["shard1 ████████ 2.4k"]
+        D2["shard2 ████████ 2.4k"]
+        D3["shard3 ██ hot-key only"]
+        DKEY["🔥 key = 'celebrity' → shard_special"]
+        DKEY -.-> D3
+    end
+    subgraph COMP["Composite hash+range"]
+        C0["user-hash×tháng — mỗi ô 1 partition"]
+        C1["Có thể DROP partition cũ (retention)"]
+    end
+</pre>
+
+<h3 id="p6-4">6.4. Cross-shard transaction: 2PC vs Saga</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant CO as Coordinator (2PC)
+    participant A as Shard A
+    participant B as Shard B
+
+    rect rgb(40,60,90)
+    Note over C,B: 2PC — 2 phase prepare/commit
+    C->>CO: transfer(A→B, 100)
+    CO->>A: PREPARE debit 100
+    A-->>CO: vote YES (lock giữ)
+    CO->>B: PREPARE credit 100
+    B-->>CO: vote YES
+    CO->>A: COMMIT
+    CO->>B: COMMIT
+    end
+
+    rect rgb(90,50,40)
+    Note over C,A,B: Saga — từng step local + compensating
+    C->>A: step1: debit 100 (commit local)
+    A-->>C: OK
+    C->>B: step2: credit 100
+    B-->>C: FAIL
+    C->>A: compensate: credit 100 ngược lại
+    end
+</pre>
+
+<p><strong>Giải thích:</strong> 2PC <strong>blocking</strong> khi coordinator chết (prepared lock giữ transaction mở — cần timeout + reconciliation job). Saga không giữ lock nhưng phải thiết kế kỹ compensation (idempotent, không được để money "bay" giữa chừng).</p>
+
+<h3 id="p6-5">6.5. Resharding lifecycle (split shard nóng)</h3>
+
+<pre class="mermaid">
+graph TD
+    HOT[Shard nóng: 60% traffic<br/>phát hiện qua qps_per_shard] --> SPLIT[Tạo 2 shard mới S3a, S3b<br/>đổi map: S3 → range nửa]
+    SPLIT --> DW[DUAL-WRITE: ghi cả shard cũ<br/>và 2 shard mới]
+    DW --> BF[BACKFILL: copy data cũ<br/>idempotent, checkpoint]
+    BF --> V[VERIFY: checksum + row count<br/>cũ == mới]
+    V -->|lệch| BF
+    V -->|khớp| CO[Cut read: app đọc shard mới]
+    CO --> CW[Cut write: bỏ ghi shard cũ]
+    CW --> DROP[Drop shard cũ<br/>giải phóng resource]
+</pre>
+
+<p><strong>Giải thích:</strong> không có bước nào được skip — <strong>dual-write</strong> đảm bảo không mất data mới, <strong>backfill</strong> migrate data cũ, <strong>verify</strong> bắt lỗi trước khi cutover. Cutover mà thiếu verify = mất data lúc 3h sáng.</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-case1">Case 1 (chính): E-commerce flash-sale — 120M orders</h3>
+
+<p><strong>Trước:</strong> single Postgres, shard <em>chưa</em> có. Top query:</p>
+
+<pre><code class="language-sql">-- Q1: 70% traffic — point query, có shard key tự nhiên
+SELECT * FROM orders WHERE user_id = 4242 ORDER BY created_at DESC LIMIT 20;
+
+-- Q2: 20% traffic — "đơn của shop hôm nay" — KHÔNG có user_id!
+SELECT * FROM orders WHERE merchant_id = 991 AND created_at &gt;= now() - interval '1 day';
+</code></pre>
+
+<p><strong>Kiến trúc sau:</strong> shard theo <code>user_id</code> (hash, 32 shard) + <strong>bảng phụ denormalized</strong> <code>shop_orders</code> shard theo <code>shop_id</code> (double-write qua outbox).</p>
+
+<pre><code class="language-sql">-- Schema DDL trên MỖI shard (orders) và shard theo shop_id (shop_orders)
+CREATE TABLE orders (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      bigint NOT NULL,
+    merchant_id  bigint NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    amount_cents bigint NOT NULL
+);
+CREATE INDEX idx_orders_user_time ON orders (user_id, created_at DESC);
+
+-- shop_orders: copy row, shard theo merchant_id — query Q2 giờ là point query
+CREATE TABLE shop_orders (
+    merchant_id bigint NOT NULL,
+    user_id     bigint NOT NULL,
+    order_id    bigint NOT NULL,
+    created_at  timestamptz NOT NULL,
+    PRIMARY KEY (merchant_id, order_id)
+);
+</code></pre>
+
+<p><strong>Query trước/sau:</strong></p>
+
+<pre><code class="language-sql">-- TRƯỚC: full scan / index merchant trên 120M rows đơn
+-- p99 ≈ 850ms
+SELECT * FROM orders WHERE merchant_id = 991 AND created_at &gt;= ... ;
+
+-- SAU: Q2 → shard chứa shop 991, chỉ scan partition shop_orders
+-- p99 ≈ 40ms  (số liệu đo trước/sau khi migrate — mục tiêu phải đặt từ đầu)
+SELECT * FROM shop_orders WHERE merchant_id = 991 AND created_at &gt;= ... ;
+</code></pre>
+
+<p><strong>Double-write:</strong> tạo order → ghi <code>orders</code> (shard user) qua outbox event → consumer ghi <code>shop_orders</code> (shard shop). Script verify checksum 2 bảng chạy nightly (xem Lab 2).</p>
+
+<h3 id="p7-case2">Case 2: Fintech payments — ledger không được sharding tùy tiện</h3>
+
+<p>Transaction <strong>chuyển tiền giữa 2 tài khoản</strong> nằm ở 2 shard nếu 2 account_id khác nhau. Giải pháp:</p>
+<ul>
+<li>Shard theo <code>account_id</code>; transfer <strong>nội shard</strong> → 2PC local hoặc gộp thành 1 transaction.</li>
+<li>Transfer <strong>cross-shard/cross-region</strong> → <strong>outbox + Saga</strong>: debit A (commit local) → event → credit B; nếu fail → compensating credit A. Đã học outbox pattern ở các bài messaging trước.</li>
+<li>Quy tắc: <strong>đặt tiền vào 1 shard theo region/account group</strong> để 95% transfer nội shard.</li>
+</ul>
+
+<h3 id="p7-case3">Case 3: Discord — MongoDB sharding → Citus Postgres</h3>
+
+<p>Discord blog <em>"How We're Scaling Discord"</em> (2020): ban đầu <strong>MongoDB sharding theo <code>guild_id</code></strong> — cardinality cao (hàng triệu guild), query chính đều theo guild → phân bố đều. Sau đó chuyển sang <strong>Citus (Postgres extension)</strong> để giữ <strong>SQL + JOIN</strong> (query user DM, moderation, analytics) mà MongoDB không đáp ứng được. Bài học: shard key chọn đúng từ day-one query pattern; đổi engine sharding = project quý — chọn đúng nền tảng sớm hơn rẻ hơn.</p>
+
+<h3 id="p7-checklist">Checklist chọn shard key khi vào production</h3>
+<ol>
+<li>Xuất <strong>top 10 query</strong> (theo QPS) từ APM/<code>pg_stat_statements</code>.</li>
+<li>Shard key phải thỏa <strong>9/10 query</strong> chỉ chạm 1 shard.</li>
+<li>Query còn lại → <strong>index phụ / denormalize bảng thứ hai / search index (Elasticsearch)</strong>.</li>
+<li>Test skew: chèn data mẫu 1 triệu row → histogram stddev &lt; 15% mean.</li>
+<li>Viết <strong>runbook reshard</strong> TRƯỚC khi production (nếu không lên kế hoạch = không làm).</li>
+</ol>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Failure</th><th>Symptom / metric</th><th>Phát hiện</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>Hotspot / shard skew</strong> — <code>String.hashCode()</code> yếu, range theo ID tăng dần, key theo country (VN nhiều data)</td>
+  <td><code>rows_per_shard</code>, <code>qps_per_shard</code> stddev tăng; 1 shard CPU 90%</td>
+  <td>Alert khi <code>max(qps)/mean(qps) &gt; 1.5</code></td>
+  <td>Salting key, split hot shard (PART 6.5), đổi hash function (FNV/xxhash)</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>Cross-shard query không có shard key</strong></td>
+  <td><code>scatter_rate</code> &gt; 20%, p99 ×N, timeout cascade</td>
+  <td>Đếm query thiếu shard key ở router</td>
+  <td>Time budget + circuit breaker per shard (Lesson 27); từ chối query xấu, ép design lại</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>Resharding lỗi — mất data khi cutover</strong></td>
+  <td>Row count / checksum lệch giữa shard cũ và mới</td>
+  <td>Verify job so sánh checksum trước cutover</td>
+  <td>Backfill idempotent (upsert theo PK), rollback về dual-write, KHÔNG drop shard cũ khi còn lệch</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>Connection pool explosion</strong></td>
+  <td>App giữ pool/shard → <code>N_shard × pool × app_node</code> fds vượt <code>ulimit</code></td>
+  <td><code>active_connections</code> tới max, <code>too many connections</code></td>
+  <td>Dùng proxy (Vitess vtgate) share pool, hoặc pool nhỏ hơn + proxy</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><strong>Distributed transaction stuck (2PC)</strong></td>
+  <td>Shard giữ prepared lock hàng giờ; <code>in-doubt transactions</code> tăng</td>
+  <td>Alert số transaction &gt; N phút ở prepared state</td>
+  <td>Timeout + reconciliation job; chuyển sang Saga cho hot path</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><strong>Security/compliance — data residency</strong></td>
+  <td>Shard "sai" → data EU nằm ở shard US</td>
+  <td>Audit trail shard→region mapping</td>
+  <td>Shard theo region (list partition); mọi migration qua data-residency review</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><strong>Nhầm shard với replica</strong></td>
+  <td>Thêm replica nhưng write latency không giảm</td>
+  <td>Phỏng vấn/kiến trúc review</td>
+  <td><strong>Replica = read capacity; shard = write capacity.</strong> Đây là câu hỏi phỏng vấn phổ biến nhất</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><strong>Idempotency khi retry sau partition</strong></td>
+  <td>Double charge / duplicate order</td>
+  <td>Idempotency key conflict metric</td>
+  <td>Bắt buộc <code>idempotency_key</code> unique constraint trên shard</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Mỗi failure kèm (symptom metric + alert + mitigation)</strong> — đây là format của incident review chuẩn Staff level.</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-b1">Bảng 1 — Chiến lược partition</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Range</strong></td><td>Range scan tốt, dễ split/merge, thứ tự giữ nguyên</td><td>Hotspot dễ, skew theo insert pattern</td><td>Thấp</td><td>Cao nếu query range</td><td>Thấp</td><td>Time-series, data theo ngày/giờ/tháng</td></tr>
+<tr><td><strong>Hash</strong></td><td>Phân đều, đơn giản, O(1)</td><td>Mất range scan, đổi N → migrate toàn bộ</td><td>Thấp</td><td>Cao cho point query</td><td>Thấp</td><td>Point lookup (user, session, order)</td></tr>
+<tr><td><strong>Directory</strong></td><td>Đổi scheme không migrate data; hot-key isolation</td><td>Thêm 1 hop, directory SPOF</td><td>Trung bình</td><td>Trung bình</td><td>Trung bình</td><td>Schema hay đổi, cần key-level routing</td></tr>
+<tr><td><strong>Composite</strong></td><td>Linh hoạt theo query (user × time)</td><td>Phức tạp nhất, dễ bug router</td><td>Cao</td><td>Cao</td><td>Trung bình</td><td>Event/order data, retention theo thời gian</td></tr>
+<tr><td><strong>List/static (region)</strong></td><td>Data residency (GDPR), đơn giản</td><td>Không cân bằng, failure domain lớn</td><td>Thấp</td><td>Trung bình</td><td>Thấp</td><td>Multi-region, compliance bắt buộc</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-b2">Bảng 2 — Sharding vs các thay thế</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Sharding</strong></td><td>Scale write + read, working set vừa RAM</td><td>Shard key sai = migrate lại; cross-shard tax</td><td>Cao</td><td>Rất cao (write ×N)</td><td>Rất cao (N instance, on-call)</td><td>Đã hết vertical + replica + cache</td></tr>
+<tr><td><strong>Read replica</strong></td><td>Đơn giản, tăng read capacity</td><td><strong>Không tăng write</strong>; replication lag</td><td>Thấp</td><td>Đọc tăng, ghi giữ nguyên</td><td>Trung bình</td><td>Đọc nhiều hơn ghi, chịu được lag</td></tr>
+<tr><td><strong>Caching (Redis)</strong></td><td>Giảm load DB tức thì, p99 giảm</td><td>Cache invalidation, stampede</td><td>Trung bình</td><td>Đọc cực nhanh khi hit</td><td>Trung bình</td><td>Hot read, dữ liệu tương đối tĩnh</td></tr>
+<tr><td><strong>Vertical scale</strong></td><td>Không đổi code, ops đơn giản</td><td>Tốn tiền, giới hạn cứng, downtime khi upgrade</td><td>Thấp</td><td>Tốt tới 1 máy chịu nổi</td><td>$$/tháng cao nhưng ops thấp</td><td>Scale từ 0 → 1, team nhỏ</td></tr>
+<tr><td><strong>Table partitioning</strong></td><td><code>ALTER</code>/<code>DROP</code> nhanh, partition pruning</td><td>Vẫn 1 node — không tăng write capacity</td><td>Thấp–TB</td><td>Cao (pruning)</td><td>Thấp (vẫn 1 server)</td><td><strong>Làm TRƯỚC sharding</strong>, retention theo thời gian</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Kết luận:</strong> partitioning (trong node) làm trước, sharding là biện pháp cuối.</p>
+
+<h3 id="p9-b3">Bảng 3 — Tự xây router vs Managed vs NewSQL</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Tự xây router (app)</strong></td><td>Kiểm soát tuyệt đối, không dependency</td><td>Tự gánh mọi bug router, reshard, pool</td><td>Cao (code) / Ops cao</td><td>Cao (1 hop)</td><td>Team tự on-call</td><td>Team senior mạnh, cần custom logic</td></tr>
+<tr><td><strong>Vitess / Citus / MongoDB sharding</strong></td><td>Router mature, resharding có sẵn (vreplication/balancer)</td><td>Học curve, proxy là hop thêm</td><td>Trung bình</td><td>Cao (proxy)</td><td>Trung bình–cao (ops tooling)</td><td>MySQL/Postgres/Mongo đã quen, cần production sharding</td></tr>
+<tr><td><strong>NewSQL (Spanner, CockroachDB)</strong></td><td>Shard ẩn dưới API SQL chuẩn, global transaction</td><td>Chi phí, ít control, learning curve</td><td>Thấp (app)</td><td>Tốt (xấp xỉ)</td><td>Đắt (license/cloud)</td><td>Cần distributed SQL + compliance, không muốn gánh sharding</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 (cơ bản) — Build ShardRouter</h3>
+
+<p><strong>Problem statement:</strong> Viết <code>HashShardRouter</code> + <code>RangeShardRouter</code> Java 17, insert 100k key, in histogram, trả về các shard có skew &gt; 30%.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">interface ShardRouter { int shardFor(String key); }
+// TODO: HashShardRouter (Math.floorMod), RangeShardRouter
+class ShardStore {
+    ShardStore(int n, ShardRouter r) { /* ... */ }
+    void insert(String k, String v) { /* ... */ }
+    Optional&lt;String&gt; query(String k) { /* ... */ }
+    int[] histogram() { /* ... */ }
+}
+</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement 2 router theo PART 3.</li>
+<li>Insert 100k key <code>user-0…user-99999</code>, in histogram.</li>
+<li>Viết hàm <code>List&lt;Integer&gt; skewedShards(int[] hist, double threshold)</code> trả shard lệch &gt; 30% so với mean.</li>
+<li>Test: negative hash (<code>floorMod</code> với key hash âm), scatter-gather đúng.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+
+<pre><code class="language-java">@Test void hashDistribution() {
+    // 100k insert, 8 shard
+    assert stddev(hist) / mean(hist) &lt; 0.15;   // stddev &lt; 15% mean
+}
+@Test void negativeHash() {
+    // key có hashCode âm vẫn → shard in [0, N)
+    for (String k : List.of("", "a", "\u0000", "user-1"))
+        assertTrue(router.shardFor(k) &gt;= 0 &amp;&amp; router.shardFor(k) &lt; 8);
+}
+@Test void scatterGatherCorrectness() {
+    // mọi record match predicate đều được tìm thấy, đúng shard id
+}
+</code></pre>
+
+<p><strong>Acceptance:</strong> histogram stddev &lt; 15% mean với hash; unit tests pass; range demo show skew shard cuối &gt; 60%.</p>
+
+<p><strong>Extension:</strong> thêm <code>DirectoryShardRouter</code> với <code>Map&lt;String,Integer&gt;</code> + fallback hash.</p>
+
+<h3 id="lab-2">Lab 2 (production-like) — Phân mảnh đơn hàng e-commerce</h3>
+
+<p><strong>Problem statement:</strong> 2 bảng <code>orders</code> (shard theo <code>user_id</code>) + <code>shop_orders</code> (shard theo <code>shop_id</code>, denormalized). Dual-write tạo order, query theo user VÀ theo shop đều trả đúng.</p>
+
+<p><strong>Schema (mỗi shard):</strong></p>
+
+<pre><code class="language-sql">-- shard theo user_id
+CREATE TABLE orders (
+    id bigint PRIMARY KEY, user_id bigint NOT NULL,
+    merchant_id bigint NOT NULL, amount_cents bigint NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- shard theo shop_id (bản sao)
+CREATE TABLE shop_orders (
+    merchant_id bigint NOT NULL, order_id bigint NOT NULL,
+    user_id bigint NOT NULL, amount_cents bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    PRIMARY KEY (merchant_id, order_id)
+);
+</code></pre>
+
+<p><strong>Tasks (TypeScript/Java):</strong></p>
+<ol>
+<li><code>ShardRouter</code> theo <code>user_id</code> (hash) và theo <code>shop_id</code> (hash riêng).</li>
+<li><strong>Dual-write service:</strong> <code>createOrder(order)</code> → ghi <code>orders</code> (shard user) + append event outbox → consumer ghi <code>shop_orders</code> (shard shop). Atomic qua outbox (transaction local với event row).</li>
+<li>Query: <code>getOrdersByUser(uid)</code> → 1 shard; <code>getOrdersByShop(sid, day)</code> → shard shop, 1 query.</li>
+<li><strong>Verify script:</strong> so <code>SUM(amount_cents)</code>, <code>COUNT(*)</code> theo order_id set của 2 bảng — phải khớp.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>Tạo 1000 order random (user/shop random) → verify script trả <code>MATCH: 0 diffs</code>.</li>
+<li>Kill consumer giữa chừng → restart → outbox replay (idempotent theo <code>order_id</code>) → vẫn MATCH.</li>
+<li>Query mỗi order bằng đúng shard (assert shard id).</li>
+</ul>
+
+<p><strong>Acceptance:</strong> mọi query trả đúng; dual-write atomic qua outbox; verify script <code>diff = 0</code> sau 1000 order; chạy lại test 2 lần không lỗi (idempotent).</p>
+
+<p><strong>Hints:</strong> dùng composite key <code>(merchant_id, order_id)</code>; idempotency key = <code>order_id</code>; outbox row cùng transaction với <code>orders</code> insert.</p>
+
+<h3 id="lab-3">Lab 3 (nâng cao) — Hotspot &amp; resharding</h3>
+
+<p><strong>Problem statement:</strong> Mô phỏng shard skew (range theo ID tăng dần), implement split hot shard: dual-write → backfill → cutover → verify. Không query nào fail trong lúc reshard.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">// HotReshardDemo.java — Java 17, zero dependencies: java HotReshardDemo.java
+// Mô phỏng 4 shard range; shard-3 chứa ~94% rows (insert sequential 0..49999)
+public class HotReshardDemo {
+    // TODO: ShardStore với router map có thể đổi runtime:
+    //   - shardFor(key): hiện trả min(id/1000, 3)
+    //   - splitShard3(): tách shard-3 → 3a [3000, 26500) + 3b [26500, 50000)
+    //   - dualWrite(bool): mọi insert ghi shard cũ + 2 shard mới
+    //   - backfill(): copy idempotent (putIfAbsent) + checkpoint
+    //   - verify(): so row count + checksum (Σ key.hashCode()) old == a ∪ b
+    //   - cutoverRead()/cutoverWrite(): đổi router rồi drop shard-3
+    public static void main(String[] args) {
+        // TODO: insert 50k sequential → in histogram → chạy split → đo 0 failed query
+    }
+}
+</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Bắt đầu với 4 shard range, insert 50k sequential → shard cuối hot (&gt;60% rows).</li>
+<li>Split shard-3 → shard-3a <code>[3000, 26500)</code> + shard-3b <code>[26500, 50000)</code> (hoặc theo hash nửa).</li>
+<li><strong>Dual-write:</strong> mọi write mới ghi shard cũ + 2 shard mới.</li>
+<li><strong>Backfill:</strong> copy row shard-3 → 3a/3b, idempotent (<code>putIfAbsent</code>), checkpoint.</li>
+<li><strong>Verify:</strong> row count + checksum (e.g., <code>Σ key.hashCode()</code>) shard cũ == 3a ∪ 3b.</li>
+<li><strong>Cutover:</strong> đổi router map → đọc/ghi chỉ vào 3a/3b → drop shard-3.</li>
+<li><strong>Đo:</strong> trong toàn bộ quá trình, <code>tỷ lệ query thành công = 100%</code> (mọi get đều trả data).</li>
+</ol>
+
+<p><strong>Expected behavior:</strong> 0 failed query; sau cutover histogram cân bằng hơn; dual-write tắt được clean.</p>
+
+<p><strong>Acceptance:</strong> sau backfill row count khớp (old = a + b); checksum 2 bên giống nhau; toàn bộ 1000 concurrent insert không mất record; 100% query thành công trong mọi giai đoạn reshard; sau cutover không còn row nào route về shard-3.</p>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><code>assertEquals(oldCount, newCountA + newCountB)</code> sau backfill.</li>
+<li>Giả lập 1000 concurrent insert trong khi backfill → không mất record (dual-write).</li>
+<li>Query cũ (route qua shard-3) vẫn trả data ở giai đoạn dual-write.</li>
+</ul>
+
+<p><strong>Extension:</strong> consistent hashing với 64 virtual nodes — đo <strong>số record phải di chuyển</strong> khi thêm node: đổi modulo N → N+1 thì gần như <strong>toàn bộ dữ liệu</strong> phải di chuyển; consistent hashing chỉ ~1/N, và virtual nodes giúp phân bố đều hơn (giảm độ lệch giữa các node).</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong></p>
+<ul>
+<li>Implement được router, biết chọn shard key từ query pattern, đọc được metric skew (<code>rows_per_shard</code>, <code>qps_per_shard</code>), hiểu trade-off cross-shard query.</li>
+</ul>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+<ul>
+<li>Thiết kế <strong>migration zero-downtime</strong>: dual-write → backfill → verify → cutover → rollback plan.</li>
+<li><strong>Capacity plan</strong> N shard cho 3 năm tới (dự đoán QPS/rows → số shard + growth buffer).</li>
+<li>Quyết định <strong>"chừng nào cần reshard"</strong> — đặt ngưỡng trigger (qps/shard &gt; X, rows/shard &gt; Y) chứ không đợi sự cố.</li>
+<li>Đánh giá <strong>Vitess vs Citus vs tự xây</strong> cho stack hiện tại — <strong>gồm cả chi phí ops</strong>: team on-call cần bao nhiêu người, tooling nào phải mua/học.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược gì:</strong></p>
+<ul>
+<li>Sharding quyết định <strong>cost structure</strong> (N node × giá — unit economics của data tier).</li>
+<li><strong>Org boundary</strong>: team nào sở hữu shard topology? Thay đổi shard key = breaking change cho mọi service đọc DB → cần <strong>RFC, versioned API, strangler migration</strong>.</li>
+<li><strong>Data residency/compliance</strong> — shard mapping = legal boundary.</li>
+<li>Có nên <strong>mua NewSQL</strong> thay vì gánh operational complexity? (Đổi opex linh hoạt vs vendor lock-in.)</li>
+<li><strong>Trade-off tổ chức:</strong> tự sharding tạo "platform team" dependency; managed (Aurora, PlanetScale) đổi opex nhưng lock-in vendor.</li>
+</ul>
+
+<p>Không gán checklist cứng — mà đặt câu hỏi quyết định:</p>
+
+<blockquote>
+<p><strong>"Ai chịu trách nhiệm khi shard 3 chết lúc 3h sáng, và shard đó chứa 60% user Việt Nam?"</strong></p>
+</blockquote>
+
+<p>Nếu câu trả lời là "không ai chắc" → chưa đủ maturity để sharding.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Lưu ý: không có đáp án ở đây.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p>
+</blockquote>
+
+<h3 id="p12-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Phân biệt <strong>shard, partition, replica</strong> — mỗi cái giải quyết bottleneck nào?</li>
+<li>Vì sao <code>String.hashCode() % N</code> (Java) có thể tạo hotspot âm/sai với số shard không phải lũy thừa 2? (<code>floorMod</code> giải quyết gì?)</li>
+<li>Sharding theo <code>user_id</code> thì query <code>WHERE merchant_id = ?</code> xử lý bằng cách nào? Liệt kê <strong>3 cách</strong>.</li>
+<li>2PC khác Saga thế nào trong cross-shard transaction? Điều gì xảy ra khi <strong>coordinator chết</strong> trong 2PC?</li>
+<li>Lúc nào <strong>NÊN</strong> chọn vertical scale + cache thay vì sharding?</li>
+</ol>
+
+<h3 id="p12-b">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>E-commerce 50TB orders, 80% query theo <code>user_id</code>, 20% theo shop — bạn đề xuất kiến trúc shard key gì? Phân tích hotspot và xử lý 20% query còn lại.</li>
+<li>Đêm Black Friday, 1 shard nhận 60% traffic — viết <strong>timeline xử lý</strong> (phát hiện → split → verify → cutover) với <strong>rủi ro từng bước</strong>.</li>
+<li>Team nói "chúng em sẽ shard theo <strong>email user</strong>" — review và chỉ ra <strong>3 vấn đề</strong>.</li>
+</ol>
+
+<h3 id="p12-c">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Thiết kế sharding cho <strong>messaging app (Discord-like)</strong>: 50M message/ngày, query theo guild + theo user DM — chọn shard key, schema, cách xử lý cross-shard <strong>search</strong>.</li>
+<li>Thiết kế <strong>migration từ single PostgreSQL 8TB sang sharded Vitess/Postgres với zero downtime</strong>: các bước, dual-write, rollback plan, metric nào theo dõi.</li>
+</ol>
+
+<h3 id="p12-d">D. Bài tổng hợp (1)</h3>
+
+<p>Đọc log metrics 4 shard sau:</p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>shard</th><th>QPS</th><th>p99 (ms)</th><th>rows</th><th>replication lag (s)</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>2,100</td><td>45</td><td>40M</td><td>0.3</td></tr>
+<tr><td>1</td><td>1,980</td><td>51</td><td>39M</td><td>0.4</td></tr>
+<tr><td>2</td><td>2,050</td><td>48</td><td>41M</td><td>0.3</td></tr>
+<tr><td>3</td><td>12,400</td><td>890</td><td>180M</td><td>45.0</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Chẩn đoán vấn đề và viết proposal kiến trúc thay đổi</strong>, kèm trade-off table.</p>
+
+<p><strong>Rubric tự chấm:</strong> mỗi câu hiểu biết ≥ 3 ý chính (khái niệm + nguyên nhân + ví dụ) = pass; tình huống có metric + rủi ro + runbook; thiết kế có shard key justification + migration steps + rollback; bài tổng hợp chẩn đoán đúng vấn đề chính + đề xuất có trade-off.</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">1. Shard vs partition — 1 khác biệt cốt lõi?</div>
+  <div class="a">Partition chia bảng <strong>trong cùng 1 instance</strong> (không tăng write capacity); shard chia dữ liệu <strong>trên nhiều instance</strong> (tăng write capacity).</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">2. Shard key là gì, 3 tiêu chí chọn?</div>
+  <div class="a">Cột quyết định <code>f(key)→shard</code>. Tiêu chí: high cardinality, uniform distribution, query-pattern aligned (90%+ query chứa key).</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">3. Hash sharding: ưu/nhược?</div>
+  <div class="a">Ưu: phân đều, O(1). Nhược: mất range scan; đổi N → migrate dữ liệu.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">4. Range sharding: hotspot khi nào?</div>
+  <div class="a">Insert luôn vào range cuối (auto-increment ID, timestamp "hiện tại") → shard cuối nhận ~100% write mới.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">5. Scatter-gather là gì, cost lớn nhất?</div>
+  <div class="a">Query không có shard key → gửi N shard song song, gộp ở app/proxy. Cost lớn nhất: N× RTT + p99 latency + CPU gộp (và sai top-K nếu không LIMIT từng shard).</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">6. Tại sao 2PC chậm/blocked?</div>
+  <div class="a">2 round-trip đồng bộ; coordinator SPOF — coordinator chết thì prepared lock giữ transaction treo (cần timeout + reconciliation).</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">7. Hot shard mitigation — 3 kỹ thuật?</div>
+  <div class="a">(1) Salting key, (2) split hot shard (dual-write→backfill→cutover), (3) denormalize bảng phụ theo access pattern khác.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">8. Resharding: dual-write để làm gì?</div>
+  <div class="a">Ghi cả vị trí cũ lẫn mới trong lúc migrate → zero downtime, không mất data mới, cho phép verify trước khi cut read/write.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">9. "Sharding không tăng read capacity — replica làm việc đó" — đúng/sai?</div>
+  <div class="a"><strong>Đúng.</strong> Sharding tăng write capacity (mỗi node ghi ít hơn); replica phân phối read. Shard có thể tăng read gián tiếp (working set nhỏ → cache hit cao) nhưng read scaling chủ yếu nhờ replica.</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">10. Vitess/Citus giúp gì mà không cần viết router tay?</div>
+  <div class="a">Proxy/coordinator tự route theo shard key, connection pool quản lý tập trung, resharding (vreplication/balancer) + monitoring có sẵn — app chỉ nói "cần user X".</div>
+  <button type="button" class="toggle">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-core">Core concepts</h3>
+<ul>
+<li><strong>Horizontal vs vertical scaling</strong> — vertical tới đỉnh 1 máy; horizontal chia dữ liệu.</li>
+<li><strong>Shard key</strong> — hàm <code>f(key)→shard</code>, quyết định 10 năm hệ thống.</li>
+<li><strong>4 chiến lược partition</strong> — range / hash / directory / composite (+ list region).</li>
+<li><strong>Cross-shard query &amp; transaction</strong> — scatter-gather, 2PC, Saga.</li>
+<li><strong>Resharding</strong> — dual-write → backfill → verify → cutover.</li>
+<li><strong>Hotspot</strong> — skew do hash yếu / range insert pattern / key cardinality thấp.</li>
+</ul>
+
+<h3 id="p14-takeaways">Takeaways (4 câu mang đi phỏng vấn)</h3>
+<ol>
+<li><strong>Shard key = quyết định 10 năm, design từ query pattern</strong> — không từ schema.</li>
+<li><strong>Partition trước, sharding sau</strong> — vertical → replica → cache → archive → partition → sharding.</li>
+<li><strong>Luôn có kế hoạch reshard</strong> vì business đổi — dual-write + verify là bắt buộc, không phải optional.</li>
+<li><strong>Cross-shard tax phải đo bằng metric</strong> (<code>scatter_rate</code>, p99 per shard) — không đo = không biết sharding có đang giúp.</li>
+</ol>
+
+<h3 id="p14-checklist">Checklist tự đánh giá</h3>
+
+<ul class="checklist">
+<li>Mô tả được <strong>10 câu What/Why/Problem/How/Internals/Trade-off/Failure/Verification/Application/Architecture</strong> cho sharding (tự nói 5 phút không ngập).</li>
+<li>Viết được <strong>ShardRouter</strong> (Java hoặc TS) chạy đúng: histogram hash stddev &lt; 15%, range show skew.</li>
+<li>Chỉ ra được <strong>3 failure scenario + metric + mitigation</strong> (vd: hotspot, pool explosion, 2PC stuck).</li>
+<li>Giải thích được <strong>Bảng 2 (sharding vs thay thế)</strong> cho sếp trong 2 phút.</li>
+<li>Hoàn thành <strong>3 lab</strong> (Lab 1 distribution test pass, Lab 2 verify diff=0, Lab 3 reshard 0 failed query).</li>
+<li>Tự chấm <strong>PART 12</strong> theo rubric (không nhìn đáp án — vì file này không có đáp án).</li>
+</ul>
+
+<hr>
+
+<h3 id="p14-sources">Nguồn tham khảo (real sources)</h3>
+<ul>
+<li>Vitess documentation — vitess.io (vtgate routing, vreplication resharding)</li>
+<li>Citus docs — citusdata.com (distributed tables, shard keys)</li>
+<li>MongoDB Sharding docs — docs.mongodb.com (chunks, balancer, shard keys)</li>
+<li>Discord Engineering — "How We're Scaling Discord" (2020) — MongoDB → Citus</li>
+<li>Martin Fowler bliki — <em>MonolithFirst</em> (martinfowler.com/bliki/MonolithFirst.html)</li>
+<li>Google Spanner — OSDI 2012 paper "Spanner: Google's Globally-Distributed Database" (research.google/pubs/spanner-googles-globally-distributed-database/)</li>
+<li>PostgreSQL docs — Declarative Table Partitioning</li>
+<li>Amazon Aurora / sharding best practices — AWS re:Post &amp; re:Invent talks</li>
+</ul>
+
+<hr>
+
+<p><em>Bài trước: <a href="lesson_25.html">Lesson 25 — Load Balancing: Algorithms and Implementation</a> · Bài sau: <a href="lesson_27.html">Lesson 27 — Circuit Breakers and Fault Tolerance Patterns</a> (mỗi shard là một failure domain mới → breaker per shard)</em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_25.html">
+    <span class="dir">← Bài trước</span>
+    Load Balancing: Algorithms and Implementation
+  </a>
+  <a class="next" href="lesson_27.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Circuit Breakers and Fault Tolerance Patterns
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-26-done ===== */
+  var KEY = "lesson-26-done";
+  var cb = document.getElementById("lesson26done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

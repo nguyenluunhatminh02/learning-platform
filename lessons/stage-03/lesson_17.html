@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 17: Database Transactions &amp; ACID Properties — Xây Dựng Hệ Thống Đáng Tin Cậy Từ Nguyên Lý Đến Production — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+:root{--bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+--text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+--ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+--code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){:root{--bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+--text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+--code-bg:#f1f3f7;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+margin:0; background:var(--bg); color:var(--text);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+background:var(--bg-3); border:1px solid var(--border);
+padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+.site-header{
+position:sticky; top:0; z-index:60;
+background:color-mix(in srgb, var(--bg) 88%, transparent);
+backdrop-filter:blur(10px);
+border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+max-width:1400px; margin:0 auto; padding:10px 20px;
+display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+display:inline-block; padding:3px 10px; border-radius:999px;
+background:var(--bg-3); border:1px solid var(--border);
+font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+.layout{
+max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+.toc-wrap{position:relative}
+.toc{
+position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+blockquote{
+margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+pre{
+position:relative; background:var(--code-bg) !important;
+border:1px solid var(--border); border-radius:10px;
+padding:16px 16px 16px; overflow:auto; margin:1em 0;
+font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+position:absolute; top:8px; right:8px; z-index:5;
+background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+background:var(--bg-2) !important; text-align:center;
+font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+content:"☐"; position:absolute; left:0; top:-1px;
+color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+.flashcard{
+background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+.lesson-nav{
+max-width:1400px; margin:0 auto; padding:0 20px 60px;
+display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+border-radius:var(--radius); padding:14px 18px; color:var(--text);
+transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+@media (max-width: 980px){
+.layout{grid-template-columns:1fr; gap:16px}
+.toc-wrap{display:none}
+.toc-mobile{display:block}
+.toc-mobile details{
+background:var(--bg-2); border:1px solid var(--border);
+border-radius:var(--radius); padding:10px 14px;
+}
+.toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+.toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+main{padding:22px 18px 36px}
+h1{font-size:1.45rem}
+h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+body{font-size:15px}
+.site-header .inner{padding:8px 12px}
+main{padding:18px 14px 30px; border-radius:8px}
+pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+<div class="inner">
+<div class="brand">
+<a href="../../index.html" class="home-link">AIBook</a>
+<span class="badge stage">Stage 3</span>
+<span class="badge module">Module: Database Engineering</span>
+<span class="badge">Lesson 17</span>
+</div>
+<div class="header-actions">
+<label class="progress-box" for="lesson17done">
+<input type="checkbox" id="lesson17done">
+<span>Đã hoàn thành bài này</span>
+</label>
+<a href="../../index.html" class="home-link">Về trang chủ</a>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc-wrap">
+<nav class="toc" id="toc" aria-label="Mục lục bài học">
+<h2>Mục lục</h2>
+<ol id="toc-list"></ol>
+</nav>
+</aside>
+<div class="toc-mobile">
+<details>
+<summary>Mục lục bài học</summary>
+<nav class="toc" aria-label="Mục lục bài học">
+<ol id="toc-list-mobile"></ol>
+</nav>
+</details>
+</div>
+<main>
+<h1>Lesson 17: Database Transactions &amp; ACID Properties — Xây Dựng Hệ Thống Đáng Tin Cậy Từ Nguyên Lý Đến Production</h1>
+<blockquote>
+<p><em>"Transaction không phải là một tính năng của database — nó là lời hứa rằng dữ liệu của bạn sẽ không bao giờ nói dối, kể cả khi server bốc cháy."</em></p>
+</blockquote>
+<hr />
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+<h3 id="ten-bai">Tên bài</h3>
+<p>Database Transactions &amp; ACID Properties — Xây dựng hệ thống đáng tin cậy từ nguyên lý đến production.</p>
+<h3 id="module">Mô-đun</h3>
+<p>Database Engineering (Stage 3) — Lesson 17.</p>
+<h3 id="objectives">Mục tiêu học tập</h3>
+<p>Sau bài học này, bạn có thể:</p>
+<ol>
+<li>Hiểu bản chất transaction: <strong>atomicity, consistency, isolation, durability</strong> — không chỉ định nghĩa, mà còn biết <em>tại sao</em> mỗi tính chất tồn tại và <em>cái gì vỡ</em> khi thiếu nó.</li>
+<li>Phân tích được 4 isolation levels: <strong>Read Uncommitted, Read Committed, Repeatable Read, Serializable</strong> — kèm anomaly cụ thể (dirty read, non-repeatable read, phantom read).</li>
+<li>Giải thích được cơ chế concurrency control: <strong>locking (pessimistic)</strong> với <code>SELECT ... FOR UPDATE</code>, và <strong>MVCC (optimistic)</strong> với version chain.</li>
+<li>Thiết kế được transaction cho hệ thống production: banking, e-commerce, inventory — với idempotency, retry, và safety net.</li>
+<li>Phát hiện và xử lý <strong>deadlock, race condition, lost update</strong> — từ log đến root cause đến fix.</li>
+<li>So sánh trade-off giữa <strong>consistency và performance</strong> — biết khi nào chọn isolation level cao, khi nào hạ xuống.</li>
+</ol>
+<h3 id="prerequisites">Kiến thức tiên quyết</h3>
+<ul>
+<li><strong>Bài 16:</strong> NoSQL Databases (MongoDB, Cassandra, Redis) — đã học eventual consistency, biết khi nào nó <em>không</em> đủ.</li>
+<li>Kiến thức SQL cơ bản: <code>SELECT, INSERT, UPDATE, DELETE</code>, JOIN, PRIMARY KEY, FOREIGN KEY.</li>
+<li>Hiểu về database indexing và query optimization (Bài 15).</li>
+</ul>
+<h3 id="estimated-time">Thời lượng dự kiến</h3>
+<p>90–120 phút (đọc lý thuyết 40' + code lab 40' + assessment 20').</p>
+<h3 id="lien-he-bai-truoc-bai-sau">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài trước (lesson_16):</strong> NoSQL với eventual consistency phù hợp cho feed, chat, analytics — nhưng khi chuyển tiền, bạn cần <em>strong consistency</em>. Bài này trả lời: làm sao đạt được điều đó trong relational database.</li>
+<li><strong>Bài sau (lesson_18):</strong> Caching Patterns (Redis, Memcached, CDN) — cache là bản sao của data, và consistency giữa cache với database là một bài toán transaction mở rộng. Hiểu ACID trước, rồi mới nói cache invalidate đúng lúc.</li>
+</ul>
+<hr />
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+<h3 id="tinh-huong-mo-au-he-thong-chuyen-khoan-ngan-hang">Tình huống mở đầu: Hệ thống chuyển khoản ngân hàng</h3>
+<p>Bạn là backend engineer cho một ngân hàng. Feature chuyển khoản:</p>
+<pre><code class="language-text">User A chuyển 100,000 VND cho User B
+</code></pre>
+<p>Code ban đầu (naive):</p>
+<pre><code class="language-sql">-- Step 1: Trừ tiền A
+UPDATE accounts SET balance = balance - 100000 WHERE user_id = 'A';
+
+-- Step 2: Cộng tiền B
+UPDATE accounts SET balance = balance + 100000 WHERE user_id = 'B';
+</code></pre>
+<p><strong>Kịch bản thảm họa:</strong></p>
+<ol>
+<li>Step 1 chạy thành công. A mất 100k.</li>
+<li><strong>Server crash</strong> (OOM, mất mạng, mất điện) trước khi Step 2 chạy.</li>
+<li>Database restart. A vẫn mất 100k. B không nhận được gì.</li>
+<li><strong>100,000 VND bốc hơi.</strong> Khách hàng gọi hotline. Ngân hàng bồi thường. Bạn bị review.</li>
+</ol>
+<h3 id="van-e-rong-hon">Vấn đề rộng hơn</h3>
+<p>Đây không phải bug hiếm. Nó xuất hiện ở mọi hệ thống có <em>nhiều bước phải thành công cùng nhau</em>:</p>
+<ul>
+<li><strong>E-commerce:</strong> Đặt hàng thành công nhưng không trừ inventory → bán quá số lượng thực tế (overselling).</li>
+<li><strong>Booking system:</strong> 2 người đặt cùng 1 phòng cuối cùng → cả 2 đều thấy "còn phòng" → double booking.</li>
+<li><strong>Inventory:</strong> Bán quá số lượng tồn kho thực tế vì race condition giữa các request đồng thời.</li>
+<li><strong>Payment:</strong> Trừ tiền thành công nhưng không tạo được order → khách mất tiền, không có hàng.</li>
+</ul>
+<h3 id="cau-hoi-socratic">Câu hỏi Socratic</h3>
+<ul>
+<li>Làm sao đảm bảo <strong>hoặc cả 2 bước đều thành công, hoặc cả 2 đều rollback</strong>?</li>
+<li>Nếu 100 request cùng chuyển khoản từ A (balance 1,000,000) sang B, làm sao tránh "A rút quá số dư"?</li>
+<li>Nếu server crash <em>ngay sau khi</em> báo "thành công" cho client, làm sao đảm bảo dữ liệu đã được ghi vĩnh viễn?</li>
+</ul>
+<p><strong>Câu trả lời nằm ở concept: Transaction — một đơn vị công việc không thể chia cắt.</strong></p>
+<hr />
+<h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+<h3 id="code-1-basic-transaction-trong-postgresql-sql-thuan">Code 1: Basic transaction trong PostgreSQL (SQL thuần)</h3>
+<p><strong>Tệp:</strong> <code>transfer.sql</code></p>
+<pre><code class="language-sql">-- Tạo bảng test
+CREATE TABLE accounts (
+    id SERIAL PRIMARY KEY,
+    user_id VARCHAR(50) UNIQUE NOT NULL,
+    balance NUMERIC(15, 2) CHECK (balance &gt;= 0)
+);
+
+INSERT INTO accounts (user_id, balance) VALUES ('A', 1000000.00), ('B', 500000.00);
+
+-- Transaction chuyển khoản
+BEGIN;
+
+UPDATE accounts SET balance = balance - 100000 WHERE user_id = 'A';
+UPDATE accounts SET balance = balance + 100000 WHERE user_id = 'B';
+
+COMMIT;
+
+-- Kiểm tra
+SELECT * FROM accounts;
+-- Expected: A = 900000, B = 600000
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">psql -U postgres -d banking -f transfer.sql
+</code></pre>
+<p><strong>Nếu muốn test rollback:</strong></p>
+<pre><code class="language-sql">BEGIN;
+UPDATE accounts SET balance = balance - 100000 WHERE user_id = 'A';
+-- Giả sử phát hiện lỗi, hoặc server crash
+ROLLBACK;
+
+SELECT * FROM accounts;
+-- Expected: A = 1000000 (không đổi), B = 500000 (không đổi)
+</code></pre>
+<p><strong>Giải thích từng bước:</strong></p>
+<ul>
+<li><code>BEGIN</code>: đánh dấu bắt đầu transaction. Mọi thay đổi sau này chỉ <em>nhìn thấy được</em> trong transaction này, chưa ghi vĩnh viễn.</li>
+<li><code>UPDATE ...</code>: thực thi thay đổi. Nếu có lỗi (ví dụ: balance &lt; 0 vi phạm CHECK constraint), transaction tự động abort.</li>
+<li><code>COMMIT</code>: ghi vĩnh viễn xuống disk. Sau lệnh này, dù server crash, dữ liệu vẫn còn (durability).</li>
+<li><code>ROLLBACK</code>: hủy mọi thay đổi từ đầu transaction. Database trở về trạng thái trước <code>BEGIN</code>.</li>
+</ul>
+<h3 id="code-2-transaction-trong-java-17-voi-jdbc">Code 2: Transaction trong Java 17 với JDBC</h3>
+<p><strong>Tệp:</strong> <code>TransferService.java</code></p>
+<pre><code class="language-java">import java.math.BigDecimal;
+import java.sql.*;
+import javax.sql.DataSource;
+
+public class TransferService {
+    private final DataSource dataSource;
+
+    public TransferService(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    public void transfer(String fromUser, String toUser, BigDecimal amount) throws SQLException {
+        // Connection.setAutoCommit(false) = bắt đầu transaction
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                // Step 1: Trừ tiền, khóa row để tránh race condition
+                String debitSql = &quot;UPDATE accounts SET balance = balance - ? WHERE user_id = ? AND balance &gt;= ?&quot;;
+                try (PreparedStatement ps = conn.prepareStatement(debitSql)) {
+                    ps.setBigDecimal(1, amount);
+                    ps.setString(2, fromUser);
+                    ps.setBigDecimal(3, amount);
+                    int rows = ps.executeUpdate();
+                    if (rows == 0) {
+                        conn.rollback();
+                        throw new SQLException(&quot;Insufficient funds or account not found&quot;);
+                    }
+                }
+
+                // Step 2: Cộng tiền
+                String creditSql = &quot;UPDATE accounts SET balance = balance + ? WHERE user_id = ?&quot;;
+                try (PreparedStatement ps = conn.prepareStatement(creditSql)) {
+                    ps.setBigDecimal(1, amount);
+                    ps.setString(2, toUser);
+                    int rows = ps.executeUpdate();
+                    if (rows == 0) {
+                        conn.rollback();
+                        throw new SQLException(&quot;Destination account not found&quot;);
+                    }
+                }
+
+                // Step 3: Ghi audit log
+                String auditSql = &quot;INSERT INTO transactions (from_user, to_user, amount, created_at) VALUES (?, ?, ?, NOW())&quot;;
+                try (PreparedStatement ps = conn.prepareStatement(auditSql)) {
+                    ps.setString(1, fromUser);
+                    ps.setString(2, toUser);
+                    ps.setBigDecimal(3, amount);
+                    ps.executeUpdate();
+                }
+
+                // Tất cả thành công -&gt; commit
+                conn.commit();
+            } catch (SQLException e) {
+                // Bất kỳ lỗi nào -&gt; rollback toàn bộ
+                conn.rollback();
+                throw e;
+            }
+        }
+        // try-with-resources tự đóng connection, trả về pool
+    }
+}
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Build với Maven/Gradle, chạy trong Spring Boot app
+./mvnw spring-boot:run
+
+# Test qua REST endpoint
+curl -X POST http://localhost:8080/api/transfer \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;from&quot;:&quot;A&quot;,&quot;to&quot;:&quot;B&quot;,&quot;amount&quot;:100000}'
+</code></pre>
+<p><strong>Đầu ra mong đợi:</strong></p>
+<pre><code class="language-text">HTTP 200 OK
+{&quot;status&quot;:&quot;success&quot;,&quot;message&quot;:&quot;Transfer completed&quot;}
+
+# Kiểm tra database:
+# A: 900000, B: 600000
+</code></pre>
+<p><strong>Giải thích pattern:</strong></p>
+<ul>
+<li><code>setAutoCommit(false)</code>: mặc định JDBC auto-commit mỗi statement. Tắt đi để gộp nhiều statement vào 1 transaction.</li>
+<li><code>try-with-resources</code> cho <code>Connection</code>: đảm bảo connection được trả về pool, kể cả khi có exception.</li>
+<li><code>conn.rollback()</code> trong catch: hủy mọi thay đổi nếu bất kỳ step nào fail.</li>
+<li><code>conn.commit()</code> chỉ gọi khi <em>tất cả</em> step thành công.</li>
+<li>Kiểm tra <code>rows == 0</code>: nếu UPDATE không ảnh hưởng row nào (ví dụ: balance &lt; amount), rollback ngay.</li>
+</ul>
+<h3 id="code-3-demonstrate-race-condition-typescriptnodejs-voi-pg">Code 3: Demonstrate race condition (TypeScript/Node.js với pg)</h3>
+<p><strong>Tệp:</strong> <code>race-condition-demo.ts</code></p>
+<pre><code class="language-typescript">import { Pool } from 'pg';
+
+const pool = new Pool({
+  connectionString: 'postgresql://postgres:postgres@localhost:5432/banking'
+});
+
+async function setup() {
+  // Demo cố ý KHÔNG có CHECK (balance >= 0) để thấy balance thật sự xuống âm;
+  // production luôn giữ constraint này làm safety net.
+  await pool.query(`
+    DROP TABLE IF EXISTS accounts;
+    CREATE TABLE accounts (
+      id SERIAL PRIMARY KEY,
+      user_id VARCHAR(50) UNIQUE NOT NULL,
+      balance NUMERIC(15, 2)
+    );
+    INSERT INTO accounts (user_id, balance) VALUES ('A', 1000.00), ('B', 0.00);
+  `);
+}
+
+// Race condition: đọc balance, rồi update dựa trên giá trị đọc được
+async function buggyWithdraw(userId: string, amount: number) {
+  const client = await pool.connect();
+  try {
+    // Step 1: Đọc balance hiện tại
+    const res = await client.query(
+      'SELECT balance FROM accounts WHERE user_id = $1',
+      [userId]
+    );
+    const currentBalance = parseFloat(res.rows[0].balance);
+
+    // Giả lập delay (network, processing) — làm race condition dễ xảy ra
+    await new Promise(r =&gt; setTimeout(r, 100));
+
+    // Step 2: Kiểm tra và trừ tiền
+    if (currentBalance &gt;= amount) {
+      await client.query(
+        'UPDATE accounts SET balance = balance - $1 WHERE user_id = $2',
+        [amount, userId]
+      );
+      console.log(`${userId}: Withdraw ${amount} success. New balance: ${currentBalance - amount}`);
+    } else {
+      console.log(`${userId}: Insufficient funds`);
+    }
+  } finally {
+    client.release();
+  }
+}
+
+async function main() {
+  await setup();
+
+  // Chạy 10 withdraw đồng thời, mỗi cái rút 150 (tổng 1500 &gt; balance 1000)
+  console.log('Starting 10 concurrent withdrawals of 150 each...');
+  const promises = Array(10).fill(null).map(() =&gt; buggyWithdraw('A', 150));
+  await Promise.all(promises);
+
+  // Kiểm tra kết quả
+  const res = await pool.query('SELECT balance FROM accounts WHERE user_id = $1', ['A']);
+  console.log(`\nFinal balance of A: ${res.rows[0].balance}`);
+  console.log('Expected: &gt;= 0 (không được âm)');
+  console.log('Actual: Có thể &lt; 0 vì race condition!');
+
+  await pool.end();
+}
+
+main().catch(console.error);
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx ts-node race-condition-demo.ts
+</code></pre>
+<p><strong>Đầu ra mong đợi (khi race condition xảy ra):</strong></p>
+<pre><code class="language-text">Starting 10 concurrent withdrawals of 150 each...
+A: Withdraw 150 success. New balance: 850
+A: Withdraw 150 success. New balance: 850
+A: Withdraw 150 success. New balance: 850
+... (tất cả đều thấy balance = 1000, đều thành công)
+
+Final balance of A: -500.00
+Expected: &gt;= 0 (không được âm)
+Actual: Có thể &lt; 0 vì race condition!
+</code></pre>
+<p><strong>Giải thích lost update problem:</strong></p>
+<ul>
+<li>10 request cùng đọc <code>balance = 1000</code>.</li>
+<li>Cả 10 đều thấy <code>1000 &gt;= 150</code> → đều trừ 150.</li>
+<li>Kết quả: <code>1000 - 150*10 = -500</code> (âm!).</li>
+<li>Demo cố ý bỏ <code>CHECK (balance &gt;= 0)</code> để balance thật sự xuống âm. Nếu có CHECK (như Code 1), database sẽ chặn lần trừ đẩy số dư dưới 0 — nhưng application vẫn sai: log báo "success" với giá trị stale, request nhận lỗi constraint thay vì "Insufficient funds" rõ ràng. Production: luôn đặt cả CHECK (safety net) <em>và</em> atomic UPDATE có điều kiện.</li>
+</ul>
+<p><strong>Cách sửa:</strong> Dùng <code>SELECT ... FOR UPDATE</code> hoặc atomic UPDATE:</p>
+<pre><code class="language-typescript">// Fix: Atomic UPDATE với điều kiện
+async function safeWithdraw(userId: string, amount: number) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const res = await client.query(
+      `UPDATE accounts 
+       SET balance = balance - $1 
+       WHERE user_id = $2 AND balance &gt;= $1 
+       RETURNING balance`,
+      [amount, userId]
+    );
+    if (res.rowCount === 0) {
+      await client.query('ROLLBACK');
+      console.log(`${userId}: Insufficient funds`);
+      return;
+    }
+    await client.query('COMMIT');
+    console.log(`${userId}: Withdraw ${amount} success. New balance: ${res.rows[0].balance}`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+</code></pre>
+<p><strong>Cách kiểm tra:</strong></p>
+<pre><code class="language-bash"># Quan sát lock trong PostgreSQL
+psql -U postgres -d banking -c &quot;SELECT * FROM pg_locks WHERE NOT granted;&quot;
+psql -U postgres -d banking -c &quot;SELECT * FROM pg_stat_activity WHERE state = 'active';&quot;
+</code></pre>
+<hr />
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+<h3 id="ban-chat-transaction">Bản chất transaction</h3>
+<p>Transaction là <strong>logical unit of work</strong> — một nhóm thao tác database mà hoặc <em>tất cả thành công</em>, hoặc <em>tất cả thất bại</em>. Không có "thành công một nửa".</p>
+<p><strong>Hiểu tổng quát:</strong> Atomic operation trong physics — không thể chia nhỏ hơn. Bạn không thể "chuyển một nửa tiền". Hoặc chuyển hết, hoặc không chuyển gì.</p>
+<p><strong>Chuyển trạng thái database:</strong> Database chuyển từ <em>consistent state</em> này sang <em>consistent state</em> khác. Giữa chừng (khi transaction đang chạy), state có thể <em>inconsistent</em> (ví dụ: A đã trừ nhưng B chưa cộng), nhưng khi commit, state phải consistent trở lại.</p>
+<h3 id="acid-properties-chi-tiet">ACID properties chi tiết</h3>
+<h4 id="atomicity-all-or-nothing">Atomicity — All or Nothing</h4>
+<p><strong>Định nghĩa:</strong> Mọi operation trong transaction đều thành công (COMMIT), hoặc mọi operation đều bị undo (ROLLBACK).</p>
+<p><strong>Triển khai:</strong> Undo log (rollback segment)</p>
+<ul>
+<li>Khi bạn UPDATE một row, database ghi <em>giá trị cũ</em> vào undo log trước khi ghi giá trị mới.</li>
+<li>Nếu transaction rollback, database đọc undo log và restore giá trị cũ.</li>
+<li>Nếu server crash giữa transaction, khi restart, database dùng undo log để rollback các transaction chưa commit.</li>
+</ul>
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-sql">BEGIN;
+UPDATE accounts SET balance = 900 WHERE id = 1;  -- balance cũ: 1000
+-- Server crash ở đây
+-- Khi restart, database đọc undo log: &quot;id=1, old_value=1000&quot;
+-- Restore: balance = 1000
+</code></pre>
+<h4 id="consistency-database-luon-ung">Consistency — Database luôn đúng</h4>
+<p><strong>Định nghĩa:</strong> Transaction đưa database từ state hợp lệ sang state hợp lệ. Mọi constraint (primary key, foreign key, unique, check) và business rule đều được thỏa mãn.</p>
+<p><strong>Cách triển khai:</strong></p>
+<ul>
+<li><strong>Constraint của database:</strong> <code>CHECK (balance &gt;= 0)</code>, <code>UNIQUE(email)</code>, <code>FOREIGN KEY(user_id) REFERENCES users(id)</code>.</li>
+<li><strong>Quy tắc nghiệp vụ:</strong> Thường enforce ở application layer, nhưng có thể dùng trigger hoặc stored procedure.</li>
+<li><strong>Trigger:</strong> Tự động chạy khi INSERT/UPDATE/DELETE, ép buộc quy tắc.</li>
+</ul>
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-sql">-- Constraint: balance không được âm
+CREATE TABLE accounts (
+    id SERIAL PRIMARY KEY,
+    balance NUMERIC CHECK (balance &gt;= 0)
+);
+
+BEGIN;
+UPDATE accounts SET balance = -100 WHERE id = 1;
+-- ERROR: new row for relation &quot;accounts&quot; violates check constraint &quot;accounts_balance_check&quot;
+-- Transaction tự động rollback
+</code></pre>
+<h4 id="isolation-concurrent-transactions-khong-anh-huong-lan-nhau">Isolation — Concurrent transactions không ảnh hưởng lẫn nhau</h4>
+<p><strong>Định nghĩa:</strong> Nhiều transaction chạy đồng thời, nhưng kết quả phải <em>giống như</em> chúng chạy tuần tự (serializable).</p>
+<p><strong>Vấn đề nếu không có isolation:</strong></p>
+<ul>
+<li><strong>Dirty read:</strong> Đọc dữ liệu chưa commit của transaction khác. Nếu transaction đó rollback, dữ liệu bạn đọc là "bẩn" — không tồn tại.</li>
+<li><strong>Non-repeatable read:</strong> Đọc cùng 1 row 2 lần trong 1 transaction, ra 2 giá trị khác nhau (vì transaction khác đã UPDATE).</li>
+<li><strong>Phantom read:</strong> Query cùng 1 điều kiện 2 lần, ra số row khác nhau (vì transaction khác đã INSERT).</li>
+</ul>
+<p><strong>Cách triển khai:</strong> Locking hoặc MVCC (sẽ nói chi tiết ở PART 5).</p>
+<h4 id="durability-committed-data-ton-tai-vinh-vien">Durability — Committed data tồn tại vĩnh viễn</h4>
+<p><strong>Định nghĩa:</strong> Một khi transaction đã COMMIT, dữ liệu tồn tại vĩnh viễn, kể cả khi server crash, power loss, disk failure.</p>
+<p><strong>Triển khai:</strong> Write-ahead log (WAL)</p>
+<ul>
+<li><strong>Nguyên lý:</strong> Ghi log <em>trước</em>, ghi data file <em>sau</em>.</li>
+<li>Khi bạn COMMIT, database ghi transaction vào WAL (trên disk) trước, rồi mới ghi vào data file (có thể buffered, chưa fsync).</li>
+<li>Nếu server crash sau COMMIT nhưng trước khi ghi data file, khi restart, database <em>replay WAL</em> để khôi phục các transaction đã commit.</li>
+</ul>
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-text">1. BEGIN
+2. UPDATE accounts SET balance = 900 WHERE id = 1
+3. COMMIT
+   -&gt; Ghi WAL: &quot;T1: UPDATE id=1, old=1000, new=900&quot;
+   -&gt; Ghi data file: (buffered, chưa fsync)
+4. Server crash (power loss)
+5. Restart
+   -&gt; Đọc WAL, thấy T1 đã commit
+   -&gt; Replay: UPDATE id=1, balance = 900
+   -&gt; Data file được khôi phục
+</code></pre>
+<p><strong>fsync:</strong> Đảm bảo WAL được ghi xuống disk vật lý, không chỉ buffer của OS. <code>synchronous_commit = on</code> trong PostgreSQL đảm bảo điều này.</p>
+<h3 id="transaction-lifecycle">Vòng đời transaction</h3>
+<pre><code class="language-text">Active → Partially Committed → Committed
+   ↓
+Failed → Aborted
+</code></pre>
+<ul>
+<li><strong>Active:</strong> Transaction đang chạy, thực thi các statement.</li>
+<li><strong>Partially committed:</strong> Statement cuối cùng đã thực thi, nhưng chưa ghi xuống disk.</li>
+<li><strong>Committed:</strong> Transaction thành công, dữ liệu đã ghi vĩnh viễn (WAL đã fsync).</li>
+<li><strong>Failed:</strong> Lỗi xảy ra (constraint violation, deadlock, crash). Transaction không thể tiếp tục.</li>
+<li><strong>Aborted:</strong> Transaction bị rollback, database trở về state trước BEGIN.</li>
+</ul>
+<h3 id="memory-performance">Bộ nhớ &amp; Hiệu năng</h3>
+<p><strong>Chi phí transaction:</strong></p>
+<ul>
+<li><strong>Trình quản lý khóa:</strong> Quản lý lock trên row/page/table. Mỗi lock tốn bộ nhớ.</li>
+<li><strong>Log buffer:</strong> Đệm WAL trước khi ghi disk. Tốn bộ nhớ.</li>
+<li><strong>Undo/redo log:</strong> Ghi giá trị cũ (undo) và mới (redo). Tốn bộ nhớ và disk I/O.</li>
+</ul>
+<p><strong>Transaction dài = giữ lock lâu = giảm concurrency:</strong></p>
+<ul>
+<li>Nếu transaction giữ lock trên 1 row trong 10 giây, các transaction khác muốn UPDATE row đó phải chờ.</li>
+<li><strong>Đánh đổi (trade-off):</strong> Mức isolation cao (Serializable) = an toàn nhưng chậm. Mức isolation thấp (Read Committed) = nhanh nhưng có thể gặp anomaly.</li>
+</ul>
+<hr />
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+<h3 id="isolation-levels-chi-tiet-sql-92-va-cac-extension">Isolation levels chi tiết (SQL-92 và các extension)</h3>
+<h4 id="read-uncommitted">Read Uncommitted</h4>
+<ul>
+<li><strong>Cho phép:</strong> Dirty read, non-repeatable read, phantom read.</li>
+<li><strong>Hiệu năng:</strong> Cao nhất (ít lock nhất).</li>
+<li><strong>Tính nhất quán:</strong> Thấp nhất.</li>
+<li><strong>Trường hợp sử dụng:</strong> Analytics query, báo cáo xấp xỉ, không cần exact data.</li>
+<li><strong>Ví dụ:</strong> <code>SELECT SUM(balance) FROM accounts</code> — không cần chính xác từng đồng, chỉ cần ước lượng.</li>
+</ul>
+<p><strong>PostgreSQL:</strong> Không hỗ trợ Read Uncommitted (tự động nâng lên Read Committed).</p>
+<h4 id="read-committed-postgresql-default">Read Committed (PostgreSQL default)</h4>
+<ul>
+<li><strong>Cho phép:</strong> Non-repeatable read, phantom read.</li>
+<li><strong>Không cho phép:</strong> Dirty read.</li>
+<li><strong>Cơ chế:</strong> Mỗi <em>statement</em> thấy snapshot tại thời điểm bắt đầu statement đó (kèm mọi thay đổi của chính transaction mình) — statement mới có thể thấy commit của transaction <em>khác</em> đã xảy ra trước đó.</li>
+<li><strong>Trường hợp sử dụng:</strong> Đa phần ứng dụng, hầu hết ứng dụng web.</li>
+</ul>
+<p><strong>Ví dụ non-repeatable read:</strong></p>
+<pre><code class="language-sql">-- Transaction 1
+BEGIN;
+SELECT balance FROM accounts WHERE id = 1;  -- 1000
+-- (Transaction 2 UPDATE balance = 900, COMMIT)
+SELECT balance FROM accounts WHERE id = 1;  -- 900 (khác lần đầu!)
+</code></pre>
+<h4 id="repeatable-read-mysql-default">Repeatable Read (MySQL default)</h4>
+<ul>
+<li><strong>Không cho phép:</strong> Dirty read, non-repeatable read.</li>
+<li><strong>Phantom read:</strong> Theo SQL-92 thì <em>được phép</em>, nhưng thực tế cả PostgreSQL (MVCC snapshot) và MySQL InnoDB (gap lock) đều ngăn được.</li>
+<li><strong>Cơ chế (PostgreSQL):</strong> Mỗi <em>transaction</em> thấy snapshot tại thời điểm bắt đầu transaction. Mọi statement trong transaction thấy cùng 1 snapshot.</li>
+<li><strong>Trường hợp sử dụng:</strong> Business transactions, khi cần đọc cùng 1 dữ liệu nhiều lần.</li>
+</ul>
+<p><strong>PostgreSQL so với MySQL:</strong></p>
+<ul>
+<li><strong>Repeatable Read của PostgreSQL:</strong> Dùng MVCC snapshot, thực tế ngăn được phantom read (nhưng không guarantee serializable).</li>
+<li><strong>Repeatable Read của MySQL InnoDB:</strong> Dùng gap lock, ngăn phantom read nhưng có thể gây deadlock.</li>
+</ul>
+<h4 id="serializable">Serializable</h4>
+<ul>
+<li><strong>Không cho phép:</strong> Bất kỳ anomaly nào (dirty read, non-repeatable read, phantom read).</li>
+<li><strong>Cơ chế:</strong> Serial execution (chạy tuần tự) hoặc predicate locking (Serializable Snapshot Isolation - SSI trong PostgreSQL).</li>
+<li><strong>Hiệu năng:</strong> Thấp nhất.</li>
+<li><strong>Trường hợp sử dụng:</strong> Giao dịch tài chính quan trọng, khi cần bảo đảm chặt nhất.</li>
+</ul>
+<p><strong>Serializable trong PostgreSQL:</strong></p>
+<ul>
+<li>Dùng SSI (Serializable Snapshot Isolation) — một dạng MVCC nâng cao.</li>
+<li>Detect <em>serialization anomaly</em> (ví dụ: 2 transaction đọc cùng data, rồi update dựa trên giá trị đọc được).</li>
+<li>Khi detect, trả về error <code>SQLSTATE 40001</code> (serialization failure), application phải retry.</li>
+</ul>
+<h3 id="concurrency-control-mechanisms">Cơ chế kiểm soát đồng thời</h3>
+<h4 id="pessimistic-locking">Khóa bi quan (pessimistic locking)</h4>
+<p><strong><code>SELECT ... FOR UPDATE</code>:</strong> Khóa row cho đến khi transaction COMMIT/ROLLBACK. Transaction khác muốn UPDATE row đó phải chờ.</p>
+<pre><code class="language-sql">BEGIN;
+SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;
+-- Row bị khóa, transaction khác không thể UPDATE
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+COMMIT;
+-- Row được giải phóng
+</code></pre>
+<p><strong>Loại lock:</strong></p>
+<ul>
+<li><strong>Khóa chung (shared/read lock):</strong> Nhiều transaction có thể đọc cùng row, nhưng không ai được UPDATE.</li>
+<li><strong>Khóa độc quyền (exclusive/write lock):</strong> Chỉ 1 transaction được đọc/UPDATE. Các transaction khác phải chờ.</li>
+</ul>
+<p><strong>Leo thang lock (lock escalation):</strong> Khi số lock quá nhiều, database tự động escalate từ row lock → page lock → table lock (SQL Server). InnoDB dùng intention lock để tránh escalation.</p>
+<p><strong>Phát hiện deadlock:</strong> Database xây dựng <em>wait-for graph</em> (đồ thị chờ). Nếu có cycle → deadlock. Kill 1 transaction (victim) và trả về error.</p>
+<h4 id="optimistic-concurrency-mvcc">Đồng thời optimistic (MVCC)</h4>
+<p><strong>Multi-Version Concurrency Control (MVCC — kiểm soát đồng thời đa phiên bản):</strong></p>
+<ul>
+<li>Mỗi row có <em>nhiều version</em>.</li>
+<li>Khi UPDATE, tạo version mới, giữ version cũ.</li>
+<li>Reader đọc version cũ (không block writer). Writer tạo version mới (không block reader).</li>
+<li><strong>Chuỗi version:</strong> <code>v1 → v2 → v3</code> với <code>xmin</code> (transaction tạo version) và <code>xmax</code> (transaction xóa version).</li>
+</ul>
+<p><strong>MVCC trong PostgreSQL:</strong></p>
+<ul>
+<li>Mỗi tuple (row) có <code>xmin</code> (transaction ID tạo) và <code>xmax</code> (transaction ID xóa).</li>
+<li>Transaction thấy các tuple có <code>xmin &lt; transaction_id</code> và <code>xmax = NULL</code> hoặc <code>xmax &gt; transaction_id</code>.</li>
+<li><strong>Thu gom rác (garbage collection):</strong> <code>VACUUM</code> xóa các tuple cũ không còn transaction nào thấy.</li>
+</ul>
+<p><strong>MVCC trong MySQL InnoDB:</strong></p>
+<ul>
+<li>Dùng undo log để tạo version cũ.</li>
+<li>Read view: snapshot của các transaction đang active tại thời điểm đọc.</li>
+<li>Redo log: ghi thay đổi để recovery sau crash.</li>
+</ul>
+<p><strong>Ưu điểm:</strong> Reader không block writer, writer không block reader → high concurrency.</p>
+<p><strong>Nhược điểm:</strong> Transaction dài giữ version cũ → bloat (nhiều version không được garbage collect) → cần VACUUM thường xuyên.</p>
+<h3 id="deadlock">Deadlock</h3>
+<p><strong>Định nghĩa:</strong> 2 (hoặc nhiều) transaction chờ lock của nhau, không ai có thể proceed.</p>
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-sql">-- Transaction 1
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;  -- Lock row 1
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;  -- Chờ lock row 2
+
+-- Transaction 2 (chạy đồng thời)
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 2;  -- Lock row 2
+UPDATE accounts SET balance = balance + 100 WHERE id = 1;  -- Chờ lock row 1
+
+-- Deadlock: T1 chờ T2, T2 chờ T1
+</code></pre>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li><strong>Đồ thị chờ (wait-for graph):</strong> Đồ thị có hướng, node là transaction, cạnh là "T1 chờ T2".</li>
+<li><strong>Phát hiện chu trình (cycle):</strong> Nếu có cycle → deadlock.</li>
+<li><strong>PostgreSQL:</strong> <code>deadlock_detector</code> chạy định kỳ, kill transaction trẻ nhất.</li>
+<li><strong>MySQL InnoDB:</strong> <code>innodb_lock_wait_timeout</code> (mặc định 50 giây), kill transaction khi hết thời gian chờ.</li>
+</ul>
+<p><strong>Phòng ngừa:</strong></p>
+<ul>
+<li><strong>Thứ tự khóa (lock ordering):</strong> Luôn lock theo thứ tự (ví dụ: id tăng dần). Nếu T1 và T2 đều lock row 1 trước row 2, không có deadlock.</li>
+<li><strong>Timeout:</strong> <code>SET lock_timeout = '5s'</code> (PostgreSQL), <code>innodb_lock_wait_timeout = 10</code> (MySQL).</li>
+</ul>
+<p><strong>Xử lý (resolution):</strong></p>
+<ul>
+<li>Kill 1 transaction (victim selection: youngest, cheapest, hoặc random).</li>
+<li>Application retry với exponential backoff.</li>
+</ul>
+<h3 id="distributed-transactions">Transaction phân tán</h3>
+<h4 id="two-phase-commit-2pc">Two-phase commit (2PC — commit hai pha)</h4>
+<p><strong>Giao thức:</strong></p>
+<ol>
+<li><strong>Phase 1 (Prepare):</strong> Coordinator hỏi các participant: "Bạn có thể commit không?". Participant check, trả lời YES/NO.</li>
+<li><strong>Phase 2 (Commit/Rollback):</strong> Nếu tất cả YES → coordinator gửi COMMIT. Nếu có NO → coordinator gửi ROLLBACK.</li>
+</ol>
+<p><strong>Giao thức chặn (blocking):</strong> Nếu coordinator crash sau Phase 1, participant không biết commit hay rollback → <em>in-doubt transaction</em>, phải chờ coordinator recovery.</p>
+<p><strong>Trường hợp sử dụng:</strong> Monolithic database, XA resources (Java Transaction API).</p>
+<h4 id="three-phase-commit-3pc">Three-phase commit (3PC — commit ba pha)</h4>
+<ul>
+<li>Thêm pre-commit phase giữa Phase 1 và Phase 2.</li>
+<li>Không chặn: có thể phục hồi khi coordinator lỗi.</li>
+<li><strong>Hiếm khi dùng trong thực tế</strong> vì phức tạp và vẫn có vấn đề với network partition.</li>
+</ul>
+<h4 id="saga-pattern">Mẫu Saga (Saga pattern)</h4>
+<p><strong>Giao dịch bù trừ (compensating transactions):</strong> Mỗi step có 1 compensation step (undo).</p>
+<pre><code class="language-text">T1 → T2 → T3 (failure)
+C1 ← C2 ← (compensate T2, T1)
+</code></pre>
+<p><strong>Choreography vs Orchestration:</strong></p>
+<ul>
+<li><strong>Choreography:</strong> Mỗi service tự lắng nghe event và thực thi step/compensation. Phân tán, không trung tâm.</li>
+<li><strong>Orchestration:</strong> Có 1 coordinator điều phối toàn bộ saga. Tập trung.</li>
+</ul>
+<p><strong>Trường hợp sử dụng:</strong> Microservices, eventual consistency accepted.</p>
+<hr />
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+<h3 id="so-o-1-transaction-lifecycle-state-machine">Sơ đồ 1: Transaction lifecycle state machine</h3>
+<pre class="mermaid">stateDiagram-v2
+    [*] --> Active: BEGIN
+    Active --> PartiallyCommitted: Last statement executed
+    Active --> Failed: Error/Constraint violation
+    PartiallyCommitted --> Committed: COMMIT (WAL fsync)
+    Failed --> Aborted: ROLLBACK
+    Aborted --> [*]
+    Committed --> [*]
+
+    note right of Active: Đang thực thi các statement
+    note right of PartiallyCommitted: Chưa ghi disk
+    note right of Committed: Dữ liệu vĩnh viễn
+    note right of Failed: Không thể tiếp tục
+    note right of Aborted: Rollback hoàn tất</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Transaction bắt đầu ở state <strong>Active</strong> khi gặp lệnh <code>BEGIN</code>.</li>
+<li>Sau khi thực thi statement cuối cùng, chuyển sang <strong>Partially Committed</strong> (chưa ghi disk).</li>
+<li>Nếu <code>COMMIT</code> thành công (WAL đã fsync), chuyển sang <strong>Committed</strong> — dữ liệu vĩnh viễn.</li>
+<li>Nếu có lỗi (constraint violation, deadlock), chuyển sang <strong>Failed</strong>, rồi <strong>Aborted</strong> (rollback).</li>
+</ul>
+<h3 id="so-o-2-acid-properties-va-implementation-mapping">Sơ đồ 2: ACID properties và implementation mapping</h3>
+<pre class="mermaid">flowchart TB
+    subgraph ACID[ACID Properties]
+        A[Atomicity]
+        C[Consistency]
+        I[Isolation]
+        D[Durability]
+    end
+
+    subgraph Implementation[Implementation Mechanisms]
+        UL[Undo Log / Rollback Segment]
+        CT[Constraints + Triggers + Business Rules]
+        LK[Locking / MVCC]
+        WAL[WAL + Redo Log + fsync]
+    end
+
+    A --> UL
+    C --> CT
+    I --> LK
+    D --> WAL
+
+    style ACID fill:#e1f5ff
+    style Implementation fill:#fff4e1</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Atomicity</strong> được đảm bảo bởi <strong>undo log</strong> — ghi giá trị cũ để rollback.</li>
+<li><strong>Consistency</strong> được đảm bảo bởi <strong>constraints</strong> (CHECK, UNIQUE, FK) và <strong>triggers</strong>.</li>
+<li><strong>Isolation</strong> được đảm bảo bởi <strong>locking</strong> (pessimistic) hoặc <strong>MVCC</strong> (optimistic).</li>
+<li><strong>Durability</strong> được đảm bảo bởi <strong>WAL</strong> (ghi log trước, data file sau) và <strong>fsync</strong>.</li>
+</ul>
+<h3 id="so-o-3-isolation-levels-va-anomalies-sequence-diagram">Sơ đồ 3: Isolation levels và anomalies (sequence diagram)</h3>
+<pre class="mermaid">sequenceDiagram
+    participant T1 as Transaction 1
+    participant DB as Database
+    participant T2 as Transaction 2
+
+    rect rgb(255, 230, 230)
+        note over T1,T2: Dirty Read (Read Uncommitted)
+        T1->>DB: BEGIN
+        T1->>DB: UPDATE accounts SET balance = 900 WHERE id = 1
+        T2->>DB: BEGIN (Read Uncommitted)
+        T2->>DB: SELECT balance FROM accounts WHERE id = 1
+        DB-->>T2: 900 (chưa commit!)
+        T1->>DB: ROLLBACK
+        note over T2: T2 đọc dữ liệu "bẩn" — không tồn tại
+    end
+
+    rect rgb(255, 245, 230)
+        note over T1,T2: Non-Repeatable Read (Read Committed)
+        T1->>DB: BEGIN
+        T1->>DB: SELECT balance FROM accounts WHERE id = 1
+        DB-->>T1: 1000
+        T2->>DB: BEGIN
+        T2->>DB: UPDATE accounts SET balance = 900 WHERE id = 1
+        T2->>DB: COMMIT
+        T1->>DB: SELECT balance FROM accounts WHERE id = 1
+        DB-->>T1: 900 (khác lần đầu!)
+        note over T1: Non-repeatable read
+    end
+
+    rect rgb(230, 255, 230)
+        note over T1,T2: Phantom Read (Repeatable Read - MySQL)
+        T1->>DB: BEGIN (Repeatable Read)
+        T1->>DB: SELECT * FROM accounts WHERE balance > 500
+        DB-->>T1: 2 rows
+        T2->>DB: BEGIN
+        T2->>DB: INSERT INTO accounts (id, balance) VALUES (3, 600)
+        T2->>DB: COMMIT
+        T1->>DB: SELECT * FROM accounts WHERE balance > 500
+        DB-->>T1: 3 rows (thêm 1 row mới!)
+        note over T1: Phantom read
+    end</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Dirty read:</strong> T2 đọc dữ liệu chưa commit của T1. T1 rollback → T2 đọc dữ liệu "bẩn".</li>
+<li><strong>Non-repeatable read:</strong> T1 đọc cùng row 2 lần, ra 2 giá trị khác nhau (vì T2 đã UPDATE).</li>
+<li><strong>Phantom read:</strong> T1 query cùng điều kiện 2 lần, ra số row khác nhau (vì T2 đã INSERT).</li>
+</ul>
+<h3 id="so-o-4-mvcc-version-chain">Sơ đồ 4: MVCC version chain</h3>
+<pre class="mermaid">graph LR
+    subgraph Row[Row id=1]
+        v1[v1: balance=1000<br/>xmin=100, xmax=105]
+        v2[v2: balance=900<br/>xmin=105, xmax=NULL]
+    end
+
+    T100[Transaction 100<br/>CREATE] --> v1
+    T105[Transaction 105<br/>UPDATE] --> v2
+    v1 -->|xmax=105| v2
+
+    subgraph ReadView[Read View at T=103]
+        direction TB
+        RV[Visible versions:<br/>xmin &lt; 103 AND (xmax = NULL OR xmax &gt; 103)]
+    end
+
+    v1 -.->|Visible to T=103| RV
+    v2 -.->|Not visible to T=103| RV
+
+    style Row fill:#e1f5ff
+    style ReadView fill:#fff4e1</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Mỗi row có <em>version chain</em>: <code>v1 → v2 → v3</code>.</li>
+<li><code>xmin</code>: transaction ID tạo version này.</li>
+<li><code>xmax</code>: transaction ID xóa version này (NULL = chưa bị xóa).</li>
+<li><strong>Read view</strong> (snapshot tại thời điểm bắt đầu transaction): thấy các version có <code>xmin &lt; transaction_id</code> và (<code>xmax = NULL</code> hoặc <code>xmax &gt; transaction_id</code>).</li>
+<li>Transaction 103 thấy <code>v1</code> (xmin=100 &lt; 103, xmax=105 &gt; 103), không thấy <code>v2</code> (xmin=105 &gt; 103).</li>
+<li><strong>Garbage collection (VACUUM):</strong> Xóa các version không còn transaction nào thấy (xmax &lt; oldest active transaction).</li>
+</ul>
+<h3 id="so-o-5-deadlock-wait-for-graph">Sơ đồ 5: Deadlock wait-for graph</h3>
+<pre class="mermaid">graph TD
+    T1[Transaction 1<br/>Holds lock on row 1<br/>Waits for lock on row 2]
+    T2[Transaction 2<br/>Holds lock on row 2<br/>Waits for lock on row 1]
+
+    T1 -->|Waits for| T2
+    T2 -->|Waits for| T1
+
+    subgraph Cycle[Cycle Detection]
+        C[Deadlock detected!<br/>Kill youngest transaction]
+    end
+
+    T1 -.-> C
+    T2 -.-> C
+
+    style T1 fill:#ffe1e1
+    style T2 fill:#ffe1e1
+    style Cycle fill:#fff4e1</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>T1 giữ lock trên row 1, chờ lock trên row 2.</li>
+<li>T2 giữ lock trên row 2, chờ lock trên row 1.</li>
+<li><strong>Đồ thị chờ:</strong> T1 → T2 → T1 (chu trình).</li>
+<li>Database detect cycle → deadlock → kill 1 transaction (victim).</li>
+</ul>
+<h3 id="so-o-6-two-phase-commit-protocol">Sơ đồ 6: Two-phase commit protocol</h3>
+<pre class="mermaid">sequenceDiagram
+    participant C as Coordinator
+    participant P1 as Participant 1
+    participant P2 as Participant 2
+
+    rect rgb(230, 255, 230)
+        note over C,P2: Phase 1: Prepare
+        C->>P1: PREPARE
+        C->>P2: PREPARE
+        P1-->>C: YES (ready to commit)
+        P2-->>C: YES (ready to commit)
+    end
+
+    rect rgb(230, 245, 255)
+        note over C,P2: Phase 2: Commit
+        C->>P1: COMMIT
+        C->>P2: COMMIT
+        P1-->>C: ACK
+        P2-->>C: ACK
+    end
+
+    note over C,P2: Nếu P2 trả lời NO → C gửi ROLLBACK đến tất cả</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Phase 1 (Prepare):</strong> Coordinator hỏi các participant: "Bạn có thể commit không?". Participant check (validate constraints, ghi undo/redo log), trả lời YES/NO.</li>
+<li><strong>Phase 2 (Commit/Rollback):</strong> Nếu tất cả YES → coordinator gửi COMMIT. Nếu có NO → coordinator gửi ROLLBACK.</li>
+<li><strong>Blocking (chặn):</strong> Nếu coordinator crash sau Phase 1, participant không biết commit hay rollback → chờ coordinator recovery.</li>
+</ul>
+<h3 id="so-o-7-saga-pattern-voi-compensating-transactions">Sơ đồ 7: Saga pattern với compensating transactions</h3>
+<pre class="mermaid">sequenceDiagram
+    participant OS as Order Service
+    participant PS as Payment Service
+    participant IS as Inventory Service
+
+    rect rgb(230, 255, 230)
+        note over OS,IS: Forward flow
+        OS->>PS: Create Payment
+        PS-->>OS: Payment Created
+        OS->>IS: Reserve Inventory
+        IS-->>OS: Inventory Reserved
+        OS->>OS: Confirm Order
+    end
+
+    rect rgb(255, 230, 230)
+        note over OS,IS: Failure: Payment fails
+        OS->>PS: Create Payment
+        PS-->>OS: Payment FAILED
+        OS->>IS: CANCEL Reservation (compensation)
+        IS-->>OS: Reservation Cancelled
+        OS->>OS: Order Cancelled
+    end
+
+    note over OS,IS: Mỗi step có compensation step (undo)</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Luồng thuận (forward flow):</strong> Order Service → Payment Service → Inventory Service → Confirm Order.</li>
+<li><strong>Khi lỗi (failure):</strong> Nếu Payment Service fail → Order Service gọi compensation step của Inventory Service (cancel reservation).</li>
+<li><strong>Compensating transactions:</strong> Mỗi step có 1 undo step. Saga đảm bảo <em>eventual consistency</em> — không phải strong consistency như 2PC.</li>
+</ul>
+<hr />
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+<h3 id="tinh-huong-1-banking-system-chuyen-khoan-postgresql-java">Tình huống 1: Banking system — chuyển khoản (PostgreSQL + Java)</h3>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Không mất tiền, không tạo tiền từ không khí.</li>
+<li>Audit mọi giao dịch.</li>
+<li>Chịu được concurrent transfers.</li>
+</ul>
+<p><strong>Cách triển khai:</strong></p>
+<pre><code class="language-java">// TransferService.java
+public void transfer(String fromUser, String toUser, BigDecimal amount, String idempotencyKey) {
+    try (Connection conn = dataSource.getConnection()) {
+        conn.setAutoCommit(false);
+        conn.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+
+        try {
+            // Check idempotency (tránh duplicate transfer)
+            String checkSql = &quot;SELECT id FROM transactions WHERE idempotency_key = ?&quot;;
+            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                ps.setString(1, idempotencyKey);
+                if (ps.executeQuery().next()) {
+                    conn.rollback();
+                    throw new DuplicateTransactionException(&quot;Transfer already processed&quot;);
+                }
+            }
+
+            // Lock row A (FOR UPDATE)
+            String debitSql = &quot;SELECT balance FROM accounts WHERE user_id = ? FOR UPDATE&quot;;
+            BigDecimal balance;
+            try (PreparedStatement ps = conn.prepareStatement(debitSql)) {
+                ps.setString(1, fromUser);
+                ResultSet rs = ps.executeQuery();
+                if (!rs.next()) {
+                    conn.rollback();
+                    throw new AccountNotFoundException(&quot;Source account not found&quot;);
+                }
+                balance = rs.getBigDecimal(&quot;balance&quot;);
+            }
+
+            // Check balance
+            if (balance.compareTo(amount) &lt; 0) {
+                conn.rollback();
+                throw new InsufficientFundsException(&quot;Insufficient funds&quot;);
+            }
+
+            // Debit A
+            String updateDebitSql = &quot;UPDATE accounts SET balance = balance - ? WHERE user_id = ?&quot;;
+            try (PreparedStatement ps = conn.prepareStatement(updateDebitSql)) {
+                ps.setBigDecimal(1, amount);
+                ps.setString(2, fromUser);
+                ps.executeUpdate();
+            }
+
+            // Credit B
+            String updateCreditSql = &quot;UPDATE accounts SET balance = balance + ? WHERE user_id = ?&quot;;
+            try (PreparedStatement ps = conn.prepareStatement(updateCreditSql)) {
+                ps.setBigDecimal(1, amount);
+                ps.setString(2, toUser);
+                ps.executeUpdate();
+            }
+
+            // Audit log
+            String auditSql = &quot;INSERT INTO transactions (from_user, to_user, amount, idempotency_key, created_at) VALUES (?, ?, ?, ?, NOW())&quot;;
+            try (PreparedStatement ps = conn.prepareStatement(auditSql)) {
+                ps.setString(1, fromUser);
+                ps.setString(2, toUser);
+                ps.setBigDecimal(3, amount);
+                ps.setString(4, idempotencyKey);
+                ps.executeUpdate();
+            }
+
+            conn.commit();
+        } catch (SQLException e) {
+            conn.rollback();
+            if (e.getMessage().contains(&quot;deadlock detected&quot;)) {
+                throw new RetryableException(&quot;Deadlock, please retry&quot;, e);
+            }
+            throw e;
+        }
+    }
+}
+</code></pre>
+<p><strong>Mức isolation:</strong> Repeatable Read (banking) hoặc Read Committed + row locks (FOR UPDATE).</p>
+<p><strong>Xử lý lỗi:</strong></p>
+<ul>
+<li>Insufficient funds: rollback, trả về error rõ ràng.</li>
+<li>Account not found: rollback, trả về error.</li>
+<li>Deadlock: retry với exponential backoff.</li>
+<li>Duplicate idempotency key: rollback, trả về "already processed".</li>
+</ul>
+<h3 id="tinh-huong-2-e-commerce-at-hang">Tình huống 2: E-commerce — đặt hàng</h3>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Không bán quá inventory (overselling).</li>
+<li>Không mất order.</li>
+<li>Chịu được đơn hàng đồng thời cho cùng 1 sản phẩm.</li>
+</ul>
+<p><strong>Transaction đa bảng:</strong></p>
+<pre><code class="language-sql">BEGIN;
+
+-- Insert order
+INSERT INTO orders (user_id, total_amount, status, created_at)
+VALUES (1, 500000, 'pending', NOW())
+RETURNING id;
+
+-- Atomic inventory check và update
+UPDATE inventory 
+SET quantity = quantity - 2 
+WHERE product_id = 100 AND quantity &gt;= 2;
+
+-- Check affected rows
+-- Nếu 0 rows affected → inventory không đủ → ROLLBACK
+
+-- Insert order items
+INSERT INTO order_items (order_id, product_id, quantity, price)
+VALUES (1, 100, 2, 250000);
+
+-- Update order status
+UPDATE orders SET status = 'confirmed' WHERE id = 1;
+
+COMMIT;
+</code></pre>
+<p><strong>Xử lý đồng thời:</strong> 2 users mua cùng 1 sản phẩm cuối cùng.</p>
+<p><strong>Giải pháp1: SELECT ... FOR UPDATE (pessimistic)</strong></p>
+<pre><code class="language-sql">BEGIN;
+SELECT quantity FROM inventory WHERE product_id = 100 FOR UPDATE;
+-- Lock row, transaction khác chờ
+UPDATE inventory SET quantity = quantity - 1 WHERE product_id = 100 AND quantity &gt;= 1;
+COMMIT;
+</code></pre>
+<p><strong>Giải pháp2: Optimistic locking với version column</strong></p>
+<pre><code class="language-sql">-- Schema
+CREATE TABLE inventory (
+    product_id INT PRIMARY KEY,
+    quantity INT,
+    version INT DEFAULT 0
+);
+
+-- Update với version check
+UPDATE inventory 
+SET quantity = quantity - 1, version = version + 1 
+WHERE product_id = 100 AND version = 5 AND quantity &gt;= 1;
+
+-- Nếu 0 rows affected → version conflict → retry
+</code></pre>
+<p><strong>Giải pháp3: Atomic conditional UPDATE (đơn giản nhất)</strong></p>
+<pre><code class="language-sql">UPDATE inventory 
+SET quantity = quantity - 1 
+WHERE product_id = 100 AND quantity &gt;= 1;
+
+-- Check affected rows: 1 = success, 0 = out of stock
+</code></pre>
+<h3 id="tinh-huong-3-booking-system-at-phongflight">Tình huống 3: Booking system — đặt phòng/flight</h3>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Không double booking.</li>
+<li>2 users check availability cùng lúc, cả 2 thấy phòng trống → chỉ 1 người được đặt.</li>
+</ul>
+<p><strong>Race condition (điều kiện tranh chấp):</strong></p>
+<pre><code class="language-sql">-- User 1 và User 2 cùng chạy:
+SELECT * FROM rooms WHERE id = 100 AND status = 'available';
+-- Cả 2 đều thấy room available
+INSERT INTO bookings (room_id, user_id) VALUES (100, 1);
+INSERT INTO bookings (room_id, user_id) VALUES (100, 2);
+-- Double booking!
+</code></pre>
+<p><strong>Giải pháp1: Pessimistic (SELECT ... FOR UPDATE)</strong></p>
+<pre><code class="language-sql">BEGIN;
+SELECT * FROM rooms WHERE id = 100 FOR UPDATE;
+-- Lock row, User 2 chờ
+UPDATE rooms SET status = 'booked' WHERE id = 100 AND status = 'available';
+INSERT INTO bookings (room_id, user_id) VALUES (100, 1);
+COMMIT;
+</code></pre>
+<p><strong>Giải pháp2: Optimistic (version column)</strong></p>
+<pre><code class="language-sql">-- Schema
+CREATE TABLE rooms (
+    id INT PRIMARY KEY,
+    status VARCHAR(20),
+    version INT DEFAULT 0
+);
+
+-- Update với version check
+UPDATE rooms 
+SET status = 'booked', version = version + 1 
+WHERE id = 100 AND version = 5 AND status = 'available';
+
+-- Nếu 0 rows affected → conflict → retry hoặc return &quot;room already booked&quot;
+</code></pre>
+<p><strong>Giải pháp3: Unique constraint (safety net cuối cùng)</strong></p>
+<pre><code class="language-sql">CREATE TABLE bookings (
+    id SERIAL PRIMARY KEY,
+    room_id INT,
+    user_id INT,
+    check_in_date DATE,
+    UNIQUE(room_id, check_in_date)  -- Không cho phép 2 booking cùng phòng cùng ngày
+);
+
+-- Nếu double booking xảy ra, INSERT sẽ fail với unique constraint violation
+</code></pre>
+<h3 id="tinh-huong-4-high-traffic-api-rate-limiting-inventory-counter">Tình huống 4: High-traffic API — rate limiting / inventory counter</h3>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Đếm chính xác request count, không vượt quota.</li>
+<li>Concurrent requests đọc cùng counter.</li>
+</ul>
+<p><strong>Đề bài:</strong></p>
+<pre><code class="language-sql">-- Race condition: 100 requests cùng đọc count = 99
+SELECT count FROM rate_limits WHERE user_id = 1;  -- 99
+-- Cả 100 đều thấy 99 &lt; 100 → đều increment
+UPDATE rate_limits SET count = count + 1 WHERE user_id = 1;
+-- Final count: 199 (vượt quota 100!)
+</code></pre>
+<p><strong>Giải pháp1: Atomic increment</strong></p>
+<pre><code class="language-sql">UPDATE rate_limits 
+SET count = count + 1 
+WHERE user_id = 1 AND count &lt; 100;
+
+-- Check affected rows: 1 = success, 0 = quota exceeded
+</code></pre>
+<p><strong>Giải pháp2: Distributed lock (Redis)</strong></p>
+<pre><code class="language-typescript">// Redis INCR (atomic)
+const newCount = await redis.incr(`rate_limit:${userId}`);
+if (newCount &gt; 100) {
+  throw new Error('Quota exceeded');
+}
+</code></pre>
+<p><strong>Giải pháp3: Redis INCR với TTL</strong></p>
+<pre><code class="language-typescript">// Increment với TTL 1 giờ
+const newCount = await redis.incr(`rate_limit:${userId}`);
+if (newCount === 1) {
+  await redis.expire(`rate_limit:${userId}`, 3600);  // Set TTL chỉ lần đầu
+}
+if (newCount &gt; 100) {
+  throw new Error('Quota exceeded');
+}
+</code></pre>
+<hr />
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+<h3 id="loi-1-lost-update">Lỗi 1: Lost update</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>2 transactions đọc cùng data (balance = 1000).</li>
+<li>Cả 2 đều update: T1 trừ 100, T2 trừ 200.</li>
+<li>T1 commit: balance = 900.</li>
+<li>T2 commit: balance = 800 (dựa trên giá trị đọc được 1000, không phải 900).</li>
+<li><strong>Kết quả:</strong> T1's update bị mất. Final balance = 800 thay vì 700.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>So sánh expected vs actual value.</li>
+<li>Audit log: kiểm tra tổng tiền trước và sau.</li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Bi quan (pessimistic):</strong> <code>SELECT ... FOR UPDATE</code> — khóa row, T2 chờ T1 commit.</li>
+<li><strong>Optimistic:</strong> Cột version — T2 kiểm tra version, nếu version thay đổi → retry.</li>
+</ul>
+<pre><code class="language-sql">-- Optimistic locking
+UPDATE accounts 
+SET balance = balance - 200, version = version + 1 
+WHERE id = 1 AND version = 5;
+
+-- Nếu 0 rows affected → version conflict → retry
+</code></pre>
+<h3 id="loi-2-deadlock">Lỗi 2: Deadlock</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>T1: lock row 1, chờ lock row 2.</li>
+<li>T2: lock row 2, chờ lock row 1.</li>
+<li>Cả 2 chờ nhau vô hạn.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Database timeout: <code>ERROR: deadlock detected</code> (PostgreSQL SQLSTATE 40P01).</li>
+<li>Log: <code>Process 123 waits for ShareLock on transaction 456; blocked by process 456.</code></li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Retry logic với exponential backoff:</strong></li>
+</ul>
+<pre><code class="language-java">int maxRetries = 3;
+for (int i = 0; i &lt; maxRetries; i++) {
+    try {
+        transfer(fromUser, toUser, amount);
+        break;  // Success
+    } catch (RetryableException e) {
+        if (i == maxRetries - 1) throw e;
+        Thread.sleep((long) Math.pow(2, i) * 100);  // 100ms, 200ms, 400ms
+    }
+}
+</code></pre>
+<ul>
+<li><strong>Thứ tự khóa:</strong> Luôn lock theo id tăng dần.</li>
+</ul>
+<pre><code class="language-java">// Lock row có id nhỏ hơn trước
+int firstId = Math.min(fromAccountId, toAccountId);
+int secondId = Math.max(fromAccountId, toAccountId);
+
+// Lock firstId, rồi secondId → không có deadlock
+</code></pre>
+<ul>
+<li><strong>Thu nhỏ phạm vi transaction:</strong> Giữ lock trong thời gian ngắn nhất.</li>
+</ul>
+<h3 id="loi-3-long-running-transaction">Lỗi 3: Long-running transaction</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>Transaction giữ lock quá lâu (quên commit, query chậm).</li>
+<li>Các transaction khác block, connection pool cạn.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Monitoring lock wait time:</li>
+</ul>
+<pre><code class="language-sql">SELECT * FROM pg_stat_activity WHERE state = 'active' AND wait_event_type = 'Lock';
+SELECT * FROM pg_locks WHERE NOT granted;
+</code></pre>
+<ul>
+<li>Slow query log.</li>
+<li><code>idle_in_transaction_session_timeout</code> (PostgreSQL).</li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Chia nhỏ transaction:</strong> Tách transaction dài thành nhiều transaction ngắn.</li>
+<li><strong>Tối ưu query:</strong> Thêm index, viết lại query.</li>
+<li><strong>Đặt timeout:</strong></li>
+</ul>
+<pre><code class="language-sql">SET statement_timeout = '10s';  -- Kill query chạy quá 10s
+SET lock_timeout = '5s';        -- Kill wait lock quá 5s
+SET idle_in_transaction_session_timeout = '60s';  -- Kill session idle quá 60s
+</code></pre>
+<h3 id="loi-4-connection-pool-exhaustion">Lỗi 4: Connection pool exhaustion</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>Quá nhiều concurrent transactions, hết connection.</li>
+<li>Connection leak: không đóng connection sau khi dùng.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Connection pool metrics (HikariCP):</li>
+</ul>
+<pre><code class="language-java">HikariPoolMXBean pool = hikariDataSource.getHikariPoolMXBean();
+System.out.println(&quot;Active connections: &quot; + pool.getActiveConnections());
+System.out.println(&quot;Idle connections: &quot; + pool.getIdleConnections());
+System.out.println(&quot;Total connections: &quot; + pool.getTotalConnections());
+</code></pre>
+<ul>
+<li>Timeout errors: <code>Connection is not available, request timed out after 30000ms.</code></li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Increase pool size với giới hạn:</strong> <code>maximumPoolSize = 20</code> (HikariCP mặc định là 10, tăng lên tùy workload).</li>
+<li><strong>Tối ưu thời lượng transaction:</strong> Giữ transaction ngắn, trả connection về pool nhanh.</li>
+<li><strong>Phát hiện rò rỉ (leak detection):</strong></li>
+</ul>
+<pre><code class="language-java">HikariConfig config = new HikariConfig();
+config.setLeakDetectionThreshold(60000);  // Log warning nếu connection held quá 60s
+</code></pre>
+<ul>
+<li><strong>Try-with-resources:</strong> Luôn đóng connection.</li>
+</ul>
+<pre><code class="language-java">try (Connection conn = dataSource.getConnection()) {
+    // Use connection
+}  // Tự động đóng
+</code></pre>
+<h3 id="loi-5-distributed-transaction-failure-microservices">Lỗi 5: Distributed transaction failure (microservices)</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>Service A commit (trừ tiền).</li>
+<li>Service B fail (không tạo order).</li>
+<li><strong>Kết quả:</strong> Khách trừ tiền nhưng không có order.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Inconsistent state across services.</li>
+<li>Missing events.</li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>Saga pattern với compensating transactions:</strong></li>
+</ul>
+<pre><code class="language-typescript">// OrderService.ts
+async function createOrder(userId: string, items: Item[]) {
+  const sagaId = uuid();
+
+  try {
+    // Step 1: Reserve inventory
+    await inventoryService.reserve(items, sagaId);
+
+    // Step 2: Create payment
+    const payment = await paymentService.createPayment(userId, items, sagaId);
+
+    // Step 3: Confirm order
+    const order = await orderRepository.create({ userId, items, paymentId: payment.id });
+
+    return order;
+  } catch (error) {
+    // Compensation: cancel reservation
+    await inventoryService.cancelReservation(sagaId);
+    throw error;
+  }
+}
+</code></pre>
+<ul>
+<li><strong>Outbox pattern:</strong> Ghi event vào bảng outbox trong cùng transaction, job nền publish event.</li>
+</ul>
+<pre><code class="language-sql">BEGIN;
+INSERT INTO orders (user_id, total) VALUES (1, 500000);
+INSERT INTO outbox (event_type, payload, created_at) 
+VALUES ('order.created', '{&quot;orderId&quot;: 1}', NOW());
+COMMIT;
+
+-- Background job: đọc outbox, publish event, delete row
+</code></pre>
+<ul>
+<li><strong>Idempotency key:</strong> Tránh xử lý trùng.</li>
+</ul>
+<pre><code class="language-typescript">async function createPayment(idempotencyKey: string, userId: string, amount: number) {
+  // Check if already processed
+  const existing = await paymentRepository.findByIdempotencyKey(idempotencyKey);
+  if (existing) return existing;
+
+  // Create payment
+  const payment = await paymentRepository.create({ userId, amount, idempotencyKey });
+  return payment;
+}
+</code></pre>
+<h3 id="loi-6-crash-sau-commit-nhung-truoc-khi-ghi-disk">Lỗi 6: Crash sau COMMIT nhưng trước khi ghi disk</h3>
+<p><strong>Kịch bản:</strong></p>
+<ul>
+<li>Power loss ngay sau COMMIT.</li>
+<li>WAL chưa fsync.</li>
+<li><strong>Kết quả:</strong> Data loss sau recovery.</li>
+</ul>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Data loss sau recovery.</li>
+<li>Log: <code>checkpoint complete, wrote X buffers</code> nhưng data không còn.</li>
+</ul>
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li><strong>WAL đảm bảo durability:</strong> <code>synchronous_commit = on</code> (mặc định PostgreSQL).</li>
+<li><strong>Cấu hình fsync:</strong></li>
+</ul>
+<pre><code class="language-bash"># postgresql.conf
+synchronous_commit = on  # Wait for fsync before returning COMMIT success
+fsync = on               # Enable fsync (never turn off in production!)
+</code></pre>
+<ul>
+<li><strong>Cache disk có pin dự phòng:</strong> Nếu dùng RAID controller với battery-backed cache, có thể dùng <code>synchronous_commit = off</code> (nhưng rủi ro).</li>
+</ul>
+<hr />
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+<h3 id="bang-so-sanh-isolation-levels">Bảng so sánh isolation levels</h3>
+<table>
+<thead>
+<tr>
+<th>Mức isolation</th>
+<th>Dirty read</th>
+<th>Non-repeatable read</th>
+<th>Phantom read</th>
+<th>Hiệu năng</th>
+<th>Trường hợp sử dụng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Read Uncommitted</strong></td>
+<td>Có</td>
+<td>Có</td>
+<td>Có</td>
+<td>Cao nhất</td>
+<td>Analytics, báo cáo xấp xỉ</td>
+</tr>
+<tr>
+<td><strong>Read Committed</strong></td>
+<td>Không</td>
+<td>Có</td>
+<td>Có</td>
+<td>Cao</td>
+<td>Đa phần ứng dụng (mặc định PostgreSQL)</td>
+</tr>
+<tr>
+<td><strong>Repeatable Read</strong></td>
+<td>Không</td>
+<td>Không</td>
+<td>Có (MySQL) / Không (PostgreSQL)</td>
+<td>Trung bình</td>
+<td>Mặc định MySQL, giao dịch nghiệp vụ</td>
+</tr>
+<tr>
+<td><strong>Serializable</strong></td>
+<td>Không</td>
+<td>Không</td>
+<td>Không</td>
+<td>Thấp nhất</td>
+<td>Giao dịch tài chính then chốt</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Read Uncommitted:</strong> Nhanh nhất nhưng không an toàn. Chỉ dùng cho analytics, không dùng cho business logic.</li>
+<li><strong>Read Committed:</strong> Cân bằng tốt giữa performance và consistency. Phù hợp hầu hết ứng dụng web.</li>
+<li><strong>Repeatable Read:</strong> An toàn hơn Read Committed, nhưng có thể gặp serialization failure (PostgreSQL) hoặc deadlock (MySQL).</li>
+<li><strong>Serializable:</strong> An toàn nhất nhưng chậm nhất. Chỉ dùng cho critical transactions (banking, payment).</li>
+</ul>
+<h3 id="bang-so-sanh-concurrency-control">Bảng so sánh concurrency control</h3>
+<table>
+<thead>
+<tr>
+<th>Phương pháp</th>
+<th>Ưu điểm</th>
+<th>Nhược điểm</th>
+<th>Độ phức tạp</th>
+<th>Hiệu năng</th>
+<th>Khi nào dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pessimistic locking (SELECT FOR UPDATE)</strong></td>
+<td>Đơn giản, dự đoán được, không xung đột lúc commit</td>
+<td>Rủi ro deadlock, giảm concurrency, giữ lock lâu</td>
+<td>Thấp</td>
+<td>Tốt khi xung đột thấp</td>
+<td>Transaction ngắn, tỷ lệ xung đột cao</td>
+</tr>
+<tr>
+<td><strong>Optimistic (MVCC + version check)</strong></td>
+<td>Concurrency cao, không deadlock, reader không bị chặn</td>
+<td>Xung đột ghi, cần retry, code phức tạp hơn</td>
+<td>Trung bình</td>
+<td>Khi xung đột cao vẫn ổn</td>
+<td>Đọc nhiều, ít xung đột ghi</td>
+</tr>
+<tr>
+<td><strong>Serializable (SSI)</strong></td>
+<td>Tính nhất quán mạnh nhất</td>
+<td>Throughput thấp nhất, lỗi serialization (40001)</td>
+<td>Cao</td>
+<td>Rất thấp</td>
+<td>Dữ liệu tài chính then chốt</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Bi quan:</strong> Đơn giản, dễ hiểu, nhưng giữ lock lâu → giảm concurrency. Dùng khi tỷ lệ xung đột cao (nhiều transaction cùng update 1 row).</li>
+<li><strong>Optimistic:</strong> Không giữ lock → concurrency cao. Nhưng nếu xung đột → phải retry. Dùng khi tỷ lệ xung đột thấp (đọc nhiều, ghi ít).</li>
+<li><strong>Serializable:</strong> Nhất quán mạnh nhất nhưng throughput thấp nhất. Chỉ dùng khi cần bảo đảm chặt nhất.</li>
+</ul>
+<h3 id="bang-so-sanh-distributed-transactions">Bảng so sánh distributed transactions</h3>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Ưu điểm</th>
+<th>Nhược điểm</th>
+<th>Độ phức tạp</th>
+<th>Chi phí vận hành</th>
+<th>Khi nào dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>2PC</strong></td>
+<td>Nhất quán mạnh, ACID xuyên resource</td>
+<td>Chặn (blocking), coordinator là điểm hỏng duy nhất, chậm</td>
+<td>Trung bình</td>
+<td>Cao</td>
+<td>Database monolithic, resource XA</td>
+</tr>
+<tr>
+<td><strong>3PC</strong></td>
+<td>Phục hồi không chặn</td>
+<td>Phức tạp, hiếm khi triển khai thật, vấn đề network partition</td>
+<td>Cao</td>
+<td>Rất cao</td>
+<td>Lý thuyết / legacy</td>
+</tr>
+<tr>
+<td><strong>Saga</strong></td>
+<td>Mở rộng được, không điểm hỏng duy nhất, bền vững</td>
+<td>Nhất quán cuối cùng (eventual), compensation phức tạp, logic cấp nghiệp vụ</td>
+<td>Rất cao</td>
+<td>Trung bình</td>
+<td>Microservices, quy trình xuyên service</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>2PC:</strong> Nhất quán mạnh nhưng blocking. Coordinator là single point of failure. Dùng cho database monolithic hoặc resource XA (Java JTA).</li>
+<li><strong>3PC:</strong> Không blocking nhưng phức tạp, ít dùng trong thực tế.</li>
+<li><strong>Saga:</strong> Mở rộng được, bền vững, nhưng chỉ nhất quán cuối cùng. Logic compensation phức tạp. Dùng cho microservices.</li>
+</ul>
+<hr />
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+<h3 id="lab-1-banking-transaction-system-production-like">Lab 1: Hệ thống Giao dịch Ngân hàng (giống production)</h3>
+<p><strong>Đề bài:</strong> Xây dựng hệ thống chuyển khoản với ACID compliance.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>PostgreSQL database với bảng <code>accounts</code>, <code>transactions</code>.</li>
+<li>Java 17 (JDBC) hoặc TypeScript (pg) API với endpoint <code>/transfer</code>.</li>
+<li>Chịu được chuyển khoản đồng thời, chống overdraft, có idempotency.</li>
+</ul>
+<p><strong>Code khởi tạo:</strong></p>
+<p><strong>Schema:</strong></p>
+<pre><code class="language-sql">CREATE TABLE accounts (
+    id SERIAL PRIMARY KEY,
+    user_id VARCHAR(50) UNIQUE NOT NULL,
+    balance NUMERIC(15, 2) CHECK (balance &gt;= 0)
+);
+
+CREATE TABLE transactions (
+    id SERIAL PRIMARY KEY,
+    from_user VARCHAR(50) NOT NULL,
+    to_user VARCHAR(50) NOT NULL,
+    amount NUMERIC(15, 2) NOT NULL,
+    idempotency_key VARCHAR(100) UNIQUE NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+INSERT INTO accounts (user_id, balance) VALUES ('A', 10000.00), ('B', 5000.00);
+</code></pre>
+<p><strong>Khung code TransferService (Java):</strong></p>
+<pre><code class="language-java">public class TransferService {
+    private final DataSource dataSource;
+
+    public void transfer(String fromUser, String toUser, BigDecimal amount, String idempotencyKey) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                // TODO: Implement transfer logic
+                // 1. Check idempotency
+                // 2. Lock source account (FOR UPDATE)
+                // 3. Check balance
+                // 4. Debit source
+                // 5. Credit destination
+                // 6. Insert audit log
+                // 7. Commit
+
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+}
+</code></pre>
+<p><strong>Các bước:</strong></p>
+<ol>
+<li>Viết logic transfer với transaction tường minh (BEGIN/COMMIT/ROLLBACK).</li>
+<li>Thêm concurrency control (SELECT ... FOR UPDATE) + retry khi deadlock.</li>
+<li>Xử lý lỗi: thiếu tiền, không tìm thấy tài khoản, idempotency key trùng.</li>
+<li>Viết ca kiểm thử: transfer bình thường, transfer đồng thời, thử overdraft.</li>
+</ol>
+<p><strong>Kỳ vọng:</strong></p>
+<ul>
+<li><strong>Thành công:</strong> Cả hai số dư được cập nhật chính xác.</li>
+<li><strong>Đồng thời:</strong> Không lost update, không overdraft, tổng số dư bất biến.</li>
+<li><strong>Lỗi:</strong> Rollback toàn bộ, thông báo lỗi rõ ràng.</li>
+</ul>
+<p><strong>Ca kiểm thử:</strong></p>
+<ul>
+<li>Transfer 100 từ A (balance 1000) sang B → kiểm tra số dư 900/1100.</li>
+<li>10 transfer đồng thời 100 từ cùng tài khoản → số dư cuối chính xác, tổng tiền bất biến.</li>
+<li>Transfer 2000 từ balance 1000 → rollback, balance không đổi.</li>
+</ul>
+<p><strong>Tiêu chí nghiệm thu:</strong></p>
+<ul>
+<li>Tất cả ca kiểm thử đạt.</li>
+<li>Không có dữ liệu sai lệch khi chạy đồng thời (so sánh SUM(balance) trước/sau).</li>
+<li>Thời gian phản hồi &lt; 100ms.</li>
+</ul>
+<p><strong>Mở rộng:</strong> Thêm bảng audit log, triển khai idempotency key chống retry trùng.</p>
+<hr />
+<h3 id="lab-2-e-commerce-order-processing">Lab 2: Xử lý đơn hàng E-commerce</h3>
+<p><strong>Đề bài:</strong> Xử lý đơn hàng với quản lý tồn kho.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Transaction đa bảng: <code>orders</code>, <code>order_items</code>, <code>inventory</code>.</li>
+<li>Chống overselling, xử lý lỗi giữa chừng.</li>
+</ul>
+<p><strong>Code khởi tạo:</strong></p>
+<p><strong>Schema:</strong></p>
+<pre><code class="language-sql">CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    price NUMERIC(15, 2) NOT NULL
+);
+
+CREATE TABLE inventory (
+    product_id INT PRIMARY KEY REFERENCES products(id),
+    quantity INT CHECK (quantity &gt;= 0),
+    version INT DEFAULT 0
+);
+
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL,
+    total_amount NUMERIC(15, 2) NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE order_items (
+    id SERIAL PRIMARY KEY,
+    order_id INT REFERENCES orders(id),
+    product_id INT REFERENCES products(id),
+    quantity INT NOT NULL,
+    price NUMERIC(15, 2) NOT NULL
+);
+
+INSERT INTO products (name, price) VALUES ('Laptop', 1000.00), ('Phone', 500.00);
+INSERT INTO inventory (product_id, quantity) VALUES (1, 10), (2, 20);
+</code></pre>
+<p><strong>Khung code OrderService (TypeScript):</strong></p>
+<pre><code class="language-typescript">import { Pool } from 'pg';
+
+const pool = new Pool({ connectionString: 'postgresql://localhost:5432/ecommerce' });
+
+async function createOrder(userId: number, items: Array&lt;{ productId: number; quantity: number }&gt;) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // TODO: Implement order creation
+    // 1. Calculate total amount
+    // 2. Insert order
+    // 3. For each item: atomic inventory check và update
+    // 4. Insert order items
+    // 5. Update order status
+    // 6. Commit
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+</code></pre>
+<p><strong>Các bước:</strong></p>
+<ol>
+<li>Viết logic tạo đơn hàng với transaction.</li>
+<li>Kiểm tra tồn kho nguyên tử: <code>UPDATE inventory SET quantity = quantity - ? WHERE product_id = ? AND quantity &gt;= ?</code> (kiểm tra số dòng bị ảnh hưởng).</li>
+<li>Xử lý đơn hàng đồng thời cho cùng product (hàng cuối cùng).</li>
+<li>Triển khai retry cho xung đột ghi (optimistic version check).</li>
+</ol>
+<p><strong>Kỳ vọng:</strong></p>
+<ul>
+<li>Tạo đơn thành công nếu tồn kho đủ.</li>
+<li>Từ chối đơn nếu tồn kho không đủ (HTTP 409).</li>
+<li>Không overselling khi tải đồng thời.</li>
+</ul>
+<p><strong>Ca kiểm thử:</strong></p>
+<ul>
+<li>Tạo đơn khi tồn kho đủ → 201, tồn kho giảm.</li>
+<li>Tạo đơn khi tồn kho thiếu → 409, tồn kho giữ nguyên.</li>
+<li>5 đơn đồng thời cho item còn 1 → đúng 1 thành công, 4 bị từ chối, quantity = 0.</li>
+</ul>
+<p><strong>Tiêu chí nghiệm thu:</strong></p>
+<ul>
+<li>Tồn kho luôn &gt;= 0.</li>
+<li>Không bán trùng (double selling).</li>
+<li>Thông báo lỗi rõ ràng.</li>
+</ul>
+<p><strong>Mở rộng:</strong> Hệ thống giữ chỗ (giữ inventory 10 phút với TTL, job giải phóng nền).</p>
+<hr />
+<h3 id="lab-3-deadlock-detection-va-prevention">Lab 3: Phát hiện và phòng ngừa Deadlock</h3>
+<p><strong>Đề bài:</strong> Mô phỏng, phát hiện và xử lý deadlock.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Tạo tình huống deadlock cố ý.</li>
+<li>Triển khai phát hiện + phòng ngừa.</li>
+</ul>
+<p><strong>Code khởi tạo:</strong></p>
+<p><strong>Schema:</strong></p>
+<pre><code class="language-sql">CREATE TABLE accounts_a (
+    id SERIAL PRIMARY KEY,
+    balance NUMERIC(15, 2)
+);
+
+CREATE TABLE accounts_b (
+    id SERIAL PRIMARY KEY,
+    balance NUMERIC(15, 2)
+);
+
+INSERT INTO accounts_a (balance) VALUES (1000), (2000);
+INSERT INTO accounts_b (balance) VALUES (1500), (2500);
+</code></pre>
+<p><strong>Kịch bản deadlock:</strong></p>
+<pre><code class="language-typescript">// Transaction 1: Lock accounts_a[1], rồi accounts_b[1]
+async function transaction1() {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE accounts_a SET balance = balance - 100 WHERE id = 1');
+    await new Promise(r =&gt; setTimeout(r, 100));  // Delay để T2 lock accounts_b
+    await client.query('UPDATE accounts_b SET balance = balance + 100 WHERE id = 1');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Transaction 2: Lock accounts_b[1], rồi accounts_a[1]
+async function transaction2() {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE accounts_b SET balance = balance - 100 WHERE id = 1');
+    await new Promise(r =&gt; setTimeout(r, 100));  // Delay để T1 lock accounts_a
+    await client.query('UPDATE accounts_a SET balance = balance + 100 WHERE id = 1');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Chạy đồng thời → deadlock
+Promise.all([transaction1(), transaction2()]).catch(console.error);
+</code></pre>
+<p><strong>Các bước:</strong></p>
+<ol>
+<li>Tạo deadlock: T1 khóa row 1 rồi row 2; T2 khóa row 2 rồi row 1.</li>
+<li>Quan sát lỗi deadlock (PostgreSQL: "deadlock detected", SQLSTATE 40P01).</li>
+<li>Sửa: thứ tự khóa nhất quán (luôn lock theo id tăng dần).</li>
+<li>Triển khai retry với exponential backoff.</li>
+</ol>
+<p><strong>Kỳ vọng:</strong></p>
+<ul>
+<li>Database phát hiện deadlock, 1 transaction bị kill.</li>
+<li>Sau khi sửa: không còn deadlock, cả 2 transaction thành công.</li>
+</ul>
+<p><strong>Ca kiểm thử:</strong></p>
+<ul>
+<li>Chạy 100 cặp transaction đồng thời, xác nhận 0 lỗi deadlock sau khi sửa.</li>
+<li>Xác nhận tất cả transaction hoàn tất, dữ liệu nhất quán.</li>
+</ul>
+<p><strong>Tiêu chí nghiệm thu:</strong></p>
+<ul>
+<li>Không còn lỗi deadlock sau khi sửa.</li>
+<li>Tất cả transaction hoàn tất.</li>
+<li>Số lần retry &lt; 5 cho mỗi transaction.</li>
+</ul>
+<p><strong>Mở rộng:</strong> Trực quan hóa wait-for graph (đọc <code>pg_locks</code> / <code>pg_stat_activity</code>), đặt <code>lock_timeout</code>.</p>
+<hr />
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+<h3 id="senior-engineer-can">Kỹ sư Senior cần:</h3>
+<ul>
+<li>Hiểu ACID properties và 4 isolation levels.</li>
+<li>Viết transaction code correct: begin/commit/rollback, try-catch, connection close.</li>
+<li>Detect và fix common issues: lost update, deadlock, connection leak.</li>
+<li>Chọn isolation level phù hợp cho từng use case.</li>
+</ul>
+<h3 id="staff-engineer-can-sau-hon">Kỹ sư Staff cần sâu hơn:</h3>
+<ul>
+<li><strong>Thiết kế chiến lược transaction</strong> cho logic nghiệp vụ phức tạp nhiều bước.</li>
+<li><strong>Tối ưu hiệu năng transaction:</strong> giảm thời gian giữ lock, tách transaction, batch operations.</li>
+<li><strong>Thiết kế cho failure:</strong> retry logic, idempotency, compensation, poison message.</li>
+<li><strong>Mentor team:</strong> review code theo transaction pattern, best practices, các lỗi thường gặp (transaction trong loop, transaction trong HTTP layer quá dài).</li>
+<li><strong>Phân tích trade-off:</strong> consistency vs performance, synchronous vs asynchronous.</li>
+</ul>
+<h3 id="principal-engineer-quan-tam-chien-luoc">Kỹ sư Principal quan tâm chiến lược:</h3>
+<ul>
+<li><strong>Quyết định kiến trúc:</strong> Monolith vs microservices — tác động lên mô hình transaction (local vs distributed).</li>
+<li><strong>Chọn database:</strong> PostgreSQL vs MySQL vs CockroachDB/NewSQL vs DynamoDB (tùy yêu cầu consistency).</li>
+<li><strong>Chiến lược transaction phân tán:</strong> 2PC vs Saga, khi nào chấp nhận eventual consistency.</li>
+<li><strong>Tác động tổ chức:</strong> Topology team, quyền sở hữu data theo bounded context, ranh giới service quyết định phạm vi transaction.</li>
+<li><strong>Tiến hóa dài hạn:</strong> Lộ trình migration, tương thích ngược, strangler pattern.</li>
+<li><strong>Phân tích chi phí:</strong> Chi phí hạ tầng (lock contention → throughput), độ phức tạp vận hành, năng suất lập trình viên.</li>
+</ul>
+<h3 id="quyet-inh-kien-truc-framework-suy-nghi-khong-checklist-cung">Quyết định kiến trúc (framework suy nghĩ, không checklist cứng):</h3>
+<ul>
+<li><strong>Khi nào cần strong consistency</strong> (tài chính, inventory) vs <strong>eventual consistency</strong> (feed, analytics).</li>
+<li><strong>Khi nào tách service</strong> (đóng transaction boundary theo aggregate domain).</li>
+<li><strong>Khi nào dùng outbox pattern + event bus</strong> thay vì distributed transaction.</li>
+</ul>
+<h3 id="anh-huong-a-team">Ảnh hưởng đa-team:</h3>
+<ul>
+<li><strong>Quyền sở hữu dữ liệu:</strong> Team nào sở hữu data nào, không cross-team UPDATE trực tiếp.</li>
+<li><strong>Hợp đồng API:</strong> Gọi đồng bộ giữ transaction ngắn, message bất đồng bộ cho consistency eventual.</li>
+<li><strong>Xử lý lỗi:</strong> Team nào chịu compensation logic.</li>
+<li><strong>Giám sát:</strong> Khả năng quan sát xuyên team vào sức khỏe transaction (lock waits, tỷ lệ deadlock, p99 latency).</li>
+</ul>
+<hr />
+<h2 id="part-12-knowledge-assessment-khong-hien-ap-an">PART 12 – Knowledge Assessment (KHÔNG hiện đáp án)</h2>
+<h3 id="5-cau-hieu-biet">5 câu hiểu biết</h3>
+<ol>
+<li>
+<p>Giải thích đầy đủ 4 tính chất ACID. Cho ví dụ cụ thể trong hệ thống banking cho mỗi tính chất và chỉ ra cơ chế implementation tương ứng trong PostgreSQL.</p>
+</li>
+<li>
+<p>So sánh Read Committed và Repeatable Read: mỗi loại cho phép anomaly nào? Khi nào nên dùng từng loại? PostgreSQL và MySQL mặc định là gì?</p>
+</li>
+<li>
+<p>MVCC hoạt động như thế nào? Giải thích cách MVCC giải quyết xung đột giữa reader và writer, và tại sao long-running transaction trong MVCC lại gây vấn đề (bloat, vacuum).</p>
+</li>
+<li>
+<p>Deadlock là gì? Trình bày 3 cách phòng tránh/xử lý deadlock với ví dụ code.</p>
+</li>
+<li>
+<p>Two-phase commit (2PC) hoạt động theo 2 phase như thế nào? Vì sao nó là blocking protocol và điều gì xảy ra khi coordinator crash giữa chừng?</p>
+</li>
+</ol>
+<h3 id="3-cau-phan-tich-tinh-huong">3 câu phân tích tình huống</h3>
+<ol>
+<li>
+<p>Hệ thống e-commerce oversells dưới high traffic (bán hết hàng nhưng quantity vẫn còn hoặc bán vượt quantity). Phân tích các nguyên nhân có thể (race condition, thiếu constraint, isolation level thấp), và đề xuất 3 giải pháp kèm trade-offs.</p>
+</li>
+<li>
+<p>Microservices: PaymentService commit thành công trừ tiền, nhưng OrderService fail trước khi tạo order — khách trừ tiền nhưng không có order. Phân tích root cause và đề xuất các pattern (Saga, outbox, idempotency) với so sánh.</p>
+</li>
+<li>
+<p>Một transaction trong production chạy 8 giây, gây lock waits lan sang các transaction khác (pool sắp cạn). Phân tích các nguyên nhân có thể và đề xuất quy trình debug từ observability (pg_stat_activity, pg_locks, slow query log) đến fix.</p>
+</li>
+</ol>
+<h3 id="2-cau-thiet-ke-he-thong">2 câu thiết kế hệ thống</h3>
+<ol>
+<li>
+<p>Thiết kế hệ thống banking transfer với yêu cầu: 10,000 transfers/giây, không bao giờ mất tiền, audit mọi giao dịch, chịu được 1 node crash. Trình bày: database schema, isolation level và concurrency control, idempotency strategy, failure/retry handling, monitoring metrics.</p>
+</li>
+<li>
+<p>Thiết kế hệ thống booking vé máy bay với yêu cầu: không double-booking seat, 50,000 concurrent users trong flash sale, p99 &lt; 200ms. Trình bày: architecture, transaction/locking strategy, approach khi scale ngang, safety net (constraints), và cách xử lý khi conflict xảy ra.</p>
+</li>
+</ol>
+<h3 id="1-bai-tong-hop">1 bài tổng hợp</h3>
+<p><strong>Đề bài:</strong> Bạn được hire để fix hệ thống e-commerce đang có vấn đề:</p>
+<ul>
+<li><strong>Overselling:</strong> Bán quá tồn kho.</li>
+<li><strong>Mất đơn hàng:</strong> Đơn hàng bị mất dưới tải cao.</li>
+<li><strong>Checkout chậm:</strong> Transaction chạy 10+ giây.</li>
+<li><strong>Dữ liệu không nhất quán:</strong> Đơn đã tạo nhưng tồn kho không trừ.</li>
+</ul>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Phân tích root cause cho từng vấn đề (liên hệ ACID, isolation, locking).</li>
+<li>Đề xuất solution cho từng vấn đề kèm trade-off.</li>
+<li>Thiết kế lại transaction strategy (boundary, isolation level, concurrency control).</li>
+<li>Viết code skeleton cho critical path (checkout).</li>
+<li>Trình bày monitoring và alerting strategy (deadlock rate, lock wait, transaction duration).</li>
+</ul>
+<hr />
+<h2 id="part-13-flashcards-qa">PART 13 – Flashcards (Q/A)</h2>
+<div class="flashcard">
+  <div class="q">Q1: ACID là gì?</div>
+  <div class="a">A: Atomicity, Consistency, Isolation, Durability — 4 tính chất đảm bảo database transaction đáng tin cậy.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q2: Atomicity nghĩa là gì?</div>
+  <div class="a">A: All or nothing — hoặc tất cả operations trong transaction thành công (COMMIT), hoặc tất cả bị undo (ROLLBACK).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q3: Isolation level nào chặt nhất và mặc định của PostgreSQL/MySQL?</div>
+  <div class="a">A: Serializable là chặt nhất; PostgreSQL mặc định Read Committed, MySQL InnoDB mặc định Repeatable Read.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q4: MVCC là gì?</div>
+  <div class="a">A: Multi-Version Concurrency Control — mỗi row có nhiều version, reader không block writer và ngược lại; visibility quyết định bởi snapshot (xmin/xmax, read view).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q5: Deadlock là gì?</div>
+  <div class="a">A: Hai hay nhiều transactions giữ lock của nhau và chờ nhau, không ai tiến được; database detect cycle và kill một victim.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q6: SELECT ... FOR UPDATE dùng để làm gì?</div>
+  <div class="a">A: Kẹp lock exclusive lên các row được select cho đến khi COMMIT/ROLLBACK, dùng để serialize update trên cùng rows.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q7: Write-ahead log (WAL) đảm bảo tính chất nào?</div>
+  <div class="a">A: Durability — ghi log trước, data file sau; sau crash, replay WAL để khôi phục các transaction đã commit.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q8: Khi nào dùng Saga thay vì 2PC?</div>
+  <div class="a">A: Khi microservices phân tán, cần khả năng scale và không chịu được blocking của 2PC; chấp nhận eventual consistency bằng compensating transactions.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q9: Lost update là gì và cách khắc phục?</div>
+  <div class="a">A: Hai transactions đọc cùng row rồi đều ghi, một update bị ghi đè mất; khắc phục bằng FOR UPDATE (pessimistic) hoặc version column (optimistic).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<div class="flashcard">
+  <div class="q">Q10: Phantom read khác non-repeatable read thế nào?</div>
+  <div class="a">A: Non-repeatable read: cùng row đọc 2 lần ra giá trị khác (row bị UPDATE); phantom read: query range trả về row mới (INSERT) giữa chừng.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr />
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary &amp; Completion Criteria</h2>
+<h3 id="core-concepts">Khái niệm cốt lõi</h3>
+<ul>
+<li><strong>Transaction:</strong> Đơn vị công việc logic với ACID.</li>
+<li><strong>ACID:</strong> Atomicity (undo log), Consistency (constraints/quy tắc), Isolation (locking/MVCC), Durability (WAL).</li>
+<li><strong>4 isolation levels và anomalies:</strong> Dirty read → non-repeatable read → phantom read.</li>
+<li><strong>Kiểm soát đồng thời:</strong> Pessimistic locking vs optimistic MVCC.</li>
+<li><strong>Deadlock:</strong> Detection (wait-for graph), prevention (lock ordering, timeout), resolution (victim kill + retry).</li>
+<li><strong>Phân tán:</strong> 2PC (nhất quán mạnh, blocking), Saga (compensating, eventual).</li>
+</ul>
+<h3 id="key-takeaways">Điểm chính cần nhớ</h3>
+<ul>
+<li><strong>ACID bảo vệ data integrity</strong> nhưng có performance cost — chọn isolation level theo business requirement, không phải mặc định cao nhất.</li>
+<li><strong>MVCC mang lại concurrency cao</strong> bằng cách tránh reader-writer blocking, nhưng transaction dài gây bloat.</li>
+<li><strong>Deadlock là inevitable</strong> với multi-lock — cần lock ordering + retry như chuẩn production.</li>
+<li><strong>Constraints (CHECK, UNIQUE) là safety net cuối cùng</strong>, luôn đặt dù đã có logic application.</li>
+<li><strong>Cross-service consistency cần outbox/Saga</strong> thay vì ôm hết vào một transaction lớn.</li>
+<li><strong>Thiết kế cho failure:</strong> Idempotency, retry với backoff, compensation.</li>
+</ul>
+<h3 id="checklist-tu-anh-gia">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist">
+<li>Giải thích được ACID với ví dụ implementation cụ thể.</li>
+<li>Phân biệt được 4 isolation levels và anomalies tương ứng.</li>
+<li>Viết được transaction code với try-catch-rollback và connection quản lý đúng.</li>
+<li>Implement được cả pessimistic (FOR UPDATE) và optimistic (version) concurrency control.</li>
+<li>Phát hiện và xử lý được deadlock (log, ordering, retry).</li>
+<li>Thiết kế được transaction cho banking, e-commerce, booking.</li>
+<li>Phân tích được trade-off consistency vs performance theo bảng so sánh.</li>
+<li>Giải thích được MVCC và 2PC/Saga với trade-offs.</li>
+<li>Hoàn thành 3 labs đạt acceptance criteria.</li>
+<li>Trả lời được toàn bộ 11 câu assessment mà không cần đáp án mẫu.</li>
+</ul>
+
+<hr />
+<p><strong>Bài trước:</strong> <a href="lesson_16.html">Lesson 16 — NoSQL Databases (MongoDB, Cassandra, Redis)</a></p>
+<p><strong>Bài sau:</strong> <a href="lesson_18.html">Lesson 18 — Caching Patterns (Redis, Memcached, CDN)</a></p>
+<hr />
+<p><em>Chúc bạn học tốt! Hãy nhớ: Transaction không phải là tính năng — nó là lời hứa rằng dữ liệu của bạn sẽ không bao giờ nói dối.</em></p>
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_16.html">
+    <span class="dir">← Bài trước</span>
+    NoSQL Databases: MongoDB, Cassandra, Redis
+  </a>
+  <a class="next" href="lesson_18.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Caching Patterns: Redis, Memcached, CDN
+  </a>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function(){
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  var KEY = "lesson-17-done";
+  var cb = document.getElementById("lesson17done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 77: Search Systems Internals — Inverted Index, Elasticsearch Sharding, Relevance Ranking, BM25</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+.mermaid-output { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; cursor: pointer; user-select: none; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+.checklist li.done { color: var(--text-muted); text-decoration: line-through; }
+.checklist li.done::before { content: "☑ "; color: var(--accent-2); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Distributed Systems &amp; SaaS <span>|</span> Lesson 77</div>
+    <h1>Search Systems Internals — Inverted Index, Elasticsearch Sharding, Relevance Ranking, BM25</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 77 — Search Systems Internals: Inverted Index, Elasticsearch Sharding, Relevance Ranking, BM25</h1>
+
+<p><strong>Stage 5 · Module: Distributed Systems &amp; SaaS · Bài 77 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_76.html">FinOps &amp; Capacity Planning</a> · <strong>Bài kế tiếp:</strong> <a href="../stage-07/lesson_78.html">RAG Production Stack</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Python 3.10+ + TypeScript + Java 17 (code chạy được)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Giải thích được kiến trúc inverted index ở level bit/byte: dictionary (term → postings), postings list (docID delta + tf + positions), tại sao nó đảo ngược chiều so với document store và lợi ích IO nó mang lại.</li>
+<li>Viết được pipeline index-time và query-time: tokenize → analyze (lowercase, stemming, stopwords, synonyms) → postings intersect/union → score → top-k heap, phân biệt rõ 2 pha chạy ở 2 thời điểm khác nhau.</li>
+<li>Hiểu và áp dụng BM25: công thức, vai trò của <code>k1</code> (term saturation) và <code>b</code> (length normalization), so sánh với TF-IDF và giải thích tại sao Lucene/Elasticsearch chọn BM25 làm mặc định.</li>
+<li>Mô hình hóa Elasticsearch sharding: <code>hash(_id) % N shard</code>, primary vs replica, scatter-gather 2-phase query (query phase + fetch phase), cách replica làm tăng throughput đọc nhưng không tăng capacity ghi.</li>
+<li>Thiết kế index production được: số shard theo sizing rule (10–50GB/shard), mapping explicit (text vs keyword), doc_values, ILM hot-warm, tại sao "tạo shard xong không sửa được" là bài toán kiến trúc thật.</li>
+<li>Tự tin tune relevance: boost theo field, phrase/proximity, fuzzy, synonyms, và chẩn đoán được các failure kinh điển (mapping explosion, fielddata OOM, leading wildcard, deep pagination).</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 71 (Query Engine) — hiểu execution plan.</li>
+<li>Bài 69/70 (LSM-tree, distributed storage) — hiểu partition/replication.</li>
+<li>Kiến thức SQL + B-tree cơ bản.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 76 (FinOps) kết luận "mọi GB và mọi CPU query đều có giá tiền" — bài này áp dụng đúng tinh thần đó: sizing shard sai = tiền xử lý thảm họa, và mọi query fan-out đến N shard đều tính tiền network/CPU.</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 78 (RAG Production Stack — module AI Engineering &amp; Durable Execution) dùng chính inverted index + ranking ở bài này làm retrieval backbone cho RAG production.</p>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Giải thích được inverted index (dictionary + postings, delta + positions)</li>
+<li>Phân biệt index-time pipeline với query-time pipeline</li>
+<li>Viết lại được công thức BM25, giải thích k1 và b</li>
+<li>Mô tả được scatter-gather 2-phase query và replica trade-off</li>
+<li>Sizing shard theo rule 10–50GB, biết tại sao không sửa được number_of_shards</li>
+<li>Chẩn đoán được 4 failure: mapping explosion, fielddata OOM, leading wildcard, deep pagination</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Sàn e-commerce 20 triệu SKU, search chạy trên Elasticsearch 3 nodes:</p>
+
+<pre><code class="language-bash">GET /products/_search
+{"query": {"query_string": {"query": "giay chay bo nam"}}}</code></pre>
+
+<p>Kết quả: <strong>p99 = 1.8 giây</strong> (SLA 200ms), và kết quả top-10 là áo quần "match keyword" chứ không phải giày chạy bộ. Team trả <code>FROM 0 SIZE 10000</code> để lấy nhiều kết quả rồi sort lại phía client — càng chậm.</p>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+<blockquote>
+<p><strong>"Tại sao <code>WHERE title LIKE '%giay%'</code> trên PostgreSQL quét 20 triệu rows trong 8 giây, còn Elasticsearch trả lời cùng câu hỏi trong 40ms — nó đã 'đọc hết 20 triệu document' rồi xếp hạng, hay nó làm điều gì khác hoàn toàn?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể dẫn dắt:</p>
+<ul>
+<li>Inverted index đã thay đổi <em>đường đi dữ liệu</em> như thế nào — từ O(N rows) xuống O(postings của term hiếm)?</li>
+<li>Query "giay chay bo nam" được tokenize thành gì? Analyzer nào quyết định? Tại sao gõ "giay" không dấu vẫn phải match "giày"?</li>
+<li>20 triệu docs nên chia mấy shard? Nếu 1 shard nặng 200GB thì chuyện gì xảy ra với query fan-out và node crash?</li>
+<li>Kết quả từ 5 shard khác nhau được gộp lại bằng algorithm nào — sort toàn bộ rồi lấy 10, hay có cách tốt hơn (top-k heap)?</li>
+<li><code>SIZE 10000</code> là giải pháp hay là triệu chứng của cách phân trang sai?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Search là feature duy nhất trong hệ thống mà user <em>gõ vào</em> và kỳ vọng 100ms. Hiểu internals giúp bạn: (1) chọn đúng shard sizing trước khi production, (2) tune relevance bằng bằng chứng thay vì "boost thử cho nó ra kết quả mình thích", (3) debug được "search chậm" mà không đụng vào code Java nào — chỉ cần đọc <code>_cat/shards</code>, <code>_nodes/stats</code>, và explain API.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>Xây <strong>mini search engine bằng Python (~350 dòng)</strong>: corpus 50k documents → tokenizer/stemmer → inverted index (dict term → postings) → Boolean retrieval (AND/OR) → BM25 ranking → benchmark đối chiếu với linear scan. Kèm 1 đoạn <strong>Elasticsearch client TypeScript</strong> thật cho scatter-gather query và 1 đoạn <strong>Java 17</strong> cho postings intersection bằng skip list.</p>
+</div>
+
+<h3 id="code-1">Code 1 — Mini Inverted Index + BM25 (Python) — <code>mini_search_engine.py</code></h3>
+
+<pre><code class="language-python">"""Mini search engine: tokenize -&gt; inverted index -&gt; Boolean retrieve -&gt; BM25 rank.
+
+Chạy: python3 mini_search_engine.py
+Expected output: benchmark table + grid search k1 x b (số tuyệt đối thay đổi theo máy).
+"""
+import math, re, time, random
+from collections import defaultdict
+
+class Analyzer:
+    """Giả lập analysis chain: lowercase -&gt; remove punctuation -&gt; stopwords."""
+    STOPWORDS = {"the", "a", "an", "of", "and", "or", "va", "cua", "la", "cho",
+                 "in", "on", "to", "for"}
+    def analyze(self, text: str) -&gt; list[str]:
+        tokens = re.findall(r"[a-z0-9]+", text.lower())
+        return [t for t in tokens if t not in self.STOPWORDS]
+
+class InvertedIndex:
+    """term -&gt; {doc_id: [tf, positions]}; doc_len cho length normalization."""
+    def __init__(self):
+        self.postings = defaultdict(dict)   # term -&gt; {doc_id: [tf, [positions]]}
+        self.doc_len = {}
+        self._len_sum = 0
+        self.n_docs = 0
+        self.avgdl = 0.0
+
+    def index(self, doc_id: int, text: str, analyzer: Analyzer) -&gt; None:
+        tokens = analyzer.analyze(text)
+        self.n_docs += 1
+        self.doc_len[doc_id] = len(tokens)
+        self._len_sum += len(tokens)
+        self.avgdl = self._len_sum / self.n_docs
+        for pos, tok in enumerate(tokens):
+            entry = self.postings[tok].setdefault(doc_id, [0, []])
+            entry[0] += 1          # tf
+            entry[1].append(pos)   # positions (phrase query)
+
+    def intersect(self, terms: list[str]) -&gt; set[int]:
+        """Conjunction: giao postings của từng term (AND), list ngắn trước."""
+        if not terms: return set()
+        sets = [set(self.postings[t]) for t in terms if t in self.postings]
+        if not sets: return set()
+        sets.sort(key=len)
+        result = sets[0]
+        for s in sets[1:]:
+            result &amp;= s
+        return result
+
+    def union(self, terms: list[str]) -&gt; set[int]:
+        out: set[int] = set()
+        for t in terms:
+            out |= set(self.postings.get(t, {}))
+        return out
+
+class BM25:
+    def __init__(self, index: InvertedIndex, k1: float = 1.2, b: float = 0.75):
+        self.index, self.k1, self.b = index, k1, b
+        self._idf_cache: dict[str, float] = {}
+
+    def idf(self, term: str) -&gt; float:
+        if term not in self._idf_cache:
+            df = len(self.index.postings.get(term, {}))
+            # ln(1 + ...) để IDF luôn dương (Lucene-style) — tránh log(0) khi df=N
+            self._idf_cache[term] = math.log(
+                1 + (self.index.n_docs - df + 0.5) / (df + 0.5)
+            )
+        return self._idf_cache[term]
+
+    def score(self, doc_id: int, terms: list[str]) -&gt; float:
+        s = 0.0
+        dl = self.index.doc_len[doc_id]
+        avgdl = self.index.avgdl or 1.0
+        for t in terms:
+            entry = self.index.postings.get(t, {}).get(doc_id)
+            if not entry: continue
+            tf = entry[0]
+            denom = tf + self.k1 * (1 - self.b + self.b * dl / avgdl)
+            s += self.idf(t) * tf * (self.k1 + 1) / denom
+        return s
+
+    def search(self, query: str, top_k: int = 10, mode: str = "or") -&gt; list[tuple[int, float]]:
+        terms = Analyzer().analyze(query)
+        if not terms: return []
+        candidates = self.index.intersect(terms) if mode == "and" else self.index.union(terms)
+        scored = [(d, self.score(d, terms)) for d in candidates]
+        scored.sort(key=lambda x: (-x[1], x[0]))
+        return scored[:top_k]
+
+    def explain(self, doc_id: int, query: str) -&gt; list[tuple[str, float, float]]:
+        """Mô phỏng Lucene explain: điểm đóng góp từng term."""
+        terms = Analyzer().analyze(query)
+        dl = self.index.doc_len[doc_id]
+        avgdl = self.index.avgdl or 1.0
+        parts = []
+        for t in terms:
+            entry = self.index.postings.get(t, {}).get(doc_id)
+            if not entry: continue
+            tf = entry[0]
+            idf = self.idf(t)
+            denom = tf + self.k1 * (1 - self.b + self.b * dl / avgdl)
+            contribution = idf * tf * (self.k1 + 1) / denom
+            parts.append((t, idf, contribution))
+        return parts
+
+def linear_scan_baseline(docs: dict[int, str], query: str, top_k: int = 10,
+                         mode: str = "or") -&gt; list[tuple[int, int]]:
+    """Baseline: đếm overlap term từng document — O(N) mỗi query."""
+    q = set(Analyzer().analyze(query))
+    scored = []
+    for doc_id, text in docs.items():
+        toks = set(Analyzer().analyze(text))
+        overlap = len(q &amp; toks)
+        if mode == "and":
+            if overlap == len(q) and q:
+                scored.append((doc_id, overlap))
+        elif overlap:
+            scored.append((doc_id, overlap))
+    scored.sort(key=lambda x: (-x[1], x[0]))
+    return scored[:top_k]
+
+# ---------- Synthetic corpus (Zipf vocabulary, độ dài lệch) ----------
+def _build_vocab(seed: int = 42):
+    common = ["giay", "ao", "quan", "tui", "mu", "dep", "boot",
+              "nam", "nu", "tre", "thuong", "cao_cap", "the_thao", "thoang",
+              "chay", "di", "luyen", "hang_ngay", "du_lich",
+              "den", "trang", "do", "xanh", "vang", "hong",
+              "cot", "da", "thun", "jean", "nhan",
+              "chat_luong", "tot", "re", "hot", "moi", "size",
+              "lon", "nho", "dam_bao", "chinh_hang", "giao_hang",
+              "doi_tra", "bao_hanh", "review", "phu_kien", "bo_suu_tap"]
+    medium = [f"brand{i}" for i in range(400)] + [f"model{i}" for i in range(400)]
+    rare = [f"attr{i:04d}" for i in range(7000)]
+    return common, medium, rare
+
+def generate_corpus(n_docs: int = 50_000, seed: int = 42) -&gt; dict[int, str]:
+    rng = random.Random(seed)
+    common, medium, rare = _build_vocab(seed)
+    docs: dict[int, str] = {}
+    for i in range(n_docs):
+        toks: list[str] = []
+        toks += [rng.choice(common) for _ in range(rng.randint(4, 8))]
+        if rng.random() &lt; 0.6:
+            toks += [rng.choice(medium) for _ in range(rng.randint(1, 3))]
+        n_rare = rng.randint(0, 4)
+        if rng.random() &lt; 0.25:
+            n_rare = rng.randint(10, 45)   # doc dài (description đầy)
+        toks += [rng.choice(rare) for _ in range(n_rare)]
+        rng.shuffle(toks)
+        docs[i] = " ".join(toks)
+    return docs
+
+def build_index(docs: dict[int, str]) -&gt; InvertedIndex:
+    idx = InvertedIndex()
+    an = Analyzer()
+    for doc_id, text in docs.items():
+        idx.index(doc_id, text, an)
+    return idx
+
+def percentile(values: list[float], p: float) -&gt; float:
+    if not values: return 0.0
+    s = sorted(values)
+    k = (len(s) - 1) * p
+    f = int(k)
+    c = min(f + 1, len(s) - 1)
+    return s[f] + (s[c] - s[f]) * (k - f)
+
+def top10_overlap(a: list, b: list) -&gt; float:
+    sa = {x[0] for x in a}; sb = {x[0] for x in b}
+    if not sa or not sb: return 0.0
+    return len(sa &amp; sb) / max(len(sa), len(sb))
+
+def benchmark(n_docs: int = 50_000, n_queries: int = 100) -&gt; None:
+    print(f"=== Corpus: {n_docs} docs ===")
+    t0 = time.perf_counter()
+    docs = generate_corpus(n_docs)
+    t_gen = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    idx = build_index(docs)
+    t_index = time.perf_counter() - t0
+    print(f"generate corpus : {t_gen:.2f}s")
+    print(f"indexing time   : {t_index:.2f}s  ({idx.n_docs} docs, "
+          f"{len(idx.postings)} terms, avgdl={idx.avgdl:.1f})")
+    bm25 = BM25(idx, k1=1.2, b=0.75)
+    rng = random.Random(7)
+    # Query AND: 1 term phổ biến (df >= 2000) + 1 term hiếm (attr df 10–120)
+    # → intersection kỳ vọng ~8–30 docs (đúng dải expected output).
+    common_terms = [t for t, p in idx.postings.items() if len(p) &gt;= 2000]
+    rare_terms = [t for t, p in idx.postings.items()
+                  if t.startswith("attr") and 10 &lt;= len(p) &lt;= 120]
+    queries = []
+    attempts = 0
+    while len(queries) &lt; n_queries and attempts &lt; n_queries * 50:
+        attempts += 1
+        r1 = rng.choice(common_terms)
+        r2 = rng.choice(rare_terms)
+        both = set(idx.postings[r1]) &amp; set(idx.postings[r2])
+        if 8 &lt;= len(both) &lt;= 30:
+            queries.append(f"{r1} {r2}")
+    times_bm25, times_ls = [], []
+    bm25_results, ls_results = [], []
+    for q in queries:
+        t0 = time.perf_counter()
+        br = bm25.search(q, top_k=10, mode="and")
+        times_bm25.append((time.perf_counter() - t0) * 1000)
+        bm25_results.append(br)
+        t0 = time.perf_counter()
+        lr = linear_scan_baseline(docs, q, top_k=10, mode="and")
+        times_ls.append((time.perf_counter() - t0) * 1000)
+        ls_results.append(lr)
+    overlaps = [top10_overlap(b, l) for b, l in zip(bm25_results, ls_results)]
+    mean_overlap = sum(overlaps) / len(overlaps)
+    speedup = (sum(times_ls) / sum(times_bm25)) if sum(times_bm25) &gt; 0 else float("inf")
+    print(f"queries (AND, common+rare terms, |intersection| 8-30): {len(queries)}")
+    print()
+    print("| thuật toán      | indexing (s) | median (ms) | p99 (ms) | top-10 overlap |")
+    print("|-----------------|-------------:|------------:|---------:|---------------:|")
+    print(f"| linear scan     |        0.00  | {percentile(times_ls, 0.5):10.2f} | "
+          f"{percentile(times_ls, 0.99):8.2f} |            n/a |")
+    print(f"| inverted + BM25 | {t_index:11.2f} | {percentile(times_bm25, 0.5):10.2f} | "
+          f"{percentile(times_bm25, 0.99):8.2f} | {mean_overlap*100:13.1f}% |")
+    print()
+    print(f"speedup (total query time): {speedup:.0f}x")
+    print(f"mean top-10 overlap BM25 vs linear-scan: {mean_overlap*100:.1f}%")
+    print(f"(khác nhau vì BM25 có idf + length normalization + saturation; "
+          f"baseline chỉ đếm overlap)")
+
+if __name__ == "__main__":
+    benchmark(n_docs=50_000, n_queries=100)</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">python3 mini_search_engine.py</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">=== Corpus: 50000 docs ===
+generate corpus : 0.65s
+indexing time   : 1.82s  (50000 docs, 7855 terms, avgdl=17.2)
+queries (AND, common+rare terms, |intersection| 8-30): 100
+
+| thuật toán      | indexing (s) | median (ms) | p99 (ms) | top-10 overlap |
+|-----------------|-------------:|------------:|---------:|---------------:|
+| linear scan     |        0.00  |     322.32  |   465.66 |            n/a |
+| inverted + BM25 |        1.82  |       0.40  |     0.62 |          93.9% |
+
+speedup (total query time): 794x
+mean top-10 overlap BM25 vs linear-scan: 93.9%</code></pre>
+
+<p>(Số tuyệt đối thay đổi theo máy; thứ tự InvertedIndex &gt;&gt; LinearScan là ổn định. Speedup &gt; 50x là đạt yêu cầu PART 10 Lab 1.)</p>
+
+<p><strong>Giải thích:</strong> Inverted index chỉ đọc postings của 2 term trong query (1 phổ biến + 1 hiếm, giao ~8–30 docIDs) thay vì quét 50,000 docs. Linear scan phải tokenize từng doc + đếm overlap → O(N × |query|). BM25 thêm scoring nhưng vẫn nhanh vì chỉ score candidate nhỏ. Top-10 overlap ~94% (không phải 100%) vì BM25 có idf + length normalization + saturation, baseline chỉ đếm overlap.</p>
+
+<h3 id="code-2">Code 2 — Elasticsearch Client: Scatter-Gather Query (TypeScript)</h3>
+
+<pre><code class="language-typescript">import { Client } from "@elastic/elasticsearch";
+const client = new Client({ node: "http://localhost:9200" });
+
+// Index explicit mapping — CHẶN dynamic mapping explosion
+await client.indices.create({
+  index: "products-v1",
+  settings: {
+    number_of_shards: 6,
+    number_of_replicas: 1,
+    analysis: {
+      analyzer: {
+        vi_analyzer: {
+          type: "custom",
+          tokenizer: "standard",
+          filter: ["lowercase", "asciifolding", "stop", "vi_stemmer"]
+        }
+      }
+    }
+  },
+  mappings: {
+    properties: {
+      title:  { type: "text", analyzer: "vi_analyzer",
+                fields: { kw: { type: "keyword" } } },
+      price:  { type: "double" },        // doc_values=true mặc định -&gt; sort/facet O(1)
+      status: { type: "keyword" },
+      suggest: { type: "completion" }
+    }
+  }
+});
+
+// Query phase: client -&gt; coordinator -&gt; 6 shard (scatter) -&gt; top-10/shard -&gt; merge
+const res = await client.search({
+  index: "products-v1",
+  from: 0, size: 10,                    // KHÔNG dùng size=10000
+  query: {
+    bool: {
+      must: [{
+        multi_match: {
+          query: "giay chay bo nam",
+          fields: ["title^3", "description"],
+          operator: "and"
+        }
+      }],
+      filter: [{ range: { price: { gte: 200_000 } } }]
+    }
+  },   // filter = không tính score, cache được
+  highlight: { fields: { title: {} } }
+});
+// Đọc shard mapping: GET /_cat/shards/products-v1?v</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Cần ES cluster chạy — xem Lab 2 PART 10
+npx tsx es_scatter_gather.ts</code></pre>
+
+<h3 id="code-3">Code 3 — Postings Intersection bằng Skip List (Java 17)</h3>
+
+<pre><code class="language-java">/**
+ * Conjunction: skip-list vs linear merge.
+ *
+ * Đo 2 scenario:
+ *  (1) Full intersection 2 list sorted — linear merge thường thắng in-memory (cache).
+ *  (2) "Advance far" — khi 1 list nhảy docID rất xa, skip cắt được phần lớn bước.
+ *
+ * Trong Lucene, skip data chủ yếu thắng ở DISK-based index (tránh đọc block trung gian)
+ * và khi postings không load hết vào RAM — không phải vì CPU so sánh nhanh hơn.
+ */
+public class SkipListIntersection {
+    record Postings(int[] docIds, int[] skipTo) {}
+
+    static int advance(Postings p, int j, int target) {
+        int[] docs = p.docIds();
+        int[] skip = p.skipTo();
+        int n = docs.length;
+        while (j &lt; n &amp;&amp; docs[j] &lt; target) {
+            int s = skip[j];
+            if (s != -1 &amp;&amp; s &lt; n &amp;&amp; docs[s] &lt; target) j = s;
+            else j++;
+        }
+        return j;
+    }
+
+    static int[] intersect(Postings a, Postings b) {
+        int[] out = new int[Math.min(a.docIds().length, b.docIds().length)];
+        int size = 0, i = 0, j = 0;
+        int[] ad = a.docIds(), bd = b.docIds();
+        while (i &lt; ad.length &amp;&amp; j &lt; bd.length) {
+            if (ad[i] &lt; bd[j]) i = advance(a, i, bd[j]);
+            else if (ad[i] &gt; bd[j]) j = advance(b, j, ad[i]);
+            else { out[size++] = ad[i]; i++; j++; }
+        }
+        int[] res = new int[size];
+        System.arraycopy(out, 0, res, 0, size);
+        return res;
+    }
+
+    static int[] intersectLinear(int[] a, int[] b) {
+        int[] out = new int[Math.min(a.length, b.length)];
+        int size = 0, i = 0, j = 0;
+        while (i &lt; a.length &amp;&amp; j &lt; b.length) {
+            if (a[i] &lt; b[j]) i++;
+            else if (a[i] &gt; b[j]) j++;
+            else { out[size++] = a[i]; i++; j++; }
+        }
+        int[] res = new int[size];
+        System.arraycopy(out, 0, res, 0, size);
+        return res;
+    }
+
+    static int advanceLinearCount(int[] docs, int j, int target) {
+        int steps = 0;
+        while (j &lt; docs.length &amp;&amp; docs[j] &lt; target) { j++; steps++; }
+        return steps;
+    }
+
+    static int advanceSkipCount(Postings p, int j, int target) {
+        int steps = 0;
+        int[] docs = p.docIds();
+        int[] skip = p.skipTo();
+        int n = docs.length;
+        while (j &lt; n &amp;&amp; docs[j] &lt; target) {
+            int s = skip[j];
+            if (s != -1 &amp;&amp; s &lt; n &amp;&amp; docs[s] &lt; target) { j = s; steps++; }
+            else { j++; steps++; }
+        }
+        return steps;
+    }
+
+    static int[] buildSkips(int[] docs, int block) {
+        int n = docs.length;
+        int[] skip = new int[n];
+        for (int i = 0; i &lt; n; i++)
+            skip[i] = (i % block == 0 &amp;&amp; i + block &lt; n) ? i + block : -1;
+        return skip;
+    }
+
+    public static void main(String[] args) {
+        java.util.Random rng = new java.util.Random(42);
+
+        // --- Scenario 1: full intersection, 2 list sparse cùng density ---
+        final int N1 = 1_000_000, SPACE1 = 100_000_000, BLOCK = 128;
+        int[] a1 = new int[N1], b1 = new int[N1];
+        java.util.TreeSet&lt;Integer&gt; s1 = new java.util.TreeSet&lt;&gt;();
+        while (s1.size() &lt; N1) s1.add(rng.nextInt(SPACE1));
+        int t = 0; for (int v : s1) a1[t++] = v;
+        java.util.TreeSet&lt;Integer&gt; s2 = new java.util.TreeSet&lt;&gt;();
+        while (s2.size() &lt; N1) s2.add(rng.nextInt(SPACE1));
+        t = 0; for (int v : s2) b1[t++] = v;
+        Postings p1a = new Postings(a1, buildSkips(a1, BLOCK));
+        Postings p1b = new Postings(b1, buildSkips(b1, BLOCK));
+
+        for (int w = 0; w &lt; 3; w++) { intersect(p1a, p1b); intersectLinear(a1, b1); }
+        long bestS = Long.MAX_VALUE, bestL = Long.MAX_VALUE;
+        int[] r1 = null, r2 = null;
+        for (int run = 0; run &lt; 8; run++) {
+            long t0 = System.nanoTime(); r1 = intersect(p1a, p1b);
+            long dt = System.nanoTime() - t0; if (dt &lt; bestS) bestS = dt;
+            t0 = System.nanoTime(); r2 = intersectLinear(a1, b1);
+            dt = System.nanoTime() - t0; if (dt &lt; bestL) bestL = dt;
+        }
+        System.out.println("=== Scenario 1: full intersection (in-memory) ===");
+        System.out.printf("N=%d/list, space=%dM, block=%d%n", N1, SPACE1/1_000_000, BLOCK);
+        System.out.printf("skip-list : %d matches in %.2f ms%n", r1.length, bestS/1e6);
+        System.out.printf("linear    : %d matches in %.2f ms%n", r2.length, bestL/1e6);
+        System.out.printf("speedup   : %.2fx  (linear thường thắng in-memory)%n", (double)bestL/bestS);
+        System.out.printf("same? %s%n", java.util.Arrays.equals(r1, r2));
+
+        // --- Scenario 2: advance-far — A rất thưa, B dày; đếm số bước ---
+        final int SPACE2 = 100_000_000, NA = 1_000, NB = 5_000_000, BLOCK2 = 64;
+        int[] a2 = new int[NA];
+        java.util.TreeSet&lt;Integer&gt; sa = new java.util.TreeSet&lt;&gt;();
+        while (sa.size() &lt; NA) sa.add(rng.nextInt(SPACE2));
+        t = 0; for (int v : sa) a2[t++] = v;
+        int[] b2 = new int[NB];
+        java.util.TreeSet&lt;Integer&gt; sb = new java.util.TreeSet&lt;&gt;();
+        while (sb.size() &lt; NB) sb.add(rng.nextInt(SPACE2));
+        t = 0; for (int v : sb) b2[t++] = v;
+        Postings p2b = new Postings(b2, buildSkips(b2, BLOCK2));
+
+        long stepsLin = 0, stepsSkip = 0;
+        for (int target : a2) {
+            stepsLin += advanceLinearCount(b2, 0, target);
+            stepsSkip += advanceSkipCount(p2b, 0, target);
+        }
+        System.out.println("\n=== Scenario 2: repeated 'advance to target' (seek pattern) ===");
+        System.out.printf("A=%d rare seeks into B=%d dense, block=%d%n", NA, NB, BLOCK2);
+        System.out.printf("linear steps : %,d%n", stepsLin);
+        System.out.printf("skip steps   : %,d%n", stepsSkip);
+        System.out.printf("step reduction: %.1fx fewer steps with skip%n",
+                          (double) stepsLin / Math.max(stepsSkip, 1));
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">java SkipListIntersection.java   # single-file source launch, Java 11+</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">=== Scenario 1: full intersection (in-memory) ===
+N=1000000/list, space=100M, block=128
+skip-list : 10182 matches in 16.93 ms
+linear    : 10182 matches in 13.36 ms
+speedup   : 0.79x  (linear thường thắng in-memory)
+same? true
+
+=== Scenario 2: repeated 'advance to target' (seek pattern) ===
+A=1000 rare seeks into B=5000000 dense, block=64
+linear steps : 2,371,164,298
+skip steps   : 37,080,511
+step reduction: 63.9x fewer steps with skip</code></pre>
+
+<div class="callout warn">
+<div class="callout-title">Giải thích (quan trọng — đừng nhớ nhầm)</div>
+<ul>
+<li><strong>Full intersection in-memory:</strong> linear merge thắng nhờ sequential access + cache locality (0.79x nghĩa là skip chậm hơn ~26%). Cả 2 trả cùng kết quả (<code>same? true</code>).</li>
+<li><strong>Seek pattern (advance đến target xa):</strong> skip cắt <strong>63.9x</strong> số bước — đây là lợi ích thật của skip data. Trong Lucene, lợi ích này biểu hiện ở <strong>disk I/O</strong> (không cần đọc block trung gian) và khi postings không load hết vào RAM, không phải vì CPU so sánh nhanh hơn linear.</li>
+<li>Bài học: skip list không phải "luôn nhanh hơn" — nó đổi <strong>số bước/IO</strong> lấy <strong>overhead nhảy có kiểm tra</strong>. Chọn cấu trúc theo bottleneck thực tế (disk vs CPU), không theo lời quảng cáo.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<ol>
+<li><strong>Search = tách index-time khỏi query-time.</strong> Nguyên tắc gốc: công việc lặp lại được (phân tích, tổ chức postings) làm 1 lần lúc ghi; query chỉ là <em>đọc cấu trúc đã tối ưu</em>. Đây là cùng triết lý với precomputation trong query engine (materialized view) nhưng ở level inverted.</li>
+<li><strong>Inverted index tồn tại vì chọn sai chiều thì phức tạp đổi chiều.</strong> Doc-store: doc → [terms] trả lời "doc này chứa gì" (forward). Search cần "term này ở đâu" (inverted). Postings list của một term hiếm = vài KB, thay vì scan 20M docs × 500KB/doc.</li>
+<li><strong>Điều kiện AND = giao tập, OR = hợp tập</strong> — mọi Boolean query quy về algebra trên postings. Intersection hiệu quả khi list đã sorted theo docID (merge O(m+n)) và càng hiệu quả hơn khi list thưa (skip).</li>
+<li><strong>Scoring sinh ra từ bất định thống kê:</strong> tài liệu relevancy không được cho trước, phải <em>ước lượng</em>. BM25 là maximum-likelihood theo probabilistic retrieval model — nó trả lời "term xuất hiện bao nhiêu là 'đúng' cho document này, so với kỳ vọng của corpus".</li>
+<li><strong>Sharding = partition thuần túy nhưng có cái giá scatter-gather.</strong> Không có magic: mỗi shard là 1 index mini đọc lập; query phải hội <em>tất cả</em> shards rồi gộp. Replication đổi read throughput lấy chi phí ghi đồng bộ.</li>
+<li><strong>Top-k là bài toán heap, không phải sort.</strong> Coordinator chỉ cần giữ k phần tử lớn nhất qua priority queue — sort 5×10⁷ kết quả trung gian là lãng phí O(N log N) thay vì O(N log k).</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="sec51">5.1 Inverted Index — cấu trúc thực sự</h3>
+
+<ul>
+<li><strong>2 thành phần:</strong> Term Dictionary (FST / hash map: term → pointer) + Postings (docID list). Postings entry: <code>docID (delta-encoded), tf, [positions], [offsets]</code>.</li>
+<li><strong>Delta + varint encoding:</strong> docIDs 1000, 1005, 1009 → lưu 1000, 5, 4 → varint 1 byte cho số nhỏ. Corpus 20M docs: postings chiếm ~30–50% index size.</li>
+<li><strong>Positions:</strong> bật = phrase query ("giay chay" phải cạnh nhau) + proximity ranking; tắt = index nhỏ hơn ~20–30% nhưng mất phrase.</li>
+<li><strong>Skip list:</strong> mỗi block 128 entries có skip pointer → intersection 2 list hiếm nhảy O(n/block) thay vì O(n).</li>
+<li><strong>Compression algorithm so sánh:</strong></li>
+</ul>
+
+<table>
+<thead><tr><th>Algorithm</th><th>Decode speed</th><th>Compression</th><th>Use case</th></tr></thead>
+<tbody>
+<tr><td>Varint</td><td>Nhanh (1 byte/number nhỏ)</td><td>Trung bình</td><td>Default Lucene</td></tr>
+<tr><td>PForDelta</td><td>SIMD-friendly</td><td>Cao</td><td>Lucene 9 xpack</td></tr>
+<tr><td>Frame of Reference</td><td>Nhanh + nén tốt</td><td>Cao</td><td>Block-based</td></tr>
+<tr><td>zstd/nic</td><td>Rất cao</td><td>Rất cao</td><td>Lucene 9 default postings blocks</td></tr>
+</tbody>
+</table>
+
+<h3 id="sec52">5.2 Analysis chain — nơi "giay" gặp "giày"</h3>
+
+<ul>
+<li>Pipeline: <code>char filter → tokenizer → token filters</code>. Standard tokenizer → lowercase → asciifolding (bỏ dấu) → stop → stemmer.</li>
+<li><strong>Tiếng Việt đặc thù:</strong> "giày chạy bộ" là 1 phrase nhưng 3 token; multi-syllable word segmentation (VnTokenizer/RDRSegmenter, underthesea, ICU tokenizer) quyết định recall. Không segment → index sai kiểu, search sai kiểu.</li>
+<li><strong>Trade-off stemming:</strong> aggressive (Porter: "running"→"run") tăng recall, giảm precision (từ chuyên ngành bị cắt cụt). Light stemmer cho tiếng Việt thường an toàn hơn Porter full.</li>
+</ul>
+
+<h3 id="sec53">5.3 BM25 — công thức và ý nghĩa từng biến</h3>
+
+<pre><code class="language-plaintext">score(D,Q) = Σ_{t∈Q} IDF(t) · (tf·(k1+1)) / (tf + k1·(1 − b + b·|D|/avgdl))
+IDF(t) = ln(1 + (N − df + 0.5)/(df + 0.5))</code></pre>
+
+<ul>
+<li><strong>k1 = 1.2 (saturation):</strong> tf=10 không "10 điểm" mà bão hòa → thêm lần xuất hiện thứ 11 gần như không đổi điểm. Đây là lý do BM25 thắng raw count.</li>
+<li><strong>b = 0.75 (length normalization):</strong> document dài tự nhiên chứa nhiều term → normalize để doc 5000 từ không thắng doc 50 từ chỉ vì dày từ.</li>
+<li><strong>TF-IDF vs BM25:</strong></li>
+</ul>
+
+<table>
+<thead><tr><th>Feature</th><th>TF-IDF</th><th>BM25</th></tr></thead>
+<tbody>
+<tr><td>Term saturation</td><td>Không (tf tăng tuyến tính)</td><td>Có (k1)</td></tr>
+<tr><td>Length normalization</td><td>Không</td><td>Có (b)</td></tr>
+<tr><td>Doc dài thắng áp đảo</td><td>Có</td><td>Không</td></tr>
+<tr><td>Tune được</td><td>Không</td><td>Có (k1, b)</td></tr>
+<tr><td>Ổn định trên corpus lệch</td><td>Kém</td><td>Tốt</td></tr>
+</tbody>
+</table>
+
+<ul>
+<li><strong>BM25F:</strong> gộp field (title tf=1.0, body tf=0.4) <em>trước</em> khi normalize — khác với boost điểm sau cùng.</li>
+</ul>
+
+<h3 id="sec54">5.4 Elasticsearch internals — từ <code>_search</code> đến kết quả</h3>
+
+<ul>
+<li><strong>Document routing:</strong> <code>shard = hash(_id) % number_of_shards</code> → cùng doc luôn về cùng shard, coordinator không cần biết doc ở đâu.</li>
+<li><strong>2-phase query:</strong>
+<ol>
+<li><strong>Query phase</strong> — mỗi shard chạy local top-k (from+size), trả về <code>(docID, score)</code>; coordinator gộp, sort, lấy <code>from+size</code> docID.</li>
+<li><strong>Fetch phase</strong> — coordinator gửi docID về đúng shard để lấy source/highlight.</li>
+</ol>
+→ Lý do <code>from=10000, size=10</code> vẫn bắt 10 shard xử lý 10010 kết quả mỗi shard.</li>
+<li><strong>Segments:</strong> shard = nhiều immutable segment (như SSTable); refresh_interval=1s tạo segment mới (NRT search); merge bg gộp segment (thu nhỏ index, trả RAM/OS cache).</li>
+<li><strong>Replica:</strong> copy của primary, phục vụ query song song; primary fail → replica promoted. Tăng replica = tăng read QPS, KHÔNG tăng storage capacity (trừ khi shard không replica nào sống).</li>
+</ul>
+
+<h3 id="sec55">5.5 Sharding strategy — sizing bằng số, không bằng cảm tính</h3>
+
+<ul>
+<li><strong>Rule:</strong> shard 10–50GB. Shard 200GB = merge/query chậm, node disk pressure; shard 500MB = hàng nghìn shard = heap metadata + thread pool coordination chết.</li>
+<li><strong>6 nodes, 20M docs, estimate:</strong> 20M × ~2KB/doc ≈ 40GB index → 2 primary shards ~20GB + 2 replicas = 6 shard copies, distribute đều 3 nodes. Query fan-out 2 shard (primary hoặc replica đều được).</li>
+<li><strong>Không đổi được <code>number_of_shards</code> sau tạo</strong> (split chỉ trong trường hợp hiếm, thực tế = reindex). Alias + reindex-blue-green là đường production thật: tạo <code>products-v2</code> → reindex → đổi alias.</li>
+<li><strong>ILM (Index Lifecycle Management):</strong> hot (SSD, 7 ngày, 5 shard) → warm (7–30 ngày, replica 0) → delete. Log/time-series dùng index-per-day + rollover.</li>
+</ul>
+
+<h3 id="sec56">5.6 Relevance tuning có kỷ luật</h3>
+
+<ul>
+<li>Boost theo field (<code>title^3</code>) thay vì boost điểm tổng. Filter (range/term) tách khỏi must — filter không tính score và <strong>bitset cache</strong> được.</li>
+<li>Phrase (<code>match_phrase</code>) + slop cho precision; fuzzy (<code>fuzziness: AUTO</code>) cho typo (Levenshtein automaton, giới hạn edit distance 1-2 để tránh query explosion).</li>
+<li><code>explain: true</code> trên 1 doc cụ thể để xem từng term đóng góp bao nhiêu điểm — đừng tune mù.</li>
+<li>Learning-to-Rank (LTR): click log → train model (LambdaMART) thay vì boost tay — điểm dừng khi team có đủ click data.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram1">Diagram 1 — Inverted Index: từ document đến postings</h3>
+
+<pre class="mermaid"><code>graph LR
+    subgraph Documents
+        D1["#1 'giay chay bo nam'"]
+        D2["#2 'ao giay the thao'"]
+        D3["#3 'giay dep nu'"]
+    end
+    subgraph Inverted Index
+        T1["giay: [(1,1,p0),(2,1,p1),(3,1,p0)]"]
+        T2["chay: [(1,1,p1)]"]
+        T3["nam: [(1,1,p3)]"]
+        T4["ao: [(2,1,p0)]"]
+    end
+    D1 -.->|index-time| T1
+    D1 -.-> T2
+    D1 -.-> T3
+    D2 -.-> T1
+    D3 -.-> T1
+    Q["query: 'giay chay'"] -->|query-time: intersect| T1
+    Q -->|intersect| T2
+    T1 &amp; T2 --> R["Result: #1 (BM25)"]</code></pre>
+
+<h3 id="diagram2">Diagram 2 — Query Lifecycle scatter-gather (sequence)</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Client
+    participant CO as Coordinator (node A)
+    participant S1 as Shard 0 (node B)
+    participant S2 as Shard 1 (node C)
+    participant S3 as Shard 2 (node A)
+    C-&gt;&gt;CO: GET /products/_search from=0 size=10
+    par Query phase (scatter)
+        CO-&gt;&gt;S1: local search, top-10
+        CO-&gt;&gt;S2: local search, top-10
+        CO-&gt;&gt;S3: local search, top-10
+    end
+    S1--&gt;&gt;CO: (docID, score) × 10
+    S2--&gt;&gt;CO: (docID, score) × 10
+    S3--&gt;&gt;CO: (docID, score) × 10
+    Note over CO: merge 30 kết quả → sort → lấy 10 docID
+    par Fetch phase (gather)
+        CO-&gt;&gt;S1: fetch source doc #5
+        CO-&gt;&gt;S3: fetch source doc #12
+    end
+    S1--&gt;&gt;CO: _source
+    S3--&gt;&gt;CO: _source
+    CO--&gt;&gt;C: 10 docs + highlight (tổng 2 network RTT)</code></pre>
+
+<h3 id="diagram3">Diagram 3 — Cluster sharding &amp; replica</h3>
+
+<pre class="mermaid"><code>graph TB
+    subgraph Cluster["Elasticsearch cluster (3 nodes)"]
+        subgraph N1[Node 1]
+            P0[Primary shard 0]
+            R1[Replica shard 1]
+        end
+        subgraph N2[Node 2]
+            P1[Primary shard 1]
+            R2[Replica shard 2]
+        end
+        subgraph N3[Node 3]
+            P2[Primary shard 2]
+            R0[Replica shard 0]
+        end
+    end
+    Client[Client] --> CO[Coordinator: hash id % 3]
+    CO -->|query| P0
+    CO -->|query| P1
+    CO -->|query| P2
+    P0 -.sync.-> R0
+    P1 -.sync.-> R1
+    P2 -.sync.-> R2</code></pre>
+
+<h3 id="diagram4">Diagram 4 — BM25 saturation &amp; length normalization</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[tf=1] -->|điểm tăng nhanh| B[tf=3]
+    B -->|bão hòa k1=1.2| C[tf=10]
+    C -->|gần như không đổi| D[tf=50]
+    E["|D| &lt;&lt; avgdl"] -->|được bonus| F["score cao hơn"]
+    G["|D| &gt;&gt; avgdl"] -->|bị phạt| H["score thấp hơn"]</code></pre>
+
+<p><strong>Cách đọc các diagram:</strong> Diagram 1 cho thấy chiều "đảo ngược" — query chỉ đụng postings của term nó cần, không đụng 20M docs. Diagram 2 giải thích 2 network RTT và tại sao <code>from=10000</code> đắt. Diagram 3 cho thấy replica nằm ở node khác primary — query load phân đều, node chết thì replica promoted. Diagram 4 là trực giác k1/b bằng hình.</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="sec71">7.1 Elasticsearch / OpenSearch production</h3>
+
+<ul>
+<li><strong>Mapping discipline:</strong> luôn explicit mapping. <code>text</code> (đã tokenize, dùng cho full-text) vs <code>keyword</code> (raw, dùng cho filter/sort/agg) — sai loại = rebuild index.</li>
+<li><strong>doc_values (default true cho numeric/keyword):</strong> columnar, cho sort/facet/agg không cần fielddata. <strong>Fielddata trên <code>text</code> = load toàn bộ inverted index vào heap → OOM</strong> — lỗi kinh điển #1 của người mới.</li>
+<li><strong>Query hygiene:</strong> <code>filter</code> thay vì <code>must</code> khi không cần score; <code>search_after</code> + PIT thay vì deep <code>from</code>; <code>track_total_hits: false</code> khi chỉ cần "≤10000"; <code>_source: false</code> khi không cần source (hoặc <code>docvalue_fields</code>).</li>
+<li><strong>Sizing thật:</strong> monitor <code>_cat/indices?v</code> (store.size), <code>_nodes/stats</code> (heap, CPU), <code>_cluster/health</code> (unassigned shards). Shard count đổi = reindex blue-green qua alias.</li>
+</ul>
+
+<h3 id="sec72">7.2 Lucene — engine bên dưới</h3>
+
+<ul>
+<li>Lucene = library: IndexWriter (segment-based, ghi RAM buffer → flush → segment), SegmentReader (mmap postings → OS page cache). Elasticsearch chỉ là "distributed wrapper" quanh Lucene.</li>
+<li><strong>Trả bài học từ 69 (LSM):</strong> segment ~ SSTable, merge ~ compaction, nhưng <em>query path</em> khác hẳn — không có bloom filter cho term, có postings skip list.</li>
+</ul>
+
+<h3 id="sec73">7.3 Các lựa chọn khác trong cùng ô</h3>
+
+<ul>
+<li><strong>PostgreSQL GIN + tsvector:</strong> index inverted built-in, tốt khi data &lt; vài triệu row và team đã ở PG — nhưng distributed search, relevance tuning, horizontal scale = Elasticsearch thắng.</li>
+<li><strong>Algolia / MeiliSearch / Typesense:</strong> search-as-a-service / embedded, typo-tolerance + instant có sẵn, đánh đổi: ít control hơn, lock-in.</li>
+<li><strong>Vector search (kNN/BM25 hybrid):</strong> bài 77 này là lexical; hybrid (RRF: reciprocal rank fusion BM25 + vector) là hướng hiện đại cho semantic — mention để nối khái niệm, không đào sâu.</li>
+</ul>
+
+<h3 id="sec74">7.4 Production tips</h3>
+
+<ul>
+<li>Luôn chạy <code>?explain=true</code> và <code>_profile/query</code> trước khi đổi relevance.</li>
+<li>Load test search với realistic query log (không chỉ "test 1 query"), đo p50/p99 theo shard count.</li>
+<li>Index template cho environment (dev/prod cùng mapping) — mapping divergence = bug âm thầm.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="fail1">Failure 1 — Mapping explosion</h3>
+<p><strong>Symptoms:</strong> <code>_cluster/health</code> yellow kéo dài, heap usage &gt; 85%, master node CPU spike.</p>
+<p><strong>Root cause:</strong> dynamic mapping + log field đổi tên mỗi ngày (<code>field_2024_01_01_user_id</code>) → hàng trăm nghìn fields → heap metadata + fielddata chết.</p>
+<p><strong>Solution:</strong> explicit mapping, <code>mapping.depth_limit</code>, hoặc dynamic templates chỉ cho field cần.</p>
+
+<h3 id="fail2">Failure 2 — Shard sizing sai (2 thái cực)</h3>
+<p><strong>(a) Quá nhiều shard</strong> (1 node 1000 shard) → master node yaml overhead, heap metadata, <code>_cluster/health</code> yellow kéo dài.</p>
+<p><strong>(b) Quá ít shard</strong> (1 shard 500GB) → merge I/O storm, query 1 shard chậm, node crash = mất nhiều data.</p>
+<p><strong>Fix:</strong> sizing theo rule 10–50GB, reindex khi vượt.</p>
+
+<h3 id="fail3">Failure 3 — Fielddata OOM</h3>
+<p><strong>Symptoms:</strong> <code>sort</code> trên field <code>text</code> → Lucene load postings vào heap → circuit breaker <code>FielddataCircuitBreaker</code> ném lỗi hoặc node OOM.</p>
+<p><strong>Solution:</strong> dùng <code>keyword</code> + doc_values, hoặc <code>fielddata: false</code> cho text.</p>
+
+<h3 id="fail4">Failure 4 — Deep pagination chết người</h3>
+<p><strong>Symptoms:</strong> <code>from=9990, size=10</code> → mỗi shard phải sort 10000 kết quả, coordinator merge 60000 → memory + CPU spike.</p>
+<p><strong>Solution:</strong> <code>search_after</code> (cursor theo sort values, O(k)) hoặc PIT + search_after cho snapshot ổn định.</p>
+
+<h3 id="fail5">Failure 5 — Leading wildcard / heavy regex</h3>
+<p><strong>Symptoms:</strong> <code>*chay*</code> → không dùng inverted index, quét term dictionary O(vocab).</p>
+<p><strong>Solution:</strong> <code>analyze_wildcard</code>, giới hạn, hoặc dùng <code>match_phrase</code> + fuzzy thay vì wildcard.</p>
+
+<h3 id="fail6">Failure 6 — Analyzer sai cho tiếng Việt</h3>
+<p><strong>Symptoms:</strong> không asciifolding → user gõ "giay" không match "giày"; không word segmentation → "chay bo" không match "chạy bộ" như phrase. <strong>Recall âm thầm mất</strong> — không crash, chỉ trả kết quả sai sai.</p>
+<p><strong>Solution:</strong> tích hợp analyzer có test recall trên query log thật.</p>
+
+<h3 id="fail7">Failure 7 — Refresh + merge storm</h3>
+<p><strong>Symptoms:</strong> ghi 10K docs/s với <code>refresh_interval=1s</code> → segment nhiều, merge chạy không kịp → disk full (<code>flood_stage</code> block write).</p>
+<p><strong>Solution:</strong> tăng refresh interval khi bulk index, ILM, monitor <code>_cat/nodes?v</code> disk.</p>
+
+<h3 id="fail8">Failure 8 — Replica không phải backup</h3>
+<p><strong>Symptoms:</strong> xóa index, replica cũng xóa. Và replica 0 khi primary node chết = yellow health, capacity read giảm.</p>
+<p><strong>Solution:</strong> snapshot repository + test restore định kỳ.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="bang1">Bảng 1 — Sharding &amp; Replication</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Số shard</strong></td><td>Nhiều shard (10GB mỗi)</td><td>Few shard (100GB mỗi)</td><td>Index lớn, cần parallel query + rebalance linh hoạt</td><td>Index nhỏ, coordination overhead sợ hơn</td></tr>
+<tr><td><strong>Replica</strong></td><td>Replica ≥ 1</td><td>Replica 0</td><td>Đọc nhiều, cần HA</td><td>Ghi nhiều, data có thể rebuild từ nguồn (log)</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang2">Bảng 2 — Ranking &amp; Analysis</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Ranking</strong></td><td>BM25 (lexical)</td><td>Vector/semantic (kNN)</td><td>Query là keyword chính xác (SKU, tên sản phẩm)</td><td>Query ý nghĩa mơ hồ ("váy đi tiệc")</td></tr>
+<tr><td><strong>Positions</strong></td><td>Bật index (phrase)</td><td>Tắt (chỉ term)</td><td>Cần phrase/proximity/precision</td><td>Chỉ cần bag-of-words, index size critical</td></tr>
+<tr><td><strong>Analyzer</strong></td><td>Stemming aggressive</td><td>Light/no stemming</td><td>Recall quan trọng (web search)</td><td>Precision quan trọng (tên riêng, brand, SKU)</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang3">Bảng 3 — Query &amp; Index</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Phân trang</strong></td><td>from+size</td><td>search_after + PIT</td><td>Trang đầu (from &lt; 1000), UI đơn giản</td><td>Deep page, export lớn, cần snapshot ổn định</td></tr>
+<tr><td><strong>Filter vs must</strong></td><td>filter (no score, cache)</td><td>must (có score)</td><td>Range/status/ACL — không ảnh hưởng rank</td><td>Term phải đóng góp điểm relevance</td></tr>
+<tr><td><strong>Index size vs speed</strong></td><td>Nén cao (zstd)</td><td>Nén thấp / uncompressed</td><td>Storage đắt, query vẫn đủ nhanh (page cache hit)</td><td>Query latency cấp millisecond, RAM dồi dào</td></tr>
+<tr><td><strong>Refresh</strong></td><td>interval 1s (NRT)</td><td>interval 30s+</td><td>Search thấy data ngay (dashboard)</td><td>Bulk index throughput quan trọng hơn</td></tr>
+</tbody>
+</table>
+
+<p><strong>Decision Framework (4 câu hỏi):</strong></p>
+<ol>
+<li><strong>Data size?</strong> &lt; 10M docs → 1 shard đủ; 10M–100M → 3–5 shards; &gt; 1B → 10+ shards.</li>
+<li><strong>Query pattern?</strong> Point lookup → keyword + routing. Full-text → text + BM25. Mixed → multi-field.</li>
+<li><strong>Traffic?</strong> Read-heavy → replica ≥ 1. Write-heavy → replica 0 hoặc async replication.</li>
+<li><strong>Relevance cần chính xác?</strong> Lexical đủ → BM25. Semantic → hybrid RRF (BM25 + vector).</li>
+</ol>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab1">Lab 1 — Mini Search Engine + BM25 Benchmark (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Xây inverted index + BM25, chứng minh thắng linear scan và tune k1/b bằng số liệu.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Hoàn thành <code>mini_search_engine.py</code> (PART 3 Code 1) với corpus ≥ 30K docs (tự generate synthetic hoặc dùng tin tức/public domain).</li>
+<li>Benchmark 3 mode: (a) linear scan baseline, (b) inverted index + Boolean (không score), (c) inverted index + BM25. Đo: indexing time, query time (median &amp; p99 qua 100 query ngẫu nhiên), top-10 overlap giữa (a) và (c).</li>
+<li>Grid search k1 ∈ {0.5, 1.2, 2.0} × b ∈ {0.0, 0.75, 1.0}: in bảng điểm theo 1 metric tự chọn (ví dụ: mean reciprocal rank trên ground-truth synthetic gồm query có đáp án).</li>
+</ul>
+
+<p><strong>Starter code:</strong> dùng Code 1 ở PART 3, bổ sung hàm <code>benchmark(queries, ground_truth)</code>.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Index ≥ 30K docs, inverted index query median &lt; 5ms/query trên máy dev; linear scan ≥ 50x chậm hơn (số liệu chạy thật, không ước lượng).</li>
+<li>Top-10 của BM25 và linear scan overlap ≥ 80% — giải thích được phần trăm khác nhau (length normalization).</li>
+<li>Bảng grid k1×b được in ra; bạn chỉ ra được cặp tối ưu và giải thích <em>tại sao</em> b=0 thắng trong corpus mọi doc cùng độ dài (thí nghiệm thought: nếu mọi doc cùng length thì term normalization không còn tác dụng — verify bằng cách generate doc cùng length rồi chạy lại).</li>
+<li>Thêm 1 function <code>explain(doc_id, query)</code> in ra điểm đóng góp từng term (mô phỏng Lucene explain).</li>
+</ol>
+
+<p><strong>Hint:</strong> IDF âm (term quá phổ biến) → Lucene dùng <code>ln(1 + ...)</code> để IDF luôn dương; đừng dùng <code>ln(N/df)</code> cổ điển vì df=N sẽ lỗi log(0) hoặc điểm âm.</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab2">Lab 2 — Elasticsearch Sharding &amp; Scatter-Gather (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Vận hành cluster ES 3 nodes (Docker), đo hành vi shard/replica/failover bằng API thật.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><code>docker compose</code> chạy 3 node ES (1 master-eligible + 2 data, hoặc 3 node đủ vai trò), index <code>products</code> với <code>number_of_shards: 3, number_of_replicas: 1</code>.</li>
+<li>Bulk index ≥ 100K docs (synthetic products: title, price, category).</li>
+<li>Dùng <code>_cat/shards</code>, <code>_cluster/health</code>, <code>_nodes/stats</code> trả lời các câu: shard nào ở node nào? replica phân bổ ra sao? <code>green</code> vs <code>yellow</code> nghĩa là gì?</li>
+<li>Experiment A: đổi <code>replicas=0</code> → query vẫn chạy, ghi ra số QPS đo được (mô phỏng bằng <code>_bulk</code> hoặc concurrent search) so với <code>replicas=1</code>.</li>
+<li>Experiment B: <code>docker stop</code> 1 node chứa primary → quan sát replica promotion, <code>_cluster/health</code>, và query có bị fail không (test bằng retry loop).</li>
+<li>Experiment C: so sánh <code>from=0,size=10</code> vs <code>from=9990,size=10</code> — dùng <code>_profile/query</code> hoặc <code>_search</code> <code>took</code> để chứng minh deep pagination đắt hơn (tại sao: mỗi shard sort 10000 kết quả).</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Cluster <code>green</code> với 6 shard copies (3P+3R) phân bổ đúng — paste output <code>_cat/shards?v</code>.</li>
+<li>Bảng so sánh <code>took</code> (ms) cho 3 experiment A/B/C với số liệu thật; giải thích được vì sao C đắt.</li>
+<li>Ghi lại hành vi failover: mất bao lâu để <code>health</code> quay lại yellow/green, query có lỗi lần đầu không (kèm log/retry).</li>
+<li>Viết lại 1 query từ <code>query_string</code> (không kiểm soát được analyzer) sang <code>bool</code> + <code>match</code> + explicit mapping — chụp kết quả explain trước/sau.</li>
+</ol>
+
+<p><strong>Hint:</strong> Nếu <code>docker compose</code> không có sẵn, dùng <code>docker run</code> 3 container với <code>discovery.type=single-node</code> chỉ được 1 node — cần multi-node: set <code>cluster.initial_master_nodes</code> và <code>discovery.seed_hosts</code> cho 3 container cùng network.</p>
+</div>
+
+<div class="lab-box">
+<h3 id="lab3">Lab 3 — Relevance Tuning cho Tiếng Việt (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Đo precision@10 trước/sau khi sửa analyzer + boost trên corpus tiếng Việt, chứng minh "recall âm thầm" do analyzer sai.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Tạo corpus ≥ 5K docs tiếng Việt (title + mô tả sản phẩm, có thể tự generate từ template: "Giày chạy bộ nam Nike Air", "Áo thun nữ cotton"...), kèm 10 query test với ground-truth relevant docs.</li>
+<li>Experiment 1: index với <code>standard</code> analyzer mặc định (không asciifolding, không segmentation) → đo precision@10 cho query có/không dấu ("giay" vs "giày").</li>
+<li>Experiment 2: thêm <code>asciifolding</code> + custom light stemmer/filter → đo lại precision@10.</li>
+<li>Experiment 3: thêm <code>match_phrase</code> cho query nhiều từ + boost <code>title^3</code> → đo lại.</li>
+<li>Bảng before/after 3 experiments; giải thích experiment nào cải thiện bao nhiêu và vì sao.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Precision@10 của Experiment 2 ≥ Experiment 1 (số đo được, không phải "có vẻ") — cụ thể: query không dấu "giay chay bo" phải retrieve được doc "Giày chạy bộ".</li>
+<li>Bảng 3 experiments với precision@10 trung bình qua 10 query.</li>
+<li>Phân tích 1 case recall miss cụ thể: trích 1 query, doc relevant bị mất, chỉ ra chính xác stage nào trong analysis chain xử lý sai (in ra token hóa trước/sau).</li>
+<li>Giải thích trade-off: thêm stemming/asciifolding làm index lớn hơn bao nhiêu (% — đo bằng <code>_cat/indices</code> store.size trước/sau nếu chạy ES, hoặc tính postings count nếu chạy Python).</li>
+</ol>
+
+<p><strong>Hint:</strong> Precision@10 = |relevant ∩ top-10| / 10. Với ground-truth synthetic, bạn <em>biết</em> doc nào relevant — đừng dùng BM25 score làm ground-truth (vòng luận quẩn: đánh giá BM25 bằng chính BM25).</p>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case Study: Sàn e-commerce 20M SKU — search p99 1.8s → 45ms, CTR +31%</h3>
+
+<p>Công ty có 20 triệu sản phẩm, Elasticsearch 3 nodes (64GB RAM, SSD), index <code>products</code> tạo "cho nhanh" từ 2 năm trước với default settings: 1 shard, 1 replica, dynamic mapping. Symptom ban đầu: p99 search = 1.8s (SLA 200ms), và PM phàn nàn "tìm 'giày chạy bộ' ra toàn áo". Staff bắt đầu không phải tuning boost, mà bằng 3 lệnh: <code>_cat/indices?v</code>, <code>_cluster/health</code>, <code>_nodes/stats</code>. Bức tranh hiện ra 4 vấn đề, mỗi vấn đề 1 con số:</p>
+
+<ol>
+<li><strong>1 shard = 187GB</strong> — vượt xa rule 50GB, mỗi query bắt 1 shard scan postings khổng lồ, segment merge chạy song song ngốn I/O;</li>
+<li><strong>dynamic mapping đã tạo 412 fields</strong> — trong đó 380 field kiểu <code>text</code> có tên dạng <code>attr_size_xl</code>, <code>attr_color_red</code>... do team marketing thêm thuộc tính động, mỗi field text có thể fielddata;</li>
+<li><strong>heap dùng 92%</strong> — <code>fielddata</code> chiếm 18GB vì có code sort trên field <code>description</code> (type text);</li>
+<li><strong>query log 30 ngày</strong> cho thấy 40% query có từ không dấu ("giay", "ao") nhưng analyzer không asciifolding → recall miss âm thầm, PM thấy "search dở" chứ không thấy lỗi.</li>
+</ol>
+
+<p>Plan sửa theo thứ tự có metric từng bước — <strong>không đụng boost relevance vội</strong>, vì "relevance tuning trên hệ thống méo mó = tô son trên xác".</p>
+
+<p><strong>Fix 1 (mapping + shard sizing, 1 ngày):</strong> tạo index <code>products-v2</code> với explicit mapping (text vs keyword đúng, <code>fielddata: false</code> cho mọi text field, dynamic_templates chặn field mới thành <code>keyword</code> với <code>ignore_above</code>), <code>number_of_shards: 8</code> (187GB/8 ≈ 23GB/shard, đúng window), <code>number_of_replicas: 1</code>, dùng <strong>alias <code>products</code></strong> để blue-green: bulk reindex 20M docs (mất ~4h với <code>_reindex</code> parallel slices), đổi alias atomically.</p>
+
+<p><strong>Fix 2 (analyzer tiếng Việt, nửa ngày):</strong> custom analyzer <code>vi_search</code>: standard tokenizer + lowercase + asciifolding + synonym filter (dictionary "giay→giày, ao→áo"...). Reindex lần 2 (đã có template, chỉ chạy lại) — đo recall@10 trên 500 query log thật: từ 61% lên 89%.</p>
+
+<p><strong>Fix 3 (query hygiene, 1 ngày):</strong> viết lại query DSL phía client — <code>query_string</code> free-for-all thay bằng <code>bool</code> + <code>match</code> (title^3) + <code>filter</code> cho price/category/status (bitset cache), <code>from+size</code> limit ≤ 100, deep page chuyển <code>search_after</code> + PIT, <code>track_total_hits: 10000</code>.</p>
+
+<p><strong>Fix 4 (relevance, 2 ngày):</strong> giờ mới tune — thêm <code>match_phrase</code> slop=1 cho title, synonym expansion, và A/B test boost title^3 vs ^5 trên 5% traffic (metric: click-through-rate top-10).</p>
+
+<p><strong>Kết quả cuối:</strong> p99 1.8s → <strong>45ms</strong> (8 shard fan-out song song, mỗi shard 23GB postings vừa page cache), heap 92% → 41%, recall@10 61% → 89%, CTR top-10 +31% sau A/B.</p>
+
+<p><strong>6 lessons chốt lại:</strong></p>
+<ol>
+<li><strong>Sizing shard bằng số đo được, không bằng "1 shard cho đỡ phức tạp"</strong> — 187GB shard là debt interest mỗi query;</li>
+<li><strong>Dynamic mapping là thuốc nổ chậm</strong> — mỗi field mới là 1 chỗ tiềm năng fielddata;</li>
+<li><strong>Fielddata trên text = OOM tự tử</strong> — sort/agg phải dùng keyword + doc_values;</li>
+<li><strong>Analyzer sai thì relevance tuning vô nghĩa</strong> — recall miss không crash, nó chỉ lặng lẽ giết product;</li>
+<li><strong>Blue-green reindex qua alias là kỹ năng bắt buộc</strong> — không downtime, rollback được bằng cách đổi alias về;</li>
+<li><strong>Tune relevance bằng A/B + click data, không bằng cảm tính</strong> — mỗi boost đổi phải có CTR chứng minh.</li>
+</ol>
+
+<div class="callout success">
+<div class="callout-title">Bài học lớn nhất</div>
+<p><strong>Search system có 2 nửa cứng — index (đúng cấu trúc, đúng analyzer) và ranking (đúng điểm) — làm đúng nửa cứng trước, nửa mềm sau; ngược lại thì mọi boost đều là placebo.</strong></p>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (chọn 1)</h3>
+
+<p><strong>Câu 1:</strong> Inverted index giúp search nhanh chủ yếu vì lý do gì?</p>
+<ul>
+<li>A. Nó nén dữ liệu document thành 1 file duy nhất</li>
+<li>B. Query chỉ đọc postings list của các term trong query, thay vì quét toàn bộ corpus</li>
+<li>C. Nó tự động cache kết quả của query trước đó</li>
+<li>D. Nó dùng GPU để xếp hạng kết quả</li>
+</ul>
+
+<p><strong>Câu 2:</strong> Trong BM25, tham số <code>k1</code> kiểm soát điều gì?</p>
+<ul>
+<li>A. Độ dài trung bình của documents</li>
+<li>B. Mức độ bão hòa của term frequency — tf tăng thì điểm tăng giảm dần</li>
+<li>C. Số lượng shard mà index được chia</li>
+<li>D. Ngưỡng IDF cho term quá phổ biến</li>
+</ul>
+
+<p><strong>Câu 3:</strong> Replica shard trong Elasticsearch chủ yếu giúp điều gì?</p>
+<ul>
+<li>A. Tăng capacity lưu trữ cho primary data</li>
+<li>B. Tăng throughput đọc (query phân bổ sang replica) và HA khi primary node chết</li>
+<li>C. Giảm thời gian ghi (write) vì ghi song song</li>
+<li>D. Nén index tốt hơn nhờ dữ liệu trùng lặp</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Query <code>from=10000, size=10</code> trên index 6 shards tốn kém vì sao?</p>
+<ul>
+<li>A. Coordinator phải fetch 10010 documents đầy đủ từ 6 shards rồi mới cắt</li>
+<li>B. Mỗi shard phải trả về top-10010 (docID, score), coordinator merge toàn bộ rồi lấy 10</li>
+<li>C. Elasticsearch tự động tăng size lên 10000</li>
+<li>D. Replica phải đồng bộ lại toàn bộ index</li>
+</ul>
+
+<p><strong>Câu 5:</strong> <code>fielddata</code> trên field <code>text</code> gây ra vấn đề gì?</p>
+<ul>
+<li>A. Làm mất dữ liệu khi node restart</li>
+<li>B. Load inverted index của field đó vào heap JVM → nguy cơ OOM</li>
+<li>C. Vô hiệu hóa ability sort trên field đó</li>
+<li>D. Tự động convert field sang <code>keyword</code></li>
+</ul>
+
+<h3 id="short-answers">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích tại sao intersection của 2 postings list đã sorted theo docID có thể làm được bằng 1 pass merge O(m+n), và skip list lại cải thiện được trong trường hợp nào (kèm điều kiện về độ thưa của list).</p>
+
+<p><strong>Câu 7:</strong> So sánh <code>match</code>, <code>match_phrase</code>, và <code>query_string</code> trong Elasticsearch: mỗi loại xử lý query string thế nào, dùng khi nào, và tại sao <code>query_string</code> với wildcard dẫn đầu <code>*term</code> không dùng được inverted index?</p>
+
+<p><strong>Câu 8:</strong> Shard 187GB và 1000 shard 200MB — mỗi bên gặp vấn đề gì? Bạn dùng công thức/quy tắc nào để chọn số shard cho index 50GB mới, và tại sao không thể đổi <code>number_of_shards</code> sau khi tạo index?</p>
+
+<h3 id="essay-questions">2 câu mở (phân tích)</h3>
+
+<p><strong>Câu 9:</strong> Hệ thống search của bạn: p99 = 1.2s, <code>_cluster/health</code> yellow, <code>_cat/indices</code> cho thấy index chính 220GB với 1 shard, và query log cho thấy 35% query gõ không dấu tiếng Việt. Bạn điều tra và xử lý theo thứ tự nào? Kể từng bước kèm lệnh/API Elasticsearch cụ thể và metric đo trước/sau mỗi fix.</p>
+
+<p><strong>Câu 10:</strong> Product yêu cầu: tìm "váy dự tiệc" phải ra váy (semantic), nhưng tìm "SPX-2024-XYZ" phải ra đúng 1 SKU (exact keyword). Bạn thiết kế pipeline ranking như thế nào trên cùng 1 index — BM25 thuần, vector thuần, hay hybrid (RRF)? Giải thích trade-off và cách đo (metric gì, data gì cần thu thập).</p>
+
+<h3 id="case-question">1 câu tình huống (case study ngắn — tính điểm tổng hợp)</h3>
+
+<p><strong>Câu 11:</strong> Sau khi migrate sang <code>products-v2</code> (8 shards, explicit mapping), team thấy query <code>filter: {term: {category: "giay"}}</code> trả về 0 kết quả dù data có — trong khi <code>match: {category: "giay"}</code> lại trả về 2M docs. Phân tích root cause có thể nhất (mapping type? analyzer? giá trị stored?), và viết lại query đúng. Kèm cách verify bằng <code>_mapping</code> và <code>_analyze</code> API.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: Inverted index gồm 2 thành phần gì, và postings entry cơ bản chứa field nào?</div>
+<div class="a">A1: Term Dictionary (term → pointer) + Postings. Postings entry: docID (delta-encoded), tf, và tùy chọn positions (cho phrase query) / offsets (cho highlight).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: BM25 khác TF-IDF ở 2 tham số nào và mỗi tham số giải quyết vấn đề gì?</div>
+<div class="a">A2: k1 (term saturation — tf tăng thì điểm bão hòa, chống term xuất hiện 50 lần thắng áp đảo) và b (length normalization — doc dài bị phạt theo tỉ lệ |D|/avgdl, chống doc dài thắng nhờ dày từ). TF-IDF không có 2 cơ chế này.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Trong Elasticsearch, <code>number_of_shards</code> và <code>number_of_replicas</code> mỗi cái đổi được gì (capacity vs throughput vs HA)?</div>
+<div class="a">A3: Shards = partition data, quyết định parallelism query và capacity (đổi sau = reindex vì routing hash theo số shard). Replicas = bản copy, tăng read throughput + HA (đổi được lúc sống, không tăng storage capacity hữu ích vì data trùng).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: Query phase và Fetch phase trong distributed search làm gì?</div>
+<div class="a">A4: Query phase: mỗi shard chạy local search, trả (docID, score) top-k → coordinator merge/sort lấy from+size docID. Fetch phase: coordinator gửi docID về đúng shard lấy <code>_source</code>/highlight. 2 phase = 2 network RTT → deep pagination tốn vì phase 1 phải xử lý from+size rất lớn trên mỗi shard.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Tại sao sort/aggregate trên field <code>text</code> gây OOM, và cách đúng là gì?</div>
+<div class="a">A5: Fielddata load inverted index của text field vào heap. Cách đúng: dùng <code>keyword</code> (hoặc numeric) với doc_values=true — columnar, đọc từ disk/memory-mapped, không đụng heap text.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: Analyzer sai cho tiếng Việt (thiếu asciifolding/segmentation) gây ra loại bug gì — crash hay im lặng?</div>
+<div class="a">A6: Im lặng (silent recall loss): "giay" không match "giày", "chay bo" không match phrase "chạy bộ" — không lỗi, không crash, chỉ trả kết quả sai/sẻ. Debug bằng <code>_analyze</code> API so token hóa trước/sau, đo recall@10 trên query log.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Deep pagination bằng <code>from+size</code> đắt ở đâu, thay thế là gì?</div>
+<div class="a">A7: Đắt ở query phase: mỗi shard phải sort giữ from+size kết quả, coordinator merge (from+size)×shards phần tử. Thay thế: <code>search_after</code> (cursor theo sort values — chỉ fetch k), kèm PIT để snapshot ổn định khi scroll.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Blue-green reindex qua alias hoạt động thế nào?</div>
+<div class="a">A8: Tạo index mới (mapping/shard mới) → <code>_reindex</code> data sang → đổi alias <code>products</code> trỏ sang index mới atomically → rollback = đổi alias về index cũ. Lý do: number_of_shards/mapping sai loại không sửa được in-place.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>Search engine = <strong>index-time</strong> (tokenize → analyze → xây inverted index: term → postings với docID delta + tf + positions) và <strong>query-time</strong> (analyze query → intersect/union postings → score bằng BM25 (k1 saturation, b length-normalization) → top-k heap). Elasticsearch distribute index qua <strong>shards</strong> (hash(_id) % N, sizing 10–50GB/shard, đổi được chỉ qua reindex+alias) với <strong>replicas</strong> tăng read+HA; query chạy <strong>2 phase</strong> (scatter top-k scores → gather source), nên deep pagination và <code>SIZE</code> lớn là đắt. Production discipline: explicit mapping (text vs keyword, fielddata=false), analyzer đúng (asciifolding + segmentation cho tiếng Việt), filter thay vì must khi không cần score, <code>search_after</code> cho trang sâu, tune relevance bằng explain + A/B click data — <strong>index đúng trước, boost điểm sau</strong>.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist" id="completion-checklist">
+<li>Vẽ được inverted index từ 3 docs mẫu, giải thích postings delta-encoding và positions dùng cho gì</li>
+<li>Viết lại được công thức BM25, giải thích được ý nghĩa k1=1.2 và b=0.75 bằng 1 câu mỗi tham số</li>
+<li>Chạy được <code>mini_search_engine.py</code> + benchmark: inverted index ≥ 50x nhanh hơn linear scan (số đo thật)</li>
+<li>Trả lời được vì sao <code>from=9990</code> đắt và viết được query <code>search_after</code> thay thế</li>
+<li>Chỉ ra được 3 failure (mapping explosion, fielddata OOM, leading wildcard) kèm triệu chứng + fix</li>
+<li>Hoàn thành Lab 2 (ES cluster): parse được <code>_cat/shards</code>, giải thích green/yellow, mô tả failover</li>
+<li>Hoàn thành Lab 3: đo precision@10 trước/sau analyzer tiếng Việt, chỉ ra 1 recall miss cụ thể</li>
+<li>Kể lại được case study 1.8s → 45ms kèm 4 fixes theo thứ tự và metric từng fix (PART 11)</li>
+<li>Trả lời được assessment 5+3+2+1 câu (tự chấm, không đáp án)</li>
+</ul>
+
+<p><strong>Bài sau:</strong> <a href="../stage-07/lesson_78.html">RAG Production Stack</a> — mở đầu module AI Engineering &amp; Durable Execution (Bài 78–81).</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_76.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>FinOps &amp; Capacity Planning</div>
+  </a>
+  <a href="../stage-07/lesson_78.html" class="next">
+    <div class="dir">Bài kế tiếp →</div>
+    <div>RAG Production Stack</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Distributed Systems &amp; SaaS · Lesson 77 · Search Systems Internals</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init — dark mode sync localStorage (lesson-77-theme)
+(function() {
+  var mmdSeq = 0;
+  function isDark() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    try {
+      var t = localStorage.getItem('lesson-77-theme');
+      if (t) return t === 'dark';
+    } catch (e) {}
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function renderMermaid() {
+    if (typeof mermaid === 'undefined') return;
+    try {
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default', securityLevel: 'loose' });
+    } catch (e) { console.warn('mermaid init failed', e); return; }
+    document.querySelectorAll('.mermaid-output').forEach(function(div) {
+      var code = div.getAttribute('data-code') || '';
+      var id = 'mmd-' + (++mmdSeq) + '-' + Math.random().toString(36).slice(2, 7);
+      mermaid.render(id, code).then(function(r) { div.innerHTML = r.svg; }).catch(function() {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  }
+  window.__renderMermaid = renderMermaid;
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('pre.mermaid').forEach(function(el) {
+      var code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      var div = document.createElement('div');
+      div.className = 'mermaid-output';
+      div.setAttribute('data-code', code);
+      el.replaceWith(div);
+    });
+    renderMermaid();
+  });
+})();
+
+// Copy button on every pre (skip mermaid)
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async function() {
+      var code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3 + active tracking
+document.addEventListener('DOMContentLoaded', function() {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach(function(h, i) {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+  var links = Array.from(tocList.querySelectorAll('a'));
+  var sections = links.map(function(a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+  var onScroll = function() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].offsetTop <= y) current = sections[i];
+    }
+    links.forEach(function(a) {
+      a.classList.toggle('active', current && a.getAttribute('href') === '#' + current.id);
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage: lesson-77-done
+(function() {
+  var KEY = 'lesson-77-done';
+  var cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    cb.checked = localStorage.getItem(KEY) === '1';
+  } catch (e) {}
+  cb.addEventListener('change', function() {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Completion checklist localStorage: lesson_77_checklist
+(function() {
+  var KEY = 'lesson_77_checklist';
+  var list = document.getElementById('completion-checklist');
+  if (!list) return;
+  var items = Array.from(list.querySelectorAll('li'));
+  var state = [];
+  try { state = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { state = []; }
+  items.forEach(function(li, i) {
+    if (state[i]) li.classList.add('done');
+    li.addEventListener('click', function() {
+      li.classList.toggle('done');
+      state[i] = li.classList.contains('done');
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    });
+  });
+})();
+
+// Dark mode toggle (persist to localStorage lesson-77-theme, re-render mermaid)
+(function() {
+  var btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  var saved = null;
+  try { saved = localStorage.getItem('lesson-77-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  var sync = function() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (!document.documentElement.getAttribute('data-theme')) {
+      try { dark = localStorage.getItem('lesson-77-theme') === 'dark'; } catch (e) {}
+      if (!dark && saved !== 'dark' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        // light default
+      } else if (saved !== 'light' && (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) {
+        dark = true;
+      }
+    }
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', function() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) {
+      cur = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      try { if (localStorage.getItem('lesson-77-theme')) cur = localStorage.getItem('lesson-77-theme'); } catch (e) {}
+    }
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-77-theme', next); } catch (e) {}
+    sync();
+    if (window.__renderMermaid) window.__renderMermaid();
+  });
+})();
+</script>
+
+</body>
+</html>

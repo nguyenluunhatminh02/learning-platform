@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 56: Stream Processing — Kafka Streams KStream/KTable, Windowing &amp; Flink</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>›</span> Data Streaming <span>›</span> Lesson 56</div>
+    <h1>Stream Processing: Kafka Streams KStream/KTable, Windowing &amp; Flink</h1>
+  </div>
+  <div class="progress-box">
+    <input type="checkbox" id="done-check">
+    <label for="done-check">Hoàn thành</label>
+    <a href="../../index.html" class="header-home">↩ Mục lục</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc" id="toc">
+  <h2>Mục lục</h2>
+  <ul>
+    <li><a href="#part-1">PART 1 — Learning Objectives</a></li>
+    <li><a href="#part-2">PART 2 — Problem First</a></li>
+    <li class="lv3"><a href="#scenario">Kịch bản: Doanh thu ảo lúc 3 giờ sáng</a></li>
+    <li><a href="#part-3">PART 3 — Runnable Code First</a></li>
+    <li class="lv3"><a href="#p3-1">3.1 Setup local Docker Compose</a></li>
+    <li class="lv3"><a href="#p3-2">3.2 KStream vs KTable (Java 17)</a></li>
+    <li class="lv3"><a href="#p3-3">3.3 Windowed aggregation</a></li>
+    <li class="lv3"><a href="#p3-4">3.4 Flink DataStream job</a></li>
+    <li><a href="#part-4">PART 4 — First Principles</a></li>
+    <li class="lv3"><a href="#p4-1">4.1 Batch vs Stream</a></li>
+    <li class="lv3"><a href="#p4-2">4.2 KStream vs KTable</a></li>
+    <li class="lv3"><a href="#p4-3">4.3 Windowing</a></li>
+    <li class="lv3"><a href="#p4-4">4.4 Event time vs Processing time</a></li>
+    <li class="lv3"><a href="#p4-5">4.5 Exactly-once</a></li>
+    <li><a href="#part-5">PART 5 — Deep Technical Exploration</a></li>
+    <li class="lv3"><a href="#p5-1">5.1 Kafka Streams Architecture</a></li>
+    <li class="lv3"><a href="#p5-2">5.2 Windowing chi tiết</a></li>
+    <li class="lv3"><a href="#p5-3">5.3 Watermark strategies</a></li>
+    <li class="lv3"><a href="#p5-4">5.4 Flink Runtime Architecture</a></li>
+    <li class="lv3"><a href="#p5-5">5.5 Exactly-once: KS vs Flink</a></li>
+    <li class="lv3"><a href="#p5-6">5.6 Join trong Streams</a></li>
+    <li><a href="#part-6">PART 6 — Visual Explanation (Mermaid)</a></li>
+    <li><a href="#part-7">PART 7 — Real-World Engineering</a></li>
+    <li><a href="#part-8">PART 8 — Failure Scenarios</a></li>
+    <li><a href="#part-9">PART 9 — Engineering Trade-offs</a></li>
+    <li><a href="#part-10">PART 10 — Hands-on Labs</a></li>
+    <li><a href="#part-11">PART 11 — Staff Engineer Perspective</a></li>
+    <li><a href="#part-12">PART 12 — Knowledge Assessment</a></li>
+    <li><a href="#part-13">PART 13 — Flashcards</a></li>
+    <li><a href="#part-14">PART 14 — Summary &amp; Completion</a></li>
+  </ul>
+</aside>
+
+<main class="content">
+
+<h1>Bài 56 — Stream Processing: Kafka Streams KStream/KTable, Windowing &amp; Flink</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_55.html">lesson_55 (Secrets Management)</a> | Bài sau: <a href="lesson_57.html">lesson_57 (SRE and Incident Management)</a></p>
+
+<blockquote>
+<p><em>"Stream processing không phải 'batch chạy nhanh hơn' — nó là distributed system với dữ liệu đang chạy qua."</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Stream Processing: Kafka Streams KStream/KTable, Windowing &amp; Flink</em><br>
+<strong>Module:</strong> Data Streaming (Stage 5 — Infrastructure &amp; DevOps)<br>
+<strong>Tech stack:</strong> Java 17 · Kafka 3.x · Kafka Streams 3.x · Apache Flink 1.18+ · Docker Compose · Avro/Schema Registry<br>
+<strong>Estimated time:</strong> 100–130 phút</p>
+
+<p>Khi xong bài này, bạn sẽ:</p>
+
+<ol>
+<li><strong>Phân biệt</strong> batch vs stream processing; KStream (append-only event log) vs KTable (changelog/state) — khi nào dùng cái nào.</li>
+<li><strong>Viết</strong> một Kafka Streams topology hoàn chỉnh: source → filter/map → groupByKey → windowed aggregate → toStream/toTable, chạy được locally bằng <code>TopologyTestDriver</code> hoặc Docker Compose.</li>
+<li><strong>Giải thích</strong> 4 loại window (tumbling, hopping, sliding, session) bằng diagram và lựa chọn đúng window cho một use-case (DAU, fraud detection, click-path).</li>
+<li><strong>Phân biệt</strong> event time vs processing time, watermark, late data — và chính sách xử lý late event (drop / allow-lateness / side output).</li>
+<li><strong>Hiểu</strong> exactly-once trong Kafka Streams (<code>processing.guarantee=exactly_once_v2</code>) và Flink (checkpointing + two-phase commit) — tại sao idempotent sink vẫn cần.</li>
+<li><strong>Đánh giá</strong> trade-off Kafka Streams vs Flink vs ksqlDB vs Spark Structured Streaming (bảng bắt buộc ở PART 9).</li>
+<li><strong>Triển khai</strong> được Flink DataStream job cơ bản: source (Kafka) → transform → windowed agg → sink, với Exactly-once checkpoint lên filesystem/S3.</li>
+<li><strong>Tiêu chí hoàn thành:</strong> qua 3 lab + trả lời đúng ≥8/11 câu assessment + nhớ ≥8/10 flashcards.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> bài 52 (Kubernetes Core), bài 53 (CI/CD), kiến thức Kafka cơ bản (topic/partition/offset/consumer group — nếu chưa có xem phụ lục), Java 17 streams/lambdas.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 54 (Terraform)</strong> cho infra — nhưng <em>dữ liệu</em> chạy trên infra đó vẫn đang được xử lý batch hàng giờ. Bài này trả lời: "Làm sao xử lý dữ liệu trong &lt;1s thay vì hàng giờ?"</li>
+<li><strong>Bài 55 (Secrets Management)</strong> — Kafka ACL/SASL credentials, Schema Registry auth — secrets đã có nơi để cất.</li>
+<li><strong>Bài 57 (SRE)</strong> — stream pipeline cũng cần SLI: consumer lag, end-to-end latency, checkpoint failure rate.</li>
+</ul>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Phân biệt được KStream vs KTable với ví dụ code</li>
+<li>Viết được topology có windowed aggregation</li>
+<li>Chọn đúng loại window cho 4 use-case</li>
+<li>Giải thích watermark + late data policy</li>
+<li>Cấu hình exactly-once được trong Kafka Streams</li>
+<li>Chọn được Kafka Streams vs Flink cho scenario cụ thể</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First (mở đầu bằng vấn đề)</h2>
+
+<h3 id="scenario">Kịch bản: "Doanh thu ảo lúc 3 giờ sáng"</h3>
+
+<p>Fintech <strong>PayFast</strong> có dashboard "Doanh thu theo phút" cho merchant. Pipeline hiện tại:</p>
+
+<pre><code class="language-bash">Kafka → Spark batch mỗi 15 phút → PostgreSQL → Dashboard</code></pre>
+
+<p>Đêm qua:</p>
+<ul>
+<li>Dashboard hiện thị <strong>doanh thu = 1.2 tỷ đồng</strong> trong 1 phút — nhưng thực tế chỉ ~8 triệu.</li>
+<li>Root cause: Spark job bị restart giữa chừng, <strong>replay 12 phút event đã xử lý</strong> — không có idempotency, transaction commit từng batch → double-count.</li>
+<li>Sáng nay merchant hotline khiếu nại "sao tổng tiền trên dashboard lệch thật?"</li>
+<li>Trong khi đó, Fraud team cần phát hiện giao dịch bất thường trong <strong>&lt;500ms</strong> — pipeline 15 phút không thể đáp ứng.</li>
+</ul>
+
+<div class="callout warn">
+<div class="callout-title">Ba câu hỏi mở (Socratic)</div>
+<ol>
+<li><strong>Vì sao "xử lý nhanh hơn" không đơn giản là "chạy batch mỗi giây"?</strong> — Vấn đề không phải tần suất, mà là: exactly-once, state management, late data, backpressure.</li>
+<li><strong>Nếu mỗi event là một transaction DB, làm sao 100K events/giây không sập database?</strong> — Cần state store cục bộ (RocksDB) + periodic commit, không phải query DB mỗi event.</li>
+<li><strong>Sự kiện đến trễ 5 phút (clock skew) thì tính vào cửa sổ nào?</strong> — Cần watermark + chính sách late data — nếu không, số liệu sai âm thầm.</li>
+</ol>
+</div>
+
+<p><strong>Roadmap giải quyết:</strong> Batch vs Stream (P4) → KStream/KTable (P5) → Windowing (P5) → Exactly-once (P5) → Flink (P5) → Trade-offs (P9) → Labs (P10).</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First (Code chạy được trước lý thuyết)</h2>
+
+<h3 id="p3-1">3.1 Setup local nhanh — Kafka + Schema Registry bằng Docker Compose</h3>
+
+<pre><code class="language-bash">mkdir stream-lab &amp;&amp; cd stream-lab
+
+cat &gt; docker-compose.yml &lt;&lt;'EOF'
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:9092,CONTROLLER://kafka:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    ports: ["9092:9092"]
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.0
+    depends_on: [kafka]
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
+    ports: ["8081:8081"]
+EOF
+
+docker compose up -d
+docker compose ps   # kafka + schema-registry Running</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<ol>
+<li>Docker Desktop đã chạy (<code>docker version</code>)</li>
+<li>Chạy khối lệnh trên</li>
+<li><code>docker compose ps</code> thấy 2 service Running</li>
+</ol>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">NAME                          SERVICE           STATUS    PORTS
+stream-lab-kafka-1            kafka             running   0.0.0.0:9092-&gt;9092/tcp
+stream-lab-schema-registry-1  schema-registry   running   0.0.0.0:8081-&gt;8081/tcp</code></pre>
+
+<h3 id="p3-2">3.2 Ví dụ 1 — Kafka Streams: KStream vs KTable (Java 17)</h3>
+
+<p><code>pom.xml</code> (dependency chính):</p>
+<pre><code class="language-markup">&lt;dependency&gt;
+    &lt;groupId&gt;org.apache.kafka&lt;/groupId&gt;
+    &lt;artifactId&gt;kafka-streams&lt;/artifactId&gt;
+    &lt;version&gt;3.7.0&lt;/version&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.apache.kafka&lt;/groupId&gt;
+    &lt;artifactId&gt;kafka-clients&lt;/artifactId&gt;
+    &lt;version&gt;3.7.0&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+
+<pre><code class="language-java">// PaymentEvent.java — record đơn giản
+public record PaymentEvent(String orderId, String merchantId,
+                           long amountCents, long eventTimeMs) {}</code></pre>
+
+<pre><code class="language-java">// StreamVsTableApp.java
+import org.apache.kafka.common.serialization.Serdes;
+import org.apache.kafka.streams.*;
+import org.apache.kafka.streams.kstream.*;
+import java.util.Properties;
+
+public class StreamVsTableApp {
+    public static void main(String[] args) {
+        Properties props = new Properties();
+        props.put(StreamsConfig.APPLICATION_ID_CONFIG, "stream-vs-table");
+        props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092");
+        props.put(StreamsConfig.DEFAULT_KEY_SERDE_CLASS_CONFIG, Serdes.String().getClass());
+        props.put(StreamsConfig.DEFAULT_VALUE_SERDE_CLASS_CONFIG, Serdes.Long().getClass());
+
+        StreamsBuilder builder = new StreamsBuilder();
+
+        // KStream: append-only log — MỌI event là 1 message, không thay thế
+        KStream&lt;String, Long&gt; payments = builder.stream("payments");
+        // → payments có thể có N message cùng key "merchant-1"
+
+        // KTable: changelog — key chỉ giữ giá trị MỚI NHẤT (upsert semantics)
+        KTable&lt;String, Long&gt; merchantBalances = builder.table("merchant-balances");
+        // → merchantBalances["merchant-1"] = giá trị cuối cùng, không phải list
+
+        // Bridge: KStream → KTable bằng aggregate
+        KTable&lt;String, Long&gt; totals = payments
+            .groupByKey()
+            .aggregate(
+                () -&gt; 0L,
+                (k, v, agg) -&gt; agg + v,
+                Materialized.&lt;String, Long, KeyValueStore&lt;Bytes, byte[]&gt;&gt;
+                    as("totals-store")
+                    .withKeySerde(Serdes.String())
+                    .withValueSerde(Serdes.Long())
+            );
+        // totals là KTable: mỗi merchant 1 giá trị tổng LUÔN CẬP NHẬT
+
+        // Bridge: KTable → KStream bằng toStream (emit mỗi update)
+        KStream&lt;String, Long&gt; totalsStream = totals.toStream();
+        // → mỗi lần balance thay đổi, emit 1 record mới (chứa cả tombstone nếu null)
+
+        totalsStream.to("merchant-totals");
+
+        KafkaStreams streams = new KafkaStreams(builder.build(), props);
+        streams.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(streams::close));
+    }
+}</code></pre>
+
+<p><strong>Điều gì xảy ra:</strong></p>
+<ul>
+<li><code>payments</code> (KStream) → 1000 giao dịch cùng merchant → 1000 records</li>
+<li><code>totals</code> (KTable) → 1000 giao dịch → ~N update records (nhiều hơn nếu merchant khác nhau), mỗi key giữ tổng mới nhất</li>
+<li><code>toStream()</code> → cho phép downstream window/join trên "sự thay đổi"</li>
+</ul>
+
+<h3 id="p3-3">3.3 Ví dụ 2 — Windowed aggregation: Doanh thu theo cửa sổ 1 phút</h3>
+
+<pre><code class="language-java">// WindowedRevenueApp.java (tiếp topology)
+import org.apache.kafka.streams.kstream.*;
+import java.time.Duration;
+
+KStream&lt;String, Long&gt; payments = builder.stream("payments");
+
+KTable&lt;Windowed&lt;String&gt;, Long&gt; revenuePerMinute = payments
+    .groupBy((k, v) -&gt; k)  // group theo merchantId
+    .windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(1)))
+    .aggregate(
+        () -&gt; 0L,
+        (k, v, agg) -&gt; agg + v,
+        Materialized.with(Serdes.String(), Serdes.Long())
+    );
+
+// Mỗi phút emit 1 record: key = (merchantId, windowStart..windowEnd), value = tổng
+revenuePerMinute.toStream()
+    .map((wk, v) -&gt; new KeyValue&lt;&gt;(wk.key(), wk.window().start() + " -&gt; " + v))
+    .to("revenue-per-minute");</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<ol>
+<li><code>docker compose up -d</code> (đã có ở 3.1)</li>
+<li>Tạo topic: <code>kafka-topics --create --topic payments --partitions 3 --replication-factor 1 --bootstrap-server localhost:9092</code></li>
+<li>Chạy <code>StreamVsTableApp</code> và <code>WindowedRevenueApp</code></li>
+<li>Produce test events, observe output topic</li>
+</ol>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-bash"># produce 3 events cho merchant-1 trong cùng phút:
+merchant-1  window[10:00:00.000 → 10:01:00.000) = 150000
+merchant-1  window[10:00:00.000 → 10:01:00.000) = 420000   # update
+merchant-1  window[10:00:00.000 → 10:01:00.000) = 500000   # update
+# phút sau:
+merchant-1  window[10:01:00.000 → 10:02:00.000) = 80000</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Window "lấp đầy" theo event time (hoặc processing time tùy cấu hình)</li>
+<li>Mỗi update trong window emit record mới (KTable semantics bên trong window)</li>
+<li>Grace period = 0 ở ví dụ này → event trễ sẽ bị drop (xem P5 về watermark)</li>
+</ul>
+
+<h3 id="p3-4">3.4 Ví dụ 3 — Flink DataStream: Kafka source → windowed count → exactly-once sink</h3>
+
+<pre><code class="language-java">// FlinkRevenueJob.java
+import org.apache.flink.api.common.eventtime.*;
+import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import org.apache.flink.streaming.connectors.kafka.FlinkKafkaConsumer;
+import org.apache.flink.streaming.api.windowing.assigners.*;
+import org.apache.flink.streaming.api.windowing.time.Time;
+import org.apache.flink.api.common.serialization.SimpleStringSchema;
+import org.apache.flink.api.common.functions.*;
+import org.apache.flink.streaming.api.datastream.*;
+import org.apache.flink.streaming.api.windowing.windows.TimeWindow;
+import org.apache.flink.util.Collector;
+import java.util.Properties;
+
+public class FlinkRevenueJob {
+    public static void main(String[] args) throws Exception {
+        StreamExecutionEnvironment env =
+            StreamExecutionEnvironment.getExecutionEnvironment();
+
+        // Exactly-once: checkpoint mỗi 10s, backend filesystem
+        env.enableCheckpointing(10_000, CheckpointingMode.EXACTLY_ONCE);
+        env.getCheckpointConfig().setCheckpointStorage("file:///tmp/flink-checkpoints");
+
+        Properties kafkaProps = new Properties();
+        kafkaProps.setProperty("bootstrap.servers", "localhost:9092");
+        kafkaProps.setProperty("group.id", "flink-revenue");
+
+        FlinkKafkaConsumer&lt;String&gt; consumer = new FlinkKafkaConsumer&lt;&gt;(
+            "payments", new SimpleStringSchema(), kafkaProps);
+
+        // Event time từ timestamp của record Kafka
+        consumer.assignTimestampsAndWatermarks(
+            WatermarkStrategy.&lt;String&gt;forBoundedOutOfOrderness(
+                java.time.Duration.ofSeconds(5))
+                .withTimestampAssigner((e, ts) -&gt; parseEventTime(e)));
+
+        DataStream&lt;String&gt; raw = env.addSource(consumer);
+
+        DataStream&lt;String&gt; revenuePerWindow = raw
+            .keyBy(e -&gt; merchantId(e))          // parallelism theo merchant
+            .window(TumblingEventTimeWindows.of(Time.minutes(1)))
+            .allowedLateness(Time.minutes(2))   // late data: xử lý thêm 2 phút
+            .sideOutputLateData(new OutputTag&lt;String&gt;("late-payments") {})
+            .aggregate(new RevenueAggregator());
+
+        // Sink: Kafka transaction → Flink commit transaction khi checkpoint OK
+        revenuePerWindow.addSink(
+            new FlinkKafkaProducer&lt;&gt;("revenue-per-minute",
+                new SimpleStringSchema(),
+                FlinkKafkaProducer.Semantic.EXACTLY_ONCE));
+
+        // Xử lý late data riêng (log/alert, KHÔNG bị lặng lẽ)
+        revenuePerWindow.getSideOutput(new OutputTag&lt;String&gt;("late-payments") {})
+            .print("LATE");
+
+        env.execute("flink-revenue-job");
+    }
+}</code></pre>
+
+<p><strong>Điều gì xảy ra:</strong></p>
+<ul>
+<li>Kafka source đọc stream, gán event time + watermark (bounded out-of-orderness 5s)</li>
+<li>Tumbling window 1 phút, allowed lateness 2 phút</li>
+<li>Late event → side output (không trôi mất, không double-count)</li>
+<li>Checkpoint 10s → exactly-once đến Kafka sink (transactional producer)</li>
+</ul>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles (Nguyên lý gốc)</h2>
+
+<h3 id="p4-1">4.1 Batch vs Stream — không phải "nhanh vs chậm"</h3>
+
+<table>
+<thead><tr><th></th><th>Batch</th><th>Stream</th></tr></thead>
+<tbody>
+<tr><td><strong>Trigger</strong></td><td>Schedule (cron, theo giờ)</td><td>Event / continuous</td></tr>
+<tr><td><strong>Latency</strong></td><td>phút → giờ</td><td>ms → giây</td></tr>
+<tr><td><strong>State</strong></td><td>Toàn bộ dataset mỗi run</td><td>Incremental, theo key</td></tr>
+<tr><td><strong>Backfill</strong></td><td>Chạy lại từ đầu</td><td>Replay offset từ đầu (nếu có log)</td></tr>
+<tr><td><strong>Failure</strong></td><td>Retry cả job</td><td>Replay từ checkpoint/offset</td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+<div class="callout-title">Nguyên lý gốc</div>
+<p>Stream = batch chạy liên tục với state incremental. Mọi stream processor đều có thể mô phỏng bằng batch; vấn đề là <strong>cost of waiting</strong> (độ trễ) vs <strong>cost of complexity</strong> (state, exactly-once, late data).</p>
+</div>
+
+<h3 id="p4-2">4.2 KStream vs KTable — hai mô hình dữ liệu khác nhau</h3>
+
+<ul>
+<li><strong>KStream:</strong> append-only event log. "Điều gì đã xảy ra?" — mỗi record là một sự kiện tại một thời điểm. Không có khái niệm "giá trị hiện tại".</li>
+<li><strong>KTable:</strong> changelog / materialized view. "Giá trị hiện tại là gì?" — mỗi key giữ state mới nhất (upsert). Tombstone (null value) = xóa key.</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Nguyên lý gốc</div>
+<p>Bạn không thể "hỏi giá trị hiện tại" từ một KStream mà không aggregate trước; bạn không thể "tính tổng lịch sử" từ một KTable mà không giữ lịch sử (cần toStream hoặc versioned state).</p>
+</div>
+
+<h3 id="p4-3">4.3 Windowing — chia time thành bucket có ý nghĩa</h3>
+
+<ul>
+<li><strong>Tumbling:</strong> cố định, không chồng lấp → [0-1m), [1-2m), [2-3m) → counting/summing theo kỳ.</li>
+<li><strong>Hopping:</strong> cố định, có chồng lấp → start mỗi 30s, size 1m → trend smoothing.</li>
+<li><strong>Sliding:</strong> trượt theo từng event → "trong 1 phút gần nhất" → sliding sum.</li>
+<li><strong>Session:</strong> gap-based → gộp events cách nhau &lt; gap → user session analysis.</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Nguyên lý gốc</div>
+<p>Window = hàm ánh xạ event time → tập hợp các "cửa sổ" mà event thuộc về. Chọn sai window = sai nghiệp vụ (ví dụ: session gap quá ngắn = tách session sai).</p>
+</div>
+
+<h3 id="p4-4">4.4 Event time vs Processing time — đồng hồ nào đúng?</h3>
+
+<ul>
+<li><strong>Event time:</strong> thời điểm event xảy ra (trong payload) → đúng về nghiệp vụ, nhưng cần watermark để biết "đã đủ trễ chưa".</li>
+<li><strong>Processing time:</strong> thời điểm processor xử lý → đơn giản, nhưng clock skew + downtime = sai.</li>
+<li><strong>Watermark:</strong> "tôi tin rằng không còn event nào với event time &lt; T nữa" → cho phép close window.</li>
+<li><strong>Late data:</strong> event có event time &lt; watermark hiện tại → xử lý bằng allow-lateness, side output, hoặc drop.</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Nguyên lý gốc</div>
+<p>Stream processing là ước tính trên dữ liệu đến không đồng đều — watermark là cơ chế "tin tưởng" để đưa ra kết quả; mọi hệ thống đều phải chọn: <strong>đúng (event time + watermark)</strong> hay <strong>nhanh (processing time)</strong>.</p>
+</div>
+
+<h3 id="p4-5">4.5 Exactly-once — 3 lớp cần đồng thời</h3>
+
+<ol>
+<li><strong>Idempotent write:</strong> sink ghi cùng kết quả nhiều lần không đổi (UPSERT, dedup key).</li>
+<li><strong>Transactional boundary:</strong> producer commit transaction atomic với offset commit (Kafka EOS).</li>
+<li><strong>Deterministic processing:</strong> cùng input → cùng output (không dùng Random, không dùng wall-clock trong logic).</li>
+</ol>
+
+<div class="callout">
+<div class="callout-title">Nguyên lý gốc</div>
+<p>"Exactly-once" = "effectively once" — không phải exactly-once trong mạng (không thể), mà là <strong>hiệu ứng quan sát được chỉ xảy ra một lần</strong>. Kafka Streams <code>exactly_once_v2</code> = read_committed + transactional producer + offset trong transaction.</p>
+</div>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1 Kafka Streams Architecture</h3>
+
+<ul>
+<li><strong>Topology:</strong> source → processors → sink → DAG được build bằng StreamsBuilder.</li>
+<li><strong>Task:</strong> mỗi partition của mỗi topic nguồn = 1 stream task (parallelism = số partition).</li>
+<li><strong>State store:</strong> RocksDB (mặc định) hoặc in-memory → lưu aggregate/window state local trên mỗi instance.</li>
+<li><strong>Thread:</strong> 1+ stream threads, mỗi thread chạy nhiều tasks.</li>
+<li><strong>Changelog:</strong> state store được backup sang Kafka topic <code>applicationId-storeName-changelog</code> → crash → restore từ changelog.</li>
+</ul>
+
+<pre><code class="language-java">// Cấu hình state store RocksDB với caching
+StreamsConfig config = new StreamsConfig();
+config.put(StreamsConfig.STATE_DIR_CONFIG, "/tmp/kafka-streams");
+config.put(StreamsConfig.CACHE_MAX_BYTES_BUFFERING_CONFIG, 10 * 1024 * 1024L);
+config.put(StreamsConfig.PROCESSING_GUARANTEE_CONFIG,
+    StreamsConfig.EXACTLY_ONCE_V2);  // Kafka 2.5+</code></pre>
+
+<h3 id="p5-2">5.2 Windowing chi tiết — grace, advance, retention</h3>
+
+<pre><code class="language-java">// Tumbling 1 phút, grace 30s, retention 24h (state giữ window cũ 24h)
+TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(1))
+// Hoặc:
+TimeWindows.of(Duration.ofMinutes(1))
+    .grace(Duration.ofSeconds(30))       // cho phép late 30s
+    .until(Duration.ofHours(24));        // state giữ 24h
+
+// Hopping: size 10 phút, advance 5 phút (chồng 50%)
+TimeWindows.ofSizeAndGrace(Duration.ofMinutes(10), Duration.ofSeconds(30))
+    .advanceBy(Duration.ofMinutes(5));
+
+// Session: gap 5 phút
+SessionWindows.ofGap(Duration.ofMinutes(5));
+
+// Sliding: size 10 phút, mỗi event nằm trong mọi window chứa nó
+SlidingWindows.ofTimeDifferenceAndGrace(
+    Duration.ofMinutes(10), Duration.ofSeconds(30));</code></pre>
+
+<p><strong>Tham số then chốt:</strong></p>
+<ul>
+<li><strong>Grace:</strong> bao lâu sau window end vẫn nhận late data</li>
+<li><strong>Retention (until):</strong> state store giữ window bao lâu (phải &gt; grace + processing delay)</li>
+<li><strong>Advance (hopping):</strong> cửa sổ mới bắt đầu mỗi bao lâu</li>
+</ul>
+
+<h3 id="p5-3">5.3 Watermark strategies trong Flink</h3>
+
+<pre><code class="language-java">// 1. Bounded out-of-orderness (phổ biến nhất)
+WatermarkStrategy.&lt;Event&gt;forBoundedOutOfOrderness(Duration.ofSeconds(5))
+    .withTimestampAssigner((e, ts) -&gt; e.getEventTime());
+
+// 2. Monotonic (event time luôn tăng — hiếm trong thực tế)
+WatermarkStrategy.forMonotonicTimestamps();
+
+// 3. With idleness — tránh watermark bị kẹt bởi source idle
+WatermarkStrategy.&lt;Event&gt;forBoundedOutOfOrderness(Duration.ofSeconds(5))
+    .withIdleness(Duration.ofMinutes(1));</code></pre>
+
+<div class="callout warn">
+<div class="callout-title">Idleness quan trọng</div>
+<p>Nếu 1 partition không có data, watermark của nó không tiến → window không đóng → lag toàn pipeline. <code>withIdleness</code> đánh dấu source idle để watermark lấy từ partition khác.</p>
+</div>
+
+<h3 id="p5-4">5.4 Flink Runtime Architecture</h3>
+
+<ul>
+<li><strong>JobManager:</strong> orchestrator → scheduler, checkpoint coordinator, failover.</li>
+<li><strong>TaskManager:</strong> worker → chạy operators, quản lý state, network shuffle.</li>
+<li><strong>Checkpoint (Chandy-Lamport distributed snapshot):</strong> barrier được inject vào stream, state snapshot đồng bộ.</li>
+<li><strong>Savepoint:</strong> checkpoint chủ động, dùng cho upgrade/migration.</li>
+<li><strong>RocksDB state backend:</strong> state lớn hơn RAM → spill sang disk; incremental checkpoint chỉ upload diff.</li>
+</ul>
+
+<pre><code class="language-bash">Checkpoint flow:
+Source → [barrier n] → map → [barrier n] → window → [barrier n] → sink
+  ↓ snapshot              ↓ snapshot           ↓ snapshot
+state-1               state-2              offset/txn
+  └──────────────────────────────────────────────────────┘
+                    JobManager ghi</code></pre>
+
+<h3 id="p5-5">5.5 Exactly-once: Kafka Streams vs Flink</h3>
+
+<table>
+<thead><tr><th></th><th>Kafka Streams EOS</th><th>Flink Checkpoint + Kafka Sink</th></tr></thead>
+<tbody>
+<tr><td><strong>Mechanism</strong></td><td>Transactional producer + read_committed</td><td>Distributed snapshot + 2PC sink</td></tr>
+<tr><td><strong>State</strong></td><td>Changelog topic trong Kafka</td><td>State backend (RocksDB/S3)</td></tr>
+<tr><td><strong>Sink</strong></td><td>Phải là Kafka (hoặc idempotent bên ngoài)</td><td>Bất kỳ sink nào implement 2PC</td></tr>
+<tr><td><strong>Complexity</strong></td><td>Cấu hình đơn giản (<code>exactly_once_v2</code>)</td><td>Cần checkpoint config + state backend</td></tr>
+<tr><td><strong>Restore time</strong></td><td>Replay changelog</td><td>Restore từ snapshot + replay</td></tr>
+</tbody>
+</table>
+
+<h3 id="p5-6">5.6 Join trong Streams</h3>
+
+<pre><code class="language-java">// KStream-KStream join (inner) — cả 2 phải đến trong window
+KStream&lt;String, String&gt; enriched = payments.join(
+    merchantProfiles,
+    (payment, profile) -&gt; payment.merchantId() + ":" + profile.tier(),
+    JoinWindows.ofTimeDifferenceAndGrace(Duration.ofMinutes(5)));
+
+// KStream-KTable join (foreign key / co-group) — KTable là lookup table
+KTable&lt;String, Merchant&gt; merchants = builder.table("merchants");
+KStream&lt;String, PaymentEnriched&gt; enriched2 = payments.join(
+    merchants,
+    (payment, merchant) -&gt; new PaymentEnriched(payment, merchant));
+
+// GlobalKTable — replicate toàn bộ table về mọi instance (phù hợp dimension nhỏ)
+GlobalKTable&lt;String, Merchant&gt; globalMerchants =
+    builder.globalTable("merchants");</code></pre>
+
+<div class="callout">
+<div class="callout-title">Trade-off</div>
+<p>KStream-KStream join cần cả 2 stream có mặt trong window (state phình to); KStream-KTable join chỉ cần KTable đã có (state nhỏ hơn, phổ biến hơn cho enrichment).</p>
+</div>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation (Mermaid — 3 sơ đồ)</h2>
+
+<h3>Sơ đồ 1 — KStream vs KTable</h3>
+
+<div class="mermaid">
+flowchart LR
+    subgraph KStream["KStream (append-only log)"]
+        E1["merchant-1: +100k&lt;br/&gt;t=10:00:01"] --&gt; E2["merchant-1: +50k&lt;br/&gt;t=10:00:03"]
+        E2 --&gt; E3["merchant-1: +200k&lt;br/&gt;t=10:00:07"]
+        E3 --&gt; E4["merchant-1: -30k&lt;br/&gt;t=10:00:09"]
+    end
+    subgraph KTable["KTable (changelog)"]
+        T1["merchant-1: 100k&lt;br/&gt;t=10:00:01"]
+        T2["merchant-1: 150k&lt;br/&gt;t=10:00:03"]
+        T3["merchant-1: 350k&lt;br/&gt;t=10:00:07"]
+        T4["merchant-1: 320k&lt;br/&gt;t=10:00:09"]
+    end
+    E1 --> T1
+    E2 --> T2
+    E3 --> T3
+    E4 --> T4
+    KStream -->|"aggregate / fold"| KTable
+</div>
+
+<h3>Sơ đồ 2 — 4 loại Window</h3>
+
+<div class="mermaid">
+flowchart TB
+    subgraph T["Tumbling (không chồng)"]
+        direction LR
+        T1["0-1m"] ~~~ T2["1-2m"] ~~~ T3["2-3m"]
+    end
+    subgraph H["Hopping (chồng lấp)"]
+        direction LR
+        H1["0-1m"] ~~~ H2["0.5-1.5m"] ~~~ H3["1-2m"]
+    end
+    subgraph S["Sliding (theo event)"]
+        direction LR
+        S1["event A: window chứa A"] ~~~ S2["event B: window chứa B"]
+    end
+    subgraph G["Session (gap-based)"]
+        direction LR
+        G1["session 1&lt;br/&gt;events cách nhau &lt; 5m"] ~~~ G2["session 2&lt;br/&gt;sau gap &gt; 5m"]
+    end
+</div>
+
+<h3>Sơ đồ 3 — Watermark + Late Data + Flink Checkpoint</h3>
+
+<div class="mermaid">
+sequenceDiagram
+    participant S as Kafka Source
+    participant W as Watermark Gen
+    participant Win as Tumbling Window 1m
+    participant Sink as Kafka Sink (txn)
+    participant JM as JobManager
+
+    S->>W: event t=10:00:05
+    W->>Win: watermark = 10:00:00 (bounded 5s)
+    S->>W: event t=10:00:03 (late, nhưng within grace)
+    W->>Win: update window [10:00-10:01)
+    S->>W: watermark = 10:01:00 → window close
+    Win->>Sink: emit aggregate
+    JM->>JM: checkpoint barrier n
+    Sink->>JM: txn commit (offset + output atomically)
+
+    Note over S,W: event t=09:59:50 đến SAU watermark 10:01:00<br/>→ side output "late-payments" (không double-count)
+</div>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3>7.1 Case study: Realtime DAU/Revenue Dashboard (PayFast — mở rộng từ PART 2)</h3>
+
+<p><strong>Yêu cầu:</strong> DAU, GMV theo phút, alert fraud trong &lt;500ms.</p>
+
+<p><strong>Architecture:</strong></p>
+<pre><code class="language-bash">Producers → Kafka (3 partitions, retention 7d)
+  → Kafka Streams app (topology: filter fraud → windowed agg → enrich GlobalKTable)
+  → state store: RocksDB (changelog backup sang Kafka)
+  → output topic: dau-minute, gmv-minute, fraud-alerts
+  → Flink job (fraud: sliding window 10s + CEP pattern)
+  → side output: suspicious → Kafka → Security team
+  → Consumer: Grafana (via kafka-exporter) + Alertmanager</code></pre>
+
+<p><strong>Số liệu minh họa (mô hình vận hành phổ biến, không trích dẫn báo cáo):</strong></p>
+<ul>
+<li>Trước (batch 15'): alert fraud trễ 15' → attacker test 200 thẻ trong 10 phút trước khi bị chặn</li>
+<li>Sau (stream &lt;500ms): alert 400ms → chặn ở giao dịch thứ 3</li>
+<li>Kafka Streams app: 150K events/s trên 3 instance (mỗi instance 4 core, 8GB heap + RocksDB)</li>
+<li>State size: 2.1GB RocksDB sau 30 ngày retention → incremental checkpoint 12MB/10s</li>
+</ul>
+
+<h3>7.2 Production checklist cho Kafka Streams app</h3>
+
+<pre><code class="language-yaml"># application.properties production baseline
+application.id=payfast-revenue-v3        # đổi = reset state (cẩn thận!)
+bootstrap.servers=kafka-1:9092,kafka-2:9092,kafka-3:9092
+processing.guarantee=exactly_once_v2
+num.stream.threads=4                      # = số core trừ 1
+commit.interval.ms=300                    # nhanh hơn mặc định 30s
+cache.max.bytes.buffering=33554432        # 32MB cache per thread
+state.dir=/var/lib/kafka-streams
+rocksdb.config.setter=CustomRocksDBConfig  # increase write_buffer_size</code></pre>
+
+<h3>7.3 Monitoring: 5 metrics bắt buộc</h3>
+
+<ol>
+<li><strong>Consumer lag</strong> (<code>kafka.consumer.group.lag</code>) → &gt; 10K = đang mất realtime</li>
+<li><strong>Processing rate</strong> (records/s per task) → drop = có bottleneck</li>
+<li><strong>State store size</strong> → phình = retention/grace sai, hoặc leak</li>
+<li><strong>Checkpoint duration / failure rate</strong> (Flink) → failure &gt; 0 = sắp mất EOS</li>
+<li><strong>End-to-end latency</strong> (event time → sink visible) → SLO &lt; 5s</li>
+</ol>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios (kịch bản thất bại)</h2>
+
+<h3>8.1 Double-count khi replay (đã gặp ở PART 2)</h3>
+
+<div class="callout danger">
+<div class="callout-title">Triệu chứng</div>
+<p>Dashboard doanh thu phình to sau khi restart app.</p>
+</div>
+<p><strong>Root cause:</strong> không có exactly-once; consumer reprocess + sink không idempotent.<br>
+<strong>Fix:</strong> <code>processing.guarantee=exactly_once_v2</code> + sink UPSERT theo window key.<br>
+<strong>Lesson:</strong> "at-least-once + idempotent sink" = "effectively once" — nếu sink không idempotent, EOS không cứu được.</p>
+
+<h3>8.2 Watermark kẹt — window không bao giờ đóng</h3>
+
+<div class="callout danger">
+<div class="callout-title">Triệu chứng</div>
+<p>Aggregation không emit; consumer lag tăng; Flink web UI showing "window pending".</p>
+</div>
+<p><strong>Root cause:</strong> 1 partition idle không generate watermark; <code>withIdleness</code> không bật; hoặc source có event time nhảy backward (clock skew).<br>
+<strong>Fix:</strong> bật <code>withIdleness(Duration.ofMinutes(1))</code>; enforce NTP trên producer; monitor <code>currentWatermark</code> per subtask.<br>
+<strong>Lesson:</strong> Watermark = min watermark across ALL partitions — 1 partition chết = cả pipeline kẹt.</p>
+
+<h3>8.3 State restore quá lâu sau crash</h3>
+
+<div class="callout danger">
+<div class="callout-title">Triệu chứng</div>
+<p>App restart mất 30 phút; consumer lag phình 10M records.</p>
+</div>
+<p><strong>Root cause:</strong> state store 50GB, restore từ changelog từ đầu; <code>num.stream.threads</code> quá cao → nhiều tasks restore song song → IO storm.<br>
+<strong>Fix:</strong> dùng <strong>standby replicas</strong> (<code>num.standby.replicas=2</code>) → replica restore trước; tăng RocksDB block cache; giảm state retention (<code>window.until</code>).<br>
+<strong>Lesson:</strong> State size là SLO của recovery time. Measure <code>restore-rate</code> trong runbook.</p>
+
+<h3>8.4 Tombstone bị filter — KTable delete không hoạt động</h3>
+
+<div class="callout danger">
+<div class="callout-title">Triệu chứng</div>
+<p>KTable vẫn giữ key đã "xóa".</p>
+</div>
+<p><strong>Root cause:</strong> topology dùng <code>filter((k,v) -&gt; v != null)</code> quá sớm → mất tombstone; hoặc <code>suppress()</code> config sai.<br>
+<strong>Fix:</strong> giữ tombstone xuyên suốt đến store; dùng <code>KTable.filter</code> với <code>Materialized</code> thay vì filter stream.<br>
+<strong>Lesson:</strong> Trong KStream-KTable world, <strong>null là dữ liệu</strong> (tombstone = delete), không phải "không có dữ liệu".</p>
+
+<h3>8.5 Late data policy sai — silent data loss</h3>
+
+<div class="callout danger">
+<div class="callout-title">Triệu chứng</div>
+<p>Số liệu cuối tháng lệch 0.3%; không ai biết event nào bị drop.</p>
+</div>
+<p><strong>Root cause:</strong> grace = 0, allow-lateness = 0, không có metric cho dropped events.<br>
+<strong>Fix:</strong> side output late data + metric <code>late_events_total</code> + alert khi &gt; 1%; log sample để debug clock skew.<br>
+<strong>Lesson:</strong> Mọi drop phải được <strong>đo được</strong> — "silent drop" là technical debt lớn nhất của stream processing.</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3>Bảng 1 — Kafka Streams vs Flink vs ksqlDB vs Spark Structured Streaming</h3>
+
+<table>
+<thead><tr><th>Tiêu chí</th><th>Kafka Streams</th><th>Flink</th><th>ksqlDB</th><th>Spark Structured Streaming</th></tr></thead>
+<tbody>
+<tr><td><strong>Model</strong></td><td>Embedded library (Java)</td><td>Cluster (Job/TaskManager)</td><td>SQL layer trên Kafka</td><td>Cluster (micro-batch + continuous)</td></tr>
+<tr><td><strong>Latency</strong></td><td>ms</td><td>ms</td><td>giây</td><td>giây (default trigger)</td></tr>
+<tr><td><strong>State</strong></td><td>RocksDB local + changelog Kafka</td><td>RocksDB/Heap + checkpoint</td><td>Internal</td><td>RocksDB/HDFS</td></tr>
+<tr><td><strong>Exactly-once</strong></td><td>EOS v2 (Kafka only)</td><td>Checkpoint + 2PC (broad)</td><td>Limited</td><td>EOS với Kafka sink</td></tr>
+<tr><td><strong>Complexity</strong></td><td>Thấp (add dependency)</td><td>Cao (cluster ops)</td><td>Thấp (SQL)</td><td>Trung bình</td></tr>
+<tr><td><strong>Ops cost</strong></td><td>0 (embed trong app)</td><td>Cao (Flink cluster)</td><td>Trung bình</td><td>Cao (Spark cluster)</td></tr>
+<tr><td><strong>Khi nào chọn</strong></td><td>Microservice đã dùng Kafka, team Java</td><td>Flink-scale state, complex event processing, many sinks</td><td>Team thích SQL, use-case đơn giản</td><td>Đã có Spark stack, batch+stream unified</td></tr>
+</tbody>
+</table>
+
+<div class="callout success">
+<div class="callout-title">Quy tắc ngón tay Staff</div>
+<ul>
+<li>Service đã là Kafka consumer → Kafka Streams (không thêm cluster mới)</li>
+<li>State &gt; 10GB, nhiều sink, cần CEP → Flink</li>
+<li>Team không viết Java, use-case SQL-able → ksqlDB</li>
+<li>Đã có Spark infra + không cần sub-second → Spark</li>
+</ul>
+</div>
+
+<h3>Bảng 2 — Window types cho use-case</h3>
+
+<table>
+<thead><tr><th>Use-case</th><th>Window</th><th>Lý do</th></tr></thead>
+<tbody>
+<tr><td>GMV/Doanh thu theo phút</td><td>Tumbling 1m</td><td>Không chồng lấp, tổng đúng theo kỳ</td></tr>
+<tr><td>Alert "3 giao dịch lớn trong 10s"</td><td>Sliding 10s</td><td>Liên tục, mọi thời điểm đều cần check</td></tr>
+<tr><td>Trend smoothed "doanh thu 5m trung bình mỗi 1m"</td><td>Hopping size=5m advance=1m</td><td>Chồng lấp = smoothing</td></tr>
+<tr><td>User session (click-path)</td><td>Session gap=5m</td><td>Gộp theo hành vi, không theo đồng hồ</td></tr>
+<tr><td>Fraud pattern "A rồi B trong 60s"</td><td>CEP / sliding + pattern</td><td>Thứ tự + time constraint</td></tr>
+</tbody>
+</table>
+
+<h3>Bảng 3 — Late data policies</h3>
+
+<table>
+<thead><tr><th>Policy</th><th>Khi nào dùng</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Drop (grace=0)</strong></td><td>Metrics/log không quan trọng trễ</td><td>Đơn giản, mất dữ liệu</td></tr>
+<tr><td><strong>Allow-lateness (grace=N)</strong></td><td>Dashboard cần "gần đúng"</td><td>State giữ lâu hơn, emit update</td></tr>
+<tr><td><strong>Side output + reprocess</strong></td><td>Nghiệp vụ yêu cầu đúng 100%</td><td>Đúng, nhưng cần pipeline riêng</td></tr>
+<tr><td><strong>Corrected stream (KTable versioned)</strong></td><td>Financial reporting</td><td>Đúng nhất, phức tạp nhất</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3>Lab 56.1 — "Realtime Revenue Dashboard với Kafka Streams" (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> xây topology KStream → windowed aggregate → KTable output, chứng minh đúng trên cả event trùng lặp và event trễ.</p>
+
+<p><strong>Bước chuẩn bị:</strong></p>
+<pre><code class="language-bash">cd stream-lab
+docker compose up -d
+# Tạo topics
+docker exec stream-lab-kafka-1 kafka-topics --create \
+  --topic payments --partitions 3 --replication-factor 1 \
+  --bootstrap-server localhost:9092
+docker exec stream-lab-kafka-1 kafka-topics --create \
+  --topic revenue-per-minute --partitions 3 --replication-factor 1 \
+  --bootstrap-server localhost:9092</code></pre>
+
+<p><strong>Bước 1:</strong> Implement <code>WindowedRevenueApp</code> (PART 3.3), chạy với <code>TopologyTestDriver</code> trước (không cần Kafka):</p>
+
+<pre><code class="language-java">@Test
+void shouldAggregatePerWindow() {
+    Properties props = new Properties();
+    props.put(StreamsConfig.APPLICATION_ID_CONFIG, "test");
+    props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy");
+    TopologyTestDriver driver = new TopologyTestDriver(buildTopology(), props);
+    TestInputTopic&lt;String, Long&gt; input = driver.createInputTopic(
+        "payments", new StringSerializer(), new LongSerializer());
+    TestOutputTopic&lt;String, Long&gt; output = driver.createOutputTopic(
+        "revenue-per-minute", new StringDeserializer(), new LongDeserializer());
+
+    // 3 events cùng merchant, cùng phút
+    input.pipeInput("m1", 100_000L, Instant.parse("2026-01-01T10:00:01Z"));
+    input.pipeInput("m1", 50_000L,  Instant.parse("2026-01-01T10:00:03Z"));
+    input.pipeInput("m1", 200_000L, Instant.parse("2026-01-01T10:00:07Z"));
+
+    // Event TRỄ 40s (trong grace) — vẫn phải update window
+    input.pipeInput("m1", 30_000L,  Instant.parse("2026-01-01T10:00:09Z"));
+
+    // Event QUÁ trễ (ngoài grace) — không được update window
+    input.pipeInput("m1", 999_999L, Instant.parse("2026-01-01T09:59:00Z"));
+
+    // Kiểm tra output
+    // ... assertions
+}</code></pre>
+
+<p><strong>Bước 2:</strong> Chạy end-to-end với Docker Compose, produce events bằng <code>kafka-console-producer</code>, observe output.</p>
+
+<p><strong>Bước 3:</strong> Viết script test replay (gửi cùng events 2 lần) — verify không double-count.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>TopologyTestDriver</code> test pass: window [10:00-10:01) = 380_000 (100k+50k+200k+30k), event quá trễ bị drop/side-output</li>
+<li>Replay cùng 3 events → output cuối cùng KHÔNG đổi (idempotent qua EOS hoặc UPSERT)</li>
+<li>Restart app giữa chừng → consumer lag &lt; 1000 trong 60s (state restore OK)</li>
+<li>Ghi rõ trong README: late event policy là gì, grace = bao nhiêu</li>
+</ul>
+
+<h3>Lab 56.2 — "Flink Job với Exactly-once + Late Data Handling" (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> deploy Flink DataStream job, bật checkpointing, chứng minh crash recovery không double-count.</p>
+
+<p><strong>Bước 1:</strong> Chạy Flink local (Docker):</p>
+<pre><code class="language-bash">docker run -d --name flink-jobmanager \
+  -p 8081:8081 \
+  -e JOB_MANAGER_RPC_ADDRESS=flink-jobmanager \
+  flink:1.18.0 jobmanager
+
+docker run -d --name flink-taskmanager \
+  -e JOB_MANAGER_RPC_ADDRESS=flink-jobmanager \
+  -e TASK_MANAGER_TOTAL_PROCESS_MEMORY=2g \
+  flink:1.18.0 taskmanager</code></pre>
+
+<p><strong>Bước 2:</strong> Build &amp; submit <code>FlinkRevenueJob</code> (PART 3.4):</p>
+<pre><code class="language-bash">mvn clean package -DskipTests
+docker cp target/flink-revenue-job-1.0.jar flink-jobmanager:/opt/flink/usrlib/
+docker exec flink-jobmanager flink run -c FlinkRevenueJob \
+  /opt/flink/usrlib/flink-revenue-job-1.0.jar</code></pre>
+
+<p><strong>Bước 3:</strong> Thí nghiệm crash recovery:</p>
+<ol>
+<li>Produce 1000 events</li>
+<li>Giết taskmanager giữa chừng: <code>docker kill flink-taskmanager</code></li>
+<li>Observe: Flink tự restart, restore từ checkpoint, sink KHÔNG nhận lại events đã commit</li>
+<li>Verify: output count == unique events (không double)</li>
+</ol>
+
+<p><strong>Bước 4:</strong> Thí nghiệm late data:</p>
+<ol>
+<li>Configure allow-lateness = 2 phút, grace = 0</li>
+<li>Gửi event với event time trễ 1 phút → side output LATE</li>
+<li>Gửi event trễ 5 phút → drop (ngoài allow-lateness), có metric/log</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Checkpoint visible trong Flink UI (http://localhost:8081) với mode Exactly Once</li>
+<li>Sau kill taskmanager: output count đúng (không double-count), job tự recover &lt; 2 phút</li>
+<li>Late event trong allow-lateness → side output; ngoài → drop CÓ LOG/METRIC (không silent)</li>
+<li>Viết runbook 1 trang: cách restore từ savepoint, cách upgrade job không mất state</li>
+</ul>
+
+<h3>Lab 56.3 (tùy chọn, bonus) — "KStream-KTable Join cho Enrichment" (30–45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> join payment stream với merchant dimension table.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>KStream-KTable join enrich đúng (payment thiếu merchant → null/enrich fail policy rõ ràng)</li>
+<li>GlobalKTable replicate dimension &lt; 100MB dùng đúng, không dùng KStream-KStream join (lý do state size)</li>
+<li>Benchmark: 100K events enrich throughput &gt; 10K/s trên laptop</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3>11.1 Stream processing là "distributed system với dữ liệu chạy" — không phải "SQL trên Kafka"</h3>
+
+<p><strong>Câu hỏi interview:</strong> "Bạn thiết kế pipeline fraud detection realtime — cần xử lý gì trước, data model hay deployment?"</p>
+
+<div class="callout">
+<div class="callout-title">Staff thinking</div>
+<ul>
+<li>Data model trước: event schema (Avro + Schema Registry), partition key (chọn key quyết định parallelism + join capability)</li>
+<li>Deployment sau: topology quyết định số instance, state size quyết định SLO recovery</li>
+<li><strong>Không nhảy vào code Flink trước khi chốt:</strong> event time field, partition key, retention, late data policy</li>
+</ul>
+</div>
+
+<h3>11.2 Chọn công cụ theo constraint, không theo hype</h3>
+
+<p><strong>Decision matrix Staff:</strong></p>
+
+<table>
+<thead><tr><th>Constraint</th><th>Chọn</th></tr></thead>
+<tbody>
+<tr><td>Team 2 người, đã dùng Kafka, state &lt; 5GB</td><td>Kafka Streams</td></tr>
+<tr><td>State 50GB+, 10 sinks, CEP cần thiết</td><td>Flink</td></tr>
+<tr><td>Team SQL-only, latency 5s OK</td><td>ksqlDB</td></tr>
+<tr><td>Đã có Spark, batch+stream unified</td><td>Spark Structured Streaming</td></tr>
+<tr><td>"Muốn realtime" nhưng SLA 1 giờ</td><td>Batch + incremental (không cần stream)</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<div class="callout-title">Rule of thumb</div>
+<p><strong>"Muốn stream" ≠ "cần stream."</strong> Nếu nghiệp vụ chấp nhận 15 phút trễ, batch đơn giản hơn 10x và rẻ hơn 10x.</p>
+</div>
+
+<h3>11.3 State là tài sản — và là nợ</h3>
+
+<p>Mỗi state store =:</p>
+<ul>
+<li><strong>Storage cost</strong> (RocksDB trên disk)</li>
+<li><strong>Recovery time</strong> (restore từ changelog/checkpoint)</li>
+<li><strong>Upgrade complexity</strong> (schema evolution trên state)</li>
+<li><strong>Ownership</strong> (ai giữ, ai debug khi corrupt)</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Rule of thumb</div>
+<p>State retention = nghiệp vụ yêu cầu + 2x buffer. Nếu business cần "số liệu 90 ngày", KHÔNG giữ state 90 ngày — ghi ra data warehouse, chỉ giữ state 7 ngày cho aggregation window.</p>
+</div>
+
+<h3>11.4 Schema evolution là bắt buộc, không phải optional</h3>
+
+<pre><code class="language-json">// Schema Registry: backward compatible (thêm field optional)
+{
+  "type": "record",
+  "name": "PaymentEvent",
+  "fields": [
+    {"name": "orderId", "type": "string"},
+    {"name": "merchantId", "type": "string"},
+    {"name": "amountCents", "type": "long"},
+    {"name": "eventTimeMs", "type": "long"},
+    {"name": "currency", "type": "string", "default": "VND"}
+  ]
+}</code></pre>
+
+<p><strong>Policy:</strong></p>
+<ul>
+<li>Producer: backward compatible (đọc được schema cũ)</li>
+<li>Consumer: forward compatible (không break khi thêm field)</li>
+<li>Breaking change → topic mới + dual-write + migration, KHÔNG phải sửa schema cũ</li>
+</ul>
+
+<h3>11.5 Cost of "just add another Flink cluster"</h3>
+
+<p>Staff cân TCO:</p>
+<ul>
+<li>Flink cluster: 3 TaskManager × (4 core, 8GB) = 12 core, 24GB RAM ~ $800-1200/tháng cloud</li>
+<li>Kafka Streams embedded: 0 infra mới, chỉ tăng JVM heap app đã có</li>
+<li>ksqlDB: trung bình</li>
+</ul>
+
+<div class="callout success">
+<div class="callout-title">Kết luận Staff</div>
+<p><strong>Nếu 1 service cần stream processing → Kafka Streams (không thêm cluster).</strong><br>
+<strong>Nếu 5+ services cần, state lớn, team platform sẵn sàng vận hành → Flink platform (đúng lúc đó).</strong></p>
+</div>
+
+<h3>11.6 Case study Principal: Quyết định đa-team "Unified Streaming Platform"</h3>
+
+<p>Principal không quyết định từng topology — Principal quyết định <em>bài toán nào được giải chung, bài toán nào để từng team tự giải</em>. Case dưới đây minh họa cách một quyết định như vậy được đưa ra trong thực tế, với các team thật, xung đột thật, và con số thật.</p>
+
+<h4>Bối cảnh</h4>
+
+<p>Một công ty fintech 320 kỹ sư, 8 team sản phẩm. Sau 2 năm tăng trưởng, stream processing bị phân mảnh: <strong>Payments</strong> (Kafka Streams), <strong>Fraud</strong> (Flink), <strong>Risk</strong> (Spark Structured Streaming), <strong>Merchant Analytics</strong> (ksqlDB), <strong>Logistics</strong> (Kafka Streams), <strong>Marketing</strong> (Flink), <strong>Customer Support</strong> (custom Python consumer), và <strong>Compliance</strong> (batch Spark mỗi 15 phút). Hệ quả đo được trong 2 quý:</p>
+
+<ul>
+<li><strong>Infra cost</strong> cho stream processing: $48K/tháng (8 cluster riêng lẻ, không có reuse) — gấp 3.2× trung bình ngành cho cùng throughput.</li>
+<li><strong>Incident rate</strong> liên quan đến stream pipeline: 6 P2/quý — mỗi P2 tốn trung bình 22 engineer-hours điều tra vì mỗi team có stack khác nhau, không ai debug được pipeline của team khác.</li>
+<li><strong>Time-to-insight</strong> cho metric mới: trung bình 3.5 tuần (team phải build pipeline từ đầu) — trong khi benchmark với platform chung là 3–5 ngày.</li>
+<li><strong>Schema drift</strong> khi một team thay đổi event schema mà team khác chưa kịp adapt: 2.1 lần/quý, mỗi lần gây 4–8 giờ downtime cho downstream consumer.</li>
+</ul>
+
+<h4>Xung đột ưu tiên giữa 8 team</h4>
+
+<table>
+<thead><tr><th>Team</th><th>Ưu tiên top-1</th><th>Metric họ đo</th><th>Điều họ cần từ team khác</th></tr></thead>
+<tbody>
+<tr><td>Payments</td><td>Giảm p95 latency từ 1.2s → 200ms</td><td>p95 latency</td><td>Fraud trả về score trong &lt;50ms</td></tr>
+<tr><td>Fraud</td><td>Real-time feature từ clickstream</td><td>fraud catch-rate</td><td>Payments + Logistics push event</td></tr>
+<tr><td>Risk</td><td>Batch aggregation cho regulatory report</td><td>report accuracy</td><td>Compliance expose raw event</td></tr>
+<tr><td>Merchant Analytics</td><td>GMV theo phút per merchant</td><td>merchant GMV take-rate</td><td>Payments hỗ trợ multi-currency</td></tr>
+<tr><td>Logistics</td><td>Delivery estimate chính xác theo zip</td><td>delivery promise accuracy</td><td>Payments gọi API sớm hơn</td></tr>
+<tr><td>Marketing</td><td>Customer journey real-time</td><td>conversion rate</td><td>Fraud + Payments push event</td></tr>
+<tr><td>Customer Support</td><td>Ticket enrichment từ event history</td><td>ticket resolution time</td><td>Tất cả team push event</td></tr>
+<tr><td>Compliance</td><td>Audit trail đầy đủ</td><td>audit completeness</td><td>Tất cả team push event</td></tr>
+</tbody>
+</table>
+
+<p>Tám team đều có lý do chính đáng. Nếu để mỗi team tự chạy, infra cost tiếp tục tăng vì không có reuse. Nếu ép một team "làm chủ" streaming, team đó thành bottleneck và bị nghẽn bởi 7 team còn lại. Đây chính là bài toán mà Staff có thể điều phối, nhưng <em>chỉ Principal mới có thẩm quyền quyết định non-goal</em>: điều gì <strong>không</strong> nên nằm trong platform chung.</p>
+
+<h4>Cách Principal resolve — 4 bước có artifact</h4>
+
+<ol>
+<li><strong>Yêu cầu mỗi team viết 1 trang RFC</strong> theo template (mục 11.8) — không phải slide, không phải memo. RFC buộc người viết định lượng cost of delay và blast radius, thay vì kể chuyện.</li>
+<li><strong>Chạy decision framework</strong> (mục 11.9) trên 6 proposal (8 team gộp thành 6 initiative sau khi 2 cặp team trùng phạm vi merge). Kết quả: 2 initiative tổng &gt;14 → candidate cho platform; 3 initiative gray zone (10–14) → chạy TCO (1 xác nhận platform, 2 để team tự làm); 1 initiative &lt;10 → team tự làm.</li>
+<li><strong>TCO 3 năm cho 3 phương án</strong> (mục 11.7): (A) giữ nguyên 8 pipeline riêng, (B) Unified Flink cluster cho tất cả, (C) Hybrid (Kafka Streams cho microservice, Flink cho complex CEP). Phương án C thắng với TCO 3 năm thấp hơn 65% — nhưng chỉ khi cam kết 2 quý đầu không ship feature mới. Đây là trade-off phải được VP Engineering ký.</li>
+<li><strong>Ghi decision log công khai</strong> với lý do, giả thuyết, và <em>điều kiện đảo ngược</em> (pre-mortem: nếu sau 2 quý infra cost không giảm 30%, hủy platform, quay về mô hình cũ). Decision log được đặt cạnh architecture diagram — bất kỳ ai đọc design đều thấy quyết định nào đang đứng sau mỗi initiative.</li>
+</ol>
+
+<h4>Kết quả đo được sau 2 quý</h4>
+
+<ul>
+<li><strong>Infra cost</strong>: $48K/tháng → $28K/tháng (−42%, vượt pre-mortem threshold 30%).</li>
+<li><strong>Incident P2</strong> liên quan stream: 6/quý → 2/quý (−67%).</li>
+<li><strong>Time-to-insight</strong> cho metric mới: 3.5 tuần → 8 ngày (−67%).</li>
+<li><strong>Schema drift</strong> do schema change: 2.1 lần/quý → 0 lần trong 2 quý liên tiếp (schema governance bắt buộc backward compatible).</li>
+<li><strong>Chi phí</strong>: $960K upfront cho phương án C ($680K build — 12 eng-weeks × $15K/tuần + setup infra — và $280K migration), so với ước tính 28 eng-weeks/quý cho integration work nếu giữ phương án A — hòa vốn sau 3 quý (risk-adjusted 70%, xem mục 11.7).</li>
+<li><strong>Điều không mong đợi</strong>: Risk team phải refactor batch aggregation vì không thể bolt-on lên Flink streaming. Đây là chi phí ẩn TCO đã dự báo (mục "integration" trong bảng TCO), nhưng team Risk không tin cho đến khi gặp. Bài học: <em>TCO chỉ có giá trị khi team bị ảnh hưởng tự chạy số</em>, không phải khi Principal trình bày số.</li>
+</ul>
+
+<div class="callout warn">
+<div class="callout-title">Bài học Principal từ case</div>
+<p>Principal không thắng bằng quyền lực ("tôi quyết") mà bằng <em>artifact</em>: RFC 1 trang buộc 6 proposal định lượng, decision framework buộc ưu tiên minh bạch, TCO buộc trade-off thành số, pre-mortem buộc cam kết có điều kiện rút. Khi 8 team cãi nhau về "ai cần realtime hơn", câu "hãy nhìn RFC và TCO" chấm dứt tranh luận nhanh hơn mọi cuộc họp alignment. Artifact thay thế authority — đây chính là "roadmap là artifact của ảnh hưởng" trong lesson_46, vận hành trên dữ liệu đang chạy.</p>
+</div>
+
+<h3>11.7 Phân tích tài chính cho quyết định streaming platform</h3>
+
+<p>Mọi streaming platform decision đều là quyết định tài chính — nhưng ít engineer được dạy cách định lượng. Ba công cụ Principal cần: <strong>TCO</strong> (tổng chi phí sở hữu), <strong>ROI</strong> (lợi tức trên đầu tư), và <strong>sensitivity analysis</strong> (độ nhạy với giả thuyết sai).</p>
+
+<h4>TCO 3 năm — ví dụ Unified Streaming Platform</h4>
+
+<p>Áp dụng cho case trên. Ba phương án, cùng scope chức năng sau 3 năm:</p>
+
+<table>
+<thead><tr><th>Hạng mục</th><th>Phương án A: 8 pipeline riêng</th><th>Phương án B: Unified Flink</th><th>Phương án C: Hybrid (KS + Flink)</th></tr></thead>
+<tbody>
+<tr><td><strong>Năm 1 — Xây dựng</strong></td><td>$0 (đã có)</td><td>$920K (18 eng-weeks × $15K/tuần + setup infra)</td><td>$680K (12 eng-weeks × $15K/tuần + setup infra)</td></tr>
+<tr><td><strong>Năm 1 — Integration work</strong></td><td>$1.68M (tổng 8 team: 28 eng-weeks/quý × 4 quý × $15K/tuần)</td><td>$380K (migration + dual-run)</td><td>$280K (migration + dual-run)</td></tr>
+<tr><td><strong>Năm 1 — Incident cost</strong></td><td>$792K (24 P2/năm × 22h × $1500/h)</td><td>$264K (8 P2/năm × cùng đơn giá)</td><td>$264K (8 P2/năm × cùng đơn giá)</td></tr>
+<tr><td><strong>Năm 1 — Schema drift</strong></td><td>$378K (2.1 lần/quý × 4 quý × 6h × $1500/h × 5 team affected)</td><td>$0</td><td>$0</td></tr>
+<tr><td><strong>Năm 1 — Infra runtime</strong></td><td>$576K ($48K/tháng × 12)</td><td>$408K ($34K/tháng × 12)</td><td>$336K ($28K/tháng × 12)</td></tr>
+<tr><td><strong>Tổng năm 1</strong></td><td><strong>$3.43M</strong></td><td><strong>$1.97M</strong></td><td><strong>$1.56M</strong></td></tr>
+<tr><td><strong>Năm 2 — Vận hành</strong></td><td>$3.43M (integration + incident + schema + infra lặp lại)</td><td>$1.42M (platform team 5 × $150K + incident + infra)</td><td>$1.05M (platform team 3 × $150K + incident + infra)</td></tr>
+<tr><td><strong>Năm 3 — Vận hành</strong></td><td>$3.67M (tăng trưởng 7% theo throughput)</td><td>$1.46M (platform team + incident + infra +10%)</td><td>$1.08M (platform team + incident + infra +10%)</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$10.52M</strong></td><td><strong>$4.86M</strong></td><td><strong>$3.69M</strong></td></tr>
+<tr><td><strong>Tiết kiệm vs A</strong></td><td>—</td><td>$5.66M (−54%)</td><td><strong>$6.83M (−65%)</strong></td></tr>
+</tbody>
+</table>
+
+<p>Con số trên là <em>minh họa có cấu trúc</em> — mọi hạng mục đều lấy từ metric thật của case (infra cost $48K/tháng, 6 P2/quý, schema drift 2.1 lần/quý). Đơn giá: eng-week $15K, P2 = 22h × $1500/h, platform engineer $150K/năm fully-loaded. Trong thực tế, Principal không tự điền số: mỗi team owner điền số của team mình, Principal tổng hợp. Đây là điểm khác biệt giữa "Principal trình bày slide" và "Principal buộc tổ chức định lượng".</p>
+
+<h4>ROI và thời gian hòa vốn</h4>
+
+<p>Công thức áp dụng cho mọi streaming platform initiative:</p>
+
+<pre><code class="language-typescript">// roi-formula.ts — dùng cho mọi initiative có upfront cost + recurring saving
+interface InvestmentCase {
+  upfrontCostUSD: number;       // chi phí xây dựng / mua / migrate
+  recurringSavingPerQuarterUSD: number;  // tiết kiệm mỗi quý sau khi ship
+  recurringCostPerQuarterUSD: number;    // chi phí vận hành thêm mỗi quý
+  riskAdjustment: number;       // 0.0–1.0: xác suất ship thành công (pre-mortem)
+}
+
+function paybackQuarters(c: InvestmentCase): number | "never" {
+  const netSavingPerQ = c.recurringSavingPerQuarterUSD - c.recurringCostPerQuarterUSD;
+  if (netSavingPerQ &lt;= 0) return "never";
+  const adjustedUpfront = c.upfrontCostUSD / Math.max(c.riskAdjustment, 0.05);
+  return Math.ceil(adjustedUpfront / netSavingPerQ);
+}
+
+function roi36Months(c: InvestmentCase): number {
+  const payback = paybackQuarters(c);
+  if (payback === "never") return -1;
+  const quarters = 12; // 3 năm = 12 quý
+  const net = (c.recurringSavingPerQuarterUSD - c.recurringCostPerQuarterUSD)
+            * (quarters - payback);
+  return net / c.upfrontCostUSD; // ROI = lợi nhuận ròng / vốn đầu tư
+}
+
+// Áp dụng case Hybrid Streaming Platform (phương án C):
+const hybrid: InvestmentCase = {
+  upfrontCostUSD: 960_000,               // build $680K + migration $280K
+  recurringSavingPerQuarterUSD: 857_500, // A run-rate $3.43M/năm ÷ 4
+  recurringCostPerQuarterUSD: 262_500,   // C run-rate $1.05M/năm ÷ 4
+  riskAdjustment: 0.70                   // pre-mortem: 70% ship đúng 2 quý
+};
+// net = 595_000/quý · adjustedUpfront = 960_000 / 0.70 = 1_371_429
+console.log("Payback:", paybackQuarters(hybrid), "quarters"); // 3 quarters (~9 tháng)
+console.log("ROI 36 tháng:", (roi36Months(hybrid) * 100).toFixed(0) + "%"); // ~558%</code></pre>
+
+<p>Bài học: <strong>ROI 558% nghe hấp dẫn, nhưng con số đó đứng trên 2 giả thuyết mong manh: ship đúng 2 quý, và risk-adjustment 70%</strong>. Nếu risk còn 50%, payback nhảy lên 4 quý; nếu trễ 1 quý (CoD ~$867K, xem mục 11.11), effective upfront lên ~$1.83M, payback lên 5 quý và ROI rơi còn ~228%. Đây là lý do nhiều platform initiative chết giữa đường — không phải vì sai kỹ thuật, mà vì không ai tính payback theo scenario và prepare stakeholder cho "mỗi quý trì hoãn tốn thêm ~90% giá trị upfront".</p>
+
+<h4>Sensitivity analysis — khi giả thuyết sai</h4>
+
+<p>Mọi con số trên đều là ước lượng. Principal phải trả lời: <em>"Nếu ước lượng sai 30%, quyết định có đổi không?"</em>. Ba biến nhạy cảm nhất trong case:</p>
+
+<table>
+<thead><tr><th>Biến</th><th>Giả thuyết gốc</th><th>Nếu sai −30%</th><th>Nếu sai +30%</th><th>Quyết định đổi?</th></tr></thead>
+<tbody>
+<tr><td>Incident rate giảm</td><td>6 P2/q → 2 P2/q</td><td>6 → 4 P2/q: payback 3, ROI ~496%</td><td>6 → 1 P2/q: ROI ~589%</td><td>Không — vẫn lời ở cả hai phía</td></tr>
+<tr><td>Thời gian ship platform</td><td>2 quý</td><td>1.5 quý: payback 3, ROI ~558%</td><td>3 quý: payback 5, ROI ~228% (CoD thêm $867K)</td><td><strong>CÓ</strong> — 3 quý vượt pre-mortem 2 quý, dù ROI vẫn dương</td></tr>
+<tr><td>Schema drift value</td><td>$378K/năm</td><td>$265K/năm: ROI ~531%</td><td>$491K/năm: ROI ~584%</td><td>Không — nhạy thấp</td></tr>
+</tbody>
+</table>
+
+<p>Kết luận sensitivity: <strong>biến quyết định là thời gian ship</strong>. Đây là lý do pre-mortem gắn điều kiện đảo ngược: nếu sau quý 2 platform chưa ship, hủy và quay về phương án A — vì khi đó ROI không còn đủ bù rủi ro. Decision framework không chỉ giúp chọn phương án, mà còn chỉ ra <em>biến nào cần được theo dõi</em> sau khi quyết định.</p>
+
+<h3>11.8 Template RFC 1 trang cho streaming initiative đa-team</h3>
+
+<p>RFC (Request for Comments) là artifact chuẩn của Principal — trong nhiều tổ chức nó chính là <em>design doc 1 trang</em>: cùng một artifact, hai tên gọi. RFC tốt không dài — RFC tốt buộc người viết <em>định lượng</em> thay vì mô tả. Template dưới đây là 1 trang A4, dùng cho mọi streaming initiative có blast radius &gt;1 team. Đây là template cụ thể thay vì "viết design doc đi" chung chung: mỗi mục có sẵn chỗ điền, reviewer biết chính xác đang thiếu gì.</p>
+
+<pre><code class="language-markup"># RFC: [Tên streaming initiative]
+**Author**: [Tên] · **Status**: Draft / In-review / Approved / Superseded-by-[X]
+**Date**: YYYY-MM-DD · **Review deadline**: YYYY-MM-DD (7 ngày kể từ gửi)
+**Affected teams**: [Team A, Team B, ...] · **Blast radius**: [1–8]
+
+## 1. Problem (3–4 dòng)
+[Hiện trạng đo được bằng số. Không kể chuyện.]
+Ví dụ: "Infra cost stream processing $48K/tháng, gấp 3.2× trung bình ngành.
+Incident P2 liên quan stream: 6/quý, mỗi P2 tốn 22 engineer-hours."
+
+## 2. Stream contract (bắt buộc — không điền = RFC bị trả về)
+- Event schema: [Avro/JSON] + [link Schema Registry subject]
+- Partition key: [field] — giải thích tại sao key này (parallelism + join)
+- Event time field: [field] + đơn vị — nguồn timestamp từ đâu
+- Retention: [N ngày] cho topic nguồn; [M ngày] cho state (window.until)
+- Late data policy: [drop / allow-lateness N / side output / corrected stream]
+- Exactly-once: [cần / không cần] — sink có transaction không? nếu không: [idempotent strategy]
+
+## 3. Processing requirements (định lượng)
+- Throughput: [N events/s] peak · [M events/s] sustained
+- Latency SLA: p99 [&lt; X ms] từ event time đến sink visible
+- State size ước tính: [N GB] sau [M ngày] retention
+- Window: [tumbling/hopping/sliding/session] size [X], grace [Y]
+
+## 4. Alternatives considered (mỗi alternative 2–3 dòng)
+| Alternative | Pros | Cons | Lý do loại |
+|---|---|---|---|
+| A: giữ nguyên | 0 chi phí | infra cost + incident tiếp tục tăng | không giải quyết gốc |
+| B: [alternative khác] | ... | ... | ... |
+
+## 5. Cost &amp; timeline
+- Upfront: [X engineer-weeks] + [$Y infra/vendor]
+- Recurring: [Z engineer-weeks/quarter]
+- Ship date dự kiến: [YYYY-MM-DD]
+- Payback ước tính: [N quý]
+
+## 6. Risks &amp; pre-mortem (≥3 nguyên nhân)
+Giả sử initiative FAIL sau 2 quý:
+1. [R1 — ví dụ: state restore &gt; 30 phút sau crash → lag phình]
+2. [R2 — ví dụ: watermark kẹt do partition idle → window không đóng]
+3. [R3 — ví dụ: schema breaking change kill consumer cũ]
+
+## 7. Rollback conditions (điều kiện đảo ngược, định lượng)
+Initiative bị HỦY nếu sau [N quý]:
+- [Metric A] không đạt [ngưỡng] — ví dụ: infra cost không giảm 30%
+- [Metric B] vượt [ngưỡng] — ví dụ: incident P2 không giảm 50%
+Rollback plan: [giữ artifact nào, revert gì, topic nào còn dùng]
+
+## 8. Decision requested + Decision log
+[ ] Approve  [ ] Approve with changes  [ ] Reject  [ ] Defer to Q[N]
+Approvers: [@Principal, @VP-Eng, @affected-team-leads]
+- Quyết định: [điền SAU review] · Lý do: [1–2 dòng] · Ngày: YYYY-MM-DD</code></pre>
+
+<div class="callout">
+<div class="callout-title">Tại sao 1 trang, và tại sao có mục "Stream contract"</div>
+<p>RFC dài = người viết chưa nghĩ đủ — không nén được 1 trang nghĩa là problem chưa rõ hoặc scope chưa cắt. Mục "Stream contract" là bắt buộc riêng cho stream initiative: event time field, partition key, late data policy là 3 quyết định mà <em>sai ở đây thì mọi code sau đều sai</em> (PART 4/5). Không có chúng, RFC chỉ là ý tưởng đẹp. Đây là điểm khác biệt giữa RFC chung chung và RFC cho stream processing.</p>
+</div>
+
+<h3>11.9 Decision framework — chọn initiative cho streaming platform chung</h3>
+
+<p>Khi có N RFC từ N team, Principal cần cách chọn initiative nào nên làm chung (platform), initiative nào nên để team tự làm. Framework 4 tiêu chí, mỗi tiêu chí 1–5 điểm:</p>
+
+<table>
+<thead><tr><th>Tiêu chí</th><th>Câu hỏi</th><th>1 điểm</th><th>5 điểm</th></tr></thead>
+<tbody>
+<tr><td><strong>Blast radius</strong></td><td>Initiative ảnh hưởng bao nhiêu team?</td><td>1 team</td><td>&gt;4 team</td></tr>
+<tr><td><strong>Reversibility</strong></td><td>Quyết định có đảo ngược được không?</td><td>One-way door (không quay lại được)</td><td>Two-way door (thử rồi hủy dễ)</td></tr>
+<tr><td><strong>Reuse potential</strong></td><td>Component xây 1 lần, dùng lại bao nhiêu lần?</td><td>Dùng 1 lần</td><td>Dùng &gt;5 lần / &gt;3 team</td></tr>
+<tr><td><strong>Strategic alignment</strong></td><td>Khớp với strategy themes đã chốt (PART 5)?</td><td>Không khớp</td><td>Khớp trực tiếp 1 theme</td></tr>
+</tbody>
+</table>
+
+<p>Cách dùng:</p>
+<ul class="checklist">
+<li><strong>Tổng &gt;14</strong>: candidate mạnh cho platform — Principal nên đầu tư artifact và điều phối.</li>
+<li><strong>Tổng 10–14</strong>: gray zone — chạy TCO (mục 11.7) để quyết định; nếu ROI &gt;200% trong 3 năm, làm platform; ngược lại, để team tự làm.</li>
+<li><strong>Tổng &lt;10</strong>: để team tự làm — Principal không nên micromanage. Ghi decision log: "không phải bài toán platform" để lần sau cùng câu hỏi xuất hiện, lịch sử trả lời thay.</li>
+</ul>
+
+<p>Áp dụng cho case Unified Streaming Platform (6 proposal từ 8 team):</p>
+
+<table>
+<thead><tr><th>Initiative</th><th>Blast</th><th>Rev</th><th>Reuse</th><th>Align</th><th>Tổng</th><th>Quyết định</th></tr></thead>
+<tbody>
+<tr><td>Unified schema + event bus</td><td>8</td><td>3 (khó revert sau 6 tháng)</td><td>5</td><td>5</td><td><strong>21</strong></td><td>Platform</td></tr>
+<tr><td>Kafka Streams embedded cho microservice</td><td>6</td><td>4</td><td>5</td><td>4</td><td><strong>19</strong></td><td>Platform</td></tr>
+<tr><td>Flink cluster cho CEP</td><td>4</td><td>2</td><td>4</td><td>4</td><td><strong>14</strong></td><td>Platform (gray, TCO xác nhận)</td></tr>
+<tr><td>Real-time fraud features</td><td>3</td><td>5</td><td>2</td><td>3</td><td><strong>13</strong></td><td>Team Fraud tự làm, expose event qua platform bus</td></tr>
+<tr><td>Merchant GMV dashboard</td><td>2</td><td>4</td><td>2</td><td>3</td><td><strong>11</strong></td><td>Team Merchant tự làm</td></tr>
+<tr><td>Logistics delivery estimate</td><td>1</td><td>5</td><td>1</td><td>2</td><td><strong>9</strong></td><td>Team Logistics tự làm</td></tr>
+</tbody>
+</table>
+
+<p>Khung này không thay thế judgment — nó <em>cấu trúc hóa</em> judgment. Khi 8 team lead ngồi cùng phòng, framework biến cuộc tranh luận từ "tôi nghĩ cái này quan trọng" thành "blast radius 8, reversibility 3, tổng 21 — đây là platform, chúng ta thống nhất chưa?". Sự minh bạch đó chính là ảnh hưởng của Principal.</p>
+
+<h3>11.10 RFC checklist — trước khi gửi review</h3>
+
+<p>Principal (hoặc bất kỳ ai viết RFC) chạy checklist này trước khi gửi. Mỗi mục không đạt = RFC bị trả về, không cần đọc tiếp.</p>
+
+<ul class="checklist">
+<li><strong>Problem có số</strong>: ít nhất 2 metric đo được hiện trạng, có baseline, có nguồn dữ liệu.</li>
+<li><strong>Stream contract đầy đủ</strong>: Avro schema link, partition key + lý do, event time field + nguồn timestamp, late data policy, exactly-once requirement.</li>
+<li><strong>Scope cắt rõ</strong>: có mục "Out of scope" — nếu không có, scope đang phình.</li>
+<li><strong>Alternatives có lý do loại</strong>: không chỉ liệt kê, mà giải thích <em>tại sao</em> mỗi alternative bị loại — bằng số hoặc bằng ràng buộc kỹ thuật.</li>
+<li><strong>Cost có đơn giá</strong>: engineer-weeks × đơn giá nội bộ, infra × giá cloud thực, vendor × hợp đồng. Không dùng "khoảng", "chừng", "tầm".</li>
+<li><strong>Pre-mortem có ít nhất 3 nguyên nhân</strong>: nếu chỉ có 1, người viết chưa nghĩ đủ. Với stream: watermark kẹt, state restore lâu, schema drift.</li>
+<li><strong>Rollback conditions định lượng</strong>: "nếu metric X không đạt Y sau N quý" — không phải "nếu mọi thứ không ổn".</li>
+<li><strong>Affected teams được liệt kê tên</strong>: mỗi team có 1 người được chỉ định review, tên cụ thể trong RFC.</li>
+<li><strong>Ownership + runbook</strong>: team nào on-call, link runbook — không có = RFC bị trả về (ownership mơ hồ = incident 10h).</li>
+<li><strong>Review deadline có ngày</strong>: 7 ngày làm việc là chuẩn; dài hơn = RFC chết trong inbox.</li>
+<li><strong>Decision log trống</strong>: mục 8 để trống, điền SAU khi review — không điền trước.</li>
+<li><strong>Độ dài ≤1 trang A4</strong> (hoặc ≤3 trang với initiative kiến trúc cốt lõi, kèm lý do ở đầu RFC).</li>
+</ul>
+
+<div class="callout danger">
+<div class="callout-title">Lỗi phổ biến của Principal mới</div>
+<p><strong>Viết RFC thay vì buộc team viết</strong>. Principal không viết RFC cho mọi initiative — Principal viết RFC cho 1–2 initiative đầu làm mẫu, rồi buộc team owner viết. Nếu Principal viết hộ, team không học được cách định lượng, và Principal thành bottleneck. Quy tắc: Principal review 100% RFC đa-team, nhưng viết &lt;20%. Tương tự với TCO: team tự điền số của mình — Principal tổng hợp, không điền hộ.</p>
+</div>
+
+<h3>11.11 Cost of delay + Org governance metrics</h3>
+
+<h4>Cost of delay — mỗi tuần KHÔNG quyết định = mất bao nhiêu</h4>
+
+<p>TCO trả lời <em>"chọn cái nào"</em> — còn <strong>cost of delay (CoD)</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em>. Đây là con số khiến một RFC không rơi vào "để tuần sau cũng được".</p>
+
+<p><strong>Cost of delay của Unified Streaming Platform (mỗi tuần KHÔNG quyết định):</strong></p>
+
+<table>
+<thead><tr><th>Hạng mục</th><th>Công thức</th><th>$/tuần</th></tr></thead>
+<tbody>
+<tr><td>Infra cost tiếp tục tăng</td><td>$48K/tháng × 1.07 (growth) ÷ 4.33 tuần</td><td>$11,900</td></tr>
+<tr><td>Incident P2 tiếp tục xảy ra</td><td>6 P2/quý × 22h × $1500/h ÷ 13 tuần</td><td>$15,200</td></tr>
+<tr><td>Schema drift tiếp tục xảy ra</td><td>2.1 lần/quý × 6h × $1500/h × 5 team ÷ 13 tuần</td><td>$7,300</td></tr>
+<tr><td>Time-to-insight chậm</td><td>8 team × 3.5 tuần × $15K/tuần ÷ 13 tuần</td><td>$32,300</td></tr>
+<tr><td><strong>Tổng cost of delay</strong></td><td></td><td><strong>$66,700/tuần</strong></td></tr>
+</tbody>
+</table>
+
+<p>Nếu RFC trôi 4 tuần không chốt vì thiếu decider → mất <strong>$266,800</strong> = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do Template RFC có timebox ở bước DECIDE.</p>
+
+<div class="callout warn">
+<div class="callout-title">Vì sao CoD biện minh cho upfront $960K</div>
+<p>CoD $66.7K/tuần → mỗi quý chậm platform = <strong>$867K tổn thất</strong> — bằng ~90% toàn bộ upfront $960K chỉ sau 1 quý. Đây là lý do pre-mortem gắn deadline 2 quý: vượt deadline, CoD tích lũy $1.73M vượt cả saving năm đầu — quyết định đảo ngược. Cost of delay biến "để sau cũng được" thành một con số phải defend.</p>
+</div>
+
+<h4>Org governance metrics — đo gì để defend quyết định</h4>
+
+<table>
+<thead><tr><th>Metric</th><th>Target</th><th>Cách đo</th><th>Ngưỡng escalate</th></tr></thead>
+<tbody>
+<tr><td><strong>RFC review turnaround</strong></td><td>≤7 ngày</td><td>Ngày gửi → ngày có decision log</td><td>&gt;14 ngày = escalate lên Principal</td></tr>
+<tr><td><strong>Decision log compliance</strong></td><td>100% initiative đa-team có decision log</td><td>Audit hàng quý</td><td>&lt;80% = mở RFC cải thiện process</td></tr>
+<tr><td><strong>Platform adoption rate</strong></td><td>&gt;80% team dùng platform chung</td><td>% team có pipeline trên platform</td><td>&lt;60% = xem lại value proposition</td></tr>
+<tr><td><strong>Cost of delay thực tế</strong></td><td>≤ $8K/tuần (sau khi platform ship)</td><td>Đo CoD thực tế mỗi quý (bảng trên)</td><td>&gt;2× target = mở RFC cải thiện process</td></tr>
+</tbody>
+</table>
+
+<p><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR). Đây là feedback loop của decision framework: sau mỗi quyết định, đo xem quyết định đó có đúng không, và nếu sai thì process nào đã cho phép sai.</p>
+
+<div class="callout success">
+<div class="callout-title">Governance ≠ bureaucracy</div>
+<p>Mục tiêu của RFC checklist + SLI + error budget không phải làm chậm team — mà là <em>chuyển tranh luận cảm tính thành tranh luận trên số</em>. Khi 6 team cùng nhìn 1 bảng SLI và 1 TCO, quyết định "platform hay pipeline riêng" không cần meeting 2 giờ; cần 1 RFC 1 trang và 1 con số. Đó là governance ở đúng chiều sâu: đủ để prevent, đủ nhẹ để không chặn ship.</p>
+</div>
+<h3>11.12 Nối lesson 55/57</h3>
+
+<p><strong>Lesson 55 (Secrets):</strong> Kafka SASL/SSL credentials, Schema Registry API key — đã có Vault/Secret Manager. Secrets KHÔNG nằm trong application.properties.</p>
+<p><strong>Lesson 57 (SRE):</strong> Stream pipeline SLI — consumer lag p99, end-to-end latency, checkpoint failure rate, late data % — tất cả là một phần của error budget.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3>Câu hỏi ngắn (5 câu)</h3>
+
+<p><strong>Câu 1:</strong> Phân biệt KStream và KTable — mỗi loại trả lời câu hỏi gì? Cho ví dụ 1 use-case phù hợp cho từng loại.</p>
+
+<p><strong>Câu 2:</strong> 4 loại window (tumbling, hopping, sliding, session) khác nhau thế nào? GMV theo phút nên dùng loại nào, tại sao?</p>
+
+<p><strong>Câu 3:</strong> Event time và processing time chênh lệch 5 phút. Watermark là gì, nó quyết định gì về việc đóng window?</p>
+
+<p><strong>Câu 4:</strong> "Exactly-once" trong Kafka Streams cần đồng thời 3 điều kiện nào? Thiếu từng cái sẽ ra sao?</p>
+
+<p><strong>Câu 5:</strong> Late data đến sau khi window đã close. Liệt kê 3 cách xử lý và trade-off của từng cách.</p>
+
+<h3>Câu hỏi tình huống (3 câu)</h3>
+
+<p><strong>Câu 6:</strong> Pipeline của bạn đang emit sai (double-count) sau mỗi lần deploy. Bạn chẩn đoán từng bước: kiểm tra config nào, metric nào, và fix gì?</p>
+
+<p><strong>Câu 7:</strong> Consumer lag phình từ 0 lên 5M trong 5 phút sau khi thêm 1 partition vào topic nguồn. Phân tích root cause (gợi ý: stream task, state, parallelism) và cách khắc phục không downtime.</p>
+
+<p><strong>Câu 8:</strong> Team bạn cần alert fraud "3 giao dịch bất thường trong 30 giây". Bạn chọn window type nào, cấu hình grace/lateness ra sao, và xử lý thế nào khi attacker cố tình gửi event với timestamp giả?</p>
+
+<h3>Câu hỏi phân tích (2 câu)</h3>
+
+<p><strong>Câu 9:</strong> Phân tích: tại sao "Kafka Streams exactly_once_v2" vẫn có thể double-count nếu sink là Elasticsearch (không support transaction)? Đề xuất 2 giải pháp và giải thích tại sao mỗi cái hoạt động.</p>
+
+<p><strong>Câu 10:</strong> So sánh dài: công ty 200 microservices, mỗi service cần "doanh thu theo phút của riêng mình". Option A: mỗi service tự embed Kafka Streams; Option B: 1 Flink cluster centralized nhận toàn bộ topic. Phân tích trade-off (ops, failure domain, coupling, cost) và đề xuất kiến trúc.</p>
+
+<h3>Câu hỏi mở Staff (1 câu)</h3>
+
+<p><strong>Câu 11:</strong> Bạn là Staff engineer. Product yêu cầu "realtime dashboard cập nhật &lt;1s", nhưng data source là batch database export mỗi 15 phút. Thiết kế pipeline xử lý gap này — giải thích vì sao "stream processing" không phải câu trả lời đầu tiên, và kiến trúc bạn đề xuất gồm những gì (change data capture? incremental view maintenance? something else?).</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Flashcard 1 — KStream khác KTable như thế nào trong 1 câu?</div>
+<div class="a">KStream = append-only log of events ("điều gì xảy ra"), KTable = changelog/upsert ("giá trị hiện tại là gì").</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 2 — Watermark dùng để làm gì, khi nào window đóng?</div>
+<div class="a">Watermark = "tin rằng không còn event nào với event time &lt; T"; window đóng khi watermark vượt window end + grace.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 3 — 3 loại window phổ biến và use-case mẫu?</div>
+<div class="a">Tumbling (tổng theo kỳ, không chồng), Hopping (trend smoothing, chồng lấp), Session (gộp theo gap hành vi).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 4 — Exactly-once trong Kafka Streams = cấu hình gì?</div>
+<div class="a"><code>processing.guarantee=exactly_once_v2</code> — transactional producer + read_committed + offset commit trong transaction.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 5 — State store trong Kafka Streams được backup ở đâu?</div>
+<div class="a">Kafka changelog topic <code>applicationId-storeName-changelog</code> — crash → restore từ changelog.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 6 — Khi nào dùng GlobalKTable thay vì KTable thường?</div>
+<div class="a">Dimension nhỏ (&lt;100MB), cần lookup trên mọi instance, join với KStream không cần partition theo key join.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 7 — Idleness trong Flink watermark giải quyết vấn đề gì?</div>
+<div class="a">1 partition idle kẹt watermark cả pipeline — withIdleness đánh dấu idle để lấy watermark từ partition khác.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 8 — "Effectively once" nghĩa là gì?</div>
+<div class="a">Hiệu ứng quan sát được chỉ xảy ra 1 lần — idempotent sink + deterministic processing + transactional boundary, không phải exactly-once trên network.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 9 — Grace vs allowed lateness (Flink) khác nhau thế nào?</div>
+<div class="a">Grace (Kafka Streams) = thời gian sau window end còn nhận late; Allowed lateness (Flink) = thời gian window vẫn có thể re-emit sau khi đã emit lần đầu.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 10 — Khi nào KHÔNG cần stream processing?</div>
+<div class="a">SLA cho phép batch (15' trở lên), data đã có trong data warehouse, không có use-case fraud/alert/realtime — dùng batch đơn giản hơn và rẻ hơn.</div>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3>Tóm tắt 5 ý chính</h3>
+
+<ol>
+<li><strong>Stream = batch chạy liên tục với state incremental</strong> — không phải "batch nhanh hơn". Vấn đề cốt lõi là state, exactly-once, late data.</li>
+<li><strong>KStream vs KTable là hai mô hình dữ liệu khác nhau</strong> — append-only events vs changelog/upsert. Chọn sai = sai nghiệp vụ.</li>
+<li><strong>Window + watermark = cơ chế đưa ra kết quả trên dữ liệu đến không đồng đều</strong> — chọn window theo nghiệp vụ, grace/lateness theo tolerance, mọi drop phải đo được.</li>
+<li><strong>Exactly-once = idempotent + transactional + deterministic</strong> — không phải magic config. Kafka Streams EOS v2 cho Kafka-only; Flink checkpoint + 2PC cho broad sinks.</li>
+<li><strong>Chọn công cụ theo constraint (state size, team, latency SLA), không theo hype</strong> — Kafka Streams embedded cho microservice; Flink cho scale/CEP; batch nếu SLA cho phép.</li>
+</ol>
+
+<h3>Completion Criteria (tick được khi học xong)</h3>
+
+<ul class="checklist">
+<li>Chạy được Docker Compose Kafka + tạo topics</li>
+<li>Viết và test được topology Kafka Streams với TopologyTestDriver (windowed aggregate + late data)</li>
+<li>Phân biệt 4 loại window và chọn đúng cho 4 use-case</li>
+<li>Giải thích watermark + 3 chính sách late data + trade-off từng cái</li>
+<li>Deploy được Flink job local với exactly-once checkpoint, chứng minh crash recovery</li>
+<li>Trả lời đúng ≥8/11 câu assessment</li>
+<li>Nhớ ≥8/10 flashcards</li>
+<li>Chọn đúng công cụ (Kafka Streams vs Flink vs ksqlDB vs Spark) cho 1 scenario mô tả</li>
+</ul>
+
+<h3>Bài tiếp theo</h3>
+
+<p><strong>Lesson 57 — SRE and Incident Management:</strong> stream pipeline cũng có SLI/SLO — consumer lag, end-to-end latency, checkpoint failure rate. Khi stream processing đã chạy production, câu hỏi tiếp theo là: "Làm sao biết nó đang healthy?" và "Khi cháy thì xử lý thế nào?"</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_55.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Lesson 55: Secrets Management</div>
+  </a>
+  <a href="lesson_57.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Lesson 57: SRE and Incident Management</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  AIBook Learning Platform · Stage 5 · Data Streaming · Lesson 56
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js" integrity="sha384-Uq05+JLko69eOiPr39ta9bh7kld5PKZoU+fF7g0EXTAriEollhZ+DrN8Q/Oi8J2Q" crossorigin="anonymous"></script>
+<script>
+  if (window.Prism) {
+    Prism.plugins.autoloader.languages_path = "https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/";
+  }
+</script>
+
+<!-- Mermaid -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'dark',
+        securityLevel: 'loose',
+        flowchart: { curve: 'basis' }
+      });
+    }
+  });
+</script>
+
+<!-- Copy button for each pre -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(pre) {
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function() {
+      var code = pre.querySelector('code');
+      var text = code ? code.innerText : pre.innerText;
+      navigator.clipboard.writeText(text).then(function() {
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1500);
+      }, function() {
+        btn.textContent = 'Failed';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+</script>
+
+<!-- TOC active highlight -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var tocLinks = document.querySelectorAll('#toc a');
+  var headings = [];
+  tocLinks.forEach(function(link) {
+    var id = link.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) headings.push({ el: el, link: link });
+  });
+  function onScroll() {
+    var y = window.scrollY + 120;
+    var current = headings[0];
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].el.offsetTop <= y) current = headings[i];
+    }
+    tocLinks.forEach(function(l) { l.classList.remove('active'); });
+    if (current) current.link.classList.add('active');
+  }
+  window.addEventListener('scroll', onScroll);
+  onScroll();
+});
+</script>
+
+<!-- Progress checkbox (localStorage) -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var key = 'lesson-56-done';
+  var cb = document.getElementById('done-check');
+  try { cb.checked = localStorage.getItem(key) === '1'; } catch(e) {}
+  cb.addEventListener('change', function() {
+    try { localStorage.setItem(key, cb.checked ? '1' : '0'); } catch(e) {}
+  });
+});
+</script>
+
+</body>
+</html>

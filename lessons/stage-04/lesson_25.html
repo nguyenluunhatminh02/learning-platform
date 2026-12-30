@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 25: Load Balancing — Algorithms and Implementation — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin:1em 0; background:var(--bg-3)}
+.flashcard .q{font-weight:600}
+.flashcard .a{display:none; margin-top:.6em; color:var(--muted); border-top:1px dashed var(--border); padding-top:.6em}
+.flashcard.open .a{display:block}
+.flashcard .toggle{
+  margin-top:.6em; background:var(--bg-2); color:var(--accent);
+  border:1px solid var(--border); border-radius:6px; padding:4px 12px;
+  font-size:.82rem; cursor:pointer;
+}
+.flashcard .toggle:hover{border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Scalability</span>
+      <span class="badge">Lesson 25</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson25done">
+        <input type="checkbox" id="lesson25done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 25 — Load Balancing: Thuật Toán và Triển Khai Thực Tế</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Scalability · Bài 25</strong><br>
+Load Balancing — Algorithms and Implementation: phân phối traffic tới N backend một cách công bằng, tự phục hồi khi một node chết, và không bao giờ gửi request vào backend đã chết sau failover window.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Load Balancing — Algorithms and Implementation<br>
+<strong>Module:</strong> Scalability (Stage 4) — Lesson 25<br>
+<strong>Thời lượng:</strong> 120–150 phút (lý thuyết 40' · code 40' · lab 45' · assessment 25')</p>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>So sánh <strong>round-robin, weighted, least-connections, least response time, consistent hashing</strong> — biết thuật toán nào phù hợp với workload nào và bằng chứng đo lường.</li>
+<li>Thiết kế <strong>health check</strong> (active vs passive), <strong>outlier detection</strong>, <strong>connection draining</strong> và <strong>graceful shutdown</strong> cho hệ thống rolling restart.</li>
+<li>Phân biệt <strong>L4 (TCP) vs L7 (HTTP)</strong> load balancing và lựa chọn theo requirement (TLS termination, routing theo path/host, observability).</li>
+<li>Hiểu <strong>session persistence</strong> (sticky sessions) và tại sao stateless vẫn là đích đến cuối cùng.</li>
+<li>Nắm bức tranh cloud: <strong>ALB/NLB/GSLB</strong> và <strong>anycast</strong> (đại cương).</li>
+<li>Viết được một <strong>reverse proxy/load balancer mini</strong> với 3 thuật toán, đo distribution + p95, tiêm fault để thấy health check + draining hoạt động.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 24 (Horizontal vs Vertical Scaling) — sau khi có N node, bài toán tiếp theo là <em>phân phối traffic</em>.</li>
+<li>HTTP/TCP basics, threading/async I/O cơ bản, đọc được Java 17 / TypeScript.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Bài 24 (Scale out):</strong> scale out tạo ra N backend — load balancer là <em>hạ tầng bắt buộc</em> biến "N máy" thành "1 service".</li>
+<li><strong>Bài 26 (Containers/Docker):</strong> container lifespan ngắn, IP thay đổi liên tục → service discovery + LB là cặp song sinh của cloud-native.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-story">Câu chuyện: "Chết nửa đêm vì least-connections bị hiểu sai"</h3>
+
+<p>Một e-commerce chạy <strong>12 backend</strong> đằng sau một load balancer L7. Đêm flash sale, 3 backend xử lý checkout chậm (GC pause do heap lớn) — <strong>passive health check</strong> (chỉ đếm lỗi HTTP 5xx) vẫn cho chúng "khỏe" vì request vẫn trả về 200 sau 8 giây.</p>
+
+<ul>
+<li>Round-robin gửi đều → client timeout dồn vào 3 backend chậm → retry storm.</li>
+<li>Sau 12 phút, <em>một</em> backend chết thật (OOM) — nhưng LB mất tới <strong>60 giây</strong> mới detect (worst case: active check interval 30s × 2 lần fail) → <strong>1.200 request</strong> được gửi vào backend chết.</li>
+<li>Rolling restart 4 backend cùng lúc không dùng connection draining → <strong>~300 request bị reset</strong> giữa chừng (client thấy <code>ECONNRESET</code>).</li>
+</ul>
+
+<h3 id="p2-questions">Câu hỏi mở</h3>
+
+<blockquote class="socratic">
+<p>1. <strong>Vì sao "phân phối đều" ≠ "phân phối tốt"?</strong> Round-robin đều về <em>số request</em>, nhưng không đều về <em>work</em> — 1 request ağır bằng 100 request nhẹ.<br>
+2. <strong>Thế nào là "backend đã chết"?</strong> Không trả lời? Trả lời sai? Trả lời <em>chậm</em>? Mỗi định nghĩa cho một hệ thống health check khác nhau.<br>
+3. <strong>Khi backend muốn tắt, ai báo cho LB?</strong> Nếu không ai báo, làm sao không có request nào bị reset?</p>
+</blockquote>
+
+<h3 id="p2-fail">Kết quả nếu không làm gì</h3>
+
+<ul>
+<li>Request vẫn bị gửi vào backend đã chết trong suốt failover window — window càng dài thì incident càng nặng (như câu chuyện trên: 1.200 request trong 60 giây).</li>
+<li>Rolling restart biến thành partial outage vì không draining.</li>
+<li>Sticky session vô tình biến LB thành stateful bottleneck — node chết = mất session của mọi user trên node đó.</li>
+</ul>
+
+<blockquote>
+<p><strong>Khái niệm mở khóa:</strong> <em>algorithm</em> = chọn backend nào; <em>health check</em> = backend nào còn sống; <em>draining</em> = tắt backend như thế nào cho êm; <em>L4/L7</em> = tầng nào quyết định.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Load Balancing Algorithms</h2>
+
+<pre class="mermaid">
+flowchart LR
+  C[Client] --> LB[Load Balancer]
+  LB --> B1[Backend 1]
+  LB --> B2[Backend 2]
+  LB --> B3[Backend 3]
+  LB --> BN[Backend N]
+  LB -. health check .-> B1
+  LB -. health check .-> B2
+  LB -. health check .-> B3
+  LB -. health check .-> BN
+</pre>
+
+<h3 id="algo-rr">3.1. Round Robin (RR)</h3>
+
+<p>Quay vòng: request 1 → B1, request 2 → B2, … request N+1 → B1. Đơn giản, stateless phía LB, <strong>O(1)</strong> mỗi request.</p>
+
+<ul>
+<li><strong>Ưu:</strong> không cần biết gì về backend; công bằng khi mọi backend như nhau.</li>
+<li><strong>Yếu:</strong> công bằng về <em>số lượng</em> chứ không về <em>công việc</em>. Workload skew (một endpoint chậm) làm lệch.</li>
+</ul>
+
+<h3 id="algo-wrr">3.2. Weighted Round Robin (WRR)</h3>
+
+<p>Mỗi backend có trọng số <code>w</code> (theo CPU, capacity, hoặc SLA). Backend 4 vCPU nhận ~2× request của backend 2 vCPU.</p>
+
+<pre><code class="language-javascript">// WRR: smooth weighted round-robin (kiểu nginx smooth WRR)
+// Mỗi vòng: current += weight; chọn max(current); current -= total
+function smoothWRR(backends) {
+  // total tính lại mỗi vòng theo backend healthy — đúng kiểu nginx
+  return function pick() {
+    let best = null, total = 0;
+    for (const b of backends) {
+      if (!b.healthy) continue;
+      b.current = (b.current || 0) + b.weight;
+      total += b.weight;
+      if (!best || b.current > best.current) best = b;
+    }
+    if (!best) throw new Error("no healthy backend");
+    best.current -= total;
+    return best;
+  };
+}
+// Ví dụ: A(w=5), B(w=1), C(w=1) → sequence A A B A C A A (5 A trải đều, không dồn liền)</code></pre>
+
+<div class="callout tip">
+<p><strong>Smooth WRR</strong> (nginx) phân bố đều hơn WRR cổ điển: thay vì "AAAAABC", ta có "A A B A C A A" — tránh burst dồn vào một backend.</p>
+</div>
+
+<h3 id="algo-lc">3.3. Least Connections</h3>
+
+<p>Chọn backend đang có <strong>ít kết nối đang mở nhất</strong>. Phù hợp khi thời gian xử lý request <em>không đồng đều</em> — backend chậm giữ kết nối lâu nên tự động nhận ít request mới.</p>
+
+<pre><code class="language-typescript">function leastConnections(pool: Backend[]): Backend {
+  const healthy = pool.filter(b => b.healthy && !b.draining);
+  if (healthy.length === 0) throw new Error("no healthy backend");
+  // Tie-break: least connections, sau đó least response-time EMA
+  healthy.sort((a, b) =>
+    a.activeConns - b.activeConns ||
+    a.rttEmaMs - b.rttEmaMs
+  );
+  return healthy[0];
+}</code></pre>
+
+<div class="callout warn">
+<p><strong>Bẫy:</strong> least-connections với <em>keep-alive</em> — mỗi client giữ 1 connection lâu dài thì "connections" không còn phản ánh tải nữa. Khi đó cần đếm <em>in-flight requests</em> thay vì sockets.</p>
+</div>
+
+<h3 id="algo-lrt">3.4. Least Response Time</h3>
+
+<p>Chọn backend có thời gian phản hồi thấp nhất (thường qua <strong>EWMA/EMA</strong> của RTT, kết hợp số kết nối). Đây là tiền đề cho adaptive algorithms (P2C — power of two choices, dùng trong Envoy/gRPC).</p>
+
+<pre><code class="language-typescript">// EMA: rttn = alpha * sample + (1 - alpha) * rttn-1, alpha = 0.2
+function updateEma(b: Backend, sampleMs: number, alpha = 0.2) {
+  b.rttEmaMs = alpha * sampleMs + (1 - alpha) * b.rttEmaMs;
+}</code></pre>
+
+<h3 id="algo-ch">3.5. Consistent Hashing &amp; Maglev</h3>
+
+<p>Khi cần <strong>affinity</strong> (session, cache locality): hash <code>key</code> (user_id, URL…) vào vòng tròn các node. Thêm/bỏ 1 node chỉ ảnh hưởng <code>1/N</code> key — so với <code>mod N</code> khiến gần như <em>mọi</em> key đổi chỗ.</p>
+
+<pre class="mermaid">
+flowchart LR
+  K1["key=alice"] --> H[hash] --> R1((Ring))
+  K2["key=bob"] --> H
+  K3["key=carol"] --> H
+  R1 --> N1[Node A]
+  R1 --> N2[Node B]
+  R1 --> N3[Node C]
+</pre>
+
+<ul>
+<li><strong>Virtual nodes:</strong> mỗi physical node sở hữu 100–200 điểm trên vòng tròn → phân bố mịn hơn.</li>
+<li><strong>Maglev (Google):</strong> bảng lookup cố định size, churn tối thiểu, O(1) per packet — dùng trong Envoy/Google LB.</li>
+<li><strong>Trade-off:</strong> consistent hashing <em>không</em> cân bằng tải bằng least-connections — nó tối ưu cho <em>stability of placement</em>, không phải cho fairness.</li>
+</ul>
+
+<h3 id="algo-compare">3.6. Bảng so sánh</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Thuật toán</th><th>Phân phối theo</th><th>Phù hợp</th><th>Điểm yếu</th><th>State LB?</th></tr>
+</thead>
+<tbody>
+<tr><td>Round Robin</td><td>Số request</td><td>Backend như nhau, request nhẹ &amp; đều</td><td>Lệch khi workload skew</td><td>Không</td></tr>
+<tr><td>Smooth WRR</td><td>Trọng số capacity</td><td>Hardware/instance không đồng đều</td><td>Weight phải đúng thực tế</td><td>Không</td></tr>
+<tr><td>Least Connections</td><td>Số kết nối/in-flight</td><td>Thời gian xử lý không đều</td><td>Kẹt với keep-alive dài</td><td>Có (đếm)</td></tr>
+<tr><td>Least Response Time</td><td>RTT EMA + connections</td><td>Latency-sensitive, có tín hiệu đo được</td><td>Thời gian ấm máy, cần sample đủ</td><td>Có (EWMA)</td></tr>
+<tr><td>Consistent Hash / Maglev</td><td>Hash(key)</td><td>Session/cache affinity</td><td>Kém cân bằng; hot key</td><td>Có (hash ring)</td></tr>
+<tr><td>Random (P2C)</td><td>Chọn 2 ngẫu nhiên, lấy cái tốt hơn</td><td>Scale lớn (gRPC, Envoy)</td><td>Cần metric RTT</td><td>Có (metric)</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote class="socratic">
+<p><strong>Câu hỏi tự kiểm chứng:</strong> Với 4 backend và workload skew (một endpoint slow ×20), tại sao least-connections cân bằng hơn RR — hãy dự đoán số liệu trước khi chạy lab (PART 10).</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-4">PART 4 — L4 vs L7 Load Balancing</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>L4 (TCP/UDP)</th><th>L7 (HTTP/gRPC)</th></tr>
+</thead>
+<tbody>
+<tr><td>Xem được gì</td><td>IP, port, payload bytes</td><td>Header, path, host, cookie, method</td></tr>
+<tr><td>Routing</td><td>Theo IP:port</td><td>Theo path <code>/api/*</code>, host, header</td></tr>
+<tr><td>TLS</td><td>Pass-through (TLS end-to-end) hoặc termination</td><td>Thường termination → backend nói HTTP nội bộ</td></tr>
+<tr><td>Performance</td><td>Rất nhanh, overhead thấp, có thể cân ở switch</td><td>Thêm parsing HTTP; nhưng hiện đại (Envoy, NGINX) ~µs–ms</td></tr>
+<tr><td>Health check</td><td>TCP connect / ICMP</td><td>HTTP <code>/healthz</code> với expected status + body</td></tr>
+<tr><td>Observability</td><td>Thống kê connection/byte</td><td>Status code, latency theo route, access log</td></tr>
+<tr><td>Chi phí</td><td>Rẻ (NLB, IPVS, HAProxy tcp mode)</td><td>Đắt hơn một chút (ALB, NGINX layer 7)</td></tr>
+<tr><td>Dùng khi nào</td><td>TCP thuần, throughput tối đa, DB/queue proxy</td><td>Cần path routing, TLS offload, WAF, retry</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout tip">
+<p><strong>Quy tắc chọn:</strong> Web API / microservice → <strong>L7</strong>. TCP proxy cho MySQL/Redis hoặc khi cần tối đa throughput → <strong>L4</strong>. Hệ thống lớn thường <strong>layer cả hai</strong>: GSLB (L3/anycast) → L7 LB → service mesh sidecar.</p>
+</div>
+
+<pre class="mermaid">
+flowchart TB
+  U[User] --> GSLB[GSLB / Anycast]
+  GSLB --> ALB[L7 ALB - TLS, path routing]
+  ALB --> S1[Service A]
+  ALB --> S2[Service B]
+  ALB --> NLB2[L4 NLB]
+  NLB2 --> D1[(DB read replica)]
+  NLB2 --> D2[(DB read replica)]
+</pre>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Health Check, Draining, Graceful Shutdown</h2>
+
+<h3 id="hc-active">5.1. Active vs Passive health check</h3>
+
+<ul>
+<li><strong>Active:</strong> LB chủ động probe định kỳ (<code>GET /healthz</code> mỗi 5–10s, timeout 1–2s, cần <code>2 fail</code> để out, <code>3 success</code> để in). Ưu: phát hiện sớm, chủ động. Yếu: tạo thêm traffic probe; probe "qua cửa" nhưng request thật vẫn chậm (probe quá dễ).</li>
+<li><strong>Passive:</strong> quan sát traffic thật (error rate, timeout, 5xx ratio theo sliding window). Ưu: không thêm traffic, phản ánh thực tế. Yếu: phát hiện muộn; đã gây hại mới biết.</li>
+<li><strong>Thực tế production:</strong> dùng <strong>cả hai</strong> — passive bắt lỗi thật, active xác nhận lại trước khi back-in.</li>
+</ul>
+
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Healthy
+  Healthy --> Suspect: passive error tăng
+  Suspect --> Healthy: probe OK
+  Suspect --> Unhealthy: 2 lần active fail
+  Unhealthy --> Healthy: 3 lần probe OK (slow start)
+  Healthy --> Draining: SIGTERM / admin API
+  Draining --> Out: hết conns / hết timeout
+  Unhealthy --> Draining: admin drain
+</pre>
+
+<h3 id="hc-timeout">5.2. Cấu hình thời gian quyết định</h3>
+
+<pre><code class="language-bash"># Ví dụ cấu hình HAProxy (mode http)
+backend app_servers
+    option httpchk GET /healthz
+    http-check expect rstatus (200|204)
+    default-server inter 5s fall 2 rise 3 down-inter 1s
+    # fall 2  = 2 lần fail liên tiếp → OUT
+    # rise 3  = 3 lần OK liên tiếp → IN
+    # inter 5s = mỗi 5s probe 1 lần
+    # → worst-case detect ≈ 2 × (5s + timeout 1s) ≈ 12s
+
+    # outlier detection (mô hình Envoy — HAProxy không có sẵn feature này):
+    #   nếu 1 node có error rate &gt; 50% trong 10s → eject 30s
+    timeout check 1s
+    timeout server 30s</code></pre>
+
+<div class="callout danger">
+<p><strong>Failover window = <code>fall × (inter + timeout)</code>.</strong> Với <code>fall=2, inter=10s, timeout=2s</code> → tối đa <strong>~24 giây</strong> request vẫn bị gửi vào node chết. Hãy tính con số này và đặt SLA cho nó — đừng để incident team tự phát hiện ra.</p>
+</div>
+
+<h3 id="drain">5.3. Connection draining &amp; Graceful shutdown</h3>
+
+<p>Khi backend nhận SIGTERM (rolling update), quy trình 4 bước:</p>
+<ol>
+<li><strong>Mark draining:</strong> LB dừng gửi request <em>mới</em> vào node (bỏ khỏi pool nhưng vẫn giữ state).</li>
+<li><strong>Finishing in-flight:</strong> server trả lời nốt các request đang xử lý (với deadline).</li>
+<li><strong>Close keep-alive:</strong> server gửi <code>Connection: close</code> hoặc GOAWAY (HTTP/2) để client kết nối lại node khác.</li>
+<li><strong>Exit:</strong> khi không còn in-flight → process thoát. Nếu quá <code>drain timeout</code> (vd 30s) → force kill (coi như exception).</li>
+</ol>
+
+<pre><code class="language-javascript">// Graceful shutdown Node.js/Express — không request nào bị reset
+const server = app.listen(PORT, async () => {
+  console.log("listening on " + PORT);
+});
+
+let draining = false;
+process.on("SIGTERM", async () => {
+  if (draining) return;
+  draining = true;
+  console.log("draining: stop accepting new connections");
+
+  // 1) Báo LB (hoặc health check trả 503 → LB tự eject)
+  //    app.get('/healthz', () => draining ? 503 : 200)
+
+  // 2) Đóng keep-alive idle connections, giữ in-flight
+  server.close(() => {
+    console.log("all connections closed, bye");
+    process.exit(0);
+  });
+  server.closeIdleConnections?.();   // Node 18+
+
+  // 3) Force-exit an toàn
+  setTimeout(() => {
+    console.error("drain timeout, forcing exit");
+    process.exit(1);
+  }, 30_000).unref();
+});
+
+// 4) Từ chối request MỚI ngay khi draining
+app.use((req, res, next) => {
+  if (draining) return res.status(503).set("Connection", "close").send("draining");
+  next();
+});</code></pre>
+
+<pre><code class="language-bash"># Kiểm chứng: rolling restart 4 node, không có reset nào
+for i in 1 2 3 4; do
+  kill -TERM $(lsof -ti:900$i)            # graceful (backend 9001..9004)
+  # đồng thời: LB eject node i, chờ in-flight xong
+done
+# Đo bằng: curl --retry-connrefused + đếm ECONNRESET = 0</code></pre>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Session Persistence vs Stateless</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Chiến lược</th><th>Cơ chế</th><th>Ưu</th><th>Yếu</th></tr>
+</thead>
+<tbody>
+<tr><td>Sticky (cookie/ip hash)</td><td>LB gắn client vào 1 backend</td><td>Nhanh, ít thay đổi code</td><td>Phân phối lệch; node chết = mất session; khó scale cache</td></tr>
+<tr><td>Session external</td><td>Session trong Redis/DB</td><td>Backend stateless hoàn toàn</td><td>Thêm hop network; session store thành bottleneck</td></tr>
+<tr><td>Token (JWT)</td><td>Client mang state theo</td><td>Không cần lưu server-side</td><td>Không revoke được ngay; size token</td></tr>
+<tr><td>Idempotency key</td><td>Key duy nhất cho retry</td><td>Exactly-once effect (bài 23)</td><td>Cần storage cho key</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<p><strong>Sticky session là thuốc đắng:</strong> nó che đi bài toán state mà bài 23/24 đã nói — cuối cùng vẫn phải externalize state khi node chết. Dùng sticky chỉ để <em>tối ưu cache hit</em>, không phải để <em>tránh làm stateless</em>.</p>
+</div>
+
+<hr>
+
+<h2 id="part-7">PART 7 — LB trong Cloud: ALB, NLB, GSLB, Anycast</h2>
+
+<ul>
+<li><strong>NLB (L4):</strong> TCP/UDP, ultra-low latency, static IP, giữ nguyên client IP (proxy protocol). Phù hợp gaming, TCP thuần.</li>
+<li><strong>ALB (L7):</strong> HTTP/HTTPS, routing theo path/host/header, TLS termination, target groups với health check HTTP, tích hợp WAF.</li>
+<li><strong>GSLB (Global Server Load Balancing):</strong> phân phối theo geo/DNS/latency — user ở châu Á vào region gần nhất. Thường qua DNS (GeoDNS) hoặc anycast.</li>
+<li><strong>Anycast:</strong> nhiều region quảng cáo cùng 1 IP; BGP đẩy user tới <em>hop gần nhất</strong>. Cloudflare dùng cho edge network. Khớp với GSLB nhưng ở tầng IP, không cần DNS round-trip.</li>
+</ul>
+
+<pre class="mermaid">
+flowchart LR
+  subgraph VN[Vietnam]
+    A1[DC1 - HCM]
+  end
+  subgraph SG[Singapore]
+    A2[DC2 - SG]
+  end
+  subgraph US[US West]
+    A3[DC3 - SFO]
+  end
+  U1[User HN] --> A1
+  U2[User Tokyo] --> A2
+  U3[User LA] --> A3
+</pre>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Common Failure Modes (khi LB hỏng)</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Failure</th><th>Symptom</th><th>Root cause</th><th>Mitigation</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Single LB thành bottleneck</td><td>p99 nhảy khi traffic ×N</td><td>LB không scale; TLS termination tốn CPU</td><td>Multi-AZ LB, offload TLS, chuyển L4 khi cần</td></tr>
+<tr><td>2</td><td>Tất cả request dồn 1 node</td><td>Một node nóng, còn lại rảnh</td><td>Sticky + hash lệch; hay least-connections với keep-alive</td><td>Bỏ sticky, dùng in-flight count, randomize</td></tr>
+<tr><td>3</td><td>Cascading failure</td><td>N node chết liên tiếp</td><td>Không có circuit breaker; retry từ LB dồn vào node yếu</td><td>Retry budget, outlier detection, bulkhead</td></tr>
+<tr><td>4</td><td>Health check "quá dễ"</td><td>Probe 200 nhưng request thật timeout</td><td>Probe khác endpoint; không thấy queue depth</td><td>Probe endpoint thật (readiness), check downstream</td></tr>
+<tr><td>5</td><td>Thundering herd khi node back</td><td>Node vừa healthy nhận 100% traffic</td><td>Không slow-start</td><td>Weight ramp-up (0 → target trong 30s)</td></tr>
+<tr><td>6</td><td>Draining không đủ</td><td>ECONNRESET khi deploy</td><td>Không mark draining; kill -9</td><td>SIGTERM → healthz 503 → chờ in-flight</td></tr>
+<tr><td>7</td><td>LB nhìn sai client IP</td><td>Log/giới hạn rate sai</td><td>Quên proxy protocol / X-Forwarded-For</td><td>Cấu hình trust hop proxy đúng</td></tr>
+<tr><td>8</td><td>Split-brain health</td><td>2 LB thấy health khác nhau</td><td>Không chia sẻ state; probe network partition</td><td>Active-active, quorum, dùng data store chung</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-9">PART 9 — DNS-based Load Balancing &amp; GSLB</h2>
+
+<p>DNS là tầng load balancing <strong>đầu tiên</strong> mà client chạm tới — trước cả khi TCP handshake bắt đầu. Hiểu DNS-based LB là nền tảng để thiết kế GSLB (Global Server Load Balancing) và multi-region architecture.</p>
+
+<h3 id="dns-lb-basics">9.1. Round-robin DNS &amp; Weighted DNS</h3>
+
+<p>Một domain trỏ về <strong>nhiều A/AAAA records</strong> → resolver trả về tất cả, client chọn ngẫu nhiên (hoặc theo thứ tự). Đây là LB primitive nhất:</p>
+
+<pre><code class="language-bash"># dig api.example.com
+;; ANSWER SECTION:
+api.example.com.  60  IN  A  10.0.1.10
+api.example.com.  60  IN  A  10.0.2.10
+api.example.com.  60  IN  A  10.0.3.10</code></pre>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li><strong>TTL &amp; cache:</strong> resolver/OS cache record theo TTL. Nếu TTL = 300s, failover mất ≤ 5 phút dù backend chết ngay lập tức.</li>
+<li><strong>Không biết health:</strong> DNS trả tất cả IP, kể cả IP của node đã chết. Client phải tự retry.</li>
+<li><strong>Không có feedback:</strong> DNS không biết node nào đang overload.</li>
+</ul>
+
+<h3 id="geodns">9.2. GeoDNS &amp; Latency-based routing</h3>
+
+<p>DNS provider (Route53, Cloudflare, NS1) nhìn <strong>source IP của resolver</strong> → trả về IP gần nhất về mặt địa lý hoặc latency.</p>
+
+<div class="callout tip">
+<p><strong>Happy Eyeballs (RFC 8305):</strong> client hiện đại (Chrome, Firefox) thử song song IPv4 + IPv6, chọn cái nào handshake xong trước. Đây là "client-side LB" ở tầng transport — không cần server làm gì, nhưng server phải có cả A và AAAA record.</p>
+</div>
+
+<h3 id="gslb">9.3. GSLB: DNS + Health check</h3>
+
+<p>GSLB = DNS thông minh + health probe. Provider (Route53, Cloudflare LB, NS1, F5 BIG-IP DNS) liên tục probe backend, <strong>rút record khỏi DNS</strong> khi node unhealthy.</p>
+
+<pre><code class="language-bash"># Route53 health check + weighted routing
+aws route53 change-resource-record-sets --hosted-zone-id ZXXX --change-batch '{
+  "Changes": [{
+    "Action": "UPSERT",
+    "ResourceRecordSet": {
+      "Name": "api.example.com",
+      "Type": "A",
+      "SetIdentifier": "us-east-1",
+      "Weight": 70,
+      "TTL": 60,
+      "HealthCheckId": "hc-us-east-1",
+      "ResourceRecords": [{"Value": "10.0.1.10"}]
+    }
+  }]
+}'</code></pre>
+
+<p><strong>Failover window của GSLB</strong> = <code>probe interval × fail threshold + TTL</code>. Với <code>interval=10s, fail=3, TTL=60s</code> → worst case 90s trước khi traffic chuyển region. Đây là lý do GSLB dùng cho <strong>disaster recovery</strong>, không phải cho request-level failover.</p>
+
+<h3 id="anycast">9.4. Anycast: BGP-based global LB</h3>
+
+<p>Cùng một IP announced từ nhiều PoP (Point of Presence) qua BGP. Internet router tự chọn PoP gần nhất về mặt <strong>AS-path</strong>. Cloudflare, Fastly, AWS Global Accelerator dùng Anycast.</p>
+
+<ul>
+<li><strong>Ưu:</strong> failover ở tầng routing (vài trăm ms tới vài giây với BFD, không chờ DNS TTL), DDoS absorption tự nhiên.</li>
+<li><strong>Nhược:</strong> cần own IP space + BGP session, không control được routing chi tiết, stateful connection (WebSocket) bị break khi PoP fail.</li>
+</ul>
+
+<div class="callout tip">
+<p><strong>Khi nào dùng gì:</strong></p>
+<ul>
+<li><strong>Round-robin DNS:</strong> demo, static content, không cần failover nhanh.</li>
+<li><strong>GeoDNS/GSLB:</strong> multi-region active-active, DR, compliance (data residency).</li>
+<li><strong>Anycast:</strong> global CDN, DDoS protection, authoritative DNS.</li>
+<li><strong>Reverse proxy LB (NGINX/Envoy):</strong> request-level routing, health check, circuit breaking — tầng trong cùng.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<p>Phần này gồm <strong>2 lab</strong>: Lab 1 xây mini load balancer bằng Node/TypeScript với 3 thuật toán rồi đo distribution + p95; Lab 2 dùng bản Java reference để tiêm fault, chứng minh failover window và graceful shutdown. Mỗi lab có <strong>problem statement</strong>, <strong>starter code</strong> và <strong>acceptance criteria</strong> rõ ràng.</p>
+
+<h3 id="lab-node">Lab 1 — Mini Load Balancer: benchmark 3 thuật toán (Node/TypeScript)</h3>
+
+<p><strong>Problem statement:</strong> bạn có 4 backend với latency base khác nhau, trong đó một backend chậm nhiều lần (workload skew). Hãy viết một reverse proxy mini chọn backend theo 3 thuật toán (round-robin, least-connections, EWMA), đo distribution và p95 theo từng thuật toán, rồi tiêm fault (kill -9 một backend, SIGTERM backend khác) để chứng minh health check và connection draining hoạt động.</p>
+
+<p><strong>Starter code:</strong> 3 khối code dưới đây — <code>backend-sim.js</code> (4 backend giả), <code>lb.ts</code> (reverse proxy với 3 thuật toán + health check), và script chạy đo/so sánh.</p>
+
+<h4 id="lab-backends">4 backend giả (latency khác nhau)</h4>
+
+<pre><code class="language-javascript">// backend-sim.js — chạy 4 instance: PORT=9001..9004
+// node backend-sim.js 9001 100   (port, base latency ms)
+const http = require("http");
+const port = Number(process.argv[2] || 9001);
+const base = Number(process.argv[3] || 100);
+
+let alive = true;
+process.on("SIGTERM", () => {
+  // graceful: trả lời nốt in-flight rồi thoát
+  alive = false;
+  setTimeout(() => process.exit(0), 2000);
+});
+
+http.createServer((req, res) => {
+  if (req.url === "/healthz") {
+    res.writeHead(alive ? 200 : 503);
+    return res.end(alive ? "ok" : "draining");
+  }
+  // jitter ±20%
+  const delay = base * (0.8 + Math.random() * 0.4);
+  setTimeout(() => {
+    // connection: close → LB bản Java (raw socket) thấy EOF đúng lúc response xong
+    res.writeHead(200, { "content-type": "application/json", connection: "close" });
+    res.end(JSON.stringify({ port, latencyMs: Math.round(delay) }));
+  }, delay);
+}).listen(port, () => console.log(`backend :${port} base=${base}ms`));</code></pre>
+
+<h4 id="lab-lb">Load balancer mini với 3 thuật toán</h4>
+
+<pre><code class="language-typescript">// lb.ts — reverse proxy mini: round-robin | least-connections | ewma
+import http from "node:http";
+
+type Algo = "rr" | "lc" | "ewma";
+
+interface Backend {
+  port: number;
+  healthy: boolean;
+  draining: boolean;
+  active: number;       // in-flight requests
+  rrIndex: number;      // cho round-robin
+  ewma: number;         // EMA latency ms
+  fails: number;        // chuỗi probe fail liên tiếp (fall)
+  rises: number;        // chuỗi probe OK liên tiếp (rise)
+}
+
+const ALGO = (process.env.ALGO as Algo) || "rr";
+const HOST = "127.0.0.1";
+const FALL = 2, RISE = 3;   // 2 fail → OUT, 3 OK → IN
+const backends: Backend[] = [9001, 9002, 9003, 9004].map(port => ({
+  port, healthy: true, draining: false,
+  active: 0, rrIndex: 0, ewma: 100, fails: 0, rises: 0
+}));
+
+let rrCursor = 0;
+
+function pick(): Backend {
+  const pool = backends.filter(b => b.healthy && !b.draining);
+  if (pool.length === 0) throw new Error("no healthy backend");
+
+  if (ALGO === "rr") {
+    const b = pool[rrCursor % pool.length];
+    rrCursor++;
+    return b;
+  }
+  if (ALGO === "lc") {
+    // least in-flight, tie-break bằng EWMA thấp nhất
+    return [...pool].sort((a, b) => a.active - b.active || a.ewma - b.ewma)[0];
+  }
+  // ewma: ít nhất, chỉ dùng EWMA
+  return [...pool].sort((a, b) => a.ewma - b.ewma)[0];
+}
+
+const server = http.createServer((req, res) => {
+  let b: Backend;
+  try { b = pick(); }
+  catch { res.writeHead(503); return res.end("no healthy backend"); }
+
+  b.active++;
+  const started = Date.now();
+
+  const proxy = http.request(
+    { host: HOST, port: b.port, path: req.url, method: req.method, headers: req.headers },
+    pr => {
+      res.writeHead(pr.statusCode || 502, pr.headers);
+      pr.pipe(res);
+      pr.on("end", () => {
+        const dt = Date.now() - started;
+        b.ewma = 0.2 * dt + 0.8 * b.ewma;   // alpha = 0.2
+        b.active--;
+      });
+    }
+  );
+  proxy.on("error", () => {
+    b.healthy = false;      // passive health: lỗi proxy → out
+    b.active--;
+    if (!res.headersSent) { res.writeHead(502); res.end("backend error"); }
+  });
+  req.pipe(proxy);
+});
+
+// Active health check mỗi 2s — inter=2s, timeout=1s, fall 2 / rise 3
+setInterval(async () => {
+  for (const b of backends) {
+    let ok = false;
+    try {
+      const r = await fetch(`http://${HOST}:${b.port}/healthz`, { signal: AbortSignal.timeout(1000) });
+      ok = r.status === 200;
+    } catch { /* timeout / connection refused → ok = false */ }
+    b.fails = ok ? 0 : b.fails + 1;
+    b.rises = ok ? b.rises + 1 : 0;
+    const was = b.healthy;
+    if (b.fails >= FALL) b.healthy = false;   // 2 lần fail liên tiếp → OUT
+    if (b.rises >= RISE) b.healthy = true;    // 3 lần OK liên tiếp → IN
+    if (b.healthy !== was) console.log(`backend ${b.port} ${b.healthy ? "back IN" : "OUT"}`);
+  }
+}, 2000);
+
+server.listen(8080, () => console.log(`LB :8080 algo=${ALGO}`));</code></pre>
+
+<h4 id="lab-run">Chạy &amp; đo</h4>
+
+<pre><code class="language-bash"># Terminal 1–4: 4 backend với latency base khác nhau (ms)
+node backend-sim.js 9001 50
+node backend-sim.js 9002 100
+node backend-sim.js 9003 300   # "slow node" — workload skew
+node backend-sim.js 9004 100
+
+# Terminal 5: LB
+ALGO=rr  node --experimental-strip-types lb.ts   # hoặc compile trước
+# Đo distribution 1000 request:
+for i in $(seq 1 1000); do curl -s localhost:8080/; done \
+  | jq -r .port | sort | uniq -c
+
+# So sánh p95 theo thuật toán:
+ALGO=lc node lb.ts   # rồi chạy ab -n 2000 -c 50 localhost:8080/
+ALGO=ewma node lb.ts</code></pre>
+
+<h4 id="lab-fault">Tiêm fault &amp; chứng minh</h4>
+
+<pre><code class="language-bash"># 1) Kill 1 backend — đo failover window
+kill -9 $(lsof -ti:9003)   # hoặc: pkill -f "backend-sim.js 9003"
+# Đếm số request lỗi trong 30s đầu (failover window = fall × (inter + timeout))
+ab -n 600 -c 20 http://localhost:8080/ 2&gt;&amp;1 | grep -E "Failed|Complete"
+
+# 2) Graceful: SIGTERM backend-9001 — không được có ECONNRESET
+kill -TERM $(lsof -ti:9001)
+# LB thấy /healthz → 503 → eject; in-flight được trả lời nốt
+# Kiểm chứng: 0 kết nối bị reset
+
+# 3) Quan sát least-connections cân bằng hơn RR với skew
+#    (backend 9003 slow giữ connections lâu → LC tự động nhận ít request mới)</code></pre>
+
+<div class="callout tip">
+<p><strong>Kỳ vọng số liệu (minh họa, sẽ đổi theo máy):</strong></p>
+<ul>
+<li><strong>RR + skew:</strong> distribution gần đều 25/25/25/25 — nhưng p95 = ~300ms+ (dồn vào node chậm).</li>
+<li><strong>Least-connections + skew:</strong> node 9003 nhận ít nhất request; p95 thấp hơn rõ rệt.</li>
+<li><strong>Failover window:</strong> với <code>inter=2s, fall=2, timeout=1s</code> → ≤ 6s; kill -9 thì passive bắt nhanh hơn nữa.</li>
+</ul>
+</div>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Bảng so sánh 3 thuật toán (RR / LC / EWMA) × 4 chỉ số (p50 / p95 / p99 / stddev) với cùng workload: 2000 request, 50 concurrent.</li>
+<li>Với workload skew (backend 9003 base=300ms): chỉ ra được thuật toán nào cho p95 thấp nhất và giải thích bằng <em>cơ chế</em> (in-flight count vs round-robin), không chỉ "LC tốt hơn".</li>
+<li>Tính được failover window lý thuyết <code>fall × (inter + timeout)</code> và số request lỗi thực tế ≤ dự đoán × 1.2.</li>
+<li>Rolling restart 4 backend bằng SIGTERM: <strong>0 request bị ECONNRESET</strong>, giải thích được 4 bước draining.</li>
+</ul>
+
+<hr>
+
+<h3 id="lab-java">Lab 2 — Mini LB Java &amp; chứng minh failover window (Java 17)</h3>
+
+<p><strong>Problem statement:</strong> chứng minh bằng một load balancer Java zero-dependency rằng (a) 3 thuật toán chạy được như Lab 1, (b) backend chết được detect trong đúng failover window tính từ <code>fall × (inter + timeout)</code>, (c) có thể drain một backend mà không reset connection nào. Bản này cũng là reference để so sánh với bản Node ở Lab 1.</p>
+
+<p><strong>Starter code:</strong> <code>LoadBalancer.java</code> dưới đây — dùng làm nền, mở rộng phần bạn cần (ví dụ thêm WRR, thêm metric in-flight, thêm admin endpoint drain).</p>
+
+<pre><code class="language-java">// LoadBalancer.java — Java 17, zero dependencies
+// javac LoadBalancer.java && java LoadBalancer rr|lc|ewma
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.channels.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class LoadBalancer {
+    enum Algo { RR, LC, EWMA }
+
+    static final class Backend {
+        final String host; final int port;
+        volatile boolean healthy = true, draining = false;
+        final AtomicInteger active = new AtomicInteger();
+        volatile double ewmaMs = 100;
+        Backend(String h, int p) { host = h; port = p; }
+    }
+
+    final List&lt;Backend&gt; pool;
+    final Algo algo;
+    final AtomicInteger rr = new AtomicInteger();
+    final ScheduledExecutorService sched = Executors.newScheduledThreadPool(2);
+
+    LoadBalancer(List&lt;Backend&gt; pool, Algo algo) {
+        this.pool = pool; this.algo = algo;
+        // Active health check: mỗi 2s, timeout 1s, fall 2 / rise 3
+        Map&lt;Integer, int[]&gt; score = new HashMap&lt;&gt;();  // port → [fails, rises]
+        sched.scheduleAtFixedRate(() -&gt; {
+            for (Backend b : pool) {
+                boolean ok = probe(b, 1000);
+                int[] s = score.computeIfAbsent(b.port, k -&gt; new int[2]);
+                if (ok) { s[1]++; s[0] = 0; if (s[1] &gt;= 3) b.healthy = true; }
+                else    { s[0]++; s[1] = 0; if (s[0] &gt;= 2) b.healthy = false; }
+            }
+        }, 0, 2, TimeUnit.SECONDS);
+    }
+
+    boolean probe(Backend b, int timeoutMs) {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(b.host, b.port), timeoutMs);
+            s.setSoTimeout(timeoutMs);
+            s.getOutputStream().write("GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n".getBytes());
+            byte[] buf = new byte[64];
+            int n = s.getInputStream().read(buf);
+            return n &gt; 0 &amp;&amp; new String(buf, 0, Math.min(n, 12)).contains("200");
+        } catch (IOException e) { return false; }
+    }
+
+    Backend pick() {
+        List&lt;Backend&gt; healthy = pool.stream()
+            .filter(b -&gt; b.healthy &amp;&amp; !b.draining).toList();
+        if (healthy.isEmpty()) throw new IllegalStateException("no healthy backend");
+        return switch (algo) {
+            case RR -&gt; healthy.get(Math.floorMod(rr.getAndIncrement(), healthy.size()));
+            case LC -&gt; healthy.stream()
+                .min(Comparator.comparingInt((Backend b) -&gt; b.active.get())
+                    .thenComparingDouble(b -&gt; b.ewmaMs)).orElseThrow();
+            case EWMA -&gt; healthy.stream()
+                .min(Comparator.comparingDouble(b -&gt; b.ewmaMs)).orElseThrow();
+        };
+    }
+
+    // Draining: admin endpoint /drain/&lt;port&gt; — đánh dấu và đợi in-flight hết
+    void drain(Backend b) {
+        b.draining = true;                       // 1) LB ngừng gửi request mới
+        sched.schedule(() -&gt; {                   // 4) force-exit sau drain timeout
+            if (b.active.get() == 0) return;
+            System.err.println("drain timeout on " + b.port + " — force");
+        }, 30, TimeUnit.SECONDS);
+    }
+
+    public static void main(String[] args) throws Exception {
+        Algo algo = args.length &gt; 0 ? Algo.valueOf(args[0].toUpperCase()) : Algo.RR;
+        List&lt;Backend&gt; pool = List.of(
+            new Backend("127.0.0.1", 9001),
+            new Backend("127.0.0.1", 9002),
+            new Backend("127.0.0.1", 9003),
+            new Backend("127.0.0.1", 9004));
+        System.out.println("LB :8080 algo=" + algo);
+        new LoadBalancer(pool, algo).start(8080);
+    }
+
+    void start(int port) throws IOException {
+        ServerSocket ss = new ServerSocket(port);
+        ExecutorService io = Executors.newFixedThreadPool(32);
+        while (true) {
+            Socket client = ss.accept();
+            io.submit(() -&gt; handle(client));
+        }
+    }
+
+    void handle(Socket client) {
+        Backend b;
+        try { b = pick(); } catch (Exception e) {
+            write(client, "HTTP/1.1 503\r\nContent-Length: 18\r\n\r\nno healthy backend");
+            return;
+        }
+        b.active.incrementAndGet();
+        long t0 = System.nanoTime();
+        try (Socket up = new Socket(b.host, b.port)) {
+            up.setSoTimeout(2000);
+            final Socket upSock = up;
+            // Hai chiều phải bơm SONG SONG: pipe(client→up) chạy trước sẽ block
+            // mãi chờ client đóng (keep-alive) → response không bao giờ được bơm về.
+            Thread toUp = new Thread(() -> {
+                try { pipe(client.getInputStream(), upSock.getOutputStream()); }
+                catch (IOException ignored) {}
+            });
+            toUp.start();
+            // Chiều response: backend-sim gửi Connection: close nên EOF = response
+            // xong → đo đúng RTT rồi cập nhật EWMA.
+            pipe(up.getInputStream(), client.getOutputStream());
+            double dt = (System.nanoTime() - t0) / 1e6;
+            b.ewmaMs = 0.2 * dt + 0.8 * b.ewmaMs;     // EWMA alpha=0.2
+        } catch (IOException e) {
+            b.healthy = false;                         // passive health (error hoặc quá 2s không phản hồi)
+        } finally {
+            b.active.decrementAndGet();
+            try { client.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    static void pipe(java.io.InputStream in, java.io.OutputStream out) throws IOException {
+        byte[] buf = new byte[8192]; int n;
+        while ((n = in.read(buf)) != -1) { out.write(buf, 0, n); out.flush(); }
+    }
+
+    static void write(Socket s, String msg) {
+        try { s.getOutputStream().write(msg.getBytes()); s.close(); }
+        catch (IOException ignored) {}
+    }
+}</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>javac LoadBalancer.java &amp;&amp; java LoadBalancer rr</code> chạy được và proxy request tới 4 backend (kiểm tra bằng curl tới cổng 8080).</li>
+<li>Tính đúng failover window lý thuyết cho cấu hình health check đang dùng và khớp với số đo khi <code>kill -9</code> một backend (số request lỗi ≤ dự đoán × 1.2).</li>
+<li>Drain một backend bằng SIGTERM/admin endpoint: in-flight xong, 0 connection bị reset — giải thích được 4 bước draining.</li>
+<li>So sánh được distribution/p95 của bản Java với bản Node (Lab 1) trên cùng workload và chỉ ra điểm khác biệt (raw TCP proxy vs HTTP proxy).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Senior / Staff / Principal Perspective</h2>
+
+<p><strong>Senior cần làm được gì:</strong></p>
+
+<ul>
+<li><strong>Luôn tính failover window trước khi tin vào health check:</strong> đọc cấu hình <code>fall × (inter + timeout)</code> và tự hỏi "trong bao nhiêu giây traffic vẫn chảy vào node chết?" — nếu câu trả lời là "chưa từng tính" thì hệ thống chưa sẵn sàng cho incident.</li>
+<li><strong>Chọn thuật toán theo workload, không theo quán tính:</strong> RR cho backend đồng đều; least-connections/EWMA khi thời gian xử lý lệch; consistent hashing khi cần affinity — và luôn chứng minh bằng số đo (distribution + p95), không phải "team mình vẫn dùng RR".</li>
+<li><strong>Không bao giờ deploy không draining:</strong> SIGTERM → healthz 503 → chờ in-flight → close keep-alive. Rolling restart với 0 ECONNRESET là tiêu chí nghiệm thu, không phải may mắn.</li>
+<li><strong>Tránh sticky session thành thuốc ngủ:</strong> biết rõ state nào đang nằm trên node và externalize nó trước khi node đầu tiên chết.</li>
+</ul>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+
+<ul>
+<li><strong>Thiết kế health check hai lớp + outlier detection:</strong> passive bắt lỗi thật từ traffic, active xác nhận trước khi cho back-in; thêm outlier detection (error rate &gt; 50% trong 10s → eject 30s) cho các lỗi mà probe "quá dễ" không thấy — kèm slow-start khi node quay lại để tránh thundering herd.</li>
+<li><strong>Đo LB như một component bình thường:</strong> per-backend error rate, p95 theo route, số lần health state chuyển đổi, số request bị eject trong failover window — đặt alert vào chính con số failover window đã tính, đừng để incident team phát hiện đầu tiên.</li>
+<li><strong>Vận hành ở quy mô lớn:</strong> LB đa-AZ, connection budget (max conn mỗi backend, max conn mỗi LB), drain timeout hợp với peak traffic, phối hợp proxy protocol / X-Forwarded-For với team network để log và rate limit nhìn đúng client IP.</li>
+<li><strong>Rollout có kiểm soát:</strong> thử thay đổi tham số health check (ví dụ hạ <code>inter</code> từ 10s xuống 2s) trên 1 backend trước, so sánh số eject và false-positive rồi mới áp toàn fleet.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược gì:</strong></p>
+
+<ul>
+<li><strong>Build vs buy:</strong> managed LB (ALB/NLB, Cloud Load Balancing) đổi lấy chi phí cao hơn nhưng bỏ gánh vận hành health check, quorum, self-healing; tự host Envoy/HAProxy kiểm soát từng tham số nhưng cần platform team trực — quyết định theo đội ngũ hiện có, không theo hype.</li>
+<li><strong>Cost của tầng L4 vs L7:</strong> TLS termination và parsing HTTP tốn CPU; chuyển traffic nội bộ (service-to-service) sang L4/mesh sidecar khi throughput lớn — mỗi quyết định layering là một dòng cloud bill.</li>
+<li><strong>SLO cho failover:</strong> biến "failover window ≤ X giây" thành SLO có alert và gắn với postmortem — đây là thứ Principal có thể ký và đo được, thay vì "LB có health check rồi".</li>
+<li><strong>Multi-region &amp; GSLB:</strong> region failover đo bằng <em>phút</em> (vì DNS TTL) khác với backend failover đo bằng <em>giây</em> — giải thích được ranh giới này với business để đặt expectation đúng khi ai đó hứa "zero downtime".</li>
+</ul>
+
+<blockquote class="socratic">
+<p><strong>Câu hỏi mở:</strong> "Nếu load balancer chọn sai thuật toán cho workload, ai phát hiện trước — monitoring, khách hàng, hay postmortem?"</p>
+</blockquote>
+
+<p><strong>Liên hệ quyết định:</strong> cấu hình health check là <em>policy</em>, không phải chi tiết kỹ thuật — cần một chủ sở hữu, có số liệu và có quy trình thay đổi (giống migration schema). Không có chủ sở hữu = failover window âm thầm dài ra sau mỗi lần "tweak cho nhanh".</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Lưu ý: KHÔNG có đáp án trong file này.</strong> Tự chấm theo rubric cuối phần, hoặc đối chiếu với instructor.</p>
+</blockquote>
+
+<h3 id="p12-a">A. Câu hỏi hiểu biết (5)</h3>
+
+<ol>
+<li>Phân biệt <strong>round-robin</strong> và <strong>least-connections</strong> ở mức <em>mô hình</em> (điều gì được cân bằng) và nêu <strong>2 tình huống</strong> khiến từng thuật toán cho kết quả sai.</li>
+<li>Với <code>fall=3, inter=10s, timeout=2s</code>: tính <strong>failover window</strong> worst case, rồi giải thích vì sao passive detection (error-rate) đôi khi bắt backend chết <em>nhanh hơn</em> active probe.</li>
+<li>Active health check và passive health check — ưu, nhược của từng loại; vì sao production thường dùng <strong>cả hai</strong>?</li>
+<li>Vì sao least-connections "kẹt" với HTTP keep-alive, và LB nên đếm <em>cái gì</em> thay thế?</li>
+<li>Phân biệt L4 và L7 ở <strong>khả năng quan sát</strong> (observability); vì sao web API cần route theo <code>/api/*</code> lại bắt buộc chọn L7?</li>
+</ol>
+
+<h3 id="p12-b">B. Phân tích tình huống (3)</h3>
+
+<ol start="6">
+<li>Flash sale: 3 backend xử lý checkout chậm nhưng vẫn trả HTTP 200 sau 8 giây; passive check chỉ đếm 5xx nên vẫn coi chúng khỏe. Phân tích vì sao LB chọn sai backend và đề xuất <strong>2 thay đổi</strong> cho cơ chế health check.</li>
+<li>Backend vừa được eject quay lại health — lập tức nhận 100% traffic và sập theo. Phân tích nguyên nhân (thiếu cơ chế nào?) và đề xuất mitigation.</li>
+<li>Hai instance LB cùng health-check một pool nhưng thấy health state khác nhau (một thấy node A chết, một thấy khỏe). Phân tích nguyên nhân gốc và đề xuất hướng khắc phục.</li>
+</ol>
+
+<h3 id="p12-c">C. Thiết kế hệ thống (2)</h3>
+
+<ol start="9">
+<li>Thiết kế LB cho service <strong>3 region</strong> (us-east-1, eu-west-1, ap-southeast-1) với 3 yêu cầu: latency &lt; 200ms cho 95% user global, failover sang region khác trong &lt; 60s, EU user chỉ được serve từ EU. Chọn tầng (GeoDNS/GSLB → regional LB → backend pool), nêu <strong>TTL / probe interval / fail threshold</strong> cho từng tầng và giải thích trade-off.</li>
+<li>Thiết kế health check + draining cho <strong>rolling deploy 20 node không downtime</strong>: cấu hình <code>inter/fall/rise</code>, thứ tự các bước drain, drain timeout, và cách chứng minh "0 request bị reset" sau khi deploy.</li>
+</ol>
+
+<h3 id="p12-d">D. Bài tổng hợp (1)</h3>
+
+<ol start="11">
+<li>Viết <strong>load-balancing decision memo (≤400 từ)</strong> cho CTO của một e-commerce: chọn L4 hay L7, chọn thuật toán, đặt SLO cho failover window — phải có <strong>số liệu, rủi ro, chi phí, khuyến nghị</strong>.</li>
+</ol>
+
+<p><strong>Rubric tự chấm:</strong> câu hiểu biết đạt khi có ≥ 3 ý chính (khái niệm + cơ chế + ví dụ); tình huống có phân tích nguyên nhân + đề xuất mitigation cụ thể; thiết kế có tầng/biểu thức cấu hình + trade-off; memo ≤ 400 từ có số liệu + rủi ro + khuyến nghị rõ ràng.</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">1. Failover window = ? Làm sao rút ngắn?</div>
+  <div class="a"><code>fall × (inter + timeout)</code>. Rút ngắn: giảm inter/fall, tăng tần suất passive detection (error-rate window), hoặc health check chủ động hơn. Nhưng quá ngắn → flapping (healthy/unhealthy liên tục).</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">2. Vì sao least-connections kẹt với HTTP keep-alive?</div>
+  <div class="a">Mỗi client giữ 1 connection mở lâu dài → số connection ≈ số client, không phản ánh tải thực. Thay bằng đếm <em>in-flight requests</em> (như LB mini ở PART 10).</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">3. Khi nào dùng consistent hashing thay vì least-connections?</div>
+  <div class="a">Khi cần <em>affinity</em>: cùng key → cùng backend (session, local cache). Least-connections tối ưu fairness; consistent hashing tối ưu stability of placement — 2 mục tiêu khác nhau.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">4. L4 hay L7 cho web API cần routing theo path?</div>
+  <div class="a">L7 — chỉ L7 đọc được HTTP path/host để route <code>/api/*</code> vs <code>/static/*</code>, và cho health check theo HTTP status.</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">5. Vì sao GSLB không dùng cho request-level failover?</div>
+  <div class="a">Failover window của GSLB = <code>probe interval × fail threshold + DNS TTL</code>. Với TTL=60s, worst case 90s trước khi traffic chuyển region — quá chậm cho request-level. GSLB dùng cho disaster recovery (region down), reverse proxy LB dùng cho backend-level failover (ms).</div>
+  <button class="toggle">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Tóm tắt, References &amp; Completion Criteria</h2>
+
+<p><strong>Tóm tắt một dòng:</strong> Load balancer biến N node thành 1 service — thuật toán chọn <em>node nào</em>, health check chọn <em>node còn sống nào</em>, draining chọn <em>cách tắt êm</em>, L4/L7 quyết định <em>tầng nào nhìn</em>.</p>
+
+<ul>
+<li><strong>Algorithm:</strong> RR → WRR → least-connections → EWMA/P2C → consistent hashing/maglev — chọn theo workload, chứng minh bằng số đo.</li>
+<li><strong>Health:</strong> active + passive kết hợp; tính failover window; outlier detection.</li>
+<li><strong>Lifecycle:</strong> mark draining → finish in-flight → close keep-alive → exit; 0 reset khi rolling restart.</li>
+<li><strong>Cloud:</strong> NLB (L4), ALB (L7), GSLB/anycast (global).</li>
+</ul>
+
+<p><strong>Completion criteria — đạt khi bạn:</strong></p>
+<ul class="checklist">
+<li>Giải thích được khác biệt RR / least-connections / consistent hashing và chọn đúng thuật toán cho một scenario cụ thể (không phải "cái nào cũng được").</li>
+<li>Tính được <strong>failover window</strong> từ <code>fall × (inter + timeout)</code> và chứng minh bằng số đo: không có request nào gửi tới backend đã chết sau window đó.</li>
+<li>Chứng minh least-connections cân bằng hơn RR với workload skew (số liệu distribution + p95 từ Lab 1).</li>
+<li>Rolling restart: <strong>0 request bị reset</strong> — giải thích được 4 bước draining.</li>
+<li>Phân biệt được L4 và L7 và chọn cho 2 tình huống cụ thể (web API vs proxy MySQL).</li>
+<li>Chỉ ra được ít nhất 4 failure mode trong PART 8 kèm mitigation.</li>
+</ul>
+
+<p><em>References: NGINX/HAProxy documentation (algorithm &amp; health check), Envoy Proxy docs (least-request, P2C, outlier detection), Maglev paper (Google, NSDI 2016), AWS ALB/NLB docs, Google SRE book — ch. 19–20 (Load Balancing at the Frontend / in the Datacenter), RFC 6555/7540 (happy eyeballs, GOAWAY).</em></p>
+
+<hr>
+
+<h3 id="exercises">Bài tập củng cố &amp; Self-study</h3>
+
+<p>Phần này gom các bài tập tự làm để củng cố. Mỗi bài có <strong>acceptance criteria</strong> rõ ràng — bạn biết mình đạt khi nào.</p>
+
+<h3 id="ex1">Bài 1: Benchmark 3 thuật toán LB</h3>
+
+<p><strong>Đề bài:</strong> Dùng lab ở PART 10, chạy 3 thuật toán (RR, LC, EWMA) với cùng workload: 2000 request, 50 concurrent. Đo <code>p50, p95, p99, stddev</code> và distribution theo backend.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Bảng so sánh 3 hàng (RR/LC/EWMA) × 4 cột (p50/p95/p99/stddev).</li>
+<li>Chỉ ra được thuật toán nào có p95 thấp nhất với workload skew (backend 9003 base=300ms).</li>
+<li>Giải thích được <em>tại sao</em> — không chỉ "LC tốt hơn" mà phải nói được cơ chế (in-flight count vs round-robin).</li>
+</ul>
+
+<h3 id="ex2">Bài 2: Chứng minh failover window</h3>
+
+<p><strong>Đề bài:</strong> Cấu hình LB với <code>inter=2s, fall=2, timeout=1s</code>. Kill -9 một backend, đo số request lỗi trong 30s đầu. Lặp lại với <code>inter=500ms, fall=1, timeout=500ms</code>.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Dự đoán được failover window lý thuyết: <code>fall × (inter + timeout)</code> = ?</li>
+<li>Số request lỗi thực tế ≤ dự đoán × 1.2 (sai số do timing).</li>
+<li>Giải thích được tại sao passive detection (error-rate) bắt nhanh hơn active probe trong một số trường hợp.</li>
+</ul>
+
+<h3 id="ex3">Bài 3: Thiết kế LB cho multi-region</h3>
+
+<p><strong>Đề bài:</strong> Vẽ kiến trúc LB cho service có 3 region (us-east-1, eu-west-1, ap-southeast-1), yêu cầu:</p>
+<ul>
+<li>Latency &lt; 200ms cho 95% user global.</li>
+<li>Fails over sang region khác trong &lt; 60s khi một region down.</li>
+<li>Data residency: EU user phải được serve từ EU.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Mermaid diagram chỉ rõ: DNS layer (GSLB/GeoDNS) → Regional LB (ALB/NLB) → Backend ASG.</li>
+<li>Chỉ ra được TTL, probe interval, fail threshold cho mỗi tầng.</li>
+<li>Giải thích được trade-off: TTL thấp → failover nhanh nhưng DNS query nhiều → cost + latency DNS.</li>
+</ul>
+
+<h3 id="ex4">Bài 4: Debug cascading failure</h3>
+
+<p><strong>Đề bài:</strong> Cho scenario: 10 backend, 1 backend chậm (p99 = 5s). LB dùng least-connections, timeout = 10s. Traffic tăng gấp 3. Điều gì xảy ra?</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Mô tả được cascade: backend chậm giữ connection lâu → LC dồn request vào backend khác → backend khác quá tải → tất cả chậm.</li>
+<li>Đề xuất được ≥ 3 mitigation: outlier detection, retry budget, bulkhead, circuit breaker.</li>
+<li>Chỉ ra được mitigation nào phù hợp nhất cho scenario này và tại sao.</li>
+</ul>
+
+<h3 id="self-study">Self-study roadmap</h3>
+
+<ol>
+<li><strong>Đọc:</strong> Maglev paper (Google, NSDI 2016) — consistent hashing production-grade.</li>
+<li><strong>Đọc:</strong> Envoy Proxy docs, mục "Upstream clusters" — least-request, P2C, outlier detection.</li>
+<li><strong>Đọc:</strong> Google SRE book, chapter "Load Balancing in the Datacenter" (ch. 20) và "Load Balancing at the Frontend" (ch. 19).</li>
+<li><strong>Thực hành:</strong> Deploy NGINX/HAProxy với 3 backend, cấu hình health check + draining, rolling restart 0 reset.</li>
+<li><strong>Nâng cao:</strong> Viết mini LB bằng Go/Rust, so sánh performance với Node.js version ở PART 10.</li>
+</ol>
+
+<hr>
+
+<p><em>Bài trước: <a href="lesson_24.html">lesson_24 — Horizontal vs Vertical Scaling Strategies</a> · Bài sau: <a href="lesson_26.html">lesson_26 — Database Sharding và Partitioning</a></em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_24.html">
+    <span class="dir">← Bài trước</span>
+    Horizontal vs Vertical Scaling Strategies
+  </a>
+  <a class="next" href="lesson_26.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Database Sharding và Partitioning
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-25-done ===== */
+  var KEY = "lesson-25-done";
+  var cb = document.getElementById("lesson25done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

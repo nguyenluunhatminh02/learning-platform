@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 36: Performance Profiling and Optimization — Đo trước, Tối ưu sau</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text);
+}
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checklist */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Heatmap & flame graph demo */
+.heatmap td.cell { padding: 10px; text-align: center; font-weight: 600; }
+.heatmap .cell.ok { background: #d1fae5; color: #065f46; }
+.heatmap .cell.warn { background: #fef3c7; color: #92400e; }
+.heatmap .cell.bad { background: #fee2e2; color: #991b1b; }
+.flame { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.flame .frame { display: inline-block; padding: 6px; margin: 2px;
+  background: linear-gradient(90deg, #f97316, #ef4444); color: #fff;
+  border-radius: 3px; font-size: 13px; box-sizing: border-box; }
+.flame .row { display: flex; }
+.flame .row .frame { border-radius: 0 0 4px 4px; }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Performance <span>|</span> Lesson 36</div>
+    <h1>Performance Profiling and Optimization</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Bài 36: Performance Profiling and Optimization — Đo trước, Tối ưu sau</h1>
+
+<h2 id="part1">PART 1 - Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Performance Profiling and Optimization — từ bottleneck ẩn trong production đến quy trình đo lường, tối ưu và chứng minh bằng số liệu<br>
+<strong>Module:</strong> Performance (Stage 5) — Lesson 36<br>
+<strong>Thời gian ước tính:</strong> 120–150 phút (đọc 40p, chạy lab 60–80p, assessment 30p)</p>
+
+<h3 id="part1-goals">Mục tiêu học tập</h3>
+<p>Sau bài này, học viên có thể:</p>
+<ol>
+<li><strong>Phân biệt</strong> latency, throughput, percentiles (p50/p95/p99) và giải thích tại sao <em>average</em> phản ánh sai trải nghiệm người dùng thật.</li>
+<li><strong>Áp dụng</strong> quy trình 5 bước: <strong>Baseline → Measure → Profile → Optimize → Verify</strong>, biết exit-criteria cho từng bước.</li>
+<li><strong>Dùng đúng công cụ:</strong> JFR (Java Flight Recorder), async-profiler, VisualVM, JMH (Java); clinic.js / 0x / <code>--cpu-prof</code> / Node.js Performance API + <code>perf_hooks</code> (TypeScript/Node.js).</li>
+<li><strong>Nhận diện 4 nhóm bottleneck kinh điển:</strong> CPU-bound, memory/GC-bound, I/O-bound (DB/network), lock/concurrency contention.</li>
+<li><strong>Chọn tối ưu theo hotspot (80/20)</strong>, giải thích trade-off <em>complexity vs performance</em> thay vì tối ưu mù quáng.</li>
+<li><strong>Viết benchmark đúng</strong> và tránh 7 bẫy microbenchmark (dead code elimination, warmup, JIT, DCE, blackhole, đo sai đơn vị, không representative workload).</li>
+</ol>
+
+<h3 id="part1-prereq">Prerequisites</h3>
+<ul>
+<li><strong>Lesson 35 — API Security: OWASP Top 10 for APIs</strong> (đã xong bảo mật; giờ đảm bảo API an toàn <em>vẫn</em> nhanh)</li>
+<li>Java 17 cơ bản: thread, ExecutorService, Stream, generics</li>
+<li>TypeScript/Node.js: async/await, event loop, module</li>
+<li>Kiến thức HTTP/API, database &amp; cache cơ bản từ các stage trước</li>
+<li>Bài 37 sẽ đi sâu: <strong>Connection Pooling and Resource Management</strong> — pooling là một trong các optimization cụ thể được nhắc trước ở bài này</li>
+</ul>
+
+<h3 id="part1-links">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Bài 35 → 36:</strong> sau khi API "an toàn", câu hỏi tiếp theo là API đó có <em>chịu được load</em> không. Lưu ý giao thoa: bật verbose profiling/logging quá mức có thể rò rỉ dữ liệu nhạy cảm (xem lại failure #9) — cân bằng sampling log với security.</li>
+<li><strong>36 → 37:</strong> khi profile chỉ ra bottleneck nằm ở chờ kết nối DB, "tối ưu code" không giúp — việc cần làm là sizing pool đúng (Lesson 37). Bài này cung cấp <em>cách phát hiện</em> bottleneck đó.</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 - Problem First</h2>
+
+<h3 id="part2-scenario">Kịch bản mở bài</h3>
+<p>Một e-commerce API:</p>
+<pre><code class="language-bash">GET /api/v1/products/{id}/recommendations
+SLA cam kết: p99 &lt; 200ms</code></pre>
+
+<p>Sau Black Friday, p99 nhảy lên <strong>3.5s</strong>, timeout rate <strong>12%</strong>. DevOps tăng gấp đôi CPU instance — thậm chí <strong>tệ hơn</strong> do GC pressure tăng theo số thread. Product manager muốn tắt tính năng; CTO muốn "tối ưu code ngay tuần này".</p>
+
+<h3 id="part2-socratic">Câu hỏi Socratic</h3>
+<blockquote>"Các bạn đã đo cái gì, trước khi quyết định thêm CPU?"</blockquote>
+<p>Phần lớn đội chưa có baseline, chưa biết bottleneck nằm ở đâu:</p>
+<ul>
+<li>N+1 query?</li>
+<li>Allocation lớn trong loop → GC pause?</li>
+<li>Lock trong in-memory cache (convoy effect)?</li>
+<li>JSON serialize payload to?</li>
+<li>Hay chỉ là GC log im lặng, không ai bật?</li>
+</ul>
+
+<h3 id="part2-nums">Số liệu minh họa (tái lập được bằng code demo PART 3)</h3>
+<p>Phân rã 250ms của một request "điều bình thường":</p>
+<table>
+<thead><tr><th>Thành phần</th><th>Thời gian</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>Application code (tính toán, log)</td><td>15 ms (6%)</td><td>Có thể optimize nhưng lợi ích nhỏ</td></tr>
+<tr><td>Database — 3 query kiểu N+1</td><td>180 ms (72%)</td><td><strong>Hotspot thực sự</strong></td></tr>
+<tr><td>JSON serialize + overhead</td><td>40 ms (16%)</td><td>Thứ yếu</td></tr>
+<tr><td>Network/framework</td><td>~15 ms</td><td>Thường không optimize được</td></tr>
+</tbody>
+</table>
+
+<p>Dưới load 200 RPS, lock contention đẩy p99 lên 3.5s. <strong>Tối ưu 50% application code chỉ giảm ~3% tổng latency</strong> — đây là bài học nền của toàn bộ bài học.</p>
+
+<h3 id="part2-symptoms">Bảng triệu chứng → nghi vấn (khóa để chẩn đoán nhanh)</h3>
+<table>
+<thead><tr><th>Triệu chứng quan sát được</th><th>Nghi vấn chính</th><th>Công cụ kiểm chứng</th></tr></thead>
+<tbody>
+<tr><td>CPU 100% nhưng RPS thấp</td><td>CPU-bound hoặc spin-wait/lock busy</td><td>CPU profile (flame graph), <code>top -H</code></td></tr>
+<tr><td>CPU thấp nhưng latency cao</td><td>I/O wait / lock block / GC pause</td><td>JFR events, thread dump, GC log</td></tr>
+<tr><td>Heap tăng đều theo thời gian</td><td>Memory leak</td><td><code>jstat</code>, heap dump, JFR allocation</td></tr>
+<tr><td>p50 bình thường, p99 vọt</td><td>Tail latency: GC, queue, contention</td><td>Histogram percentile, JFR GC/lock events</td></tr>
+<tr><td>Thread count tăng, throughput không đổi</td><td>Thread pool oversubscription → context switch</td><td><code>jcmd Thread.print</code>, metrics pool</td></tr>
+<tr><td>RPS tốt khi test đơn, tệ khi có load</td><td>Contention/convoy (Amdahl)</td><td>Load test + profile đồng thời</td></tr>
+</tbody>
+</table>
+
+<h3 id="part2-open">Câu hỏi mở</h3>
+<p><strong>Vì sao tăng 2× CPU lại làm chậm hơn?</strong></p>
+<p>Gợi ý (chi tiết ở PART 4/8): tăng CPU (nhiều core hơn → thread pool thường được tăng theo, hoặc nhiều instance hơn) = nhiều thread chạy song song hơn = nhiều thread tranh cùng một lock chung (mỗi thread trả phí context switch + cache invalidation), allocation rate tăng → GC nhiều hơn; root cause (N+1, lock scope) không được giải quyết nên mỗi request vẫn mất 250ms, chỉ có thêm "đám đông" chờ nhau.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 - Runnable Code First</h2>
+
+<h3 id="part3-codeA">Code A — Java 17: tái lập bottleneck + đo percentile</h3>
+<p><strong>File:</strong> <code>PerfBench.java</code> (một file, không cần build tool)</p>
+
+<pre><code class="language-java">import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.LongAdder;
+
+/**
+ * Mô phỏng recommendations endpoint với 3 bottleneck kinh điển:
+ *  1) synchronized TOÀN BỘ cache -&gt; lock contention
+ *  2) "DB" N+1 mô phỏng bằng sleep 5ms/query (3 query/lần miss)
+ *  3) Allocation churn: StringBuilder + chuỗi to trong mỗi request
+ * Đo p50/p95/p99 bằng mảng sort (đủ cho demo; production dùng histogram).
+ */
+public class PerfBench {
+
+    // "Database" 1000 sản phẩm
+    static final Map&lt;Integer, String&gt; DB = new HashMap&lt;&gt;();
+    static { for (int i = 0; i &lt; 1000; i++) DB.put(i, "product-" + i); }
+
+    // BUG 1: HashMap + synchronized toàn bộ -&gt; mọi request phải xếp hàng
+    static final Map&lt;Integer, String&gt; CACHE = new HashMap&lt;&gt;();
+
+    // Blackhole: volatile write — side effect thật, JIT không thể loại bỏ dead code
+    static volatile Object BLACKHOLE;
+
+    static String getCached(int id) throws InterruptedException {
+        synchronized (CACHE) {                 // &lt;- hotspot contention
+            String v = CACHE.get(id);
+            if (v == null) {
+                Thread.sleep(5);               // query 1: product
+                v = DB.get(id);
+                Thread.sleep(5);               // query 2: category (N+1)
+                Thread.sleep(5);               // query 3: price     (N+1)
+                CACHE.put(id, v);
+            }
+            return v;
+        }
+    }
+
+    static long handle(int id) throws Exception {
+        long t0 = System.nanoTime();
+        String p = getCached(id);
+        // BUG 3: allocation mỗi request (mô phỏng build payload to)
+        StringBuilder sb = new StringBuilder(8192);
+        for (int i = 0; i &lt; 500; i++) {
+            sb.append(p).append(':').append(i).append(',');
+        }
+        String json = "{\"product\":\"" + p + "\",\"recs\":[" + sb + "]}";
+        // volatile write — side effect thật, JIT không thể loại bỏ (mô phỏng JMH Blackhole)
+        BLACKHOLE = json;
+        long t1 = System.nanoTime();
+        return (t1 - t0) / 1_000_000; // ms
+    }
+
+    public static void main(String[] args) throws Exception {
+        final int REQUESTS = 10_000, THREADS = 8, WARMUP = 2_000;
+
+        // ---- Warmup: JIT compile + nạp cache (bỏ kết quả) ----
+        ExecutorService warm = Executors.newFixedThreadPool(4);
+        for (int i = 0; i &lt; WARMUP; i++) { final int id = i % 1000; warm.submit(() -&gt; handle(id)); }
+        warm.shutdown(); warm.awaitTermination(30, TimeUnit.SECONDS);
+
+        // ---- Đo chính ----
+        ExecutorService pool = Executors.newFixedThreadPool(THREADS);
+        long[] lat = new long[REQUESTS];
+        CountDownLatch latch = new CountDownLatch(REQUESTS);
+        long tStart = System.nanoTime();
+        for (int i = 0; i &lt; REQUESTS; i++) {
+            final int id = i % 1000, idx = i;
+            pool.submit(() -&gt; {
+                try { lat[idx] = handle(id); }
+                catch (Exception e) { lat[idx] = -1; }
+                finally { latch.countDown(); }
+            });
+        }
+        latch.await();
+        long elapsedMs = (System.nanoTime() - tStart) / 1_000_000;
+        pool.shutdown();
+
+        long[] sorted = lat.clone();
+        Arrays.sort(sorted);
+        double rps = REQUESTS * 1000.0 / elapsedMs;
+        System.out.println("=== BASELINE (máy của bạn — số cụ thể phụ thuộc hardware) ===");
+        System.out.printf("requests=%d threads=%d elapsed=%dms RPS=%.0f%n",
+                REQUESTS, THREADS, elapsedMs, rps);
+        System.out.printf("p50 = %d ms | p95 = %d ms | p99 = %d ms%n",
+                sorted[(int) (REQUESTS * 0.50)],
+                sorted[(int) (REQUESTS * 0.95)],
+                sorted[(int) (REQUESTS * 0.99)]);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy (3 dòng lệnh):</strong></p>
+<pre><code class="language-bash">javac PerfBench.java
+java PerfBench
+# chạy lại 2–3 lần, lấy trung vị của các lần chạy làm baseline của BẠN</code></pre>
+
+<p><strong>Expected output mẫu</strong> (máy test — <em>số cụ thể phụ thuộc máy, chạy lại để lấy baseline của bạn</em>):</p>
+<pre><code class="language-bash">=== BASELINE (máy của bạn — số cụ thể phụ thuộc hardware) ===
+requests=10000 threads=8 elapsed=65ms RPS=153846
+p50 = 0 ms | p95 = 0 ms | p99 = 0 ms</code></pre>
+<p><strong>Lưu ý quan trọng:</strong> Sau warmup, cache đã đầy (1000 entries), nên measurement phase gần như toàn cache hit → latency rất thấp (microseconds, làm tròn thành 0ms). Đây là <em>vấn đề của benchmark này</em>: nó không tái lập được contention như mong đợi vì cache đã ấm. Để thấy contention thật, cần (a) không warmup cache, hoặc (b) dùng nhiều ID hơn cache size, hoặc (c) đo bằng microsecond. Bài học: <strong>benchmark phải representative</strong> — nếu benchmark khác production, kết luận vô giá trị.</p>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Warmup</strong> — JIT (C1/C2) chưa biên dịch xong thì số đo đầu tiên sai lệch lớn; bỏ 2000 request đầu.</li>
+<li><strong>Các thread cùng tranh <code>synchronized (CACHE)</code></strong> — sau khi cache ấm, hit chỉ mất vài µs <em>nhưng vẫn phải xếp hàng sau nhau</em>; request miss giữ lock 15ms (3×sleep) làm các thread khác đứng chờ → đuôi phân bố (p99) phình to. <em>Trong benchmark này warmup đã nạp đầy cache nên measurement gần như toàn hit — muốn thấy tail latency thật phải để cache miss trong lúc đo (xem lưu ý ở trên).</em></li>
+<li><strong>Mảng sort để lấy percentile</strong> — p99 = giá trị tại vị trí 99% của mẫu đã sắp xếp; đây là cách đơn giản, chính xác với mẫu nhỏ (production dùng HdrHistogram để không sort toàn bộ).</li>
+<li><strong><code>BLACKHOLE = json</code> (volatile write)</strong> — "blackhole" chống compiler loại bỏ dead code: volatile write là side effect thật mà JIT không thể loại bỏ (mô phỏng kỹ thuật JMH Blackhole; <code>if (json.length() &lt; 0)</code> thì không đủ vì JIT chứng minh được length() luôn ≥ 0).</li>
+</ol>
+
+<div class="callout warn">
+  <div class="callout-title">Cách kiểm tra</div>
+  Chạy <code>jstack &lt;pid&gt;</code> trong lúc benchmark — nếu có miss trong lúc đo, bạn sẽ thấy thread <code>BLOCKED</code> tại <code>PerfBench.getCached</code> (bằng chứng lock contention); nếu cache đã ấm hoàn toàn, thời gian BLOCKED rất ngắn vì critical section chỉ là <code>HashMap.get</code>. Đây là baseline để so với PART 10 (sửa xong p99 phải giảm ≥ 50% <em>trên phép đo có contention thật</em>).
+</div>
+
+<h3 id="part3-codeB">Code B — TypeScript/Node.js: event loop + profiler</h3>
+<p><strong>File:</strong> <code>app.ts</code> (chạy bằng <code>tsx</code> hoặc <code>node --experimental-strip-types</code>)</p>
+
+<pre><code class="language-typescript">import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
+
+// ===== 1) Đo event-loop delay (histogram) =====
+const elDelay = monitorEventLoopDelay({ resolution: 10 }); // ms
+elDelay.enable();
+
+// ===== 2) "DB" mô phỏng =====
+const fakeDb = (ms: number) =&gt;
+  new Promise&lt;number&gt;((r) =&gt; setTimeout(() =&gt; r(ms), ms));
+
+// ===== 3) BUG: CPU-bound chạy sync trong handler =====
+function heavySync(iterations: number): number {
+  let sum = 0;
+  for (let i = 0; i &lt; iterations; i++) {
+    // JSON.parse lặp — mô phỏng "xử lý payload to" sai cách
+    const o = JSON.parse('{"a":1,"b":"x","c":[1,2,3,4,5]}');
+    sum += o.a + o.c.length;
+  }
+  return sum;
+}
+
+// ===== 4) BUG: await tuần tự thay vì song song =====
+async function sequentialIo(): Promise&lt;number&gt; {
+  const a = await fakeDb(20); // chờ 20ms
+  const b = await fakeDb(20); // rồi mới chờ 20ms nữa = 40ms
+  return a + b;
+}
+
+async function handle(id: number): Promise&lt;number&gt; {
+  const t0 = performance.now();
+  heavySync(150_000);            // &lt;- block event loop ~50-150ms
+  await sequentialIo();          // &lt;- 40ms thay vì 20ms
+  return performance.now() - t0;
+}
+
+// ===== 5) Driver: 200 request "đồng thời" =====
+async function main() {
+  const N = 200;
+  const lat: number[] = [];
+  const t0 = performance.now();
+  // Promise.all không giúp gì khi handler sync-block event loop:
+  // các handler chạy lần lượt trên 1 thread
+  await Promise.all(
+    Array.from({ length: N }, (_, i) =&gt;
+      handle(i).then((ms) =&gt; lat.push(ms))
+    )
+  );
+  const wall = performance.now() - t0;
+
+  lat.sort((a, b) =&gt; a - b);
+  const p = (q: number) =&gt; lat[Math.min(N - 1, Math.floor(N * q))];
+
+  console.log(`=== BASELINE (số phụ thuộc máy) ===`);
+  console.log(`wall=${wall.toFixed(0)}ms  effective RPS=${((N / wall) * 1000).toFixed(1)}`);
+  console.log(`handler p50=${p(0.5).toFixed(1)}ms p95=${p(0.95).toFixed(1)}ms p99=${p(0.99).toFixed(1)}ms`);
+  console.log(`event-loop delay p99=${(elDelay.percentile(99) / 1e6).toFixed(1)}ms  max=${(elDelay.max / 1e6).toFixed(1)}ms`);
+  elDelay.disable();
+}
+
+main();</code></pre>
+
+<p><strong>Cách chạy + profiler:</strong></p>
+<pre><code class="language-bash"># Cách 1: đo trước
+npx tsx app.ts
+
+# Cách 2: CPU profile -&gt; flame graph
+node --cpu-prof --cpu-prof-dir=./profiles app.ts
+# mở https://www.speedscope.app/ -&gt; Import profile .cpuprofile
+
+# Cách 3 (tương đương async-profiler bên Java): clinic.js / 0x
+npx 0x -- node app.ts</code></pre>
+
+<p><strong>Expected output mẫu</strong> (máy test — <em>chạy lại để lấy số của bạn</em>):</p>
+<pre><code class="language-bash">=== BASELINE (số phụ thuộc máy) ===
+wall=13930ms  effective RPS=14.4
+handler p50=7012.2ms p95=13317.4ms p99=13847.2ms
+event-loop delay p99=10.9ms max=10.9ms</code></pre>
+<p><strong>Cách đọc output này:</strong> wall ≈ 14s cho 200 request → RPS ≈ 14 (rất thấp). handler p50 ≈ 7s vì <code>Array.from</code> gọi <code>handle(i)</code> tuần tự: mỗi handler chạy <code>heavySync</code> (~70–80ms) ngay khi được gọi, nên handler thứ i phải chờ ~i × 70ms rồi mới tới lượt — <code>Promise.all</code> không giúp vì phần sync chạy hết trước khi event loop nhả. handler p99 ≈ wall (request chạy sớm nhất chờ lâu nhất). event-loop delay p99 chỉ ~10ms (đúng resolution của histogram) vì <code>monitorEventLoopDelay</code> sampling theo tick của event loop — khi loop bị block nặng, histogram ghi delay giữa các tick, không ghi "mỗi lần block 70ms". Muốn thấy block rõ hơn: tăng resolution hoặc dùng <code>perf_hooks.eventLoopUtilization()</code> / <code>node --cpu-prof</code>.</p>
+
+<p><strong>Đọc flame graph:</strong> trục hoa = % time, trục dọc = depth stack, <strong>width của frame ∝ % time CPU tiêu thụ ở frame đó (cả frames con)</strong>. "Ngọn lửa nóng" (rộng nhất, thường ở đáy) = hotspot. Màu ngẫu nhiên theo palette, <em>không</em> nghĩa là nóng/lạnh — đừng hiểu sai.</p>
+
+<p><strong>Cách kiểm tra trước/sau:</strong> đổi <code>sequentialIo()</code> → <code>Promise.all([fakeDb(20), fakeDb(20)])</code>, giảm <code>heavySync</code> (hoặc chuyển sang <code>worker_threads</code>), chạy lại 2 lần:</p>
+<ul>
+<li>trước: <code>handler p50≈7000ms</code>, wall ≈ 14s, RPS ≈ 14 (như output mẫu ở trên)</li>
+<li>sau: <code>handler p50≈20–40ms</code> (IO song song 20ms + reduced sync), wall giảm mạnh, RPS tăng hàng chục lần; event-loop delay p99 giữ khoảng resolution (và không còn spike khi healthcheck bị starve)</li>
+</ul>
+<p>Số cụ thể phụ thuộc máy — điều quan trọng là <strong>cùng load, cùng máy, before/after</strong>.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 - First Principles Explanation</h2>
+
+<h3 id="part4-essence">Bản chất</h3>
+<pre><code class="language-bash">Performance = f(thuật toán, I/O, contention, hardware, runtime/JIT)
+Profiling   = quan sát HÀNH VI THẬT thay vì đoán</code></pre>
+
+<p>Câu châm ngôn nền: <strong>"You can't optimize what you don't measure."</strong> (Knuth: <em>"Premature optimization is the root of all evil"</em> — tối ưu trước khi biết bottleneck là tối ưu <em>vô nghĩa</em>, thậm chí hại do tăng complexity mà không tăng tốc).</p>
+
+<h3 id="part4-jvm">Internals — JVM</h3>
+<ul>
+<li><strong>JIT compilation:</strong> bytecode → máy code. C1 (client compiler, biên dịch nhanh, opti nhẹ) → C2 (server compiler, opti mạnh trên code "nóng"). <strong>OSR (On-Stack Replacement)</strong> cho phép thay code đang chạy giữa chừng. <strong>Deopt</strong> khi giả định sai (ví dụ: inline cache bể do class loading).</li>
+<li><strong>Warmup:</strong> code chạy bằng interpreter trước khi JIT đủ mượt → benchmark không warmup đo phần lớn thời gian <em>biên dịch</em>, không phải <em>chạy</em>. Escape analysis: object không "thoát" khỏi method có thể bị scalar replacement → code benchmark giả có thể bị JIT <em>biến mất hoàn toàn</em> (dead code elimination).</li>
+<li><strong>JFR (Java Flight Recorder):</strong> built-in, bật bằng <code>-XX:StartFlightRecording</code>, dùng <strong>sampling event</strong> (CPU, lock, allocation, GC) với overhead thấp — mô tả của Oracle JFR docs nêu đây là cơ chế continuous profiling chi phí thấp, phù hợp production (đọc <code>jdk.JavaMonitorEnter</code>, <code>jdk.ObjectAllocationSample</code>, <code>jdk.GCPhasePause</code>). <em>Số liệu overhead cụ thể nên kiểm chứng trên workload của bạn; mục đích là "thấp enough để bật thường xuyên", không phải 0.</em></li>
+<li><strong>async-profiler:</strong> dùng <code>perf_events</code> (Linux) / <code>AsyncGetCallTrace</code> để lấy stack → flame graph; hỗ trợ lock &amp; allocation profiling chi tiết hơn JFR cho điều tra sâu trên staging.</li>
+</ul>
+
+<h3 id="part4-node">Internals — Node.js</h3>
+<ul>
+<li><strong>Event loop 1 thread</strong> với các phase: <code>timers → pending callbacks → idle/prepare → poll → check (setImmediate) → close callbacks</code>. Bất kỳ code <strong>sync CPU</strong> nào chạy trong handler đều <strong>khóa toàn bộ I/O</strong> của process — đó là vì sao <code>fs.readFileSync</code> trong request handler là anti-pattern.</li>
+<li><strong>libuv threadpool</strong> (mặc định <strong>4 thread</strong>) cho <code>fs</code>, <code>dns</code>, crypto — dùng hết thì các thao tác đó queue (biểu hiện: RPS thấp dù CPU idle).</li>
+<li><strong>V8:</strong> inline caches, hidden classes; đổi shape object liên tục → deopt. GC generational: <strong>Scavenger</strong> (young gen, ngắn, thường) + <strong>Mark-Compact/Mark-Sweep</strong> (old gen). <code>--max-old-space-size</code> đổi giới hạn heap — <em>symptom fix</em>, không thay cho giảm allocation.</li>
+<li>Node cũng có JIT (TurboFan) — cùng bài toán warmup với JVM.</li>
+</ul>
+
+<h3 id="part4-flow">Data flow &amp; lifecycle một request</h3>
+<pre><code class="language-bash">network → LB → framework/middleware → handler → [DB driver / pool] →
+→ serialize JSON → network</code></pre>
+
+<p>Mỗi khâu đều có thể là hotspot. <strong>Amdahl's Law:</strong> speedup tối đa = 1 / (1 − p + p/s) với p = phần thời gian code target, s = speedup. Tối ưu 20% code chạy 80% thời gian, s→∞ → max speedup = <strong>5×</strong>. Tối ưu 5% code chạy 5% thời gian, s→∞ → max ≈ 1.053× (1/0.95) — gần như vô nghĩa. (Nếu chỉ speedup ×2 phần đó → 1/(0.95+0.025) ≈ 1.026×.)</p>
+
+<p><strong>Little's Law:</strong> L = λ × W (độ sâu queue = throughput × latency). 200 RPS × 250ms → <strong>~50 request đang "nằm" trong hệ thống cùng lúc</strong>; dưới load nếu mỗi request giữ resource 15ms×8 thread, queue phình → latency bao gồm <em>thời gian chờ</em>, không chỉ thời gian xử lý. Đây là lý do p99 vọt khi vượt capacity.</p>
+
+<h3 id="part4-assum">Giả định (phải giữ khi đo)</h3>
+<ol>
+<li>Đo trên <strong>cùng hardware, cùng load profile</strong> trước/sau.</li>
+<li>Benchmark phải <strong>representative</strong> workload thật (tỷ lệ hit/miss cache, kích thước payload) — benchmark khác production = kết luận vô giá trị.</li>
+<li>Môi trường đo phải yên tĩnh (không vừa chạy CI vừa benchmark); ghi rõ số lần chạy, độ lệch chuẩn.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 - Deep Technical Exploration</h2>
+
+<h3 id="part5-arch">Architecture của profiling pipeline</h3>
+<pre><code class="language-bash">Production   → JFR continuous (overhead thấp, luôn bật) + metrics (Micrometer/Prometheus)
+Staging      → async-profiler flame graph, load test có chủ đích (khi nghi vấn sâu)
+Local        → JMH microbenchmark cho micro-optimization cô lập
+Verify       → A/B, canary %, trước/sau cùng điều kiện + regression test</code></pre>
+
+<p>Nguyên tắc phân tầng: <strong>điều tra sâu trên production = rủi ro; đo liên tục = bắt xu hướng</strong>. Không nhảy thẳng tới "mở profiler mạnh nhất trên prod".</p>
+
+<h3 id="part5-sampling">Sampling vs instrumentation</h3>
+<table>
+<thead><tr><th></th><th>Sampling (CPU profiler)</th><th>Instrumentation (tracing/span)</th></tr></thead>
+<tbody>
+<tr><td>Cơ chế</td><td>Đọc stack định kỳ (vd. 1–100Hz)</td><td>Ghi điểm bắt/kết thúc mỗi thao tác</td></tr>
+<tr><td>Overhead</td><td>Thấp, độ chính xác ~ xác suất</td><td>Cao hơn, nhưng có span thời gian chính xác từng bước</td></tr>
+<tr><td>Dùng khi nào</td><td>"Code nào tiêu tốn CPU?"</td><td>"Request mất thời gian ở đâu trong chuỗi service?"</td></tr>
+</tbody>
+</table>
+
+<p><strong>Histogram/sketch cho percentile:</strong> p99 <strong>không</strong> tính được bằng cách lấy p99 của từng bucket rồi trung bình — percentile không tuyến tính. HdrHistogram lưu count theo bucket độ phân giải log, cho phép merge nhiều instance (đa node) và truy vấn chính xác. Đó là lý do dashboard production dùng histogram thay vì <code>avg()</code>.</p>
+
+<p><strong>Flame graph:</strong> stack trace được gộp (merge các đường trùng), width ∝ tổng thời gian; đọc từ đáy (entry) lên, tìm frame <em>rộng nhất</em> ở mỗi nhánh.</p>
+
+<h3 id="part5-conc">Concurrency</h3>
+<ul>
+<li><strong>Lock contention:</strong> đo bằng JFR <code>jdk.JavaMonitorEnter</code> (thời gian blocked). Triệu chứng convoy: nhiều thread xếp hàng cho 1 lock → throughput bị giới hạn bởi <em>thời gian giữ lock</em>, không bởi CPU.</li>
+<li><strong>Deadlock/livelock:</strong> <code>jcmd &lt;pid&gt; Thread.print</code> / <code>jstack</code> — tìm vòng chờ (thread A lock X chờ Y, B lock Y chờ X).</li>
+<li><strong>Thread pool saturation:</strong> pool đầy → queue tăng → latency = wait + service time (Little's Law). Giới hạn queue là backpressure — chủ đích, chi tiết bài 37.</li>
+</ul>
+
+<h3 id="part5-fail">Failure handling khi profiling (observer effect)</h3>
+<ul>
+<li>Profiler làm chậm code đang đo — số liệu có sai số; luôn chạy profile trên môi trường gần production và chấp nhận sai số, không so sánh absolute giữa "có profile" và "không profile".</li>
+<li>Bật allocation profiling quá sâu trên prod → overhead lớn, thậm chí OOM.</li>
+<li><strong>Không chạy profiler không giới hạn trên production</strong> — đặt thời lượng (vd. 60s), sampling rate, alert khi overhead vượt ngưỡng.</li>
+</ul>
+
+<h3 id="part5-scale">Scalability</h3>
+<ul>
+<li><strong>Vertical (scale up) vs horizontal (scale out):</strong> code không song song được → Amdahl chặn; nhưng code có contention thì thêm node <em>cũng</em> không cứu nếu bottleneck là DB chung.</li>
+<li>Lever tối ưu đúng thứ tự: <strong>giảm work (bỏ N+1, bỏ compute thừa) → cache → async/queue offload → scale</strong>.</li>
+<li><strong>Tail latency amplification:</strong> service tổng gọi 10 downstream, mỗi downstream p99 = 1% chậm → xác suất ít nhất 1 trong 10 chậm ≈ 1 − 0.99¹⁰ ≈ <strong>9.6%</strong> — p99 của service cha bị chi bởi service chậm nhất. Đây là lý do "mỗi service đạt SLA riêng" vẫn khiến hệ thống tổng trễ.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 - Visual Explanation</h2>
+
+<h3 id="part6-d1">Sơ đồ 1 — Quy trình 5 bước (flowchart)</h3>
+<pre class="mermaid">flowchart LR
+    A[Baseline&lt;br/&gt;chạy benchmark&lt;br/&gt;trước khi đổi gì] --&gt; B[Measure&lt;br/&gt;percentile + metrics&lt;br/&gt;tìm triệu chứng]
+    B --&gt; C[Profile&lt;br/&gt;flame graph / JFR&lt;br/&gt;xác định hotspot]
+    C --&gt; D[Optimize&lt;br/&gt;SỬA ĐÚNG HOTSPOT&lt;br/&gt;80/20]
+    D --&gt; E[Verify&lt;br/&gt;before/after cùng điều kiện&lt;br/&gt;+ regression test]
+    E --&gt; G{Đạt mục tiêu SLO?}
+    G --&gt;|Chưa| B
+    G --&gt;|Có| F[Merge + canary&lt;br/&gt;giữ benchmark làm regression gate]</pre>
+
+<p><strong>Giải thích:</strong> Đây là vòng lặp, không phải đường thẳng — sau mỗi thay đổi phải quay lại <em>Measure</em> vì bottleneck có thể đã <em>di chuyển</em> (ví dụ: hết lock contention → giờ DB là hotspot). <strong>Exit criteria từng bước:</strong> Baseline exit khi có số p50/p95/p99 ổn định qua ≥3 lần chạy; Measure exit khi có giả thuyết có kiểm chứng (không phải "cảm thấy"); Profile exit khi chỉ ra được frame/endpoint chịu ≥20% thời gian; Optimize exit khi có diff code + benchmark plan; Verify exit khi before/after chênh lệch vượt noise (so chạy xen kẽ A/B/A/B). <strong>Không nhảy cóc:</strong> sửa code không có flame graph = tối ưu theo cảm tính (PART 8, failure #1).</p>
+
+<h3 id="part6-d2">Sơ đồ 2 — Request đi qua các lớp (sequenceDiagram)</h3>
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant L as Load Balancer
+    participant A as App Server (Java/Node)
+    participant P as Connection Pool
+    participant D as Database
+
+    C-&gt;&gt;L: GET /recommendations (t0)
+    L-&gt;&gt;A: forward (t0+2ms)
+    Note over A: middleware/validate: 5ms
+    A-&gt;&gt;P: getConnection (t0+7ms)
+    Note over P: WAIT pool nếu hết connection&lt;br/&gt;ĐÂY hay là hotspot (bài 37)
+    P-&gt;&gt;A: conn (t0+7ms nếu còn idle)
+    A-&gt;&gt;D: query 1 (t0+8ms)
+    D--&gt;&gt;A: 60ms
+    A-&gt;&gt;D: query 2 N+1 (t0+68ms)
+    D--&gt;&gt;A: 60ms
+    A-&gt;&gt;D: query 3 N+1 (t0+128ms)
+    D--&gt;&gt;A: 60ms
+    Note over A: serialize JSON: 20ms (t0+188ms)
+    A--&gt;&gt;L: 200 (t0+208ms)
+    L--&gt;&gt;C: 200 (t0+210ms)</pre>
+
+<p><strong>Giải thích:</strong> Vạch thời gian cho thấy <strong>3 lần round-trip DB chiếm 180/210ms ≈ 86%</strong> — đây là N+1, sửa bằng gộp query hoặc join sẽ cắt gần như toàn bộ độ trễ mà không đụng tới dòng code "tính toán". Chú ý ô "WAIT pool": nếu pool hết connection, thời gian chờ <em>không nằm ở DB</em> mà nằm ở hàng đợi pool — dễ chẩn đoán nhầm thành "DB chậm". Đây chính là cầu nối sang Lesson 37. Mỗi vạch thời gian tương ứng một span trong distributed tracing; sơ đồ 3 (pie) là ví dụ phân rã <em>loại</em> khác cho cùng loại request (250ms với serialize 40ms + network 15ms), dùng để minh họa hotspot 72% — không phải tổng đúng 210ms của sequence diagram này.</p>
+
+<h3 id="part6-d3">Sơ đồ 3 — Breakdown thời gian request (pie)</h3>
+<pre class="mermaid">pie title Breakdown 250ms request (ví dụ minh họa)
+    "DB (N+1, 3 query)" : 180
+    "JSON serialize" : 40
+    "Network + framework" : 15
+    "App code" : 15</pre>
+
+<p><strong>Giải thích:</strong> DB chiếm 72% — <strong>tối ưu 50% app code chỉ cắt ~7.5ms/250ms ≈ 3%</strong>. Đây là trực giác 80/20 bằng hình ảnh: chọn sai mục tiêu thì mọi nỗ lực đều vô ích. Pie chart lấy từ <em>cùng</em> dữ liệu measurement (phân rã span), không phải ước lượng cảm tính — nếu chưa có span, hãy đo bằng cách băm stopwatch quanh từng phase (code PART 3). Số trong sơ đồ là <strong>ví dụ minh họa</strong>, tương ứng kịch bản PART 2, không phải trích từ nguồn bên ngoài.</p>
+
+<h3 id="part6-d4">Sơ đồ 4 — Node.js event loop + libuv threadpool</h3>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Timers: setTimeout/setInterval
+    Timers --&gt; Pending: timers đã hết hạn
+    Pending --&gt; Poll: pending callback done
+    Poll --&gt; Check: poll timeout / IO ready
+    Check --&gt; Close: check phase xong (setImmediate)
+    Close --&gt; Timers: còn handle đang sống → vòng lặp tiếp
+    Close --&gt; [*]: không còn gì → process exit
+
+    state "libuv threadpool (4 thread)&lt;br/&gt;fs / dns / crypto" as TP
+    Poll --&gt; TP: fs.readFile
+    TP --&gt; Poll: callback</pre>
+
+<p><strong>Giải thích:</strong> Timers → Pending → (idle/prepare) → Poll → Check → Close là thứ tự phase event loop (bản vẽ rút gọn, bỏ idle/prepare); code JavaScript <em>luôn</em> chạy tuần tự giữa các phase trên <strong>một</strong> thread. Việc <code>heavySync()</code> chạy trong phase nào đó sẽ <strong>hoãn toàn bộ phase sau</strong> — đó là lý do event-loop delay nhảy spike (số đo bằng <code>monitorEventLoopDelay</code>). Khối màu "libuv threadpool" tách biệt: I/O nặng chạy ở đó, nhưng callback của nó <em>vẫn</em> quay lại event loop chính. Khi threadpool hết slot (4/4), <code>fs</code> queue lại → RPS thấp dù event loop "idle 70%" (đúng câu ở Assessment). Hiểu sơ đồ này giải thích tại sao <code>worker_threads</code> là lever đúng cho CPU-heavy: nó đưa code sang thread khác, trả lại event loop cho I/O.</p>
+
+<h3 id="part6-d5">HTML-CSS — Heatmap triệu chứng &amp; flame graph minh họa</h3>
+<p><strong>Minh họa đã render:</strong></p>
+<div class="heatmap">
+  <table>
+    <tr><th></th><th>CPU thấp</th><th>CPU cao</th></tr>
+    <tr><td>Latency cao</td>
+        <td class="cell warn">I/O / lock / GC pause</td>
+        <td class="cell bad">CPU-bound / spin / allocation storm</td></tr>
+    <tr><td>Latency ổn</td>
+        <td class="cell ok">Hệ thống khỏe — xem tail p99</td>
+        <td class="cell warn">Đang dư sức, nhưng coi chừng throttle</td></tr>
+  </table>
+</div>
+
+<div class="flame">
+  <div class="frame" style="width:100%">handler() 100%</div>
+  <div class="row">
+    <div class="frame" style="width:72%">queryN+1 72%</div>
+    <div class="frame" style="width:16%">serialize 16%</div>
+    <div class="frame" style="width:12%">logic 12%</div>
+  </div>
+</div>
+
+<p><strong>Source HTML:</strong></p>
+<pre><code class="language-markup">&lt;div class="heatmap"&gt;
+  &lt;table&gt;
+    &lt;tr&gt;&lt;th&gt;&lt;/th&gt;&lt;th&gt;CPU thấp&lt;/th&gt;&lt;th&gt;CPU cao&lt;/th&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;Latency cao&lt;/td&gt;
+        &lt;td class="cell warn"&gt;I/O / lock / GC pause&lt;/td&gt;
+        &lt;td class="cell bad"&gt;CPU-bound / spin / allocation storm&lt;/td&gt;&lt;/tr&gt;
+    &lt;tr&gt;&lt;td&gt;Latency ổn&lt;/td&gt;
+        &lt;td class="cell ok"&gt;Hệ thống khỏe — xem tail p99&lt;/td&gt;
+        &lt;td class="cell warn"&gt;Đang dư sức, nhưng coi chừng throttle&lt;/td&gt;&lt;/tr&gt;
+  &lt;/table&gt;
+&lt;/div&gt;
+
+&lt;div class="flame"&gt;
+  &lt;div class="frame" style="width:100%"&gt;handler() 100%&lt;/div&gt;
+  &lt;div class="row"&gt;
+    &lt;div class="frame" style="width:72%"&gt;queryN+1 72%&lt;/div&gt;
+    &lt;div class="frame" style="width:16%"&gt;serialize 16%&lt;/div&gt;
+    &lt;div class="frame" style="width:12%"&gt;logic 12%&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+
+<p><strong>Source CSS:</strong></p>
+<pre><code class="language-css">.heatmap td.cell { padding: 10px; text-align: center; font-weight: 600; }
+.cell.ok { background: #d1fae5; color: #065f46; }
+.cell.warn { background: #fef3c7; color: #92400e; }
+.cell.bad { background: #fee2e2; color: #991b1b; }
+.flame .frame { display: inline-block; padding: 6px; margin: 2px;
+  background: linear-gradient(90deg, #f97316, #ef4444); color: #fff;
+  border-radius: 3px; font-size: 13px; }
+.flame .row { display: flex; }
+.flame .row .frame { border-radius: 0 0 4px 4px; }</code></pre>
+
+<p><strong>Cách đọc flame graph minh họa:</strong> <em>width</em> = % time (frame 72% rộng nhất → hotspot); <em>depth</em> = chiều sâu stack (cùng hàng = anh em gọi nhau); <em>màu</em> = palette ngẫu nhiên, <strong>không</strong> biểu thị hot/cold; hover (khi dùng công cụ thật) sẽ hiện stack đầy đủ. Heatmap bên trên là bảng tra nhanh 2×2 cho buổi triage đầu tiên: đối chiếu <em>hai</em> tín hiệu (CPU, latency) để thu hẹp từ 4 nhóm bottleneck xuống 1–2 nghi vấn cần đo tiếp.</p>
+
+<hr>
+
+<h2 id="part7">PART 7 - Real-World Engineering</h2>
+
+<h3 id="part7-main">Tình huống chính — Payment gateway (production scenario)</h3>
+<p><strong>Bối cảnh:</strong> gateway xử lý <code>capture</code> ~120ms ở điều kiện bình thường. Dưới load <strong>500 TPS</strong>, p99 vượt <strong>2s</strong> → timeout bank webhook bị phát lại trùng lặp (idempotency stress — liên kết bài 35: mọi webhook phải idempotent; ở đây timing làm bài toán worse).</p>
+
+<p><strong>Quy trình điều tra (đúng 5 bước):</strong></p>
+<ol>
+<li><strong>Baseline:</strong> dashboard p50/p95/p99 trước sự cố — p50 140ms ổn định, p99 2.1s. (Chỉ tối ưu khi metric vượt SLO — đây là trigger hợp lệ.)</li>
+<li><strong>Measure:</strong> phân rã span cho thấy: 40% thời gian CPU ở <code>ObjectMapper.serialize</code> payload lớn; 35% thời gian <em>chờ</em> connection (pool cạn — Lesson 37); GC log cho pause ~200ms do allocation rate cao từ việc <strong>log object đầy đủ mỗi request</strong>.</li>
+<li><strong>Profile:</strong> JFR continuous 60s trên staging với load 500 TPS → event <code>jdk.ObjectAllocationSample</code> trỏ vào logging framework; flame graph async-profiler xác nhận hot frame ở serializer (payload ~200KB).</li>
+<li><strong>Optimize (theo thứ tự benefit/cost):</strong>
+<ul>
+<li>Giảm allocation: log primitive/field chọn lọc thay object full, reuse buffer;</li>
+<li>Sửa serialization: exclude field không cần (metadata nội bộ) → payload nhỏ lại;</li>
+<li>(Pool sizing xử lý ở lesson 37 — ở đây chỉ <em>đo</em> được bottleneck chờ pool.)</li>
+</ul>
+</li>
+<li><strong>Verify:</strong> A/B 5% traffic 24h, so sánh p99 + timeout rate; có rollback plan (feature flag tắt thay đổi mới).</li>
+</ol>
+
+<div class="callout success">
+  <div class="callout-title">Kết quả minh họa</div>
+  (ví dụ minh họa, số liệu mô phỏng để tái lập bằng benchmark trong bài, không trích từ nguồn bên ngoài): p99 từ <strong>2.1s → 280ms</strong>, timeout rate 12% → dưới 1%.
+</div>
+
+<h3 id="part7-sub">Tình huống phụ — E-commerce search</h3>
+<p>Endpoint search chậm: flame graph chỉ ra hotspot ở <strong>ORM hydrate</strong> (tạo object từ rows), JFR SQL event cho thấy 1 query chính + 7 query con (N+1) và missing index ở bảng <code>category</code>. Fix: <code>JOIN</code> + fetch plan, thêm index → query 180ms → 25ms. Bài học: <em>một</em> flame graph + <em>một</em> list SQL event thường đủ để đóng incident; không cần "tối ưu algorithm" gì cả.</p>
+
+<h3 id="part7-lessons">Bài học production</h3>
+<ul>
+<li><strong>SLO-driven optimization:</strong> không có SLO vượt ngưỡng = không có lý do optimize (trừ khi có bằng chứng chi phí instance tăng).</li>
+<li><strong>Canary 5% + rollback plan</strong> cho mọi thay đổi performance.</li>
+<li>Gắn optimization với <strong>business metric</strong> (conversion, timeout rate, abandonment) — không chỉ "số đẹp trong dashboard kỹ thuật".</li>
+<li>Ghi lại bài toán vào RFC/post-mortem: baseline, bằng chứng, thay đổi, dự kiến impact, rủi ro, kế hoạch verify (xem Assessment phần tổng hợp).</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 - Failure Scenarios</h2>
+
+<h3 id="part8-f1">1) Tối ưu theo cảm tính thay vì đo (premature optimization)</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> PR "tối ưu" không kèm số before/after; không ai giải thích bottleneck ở đâu; sau đó p99 không đổi hoặc worse.</li>
+<li><strong>Cách phát hiện:</strong> thiếu baseline + thiếu flame graph trong PR description.</li>
+<li><strong>Xử lý:</strong> bắt buộc quy trình 5 bước; ghi nhận Knuth: <em>premature optimization is the root of all evil</em> — không phải vì tối ưu sai, mà vì <strong>tốn cơ hội</strong> làm việc đúng.</li>
+</ul>
+
+<h3 id="part8-f2">2) Microbenchmark sai (7 bẫy)</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> "tối ưu nhanh hơn 10×" nhưng production không đổi; benchmark đảo chiều sau vài lần chạy.</li>
+<li><strong>Nguyên nhân:</strong> dead code bị DCE (result không dùng → JIT xóa cả vòng lặp); thiếu warmup (đo cả JIT); đo cả allocation/GC bên cạnh code target; sai đơn vị (µs ghi nhầm ms); không representative workload; so sánh different JVM flags/machine; không dùng blackhole.</li>
+<li><strong>Cách phát hiện:</strong> chạy benchmark 2 lần cho kết quả lệch lớn; code benchmark không có warmup/iteration.</li>
+<li><strong>Xử lý:</strong> <strong>JMH</strong> (<code>@Benchmark</code>, <code>@Warmup</code>, <code>@Fork</code>, <code>Blackhole</code>); ít nhất 3 fork × nhiều iteration; so sánh xen kẽ A/B/A/B.</li>
+</ul>
+
+<h3 id="part8-f3">3) GC-bound / memory leak</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> heap tăng đều; p99 có "spikes" đều đặn (GC pause); throughput giảm dần theo uptime.</li>
+<li><strong>Nguyên nhân:</strong> allocation rate cao (object churn mỗi request); leak qua ThreadLocal, ClassLoader, cache không expire, listener không remove.</li>
+<li><strong>Cách phát hiện:</strong> <code>jstat -gc &lt;pid&gt; 1s</code>; GC log (<code>-Xlog:gc*:file=gc.log</code>); JFR <code>jdk.GCPhasePause</code> / allocation sample; heap dump + Eclipse MAT.</li>
+<li><strong>Xử lý:</strong> giảm allocation trước (reuse, primitive, object pooling khi đã chứng minh bằng đo); <strong>rồi mới</strong> tuning GC (G1 → ZGC khi latency requirement khắt khe). Đảo ngược thứ tự = che symptom.</li>
+</ul>
+
+<h3 id="part8-f4">4) Lock contention / deadlock</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> CPU cao nhưng RPS thấp; nhiều thread BLOCKED (chính là Code A).</li>
+<li><strong>Cách phát hiện:</strong> JFR <code>jdk.JavaMonitorEnter</code> (sort theo blocked time); <code>jstack</code> / <code>jcmd &lt;pid&gt; Thread.print</code> tìm vòng chờ.</li>
+<li><strong>Xử lý:</strong> thu hẹp scope lock; <code>ConcurrentHashMap</code> + <code>computeIfAbsent</code>; ReadWriteLock cho đọc nhiều/ghi ít; <strong>không bao giờ</strong> giữ lock qua network/DB call.</li>
+</ul>
+
+<h3 id="part8-f5">5) Event-loop block (Node.js)</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> RPS thấp, timeout dồn dập, healthcheck chậm trong khi CPU process thấp (1 thread đang bận).</li>
+<li><strong>Cách phát hiện:</strong> <code>monitorEventLoopDelay</code> p99 spike; <code>node --cpu-prof</code> / <code>0x</code> flame graph; <code>fs.readFileSync</code> lặp trong handler.</li>
+<li><strong>Xử lý:</strong> async I/O; CPU-heavy → <code>worker_threads</code> hoặc tách sang queue/service riêng; chunked processing cho payload lớn.</li>
+</ul>
+
+<h3 id="part8-f6">6) Resource exhaustion</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> lỗi "too many connections", "pool exhausted", <code>EMFILE</code>; latency phình đều (queue).</li>
+<li><strong>Cách phát hiện:</strong> metrics active/idle của pool; <code>ss -s</code>, <code>lsof -p &lt;pid&gt; | wc -l</code>; số thread <code>jcmd &lt;pid&gt; Thread.print | grep -c "nid"</code>.</li>
+<li><strong>Xử lý:</strong> sizing đúng (Little's Law: workers ≈ λ × W), <strong>backpressure</strong> (queue có giới hạn + reject lịch sự) thay vì queue vô hạn (memory leak mới). Chi tiết: Lesson 37.</li>
+</ul>
+
+<h3 id="part8-f7">7) Network/timeout &amp; retry storm</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> 1 upstream chậm → hàng loạt client retry → tải ×N (retry amplification) → sập cả upstream đang khỏe.</li>
+<li><strong>Cách phát hiện:</strong> distributed tracing (độ lệch giữa spans), đếm retry metric; timeout sai kiểu (connect timeout = read timeout).</li>
+<li><strong>Xử lý:</strong> retry budget, exponential backoff + <strong>jitter</strong>, circuit breaker, tách timeout theo từng giai đoạn. (Dẫn sang lesson observability nếu chương trình có.)</li>
+</ul>
+
+<h3 id="part8-f8">8) Data consistency side-effect của optimization</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> sau khi tăng cache size / bật cache mới, p99 đẹp hơn nhưng thỉnh thoảng trả dữ liệu sai (stale 5 phút).</li>
+<li><strong>Cách phát hiện:</strong> kiểm thử A/B dữ liệu, soi log invalidation; thiếu test regression cho tính đúng đắn.</li>
+<li><strong>Xử lý:</strong> TTL + invalidation strategy rõ ràng; <strong>verify phải gồm cả correctness, không chỉ latency</strong> (đây là câu Situation #2 ở Assessment).</li>
+</ul>
+
+<h3 id="part8-f9">9) Security × performance giao thoa</h3>
+<ul>
+<li><strong>Triệu chứng:</strong> log full object mỗi request (để "tối ưu debug") → log flooding làm chậm I/O + rò rỉ dữ liệu nhạy cảm (quan ngại bài 35 — OWASP: sensitive data in logs).</li>
+<li><strong>Cách phát hiện:</strong> log volume metric, audit log nội dung.</li>
+<li><strong>Xử lý:</strong> sampling log (vd. 1% + 100% khi error), log field allowlist, không log secret/token/payload đầy đủ; cân bằng giữa khả năng điều tra và rủi ro bảo mật.</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 - Engineering Trade-offs</h2>
+
+<h3 id="part9-table">Bảng chính</h3>
+<table>
+<thead><tr><th>#</th><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td>1a</td><td>Log/stopwatch thủ công</td><td>Đơn giản, không dependency</td><td>Sai số, không liên tục, khó so sánh, dễ quên gỡ code</td><td>Thấp</td><td>Không cải thiện</td><td>Rất thấp</td><td>Khảo sát nhanh 1 endpoint khi chưa có gì</td></tr>
+<tr><td>1b</td><td>APM metrics (Micrometer/Prometheus)</td><td>Time-series, alert theo SLO, dashboard chung</td><td>Chỉ cho "bao lâu", không cho "ở đâu" (không có stack)</td><td>Trung bình</td><td>Neutral</td><td>Medium (lưu trữ series)</td><td>Luôn phải có — nền tảng quyết định KHI NÀO optimize</td></tr>
+<tr><td>1c</td><td>Continuous profiling (JFR/Pyroscope)</td><td>Cho biết <em>frame nào</em> nóng, lưu lịch sử, so sánh theo release</td><td>Cần lưu trữ profile, đọc flame graph đòi hỏi kỹ năng</td><td>Trung bình cao</td><td>Neutral (JFR overhead thấp, đo trên máy)</td><td>Medium</td><td>Luôn bật JFR; thêm Pyroscope khi nhiều service cần so sánh chéo</td></tr>
+<tr><td>2a</td><td>Sampling profiler (async-profiler, <code>--cpu-prof</code>)</td><td>Overhead thấp, hotspot CPU rõ ràng</td><td>Không cho span thời gian I/O chính xác; observer effect</td><td>Trung bình</td><td>Neutral</td><td>Thấp</td><td>Trả lời "CPU mất ở đâu"</td></tr>
+<tr><td>2b</td><td>Instrumentation tracing (OpenTelemetry spans)</td><td>Thời gian từng bước, cross-service, join với DB/pool</td><td>Overhead mỗi span, sampling cần khôn (tail-based), data volume</td><td>Cao</td><td>Có thể giảm nhẹ nếu sampling sai</td><td>Cao hơn (span storage)</td><td>Trả lời "request mất thời gian ở đâu trong chuỗi"</td></tr>
+<tr><td>3a</td><td>Tăng CPU (scale up)</td><td>Nhanh, ít code change</td><td>Không sửa contention/bug; chi phí tăng tuyến tính; GC worse</td><td>Thấp</td><td>Chỉ hữu ích khi CPU-bound thật</td><td>Cao theo thời gian</td><td>Đã chứng minh CPU-bound bằng profile, và còn dư lever khác</td></tr>
+<tr><td>3b</td><td>Tối ưu hotspot (code/N+1)</td><td>Root cause fix, tiết kiệm lâu dài, giảm cả resource</td><td>Tốn engineering time; rủi ro regression nếu không verify</td><td>Trung bình cao</td><td>Lớn nếu đúng hotspot</td><td>Thấp (một lần)</td><td>Đã có flame graph chỉ rõ ≥20% thời gian ở 1 chỗ</td></tr>
+<tr><td>3c</td><td>Cache (Redis/local)</td><td>Giảm work cho backend, giảm latency</td><td>Stale, invalidation phức tạp, thêm thành phần</td><td>Trung bình</td><td>Rất lớn cho data read-heavy</td><td>Medium (RAM, ops)</td><td>Data read-heavy, dữ liệu cho phép staleness theo TTL</td></tr>
+<tr><td>3d</td><td>Async/queue offload</td><td>Tách peaks, bảo vệ DB, retry được</td><td>Độ phức tạp tăng, eventual consistency, cần idempotency</td><td>Cao</td><td>Tốt cho tail latency của client-facing API</td><td>Medium (queue infra)</td><td>Workload chấp nhận được xử lý nền (email, notification, report)</td></tr>
+<tr><td>4a</td><td>JMH microbenchmark</td><td>Cô lập chính xác 1 hotpath, tái lập được</td><td>Không phản ánh contention/I/O/load thật; dễ overfit</td><td>Trung bình</td><td>Neutral</td><td>Thấp</td><td>So sánh 2 implementation thuần (algorithm, serialize)</td></tr>
+<tr><td>4b</td><td>A/B benchmark trên staging với traffic thật</td><td>Gần production nhất, bắt contention + pool + GC thật</td><td>Phức tạp dựng môi trường, noise do infra</td><td>Cao</td><td>Neutral</td><td>Medium</td><td><strong>Verify cuối cùng trước khi merge</strong></td></tr>
+<tr><td>5a</td><td>Optimize sớm (premature)</td><td>Cảm giác "đang làm gì đó"</td><td>Tốn thời gian, tăng complexity, có thể worse</td><td>—</td><td>Thường 0 hoặc âm</td><td>Engineering cost cao</td><td>Không bao giờ, trừ khi có bằng chứng đo</td></tr>
+<tr><td>5b</td><td>Optimize theo SLO/bottleneck</td><td>Mọi effort gắn với giá trị thật, dễ biện minh cho stakeholder</td><td>Cần kỷ luật chờ đúng lúc, cần SLO định nghĩa sẵn</td><td>Thấp (quy trình)</td><td>Đúng chỗ nhất</td><td>Rất thấp</td><td><strong>Mặc định — đây là nguyên tắc của bài</strong></td></tr>
+<tr><td>6a</td><td>GC tuning (G1→ZGC)</td><td>Giảm pause, ít code change</td><td>Phức tạp tuning, có thể tăng throughput cost, che symptom leak</td><td>Trung bình cao</td><td>Tốt cho latency-sensitive</td><td>Medium</td><td>Allocation rate đã giảm mà pause vẫn vượt SLO</td></tr>
+<tr><td>6b</td><td>Giảm allocation rate</td><td>Xóa <em>nguyên nhân</em> pause + giảm network memory + giảm heap size</td><td>Cần sửa code (log, serializer, object churn)</td><td>Trung bình</td><td>Toàn diện</td><td>Thấp</td><td><strong>Chọn trước khi tuning GC</strong> — đo bằng JFR allocation sample</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-principles">Nguyên tắc chốt</h3>
+<blockquote><strong>Đo → chứng minh → mới merge.</strong> Mọi thay đổi performance phải kèm: (1) số before/after cùng điều kiện, (2) benchmark tái lập được, (3) test không regression correctness, (4) rollback plan.</blockquote>
+
+<hr>
+
+<h2 id="part10">PART 10 - Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1 (Beginner) — Tìm bottleneck bằng percentile + flame graph (Java)</h3>
+<p><strong>Problem:</strong> endpoint mô phỏng <code>RecommendationService</code> chạy 300ms+, không biết hotspot.</p>
+<p><strong>Starter code</strong> (<code>RecommendationService.java</code> — có sẵn bug performance):</p>
+
+<pre><code class="language-java">import java.util.*;
+import java.util.concurrent.*;
+
+public class RecommendationService {
+    static final Map&lt;Integer, String&gt; DB = new HashMap&lt;&gt;();
+    static { for (int i = 0; i &lt; 500; i++) DB.put(i, "p" + i); }
+    static final Map&lt;Integer, String&gt; CACHE = new HashMap&lt;&gt;();
+
+    public String recommend(int userId) throws Exception {
+        synchronized (CACHE) {                 // BUG: lock quá rộng
+            String base;
+            if (CACHE.containsKey(userId)) base = CACHE.get(userId);
+            else {
+                Thread.sleep(5); base = DB.get(userId % 500);   // N+1 mô phỏng
+                Thread.sleep(5); DB.get((userId + 1) % 500);   // query 2
+                Thread.sleep(5); DB.get((userId + 2) % 500);   // query 3
+                CACHE.put(userId, base);
+            }
+            StringBuilder sb = new StringBuilder();             // allocation mỗi request
+            for (int i = 0; i &lt; 300; i++) sb.append(base).append(i);
+            return "{\"rec\":\"" + base + "\",\"n\":\"" + sb.length() + "\"}";
+        }
+    }
+
+    public static void main(String[] args) throws Exception { /* driver như PerfBench */ }
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết hàm <code>percentile(long[] sorted, double q)</code> — <strong>nearest-rank</strong>: vị trí 1-based = <code>ceil(q × n)</code> → giá trị tại vị trí đó. <strong>Test với dataset cố định</strong> 1..1000: p50=500, p95=950, p99=990 (0-based index = <code>ceil(q×n) − 1</code>; lưu ý pattern <code>sorted[(int)(n*q)]</code> trong PerfBench cho 501/951/991 với dataset này — khác quy ước, hãy ghi rõ quy ước trong code).</li>
+<li>Đo baseline: chạy 10k requests, 8 threads → in p50/p95/p99 + RPS.</li>
+<li>Capture profile: <code>java -XX:StartFlightRecording=duration=60s,filename=rec.jfr PerfBench</code> rồi <code>jfr print --events jdk.JavaMonitorEnter rec.jfr</code> <strong>hoặc</strong> async-profiler: <code>asprof -d 30 -f flame.html &lt;pid&gt;</code>; mở flame graph, liệt kê <strong>top 3 hot frames</strong>.</li>
+<li>Viết bảng: <code>frame | % time | nghi vấn | thay đổi đề xuất</code>.</li>
+</ol>
+
+<p><strong>Expected behavior sau khi sửa</strong> (gộp "3 query" thành 1 lần sleep, thu hẹp lock bằng <code>computeIfAbsent</code> trên <code>ConcurrentHashMap</code>, bỏ allocation thừa): <strong>p99 giảm ≥ 50%</strong> với cùng load.</p>
+
+<p><strong>Test cases:</strong></p>
+<pre><code class="language-java">// PercentileTest: dataset cố định 1..1000, nearest-rank (ceil(q*n)-1)
+assertEquals(500, percentile(sorted, 0.50));
+assertEquals(950, percentile(sorted, 0.95));
+assertEquals(990, percentile(sorted, 0.99));
+// ThroughputTest: sau fix, RPS không được &lt; 90% baseline (không regression)</code></pre>
+
+<p><strong>Hints:</strong> đừng tối ưu trước khi có flame graph; nếu flame graph không trỏ vào <code>recommend</code>, bạn đang sai môi trường đo.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Có flame graph (ảnh hoặc mô tả top frames đọc được) + bảng before/after p50/p95/p99/RPS;</li>
+<li>Giải thích được vì sao lock scope rộng gây p99 cao (không chỉ "nhanh hơn");</li>
+</ul>
+
+<p><strong>Extension:</strong> bật JFR continuous 60s, đọc event <code>jdk.JavaMonitorEnter</code>, sort theo total blocked time — so sánh với suy đoán của bạn.</p>
+
+<h3 id="part10-lab2">Lab 2 (Production-like) — Tối ưu API có N+1 + lock (Java, load test)</h3>
+<p><strong>Problem:</strong> <code>GET /orders/summary</code> dưới <strong>100 RPS</strong> đã <strong>1.2s</strong> (mô phỏng DB sleep 8ms × 5 query + <code>synchronized</code> cache hot).</p>
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Đo theo load: mở rộng driver PART 3 lên 100 RPS cố định (scheduled executor) → ghi p99.</li>
+<li>Xác định <strong>đúng 2 bottleneck</strong>: (a) lock contention (jstack/<code>jdk.JavaMonitorEnter</code>), (b) N+1 (phân rã 5 × 8ms).</li>
+<li>Sửa:
+<ul>
+<li><code>synchronized</code> toàn bộ → <code>ConcurrentHashMap.computeIfAbsent</code> <strong>hoặc</strong> striped lock (nhiều lock theo bucket) — giải thích trade-off của cách chọn;</li>
+<li>5 query mô phỏng → <strong>1 query batch</strong> (1 × 8ms + deserialize).</li>
+</ul>
+</li>
+<li>Verify: cùng load 100 RPS → <strong>p99 &lt; 300ms</strong>.</li>
+</ol>
+
+<p><strong>Starter code:</strong> dùng lại <code>RecommendationService</code> (Lab 1) đổi thành <code>OrdersSummaryService</code> với 5 sleep/query.</p>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><strong>Concurrency correctness:</strong> 8 thread cùng gọi <code>summary()</code> cho 100 order → kết quả bằng nhau và đúng mô hình (so với single-thread reference).</li>
+<li><strong>Không deadlock:</strong> test có timeout (<code>assertTimeoutPreemptively(Duration.ofSeconds(10), ...)</code>) — fail nếu treo.</li>
+<li><strong>Không regression throughput:</strong> RPS sau fix ≥ RPS trước fix.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Script benchmark tái lập được (1 lệnh chạy, in bảng before/after);</li>
+<li>Bảng p50/p95/p99/RPS + <code>%</code> cải thiện;</li>
+<li>Đoạn giải thích trade-off: striped lock vs <code>computeIfAbsent</code> (mất gì? — ví dụ: mất khả năng lock nhiều key cùng lúc khi cần invariant liên key).</li>
+</ul>
+
+<p><strong>Extension:</strong> thêm cache TTL 5s + đo hit ratio trước/sau; giải thích invalidation (mở bài caching nếu có trong chương trình).</p>
+
+<h3 id="part10-lab3">Lab 3 (Advanced) — Node.js event loop + allocation (TypeScript)</h3>
+<p><strong>Problem:</strong> payment webhook handler block event loop → các request khác (health, read API) bị starve.</p>
+<p><strong>Requirements:</strong></p>
+<ol>
+<li>Đo event-loop delay: <code>monitorEventLoopDelay</code> → ghi p99 trước khi sửa.</li>
+<li>Profile: <code>node --cpu-prof</code> → import speedscope → xác định frame CPU-heavy (<code>heavySync</code>, <code>JSON.parse</code>).</li>
+<li>Sửa (chọn ít nhất 2):
+<ul>
+<li>chuyển CPU-heavy sang <code>worker_threads</code> (hoặc chunked processing với <code>setImmediate</code> giữa các chunk);</li>
+<li>thay <code>JSON.parse</code> chuỗi to bằng stream parse (<code>stream-json</code>) hoặc parse một lần &amp; cache;</li>
+<li><code>await sequential</code> → <code>Promise.all</code>.</li>
+</ul>
+</li>
+<li>Đo lại: event-loop delay p99 trước/sau, ghi <strong>cụ thể số đo được</strong>.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><strong>Idempotency:</strong> gọi webhook cùng <code>eventId</code> 2 lần (song song) → chỉ tạo 1 payment record (webhook vẫn đúng sau khi refactor — correctness không được đổi vì tối ưu).</li>
+<li><strong>Delay p99:</strong> assert delay p99 sau &lt; delay p99 trước (trên cùng máy, cùng số request).</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Bảng before/after: handler p50/p99 + event-loop delay p99 + RPS;</li>
+<li>Giải thích <em>vì sao</em> (<code>Promise.all</code> bỏ 20ms chờ tuần tự; worker thread trả event loop cho I/O → healthcheck không còn bị starve);</li>
+<li>Flame graph trước/sau mô tả được frame nào biến mất/nhỏ lại.</li>
+</ul>
+
+<p><strong>Extension:</strong> thêm 1 OpenTelemetry span quanh handler → so sánh <em>tracing</em> (thời gian từng bước) với <em>profiling</em> (CPU theo frame): mỗi cái trả lời câu hỏi nào? Đây chính là bảng #2 ở PART 9.</p>
+
+<hr>
+
+<h2 id="part11">PART 11 - Staff Engineer Perspective</h2>
+
+<h3 id="part11-senior">Senior Engineer cần gì</h3>
+<ul>
+<li>Thành thạo công cụ profiling: JFR/async-profiler/JMH (Java), <code>--cpu-prof</code>/<code>perf_hooks</code> (Node.js), Pyroscope/Parca (multi-language).</li>
+<li><strong>Đo được</strong> số (p50/p95/p99, flame graph), <strong>sửa được</strong> hotpath, biết viết benchmark đúng (warmup, JIT-aware, statistical significance).</li>
+<li>Tôn trọng baseline: không tối ưu khi chưa có flame graph, không claim improvement khi chưa verify before/after.</li>
+<li>Ở mức này, giá trị chủ yếu là <em>kỹ năng cá nhân</em> — giải quyết incident nhanh, tối ưu endpoint mình own.</li>
+</ul>
+
+<h3 id="part11-staff">Staff Engineer cần sâu hơn</h3>
+<ul>
+<li>Không chỉ "sửa endpoint này" mà <strong>mô hình hóa capacity</strong> (Little's Law để ước lượng worker/pool, queueing theory để dự báo khi nào cần scale).</li>
+<li>Chọn <strong>lever đúng thứ tự</strong>: giảm work → cache → async → scale (thay vì nhảy ngay tới "thêm máy").</li>
+<li><strong>Tích hợp continuous profiling vào CI/CD và production</strong>: mỗi release so sánh flame graph với release trước — bắt regression âm thầm (performance regression test như một gate).</li>
+<li>Thiết kế <strong>SLO + error budget</strong> để quyết định <em>KHI NÀO</em> tối ưu: không có budget = không ai được optimize theo cảm tính.</li>
+<li>Phối hợp đa-service vì <strong>tail latency amplification</strong> khiến "mỗi service đạt SLA" chưa đủ — phải đo end-to-end.</li>
+<li>Staff cũng là người <strong>dịch bằng chứng kỹ thuật sang ngôn ngữ rủi ro</strong> cho PM/CTO: "p99 tăng 200ms = 2% conversion drop = $50K/tháng".</li>
+</ul>
+
+<h3 id="part11-principal">Principal Engineer quan tâm chiến lược</h3>
+<ul>
+<li><strong>Performance budget như non-functional requirement</strong> trong architecture review (giống security ở bài 35 — không phải "sau này rồi tính").</li>
+<li><strong>Trade-off tổ chức</strong>: đội nào sở hữu latency? Platform team có cung cấp profiler + dashboard <em>self-service</em> cho mọi đội không? Hay mỗi team tự dựng → 5 stack khác nhau?</li>
+<li>Tránh văn hóa "tối ưu mù" — mọi quyết định dựa trên <strong>dữ liệu và business impact</strong>, không phải "em cảm thấy chậm".</li>
+<li>Cân nhắc <strong>chi phí</strong>: instance cost (tăng 2× CPU = tiền thật mỗi tháng) vs engineering time (một tuần sửa N+1 = tiết kiệm dài hạn hơn). Đôi khi "mua CPU rẻ hơn sửa code".</li>
+<li><strong>Chuẩn hóa observability stack</strong> xuyên service: 1 cách đọc flame graph chung, 1 SLO template, 1 error budget policy — để mọi team nói cùng ngôn ngữ.</li>
+<li>Đôi khi <strong>chủ động chấp nhận chậm hơn</strong> để đổi lấy đơn giản/maintainability — performance không phải goal tuyệt đối, <em>value/cost</em> mới là.</li>
+</ul>
+
+<h3 id="part11-arch">Quyết định kiến trúc</h3>
+<ul>
+<li><strong>Staff/Principal quyết định "performance policy"</strong> chứ không quyết định từng optimization cụ thể.</li>
+<li><strong>Thiết lập guardrails</strong>: "mọi PR phải có benchmark nếu đụng hotpath", "mọi service phải có SLO trước khi production", "mọi optimization phải có flame graph + before/after".</li>
+<li><strong>Xây dựng khung quyết định</strong> để các team tự prioritize optimization, không cần micromanage: error budget hết → freeze feature, chỉ được optimize.</li>
+</ul>
+
+<h3 id="part11-multiteam">Ảnh hưởng đa-team</h3>
+<ul>
+<li><strong>Performance investment ảnh hưởng nhiều team</strong>: frontend (latency perception), backend (throughput), DevOps (infra cost), Product (conversion rate).</li>
+<li><strong>Staff/Principal phải điều phối sự nhất quán</strong>: đảm bảo mọi team đồng nhất về SLO definition, measurement method, error budget policy.</li>
+<li><strong>Giải quyết xung đột</strong>: team A muốn optimize payment flow, team B muốn đầu tư profiling platform, team C muốn ship feature mới → điều phối quyết định dựa trên business impact, không phải "ai nói to hơn".</li>
+</ul>
+
+<h3 id="part11-tradeoffs">Trade-offs tổ chức</h3>
+<ul>
+<li><strong>Đầu tư profiling platform vs optimize từng endpoint</strong>: quá tập trung vào platform → delay optimization cụ thể; quá tập trung vào endpoint → không có visibility dài hạn. Cân bằng: platform là nền, optimization là ứng dụng.</li>
+<li><strong>Trung tâm hóa vs tự chủ</strong>: profiling platform tập trung (Platform team vận hành) vs quyền tự quyết của team (mỗi team tự chọn tool). Cân bằng: platform tập trung, team tự quyết optimization.</li>
+<li><strong>Ngắn hạn vs dài hạn</strong>: quick win (tối ưu 1 endpoint) vs strategic bet (đầu tư continuous profiling). Cân bằng: quick win trước để chứng minh value, strategic bet sau khi có buy-in.</li>
+</ul>
+
+<h3 id="part11-case">Case study đa-team: đầu tư continuous profiling platform hay optimize từng endpoint? (NovaPay)</h3>
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh họa): NovaPay — fintech payment platform 1.2M MAU, 85 kỹ sư, 40 microservice (Java 17 + Node.js). Vấn đề: <strong>timeout rate payment flow = 3.2%</strong> (SLO target &lt; 1%), mỗi timeout = $45 lost transaction + $120 support cost. Q3 vừa rồi có 4 incident performance, tổng thiệt hại ước tính $380K. Câu hỏi đặt lên bàn: <em>"Đầu tư continuous profiling platform cho toàn công ty, hay để mỗi team tự optimize endpoint của mình?"</em> — thuộc về Principal Engineer vì nó ràng buộc 4 team với budget, timeline và risk tolerance khác nhau.</p>
+<p><strong>4 team liên quan:</strong></p>
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Checkout</strong></td><td>11 eng</td><td>Reduce timeout rate từ 3.2% xuống &lt; 1% trong <strong>8 tuần</strong> — Product đã cam kết với board</td></tr>
+<tr><td><strong>Platform</strong></td><td>9 eng</td><td>Đầu tư continuous profiling platform (Pyroscope + Grafana) cho toàn công ty — hiện mỗi team tự dùng tool khác nhau, không so sánh được</td></tr>
+<tr><td><strong>Product</strong></td><td>—</td><td>Ship 3 feature mới trong Q4 (BNPL, recurring payment, international transfer) — không muốn engineering delay vì "performance investigation"</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>Không approve chi phí $15K/tháng cho profiling platform — "tại sao không dùng free tool?"</td></tr>
+</tbody>
+</table>
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Timeline</td><td>Checkout: phải xong trong 8 tuần</td><td>Platform: cần 12 tuần để setup platform + onboard 40 service</td><td>Deadline business vs bandwidth infrastructure</td></tr>
+<tr><td>Scope</td><td>Platform: onboard hết 40 service</td><td>Checkout: chỉ cần optimize payment flow (3 service)</td><td>Platform nghĩ dài hạn, Checkout nghĩ ngắn hạn</td></tr>
+<tr><td>Budget</td><td>Engineering: $15K/tháng managed (Datadog)</td><td>Finance: $0 — dùng open-source tự host</td><td>Chưa ai quantify <strong>chi phí của status quo</strong> (4 incident Q3 = $380K)</td></tr>
+<tr><td>Ownership</td><td>Platform: Platform team vận hành</td><td>Checkout: mỗi team tự optimize, Platform chỉ cung cấp dashboard</td><td>Khác cost center — Platform trả opex, Checkout không trả</td></tr>
+</tbody>
+</table>
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team → bắt buộc RFC, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"chọn platform nào"</em> thành <em>"xây dựng performance culture"</em>, rồi tách thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Immediate optimization cho payment flow</strong> — reversible, chốt trong 2 tuần, làm ngay.</li>
+<li>(b) <strong>Continuous profiling platform</strong> — one-way door, plan theo quarter, onboard 10 service trước.</li>
+<li>(c) <strong>SLO + error budget policy</strong> — quyết định process, cần buy-in từ Product.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Product bị delay feature, Finance phải approve chi phí) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Business impact 30% · Time to value 25% · TCO 2 năm 20% · Scalability 15% · Team autonomy 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li><strong>Immediate:</strong> Checkout optimize payment flow (3 service) trong 2 tuần — target timeout rate &lt; 1.5% (không phải &lt; 1% vì &lt; 1% cần platform).</li>
+<li><strong>Platform:</strong> onboard 10 service priority (payment, checkout, auth) trong Q4, dùng <strong>Datadog managed</strong> (không tự host vì Platform team không có bandwidth).</li>
+<li><strong>Policy:</strong> SLO + error budget áp dụng cho 10 service priority trước, expand ra toàn công ty trong Q1 năm sau. <strong>Product agree</strong>: nếu error budget hết → freeze feature, chỉ được optimize.</li>
+<li><strong>Revisit date:</strong> sau 6 tháng. <strong>Kill criteria:</strong> timeout rate &gt; 2% HOẶC chi phí &gt; $20K/tháng → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Trọng số</th><th>Self-host Pyroscope</th><th>Datadog managed (chọn)</th><th>Status quo (mỗi team tự)</th></tr>
+</thead>
+<tbody>
+<tr><td>Business impact</td><td>30%</td><td>4/5</td><td>5/5</td><td>2/5</td></tr>
+<tr><td>Time to value</td><td>25%</td><td>2/5</td><td>5/5</td><td>3/5</td></tr>
+<tr><td>TCO 2 năm</td><td>20%</td><td>5/5</td><td>3/5</td><td>1/5</td></tr>
+<tr><td>Scalability</td><td>15%</td><td>3/5</td><td>5/5</td><td>2/5</td></tr>
+<tr><td>Team autonomy</td><td>10%</td><td>4/5</td><td>3/5</td><td>5/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>3.55</strong></td><td><strong>4.40</strong></td><td><strong>2.35</strong></td></tr>
+</tbody>
+</table>
+<pre class="mermaid">flowchart TD
+    A["Phát hiện: timeout rate 3.2%&lt;br/&gt;4 incident Q3 = $380K"] --&gt; B{Classify:&lt;br/&gt;one-way door&lt;br/&gt;multi-team?}
+    B -- "Yes" --&gt; C["Principal viết&lt;br/&gt;Design doc 1 trang"]
+    C --&gt; D["Consultation:&lt;br/&gt;4 team + team sẽ MẤT lợi ích"]
+    D --&gt; E["Agree tiêu chí&lt;br/&gt;+ weighted scoring"]
+    E --&gt; F["TCO 2 năm&lt;br/&gt;+ sensitivity"]
+    F --&gt; G["RFC review 5 ngày&lt;br/&gt;silence = dissent"]
+    G --&gt; H["ADR-023 Accepted&lt;br/&gt;+ revisit + kill criteria"]
+    H --&gt; I["Measure → Revisit&lt;br/&gt;hoặc Supersede"]
+    B -- "No" --&gt; J["Lightweight:&lt;br/&gt;ADR nửa trang,&lt;br/&gt;Tech Lead approve"]</pre>
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+<ul>
+<li>Timeout rate payment flow: <strong>3.2% → 0.8%</strong> (đạt SLO &lt; 1%).</li>
+<li>Platform team chi cho profiling ops: <strong>0 FTE → 0.1 FTE</strong> (chỉ monitor dashboard, không vận hành infra).</li>
+<li>Chi phí thực tế $14.2K/tháng — trong dự toán; <strong>tránh 4 incident/năm = tiết kiệm $380K</strong>.</li>
+<li>10 service priority có continuous profiling → phát hiện 2 performance regression trước khi production (estimated avoid $60K).</li>
+<li>Error budget policy: 3 lần trigger freeze feature → team tự optimize thay vì chờ Platform.</li>
+<li><strong>Bài học</strong>: "mua CPU rẻ hơn sửa code" đôi khi đúng — nhưng chỉ khi đã đo và chứng minh được root cause.</li>
+</ul>
+
+<h3 id="part11-tco">Phân tích định lượng: TCO, ROI, Sensitivity</h3>
+<p>Principal không bàn "platform nào tốt hơn" — bàn <em>TCO bao nhiêu, ROI có robust trước sai lệch không, break-even point ở đâu</em>. Số liệu case study NovaPay (mô phỏng; loaded cost <strong>$100/h</strong>):</p>
+<p><strong>Bước 1 — TCO 2 năm cho 3 phương án</strong> (giả định: 40 service, Platform team 9 eng, SRE fully-loaded $165K/năm):</p>
+<table>
+<thead>
+<tr><th>Hạng mục (2 năm)</th><th>A: Self-host Pyroscope</th><th>B: Datadog managed (chọn)</th><th>C: Status quo (mỗi team tự)</th></tr>
+</thead>
+<tbody>
+<tr><td>License / infra</td><td>$0 (open-source)</td><td>$360,000 ($15K/tháng × 24)</td><td>$0</td></tr>
+<tr><td>Nhân sự vận hành</td><td>$330,000 (2.0 FTE SRE)</td><td>$24,000 (0.1 FTE monitor)</td><td>$0 (nhưng mỗi team tự debug)</td></tr>
+<tr><td>Setup / training</td><td>$40,000 (4 eng-months)</td><td>$20,000 (2 eng-months)</td><td>$0</td></tr>
+<tr><td>Chi phí ẩn <em>ước lượng, confidence thấp</em></td><td>—</td><td>$30,000 (vendor lock-in risk)</td><td>$760,000 (4 incident/năm × $190K + mất velocity $100K)</td></tr>
+<tr><td><strong>TCO 2 năm</strong></td><td><strong>$370,000</strong></td><td><strong>$434,000</strong></td><td><strong>$760,000</strong></td></tr>
+</tbody>
+</table>
+<p><strong>Bước 2 — Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead>
+<tr><th>Kịch bản sai lệch</th><th>A: Self-host</th><th>B: Datadog</th><th>Winner</th></tr>
+</thead>
+<tbody>
+<tr><td>Base case</td><td>$370,000</td><td>$434,000</td><td>A (+$64,000)</td></tr>
+<tr><td>License +30% ($19.5K/tháng)</td><td>$370,000</td><td>$542,000</td><td>A (+$172,000)</td></tr>
+<tr><td>Self-host cần 3.0 FTE thay vì 2.0</td><td>$540,000</td><td>$434,000</td><td><strong>B</strong> (+$106,000) — điểm break</td></tr>
+<tr><td>Incident frequency giảm 50% (chỉ 2/năm)</td><td>$370,000</td><td>$434,000</td><td>A (+$64,000)</td></tr>
+<tr><td>Incident frequency tăng 50% (6/năm)</td><td>$370,000</td><td>$434,000</td><td>A (+$64,000)</td></tr>
+<tr><td>License +30% <strong>VA</strong> FTE +50%</td><td>$540,000</td><td>$542,000</td><td><strong>Hòa</strong> — cờ vàng</td></tr>
+</tbody>
+</table>
+<p><strong>Break-even point:</strong> B thắng A khi self-host cần <strong>> 2.4 FTE</strong> — tức cushion <strong>+25%</strong> so với 2.0 FTE dự kiến. Kết luận đưa vào ADR: <em>"Phương án A rẻ hơn về TCO, nhưng phương án B robust trước sai lệch FTE và time-to-value nhanh hơn 3 tháng. Với deadline 8 tuần của Checkout, chọn B."</em></p>
+<p><strong>Bước 3 — ROI của chính performance investment</strong> (Principal phải defend cả "tại sao lại tốn tiền cho profiling"):</p>
+<table>
+<thead>
+<tr><th>Thành phần</th><th>Ước tính/năm</th><th>Giả định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Chi phí:</strong> profiling platform (Datadog)</td><td>−$180,000</td><td>$15K/tháng × 12</td></tr>
+<tr><td><strong>Tránh incident:</strong> giảm 4 incident/năm → 1 incident/năm</td><td>+$380,000</td><td>3 incident × $190K (lost transaction + support)</td></tr>
+<tr><td><strong>Tăng conversion:</strong> timeout rate giảm 3.2% → 0.8% = +2.4% conversion</td><td>+$240,000</td><td>1.2M MAU × $50 avg order × 2.4% × 10% attribution</td></tr>
+<tr><td><strong>Engineering velocity:</strong> continuous profiling giảm debug time 40%</td><td>+$60,000</td><td>40 eng × 2h/tuần × $100 × 50 tuần × 40%</td></tr>
+<tr><td><strong>Net benefit / ROI</strong></td><td><strong>+$500,000/năm · ROI ≈ 2.8×</strong></td><td>Payback ≈ 4 tháng</td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+  <div class="callout-title">Nguyên tắc phân tích tài chính ở cấp Principal</div>
+  Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 25–30%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Đây cũng chính là bộ công cụ dùng cho <strong>Lesson 44 (ADR)</strong> và <strong>Lesson 49 (Tech Debt ROI)</strong> — cùng một khung: TCO 2 năm → sensitivity → break-even → kill criteria.
+</div>
+
+<h3 id="part11-cod">Cost of delay · Org governance metrics: đo gì để defend quyết định</h3>
+<p>TCO trả lời <em>"chọn cái nào"</em> — còn <strong>cost of delay (CoD)</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em>. Đây là con số khiến một RFC không rơi vào "để tuần sau cũng được".</p>
+<p><strong>Bước 4 — Cost of delay của NovaPay (mỗi tuần KHÔNG quyết định):</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần CoD/tuần</th><th>Số tiền</th><th>Cách tính (giả định ghi rõ)</th></tr>
+</thead>
+<tbody>
+<tr><td>Incident còn đang xảy ra</td><td><strong>$7,300</strong></td><td>$380K/4 incident × (1/52 tuần) × 4 incident/năm</td></tr>
+<tr><td>Timeout rate = lost conversion</td><td><strong>$4,600</strong></td><td>1.2M MAU × $50 × 3.2% × 10% attribution ÷ 52 tuần</td></tr>
+<tr><td>Engineering debug time (không có profiling)</td><td><strong>$2,400</strong></td><td>40 eng × 3h/tuần × $100 × (1 − 40% savings) ÷ 52</td></tr>
+<tr><td><strong>Tổng CoD</strong></td><td><strong>≈ $14,300/tuần</strong></td><td>Cộng lại; confidence: medium — ba thành phần đều là ước lượng đã publicize giả định</td></tr>
+</tbody>
+</table>
+<p><strong>Điều CoD giải thích:</strong></p>
+<ul>
+<li>Còn <strong>8 tuần</strong> đến deadline Checkout → delay tối đa của việc <em>không quyết</em> ≈ <strong>$114K</strong>, cộng thêm rủi ro timeout rate không giảm (Product cam kết với board).</li>
+<li><strong>Quyết định chốt sớm 2 tuần = tiết kiệm ~$28.6K</strong> — trong khi toàn bộ consultation (4 team × 1h × $100) chỉ tốn <strong>$400</strong>. Tức là chi phí tham vấn = 1.4% CoD của 2 tuần trì hoãn: <em>tham vấn là khoản đầu tư rẻ nhất trong cả quyết định này</em>.</li>
+<li>Ngược lại: nếu RFC trôi 4 tuần không chốt vì thiếu decider → mất <strong>$57.2K</strong> = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do Template C có timebox ở bước DECIDE.</li>
+</ul>
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+<p>Performance investment chỉ là chi phí nếu không measure. Baseline lấy từ Q3 (trước khi đầu tư); "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả investment lẫn decision:</p>
+<table>
+<thead>
+<tr><th>Metric</th><th>Baseline (Q3)</th><th>Target 6 tháng</th><th>Thực tế 6 tháng</th><th>Cách đo</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Timeout rate</strong> (payment flow)</td><td>3.2%</td><td>&lt; 1%</td><td><strong>0.8%</strong></td><td>APM metrics (Datadog)</td></tr>
+<tr><td><strong>% service có SLO</strong></td><td>15%</td><td>100% (10 priority)</td><td><strong>100%</strong></td><td>Service catalog + SLO definition</td></tr>
+<tr><td><strong>Performance regression caught trước production</strong></td><td>0</td><td>≥ 2/quý</td><td><strong>2</strong></td><td>CI/CD benchmark gate</td></tr>
+<tr><td><strong>Time to diagnose performance issue</strong></td><td>4 giờ</td><td>&lt; 30 phút</td><td><strong>22 phút</strong></td><td>Incident post-mortem</td></tr>
+<tr><td><strong>Error budget trigger rate</strong></td><td>N/A</td><td>1–2 lần/quý</td><td><strong>3 lần</strong></td><td>Error budget dashboard</td></tr>
+<tr><td><strong>Chi phí profiling/năm</strong></td><td>không track</td><td>≤ $180K (bảng ROI)</td><td><strong>$170K</strong></td><td>Finance report</td></tr>
+</tbody>
+</table>
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số lượng</em> optimization (khuyến khích optimization rác) — thưởng theo timeout rate ↓ và incident ↓. Chất lượng đo bằng <em>optimization có before/after data</em>, không bằng số PR.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<h3 id="part11-templates">Templates cho Principal: Design doc 1 trang · RFC checklist · Decision ladder</h3>
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay.</p>
+<p><strong>Template A — Design doc 1 trang</strong> (≤ 600 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+<pre><code class="language-text">DESIGN DOC — 1 TRANG (≤ 600 từ)
+────────────────────────────────────────────────────────
+TITLE        · Status: Draft/Review/Accepted · Deciders: [...] · Date
+
+1. PROBLEM         2–3 câu. BẮT BUỘC có con số:
+                   cost of delay = $X/tuần hoặc Y% conversion.
+2. GOALS           3–5 bullet, đo được.
+   NON-GOALS       2–3 bullet — quan trọng hơn GOALS,
+                   ngăn scope creep.
+3. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 2 năm.
+4. RECOMMENDATION  Option thắng + bảng tiêu chí weighted
+                   (tiêu chí phải đã agree với stakeholders).
+5. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực, không PR hóa quyết định.
+6. METRICS         2–3 số theo dõi sau khi ship.
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (điều kiện đảo ngược quyết định).
+7. REFERENCES      Link ADR, RFC, dashboard, spreadsheet TCO.
+────────────────────────────────────────────────────────
+Quy tắc: gửi pre-read ≥ 24h trước meeting.
+         Meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+<p><strong>Template B — RFC checklist</strong> (multi-team, one-way door; tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC CHECKLIST — trước khi gửi review
+□ Problem statement có cost of delay định lượng
+  (mỗi tuần trì hoãn = mất bao nhiêu)
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 2 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa?
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club)
+□ Compliance/security review nếu có PII / PCI / PHI
+□ Migration plan + ROLLBACK plan (one-way door bắt buộc)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 5 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+<p><strong>Template C — Decision ladder 6 bước</strong> (khung lặp lại cho mọi quyết định đa-team):</p>
+<pre><code class="language-text">DECISION LADDER — 6 bước cho quyết định đa-team
+────────────────────────────────────────────────────────
+1. CLASSIFY   One-way hay two-way? Phạm vi: 1 team /
+              nhiều team / công ty? → xác định process.
+2. FRAME      Problem + cost of delay + constraint
+              (budget / deadline / compliance).
+              Không có deadline = chưa cần quyết ngay.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT lợi ích.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi mới chấm điểm → TCO → sensitivity.
+5. DECIDE     Decider theo escalation path chốt
+              trong timebox; ADR trong 48 giờ.
+6. REVISIT    Metrics + revisit date + kill criteria.
+              Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Áp dụng: two-way + 1 team → nhảy từ bước 1 sang 5
+         (ADR nửa trang, Tech Lead approve).
+</code></pre>
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr><th>Phân loại quyết định</th><th>Artifact</th><th>Thời gian</th><th>Ai approve</th></tr>
+</thead>
+<tbody>
+<tr><td>Two-way · 1 team</td><td>ADR nửa trang (3–5 câu)</td><td>1 ngày</td><td>Tech Lead</td></tr>
+<tr><td>Two-way · nhiều team</td><td>ADR đầy đủ + RFC-lite</td><td>3–5 ngày</td><td>Staff Engineer</td></tr>
+<tr><td>One-way · 1 team</td><td>Design doc 1 trang + ADR</td><td>1 tuần</td><td>Staff + affected lead</td></tr>
+<tr><td>One-way · nhiều team</td><td>Design doc + RFC checklist + TCO/sensitivity + ADR</td><td>2–3 tuần (review window 5 ngày)</td><td>Principal (facilitator)</td></tr>
+</tbody>
+</table>
+
+<h3 id="part11-open">Câu hỏi mở</h3>
+<p>Một Principal <strong>từ chối</strong> optimize feature X vì engineering cost lớn hơn lợi ích SLO — họ lập luận thế nào bằng số liệu? Gợi ý hướng: (1) đo delta SLO nếu optimize thành công 100% (giả sử best case) → quy đổi ra business metric (conversion, timeout rate); (2) nhân với xác suất thành công và chi phí engineer-week + rủi ro regression; (3) so sánh với lever rẻ hơn (scale 1 instance, cache) và cơ hội cost: "chúng ta có thể mua 3 tháng CPU với 2 ngày engineering" — nếu đúng, từ chối là quyết định đúng. Bài học: <strong>Principal optimize portfolio engineering effort, không optimize code.</strong></p>
+
+<hr>
+
+<h2 id="part12">PART 12 - Knowledge Assessment</h2>
+
+<p><em>(Không hiện đáp án — tự làm trước khi mở flashcards PART 13)</em></p>
+
+<h3 id="part12-a">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>Vì sao p99 quan trọng hơn average trong SLA API? Hãy lấy ví dụ một phân bố có cùng average nhưng trải nghiệm người dùng khác nhau.</li>
+<li>Phân biệt <strong>sampling profiler</strong> và <strong>instrumentation tracing</strong> — mỗi loại trả lời câu hỏi gì, khi nào dùng cái nào?</li>
+<li>Giải thích <strong>observer effect</strong> trong profiling và ít nhất 2 cách giảm ảnh hưởng của nó.</li>
+<li><strong>Amdahl's Law:</strong> nếu tối ưu 20% code đang chạy 80% thời gian với speedup = 10×, speedup tổng tối đa là bao nhiêu? Tính toán cụ thể.</li>
+<li>Vì sao benchmark không warmup / không JIT-aware có thể cho kết quả <strong>sai</strong> trên JVM? Kể ít nhất 3 bẫy.</li>
+</ol>
+
+<h3 id="part12-b">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>Service có <strong>p50 ổn định 40ms nhưng p99 = 4s, CPU chỉ 30%</strong>. Bạn nghi ngờ gì (ít nhất 3 giả thuyết)? Đo trước bằng gì, bằng chứng nào bác bỏ giả thuyết nào?</li>
+<li>Sau khi "tối ưu" bằng cách <strong>tăng cache size</strong>, p99 đẹp hơn nhưng thỉnh thoảng trả <strong>dữ liệu sai trong 5 phút</strong>. Điều gì đã xảy ra? Quy trình verify của team đã <strong>thiếu gì</strong> (liên kết PART 8 #8)?</li>
+<li>Node.js service có <strong>RPS thấp dù event loop idle 70%</strong>. Hãy lập kế hoạch chẩn đoán từng bước (công cụ + kỳ vọng kết quả mỗi bước).</li>
+</ol>
+
+<h3 id="part12-c">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Thiết kế <strong>pipeline continuous profiling cho 50 microservice</strong> (Java + Node): ngân sách overhead cho phép bao nhiêu %, flame graph lưu ở đâu/bao lâu, cách điều tra incident với profiling data, cách integrate vào CI để bắt regression.</li>
+<li>Thiết kế <strong>performance test strategy cho payment API</strong>: môi trường test, mô hình tải, SLO dùng làm gate, gate CI (chạy khi nào, ngưỡng nào để fail), cách tránh flaky benchmark (noise, warmup, statistical significance).</li>
+</ol>
+
+<h3 id="part12-d">D. Bài tổng hợp (1)</h3>
+<p>Viết <strong>post-mortem / RFC tối ưu một endpoint ảo</strong> của bạn (mô tả endpoint theo PART 2): gồm baseline đã đo, bằng chứng từ profile (flame graph/event), thay đổi đề xuất, dự kiến impact bằng số, rủi ro, kế hoạch verify (A/B, canary) và rollback. Yêu cầu: mọi con số có nguồn (từ đo hoặc giả định rõ ràng), không có claim không bằng chứng.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 - Flashcards</h2>
+
+<p><em>(Phần này CÓ đáp án — dùng cho active recall; làm Assessment trước khi xem)</em></p>
+
+<div class="flashcard">
+  <div class="q">Q1. Profiling là gì, khác gì với monitoring?</div>
+  <div class="a"><strong>A:</strong> Profiling = quan sát <em>chi tiết</em> hành vi thực thi (stack, frame, allocation, lock) trong một khoảng thời gian để tìm <em>nguyên nhân</em> (ở đâu, frame nào). Monitoring = theo dõi <em>liên tục</em> các số liệu tổng hợp (latency, RPS, error rate) để biết <em>khi nào</em> có vấn đề. Monitoring báo động; profiling chẩn đoán. "Measure → Profile" theo đúng thứ tự đó.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q2. p95/p99 là gì, vì sao phải tính bằng histogram?</div>
+  <div class="a"><strong>A:</strong> p99 = giá trị mà 99% mẫu ≤ nó (1% request chậm hơn). Histogram (HdrHistogram) lưu phân bố theo bucket, cho phép truy vấn percentile chính xác và <strong>merge</strong> giữa nhiều instance/node. Không thể lấy p99 của p99 hay trung bình percentile — percentile không tuyến tính; <code>avg()</code> hoàn toàn che mất tail.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q3. Đọc flame graph thế nào?</div>
+  <div class="a"><strong>A:</strong> Trục hoa = % time (width ∝ thời gian, kể cả frames con), trục dọc = depth stack, hàng = quan hệ anh em (gọi nhau). Màu = palette ngẫu nhiên, không nghĩa hot/cold. Đọc: tìm frame <strong>rộng nhất</strong> ở mỗi nhánh từ dưới lên; frame rộng nhưng nông thường là boundary tốt để tối ưu.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q4. JFR là gì, dùng khi nào so với async-profiler?</div>
+  <div class="a"><strong>A:</strong> Java Flight Recorder — cơ chế built-in của JVM, sampling event (CPU, lock, allocation, GC) với overhead thấp, <strong>phù hợp bật continuous trên production</strong>, xuất file <code>.jfr</code> phân tích bằng <code>jfr print</code>. async-profiler: dùng perf_events/AsyncGetCallTrace, cho flame graph chi tiết hơn, thường chạy có chủ đích trên staging/local khi cần điều tra sâu (lock/allocation flame graph). Nguyên tắc: JFR luôn bật, async-profiler cho dịp điều tra.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q5. CPU-bound vs I/O-bound — triệu chứng?</div>
+  <div class="a"><strong>A:</strong> CPU-bound: CPU cao, RPS tỉ lệ với CPU, tăng thread không giúp (thậm chí worse), flame graph có frame rộng ở code tính toán. I/O-bound: CPU thấp, latency cao, tăng throughput bằng cách tăng concurrency tới điểm bão hòa (pool/DB), flame graph shows nhiều frame chờ/<code>park</code>/<code>poll</code>.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q6. Vì sao tăng thread có thể làm latency xấu đi?</div>
+  <div class="a"><strong>A:</strong> (1) <strong>Contention/convoy</strong>: nhiều thread xếp hàng cho cùng lock → mỗi thread chờ lock (Amdahl); (2) context switch + cache invalidation tốn CPU; (3) quá tải → queue dài → latency = chờ + xử lý (Little's Law); (4) thêm thread = thêm allocation → GC nhiều hơn. Đúng như ví dụ PART 2: 2× CPU worse.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q7. Event-loop delay trong Node.js đo bằng gì?</div>
+  <div class="a"><strong>A:</strong> <code>perf_hooks.monitorEventLoopDelay()</code> (histogram, có <code>percentile(99)</code>) hoặc <code>perf_hooks.eventLoopUtilization()</code> (ELU); kết hợp <code>node --cpu-prof</code>/<code>0x</code> để tìm <em>frame</em> gây block. Delay p99 cao + CPU process thấp = có code sync block loop.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q8. Bẫy microbenchmark phổ biến nhất và cách tránh?</div>
+  <div class="a"><strong>A:</strong> <strong>Dead code elimination</strong> (result không dùng → JIT xóa cả bài toán) và <strong>thiếu warmup</strong> (đo cả thời gian JIT compile). Tránh: dùng <strong>JMH</strong> với <code>@Warmup</code>, <code>@Fork</code>, <code>Blackhole</code> để nuốt result; representative workload; chạy nhiều fork, so sánh xen kẽ A/B.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q9. Little's Law và ứng dụng ước tính worker?</div>
+  <div class="a"><strong>A:</strong> L = λ × W (số job trong hệ thống = throughput × thời gian xử lý). Ước tính: worker cần ≈ λ × W (với W = thời gian một job giữ worker, đơn vị thống nhất). Ví dụ: 100 RPS, mỗi job giữ DB connection 50ms → cần ~5 connection đang bận (chưa tính safety margin &amp; variance).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q10. Quy tắc verify sau optimization?</div>
+  <div class="a"><strong>A:</strong> So sánh <strong>before/after cùng điều kiện</strong> (cùng máy, cùng load, xen kẽ A/B/A/B để khử drift), dùng <strong>percentile</strong> (p99) không dùng average, kèm: benchmark tái lập được, test correctness không regression, ngưỡng improvement vượt noise, rollback plan, và giữ benchmark làm regression gate trong CI.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 - Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-concepts">Core concepts</h3>
+<ol>
+<li><strong>Đo lường:</strong> latency vs throughput, percentile (p50/p95/p99), tại sao average phản ánh sai, SLO là trigger cho optimization.</li>
+<li><strong>Quy trình 5 bước:</strong> Baseline → Measure → Profile → Optimize → Verify (vòng lặp, có exit criteria).</li>
+<li><strong>Công cụ:</strong> Java — JFR (continuous), async-profiler (flame graph), VisualVM, JMH; Node — <code>monitorEventLoopDelay</code>, <code>node --cpu-prof</code>, 0x/clinic.js, <code>perf_hooks</code>.</li>
+<li><strong>4 nhóm bottleneck:</strong> CPU-bound, memory/GC-bound, I/O-bound, lock/concurrency contention — với bảng triệu chứng → nghi vấn ở PART 2.</li>
+<li><strong>Thuyết:</strong> Amdahl's Law (giới hạn speedup), Little's Law (queue/capacity), observer effect, tail latency amplification.</li>
+<li><strong>Trade-off:</strong> scale up vs optimize vs cache vs async; sampling vs tracing; GC tuning vs giảm allocation.</li>
+</ol>
+
+<h3 id="part14-takeaways">Takeaways (5)</h3>
+<ol>
+<li><strong>Không đo = không tối ưu.</strong> Tối ưu không có baseline là đánh cược.</li>
+<li><strong>Optimize theo flame graph (hotspot), không theo cảm tính</strong> — 80/20.</li>
+<li><strong>Mọi thay đổi performance cần benchmark tái lập + regression test + rollback.</strong></li>
+<li><strong>Tail latency là thứ khách hàng cảm nhận</strong> — p99, không phải average.</li>
+<li><strong>Đôi khi đúng nhất là scale out hoặc queue</strong> — không phải viết code nhanh hơn; và đôi khi đúng nhất là <em>không</em> optimize gì cả (khi chưa vượt SLO).</li>
+</ol>
+
+<h3 id="part14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Chạy được profiler (JFR hoặc async-profiler / <code>--cpu-prof</code>) và <strong>giải thích được flame graph</strong> (width, hot frame).</li>
+<li>Viết được benchmark đo <strong>p50/p95/p99</strong> (Java histogram hoặc Node <code>perf_hooks</code>) kèm warmup.</li>
+<li>Chẩn đoán được <strong>4 nhóm bottleneck</strong> từ bảng triệu chứng, với công cụ cụ thể cho từng nhóm.</li>
+<li>Hoàn thành <strong>Lab 1–3</strong> (kèm bảng before/after).</li>
+<li>Trả lời được <strong>Assessment phần A và B</strong> (kiểm tra bằng PART 13 sau khi tự làm).</li>
+<li>Liên hệ được tới <strong>Lesson 37</strong>: khi profile chỉ ra <code>WAIT pool</code> / connection exhausted → sang sizing pool (một optimization cụ thể, không phải "viết code nhanh hơn").</li>
+<li>Nhớ giao thoa <strong>Lesson 35</strong>: bật verbose profiling/logging không được rò dữ liệu nhạy cảm — sampling log, field allowlist.</li>
+</ul>
+
+<h3 id="part14-links">Liên kết trước/sau</h3>
+<ul>
+<li><strong>← Bài 35 (API Security):</strong> API đã được che lỗ hổng OWASP; giờ phải <em>chịu được load</em>. Cẩn thận giao thoa: log/debug verbose để "tối ưu điều tra" có thể vi phạm bài học security (log flooding + sensitive data in logs).</li>
+<li><strong>→ Bài 37 (Connection Pooling and Resource Management):</strong> khi bước Measure/Profile của bạn chỉ ra thời gian chờ ở <code>getConnection</code> — không có code nào "nhanh hơn" giúp; lever đúng là sizing pool, timeout, backpressure. Bài 36 cho bạn <em>cách phát hiện</em>, bài 37 cho bạn <em>cách xử lý</em>.</li>
+</ul>
+
+<nav class="lesson-nav">
+  <a class="prev" href="../../lessons/stage-05/lesson_35.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>API Security: OWASP Top 10 for APIs</strong></div>
+  </a>
+  <a class="next" href="../../lessons/stage-05/lesson_37.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Connection Pooling and Resource Management</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Performance · Lesson 36 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+
+<!-- Mermaid -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-36-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

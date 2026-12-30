@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 54: Terraform IaC — State, Modules, Drift & Workspaces</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Infrastructure &amp; DevOps <span>|</span> Lesson 54</div>
+    <h1>Terraform IaC — State, Modules, Drift &amp; Workspaces</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 54 — Terraform Infrastructure as Code: State, Modules, Drift &amp; Workspaces</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_53.html">lesson_53 (CI/CD &amp; GitOps)</a> | Bài sau: <a href="lesson_55.html">lesson_55 (Secrets Management)</a></p>
+
+<blockquote>
+<p><em>"Infra của bạn 'nghĩ' nó có gì, chứ không phải 'thấy' nó có gì"</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li>Giải thích được <strong>state</strong> trong Terraform là gì, tại sao nó là "nguồn sự thật" (source of truth) và cấu trúc bên trong (<code>resources</code>, <code>outputs</code>, <code>serial</code>, <code>lineage</code>).</li>
+<li>Viết được <strong>module</strong> tái sử dụng với input/output/versioning, hiểu semantic versioning của module registry.</li>
+<li>Phát hiện và xử lý <strong>configuration drift</strong> bằng <code>terraform plan/refresh/import</code>, phân biệt <em>config drift</em> vs <em>state drift</em>.</li>
+<li>Vận hành <strong>workspaces</strong> cho nhiều môi trường (dev/staging/prod) và biết khi nào nên tách repo/state thay vì dùng workspace.</li>
+<li>Thiết kế backend an toàn (S3 + DynamoDB locking, versioning, encryption) và quy trình <code>state mv/rm</code> đúng cách.</li>
+<li>Trả lời được câu hỏi Staff-level: "Khi nào module hóa là over-engineering?"</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> học viên chạy được <code>terraform init/plan/apply</code>, mô phỏng drift, tạo module tái sử dụng, chọn đúng chiến lược state backend cho team.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="part2-story">Câu chuyện: 14 EC2 instance "ma"</h3>
+
+<p>Đêm thứ Sáu, team 3 người cùng <code>terraform apply</code> từ 3 laptop. Sáng thứ Hai, AWS Console cho thấy <strong>14 EC2 instance "ma"</strong> — đắt tiền, không thuộc resource nào trong code, không ai khai báo. Trong khi đó Terraform plan lại báo <em>"No changes"</em> — nghĩa là state nói "mọi thứ hoàn hảo" trong khi thực tế infra đang cháy tiền.</p>
+
+<p>Ba câu hỏi mở:</p>
+
+<ul>
+<li>Vì sao Terraform nói "No changes" mà thực tế có 14 máy thừa?</li>
+<li>State lưu ở đâu, ai có quyền ghi, chuyện gì xảy ra khi 2 người apply đồng thời?</li>
+<li>Sửa bằng cách delete tay 14 máy có phải là cách bền vững không? (Không — drift sẽ tái diễn.)</li>
+</ul>
+
+<p><strong>Roadmap giải quyết:</strong> State (phần 3–4) → Modules (phần 5) → Drift (phần 7–8) → Workspaces (phần 9).</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="part3-1">3.1 Setup local nhanh (dùng local provider — không cần cloud)</h3>
+
+<pre><code class="language-bash">mkdir tf-lab &amp;&amp; cd tf-lab
+
+cat &gt; main.tf &lt;&lt;'EOF'
+terraform {
+  required_version = "&gt;= 1.5.0"
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~&gt; 2.5"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~&gt; 3.6"
+    }
+  }
+}
+
+resource "random_pet" "server" {
+  length = 2
+}
+
+resource "local_file" "hostname" {
+  filename = "${path.module}/hosts/${random_pet.server.id}.txt"
+  content  = "host=${random_pet.server.id}\n"
+}
+
+output "hostname" {
+  value = random_pet.server.id
+}
+EOF
+
+terraform init &amp;&amp; terraform apply -auto-approve</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<ol>
+<li>Đảm bảo đã cài Terraform &gt;= 1.5.0 (<code>terraform version</code>)</li>
+<li>Chạy khối lệnh trên</li>
+<li>Kiểm tra file được tạo: <code>ls hosts/</code></li>
+</ol>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-bash">random_pet.server: Creating...
+random_pet.server: Creation complete after 0s [id=glad-kookaburra]
+local_file.hostname: Creating...
+local_file.hostname: Creation complete after 0s
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+
+Outputs:
+hostname = "glad-kookaburra"</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><code>random_pet</code> tạo tên ngẫu nhiên (ví dụ "glad-kookaburra")</li>
+<li><code>local_file</code> tạo file text với nội dung chứa tên đó</li>
+<li><code>output</code> in giá trị ra màn hình</li>
+<li>State được lưu tự động trong <code>terraform.tfstate</code></li>
+</ul>
+
+<h3 id="part3-2">3.2 Mô phỏng drift (tay can thiệp ngoài Terraform)</h3>
+
+<pre><code class="language-bash"># Xem state
+cat terraform.tfstate | python3 -m json.tool | head -40
+
+# Xóa file BÊN NGOÀI Terraform
+rm hosts/*.txt
+
+# Kiểm tra drift
+terraform plan
+# → local_file.hostname: 1 to add (file bị recreate) → DRIFT</code></pre>
+
+<p><strong>Điều gì xảy ra:</strong></p>
+<ul>
+<li>State vẫn ghi nhớ file tồn tại với nội dung cũ</li>
+<li>Thực tế file đã bị xóa</li>
+<li>Terraform phát hiện sự khác biệt → muốn tạo lại file</li>
+</ul>
+
+<h3 id="part3-3">3.3 Xem state, di chuyển resource</h3>
+
+<pre><code class="language-bash"># Liệt kê tất cả resource trong state
+terraform state list
+
+# Xem chi tiết 1 resource
+terraform state show local_file.hostname
+
+# Đổi tên resource an toàn (chỉ đổi address trong state)
+terraform state mv local_file.hostname local_file.alias
+
+# Verify: plan phải sạch
+terraform plan
+# → No changes. Your infrastructure matches the configuration.</code></pre>
+
+<p><strong>Quan trọng:</strong> <code>state mv</code> chỉ đổi "địa chỉ" trong state, không thay đổi infra thực tế. Dùng khi refactor code.</p>
+
+<h3 id="part3-4">3.4 Module tái sử dụng</h3>
+
+<p><strong>Cấu trúc thư mục:</strong></p>
+<pre><code class="language-bash">modules/labels/
+├── main.tf         # logic chính
+├── variables.tf    # input variables
+├── outputs.tf      # output values
+└── versions.tf     # provider requirements
+
+root/
+└── main.tf         # gọi module</code></pre>
+
+<p><strong>modules/labels/variables.tf:</strong></p>
+<pre><code class="language-bash">variable "name" {
+  type        = string
+  description = "Tên resource"
+}
+
+variable "environment" {
+  type        = string
+  description = "Môi trường: dev, staging, prod"
+  
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be dev|staging|prod."
+  }
+}
+
+variable "owner" {
+  type        = string
+  default     = "platform-team"
+  description = "Team sở hữu"
+}</code></pre>
+
+<p><strong>modules/labels/outputs.tf:</strong></p>
+<pre><code class="language-bash">output "tags" {
+  description = "Map tags chuẩn"
+  value = {
+    Name        = var.name
+    Environment = var.environment
+    Owner       = var.owner
+    ManagedBy   = "terraform"
+  }
+}</code></pre>
+
+<p><strong>root main.tf — gọi module:</strong></p>
+<pre><code class="language-bash">module "web_labels" {
+  source      = "./modules/labels"
+  name        = "web"
+  environment = "prod"
+  owner       = "backend-team"
+}
+
+output "web_tags" {
+  value = module.web_labels.tags
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">terraform init
+terraform plan
+terraform apply</code></pre>
+
+<p><strong>Lợi ích của module:</strong></p>
+<ul>
+<li>Tái sử dụng logic across nhiều project</li>
+<li>Encapsulation: ẩn chi tiết implementation</li>
+<li>Validation: kiểm tra input tại boundary</li>
+<li>Versioning: kiểm soát thay đổi interface</li>
+</ul>
+
+<h3 id="part3-5">3.5 Backend an toàn (S3 + DynamoDB lock) — mẫu production</h3>
+
+<pre><code class="language-bash">terraform {
+  backend "s3" {
+    bucket         = "acme-tfstate-prod"
+    key            = "networking/terraform.tfstate"
+    region         = "ap-southeast-1"
+    encrypt        = true
+    dynamodb_table = "acme-tf-locks"
+    use_fips_endpoint = true
+  }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Khởi tạo backend mới (sẽ hỏi migrate state nếu có state cũ)
+terraform init -migrate-state</code></pre>
+
+<p><strong>Giải thích từng field:</strong></p>
+<ul>
+<li><code>bucket</code>: tên S3 bucket chứa state file</li>
+<li><code>key</code>: đường dẫn đến state file trong bucket</li>
+<li><code>region</code>: AWS region</li>
+<li><code>encrypt</code>: bật encryption at rest (SSE-S3 hoặc SSE-KMS)</li>
+<li><code>dynamodb_table</code>: bảng DynamoDB dùng cho state locking</li>
+<li><code>use_fips_endpoint</code>: dùng FIPS endpoint (compliance)</li>
+</ul>
+
+<p><strong>Yêu cầu pre-setup:</strong></p>
+<ol>
+<li>Tạo S3 bucket với versioning enabled</li>
+<li>Tạo DynamoDB table với partition key <code>LockID</code> (String)</li>
+<li>IAM policy cho phép read/write bucket và DynamoDB</li>
+</ol>
+
+<p><strong>Verify toàn bộ:</strong></p>
+<pre><code class="language-bash">terraform fmt          # format code
+terraform validate     # kiểm tra syntax
+terraform plan -out=tfplan  # tạo plan file
+terraform apply tfplan # apply từ plan file (an toàn hơn)</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="part4-1">4.1 IaC = declarative reconciliation loop</h3>
+
+<p>Terraform không "thực hiện các bước" mà so sánh:</p>
+<ul>
+<li><strong>Desired state</strong> (HCL config) — bạn muốn gì</li>
+<li><strong>Observed state</strong> (state file + provider API) — thực tế có gì</li>
+<li><strong>Diff</strong> — cần thay đổi gì</li>
+</ul>
+
+<p>State là "bộ nhớ" để so sánh, không phải bản ghi tài sản tuyệt đối.</p>
+
+<h3 id="part4-2">4.2 Vì sao cần state?</h3>
+
+<p>Ba lý do chính:</p>
+
+<p><strong>(a) Map resource address → remote object ID</strong></p>
+<ul>
+<li>Code: <code>aws_instance.web</code> → AWS: <code>i-0abc123def456</code></li>
+<li>Không có state, Terraform không biết resource nào tương ứng với code nào</li>
+</ul>
+
+<p><strong>(b) Cache metadata để plan nhanh</strong></p>
+<ul>
+<li>Không cần gọi API liên tục để lấy thông tin resource</li>
+<li>State lưu attributes (IP, size, tags...) để plan chỉ so sánh</li>
+</ul>
+
+<p><strong>(c) Giữ ordering dependency (graph)</strong></p>
+<ul>
+<li>Terraform xây dựng dependency graph từ config</li>
+<li>State giúp biết thứ tự tạo/sửa/xóa resource</li>
+</ul>
+
+<p><strong>Mất state = Terraform mất khả năng nhận biết tài sản đã tạo.</strong></p>
+
+<h3 id="part4-3">4.3 State là single point of truth nhưng không phải ground truth</h3>
+
+<ul>
+<li><strong>Ground truth</strong>: cloud API (AWS, GCP, Azure...) — thực tế infra có gì</li>
+<li><strong>State</strong>: nhật ký nhận thức của Terraform — Terraform "nghĩ" infra có gì</li>
+<li><strong>Drift</strong>: khi hai thứ lệch nhau</li>
+</ul>
+
+<p>Ví dụ:</p>
+<ul>
+<li>State ghi: "có 3 subnet"</li>
+<li>Cloud thực tế: "có 5 subnet" (ai đó tạo tay 2 cái)</li>
+<li>→ State drift</li>
+</ul>
+
+<h3 id="part4-4">4.4 Modules = lập trình hóa infra</h3>
+
+<p>Modules áp dụng nguyên lý lập trình vào infra:</p>
+<ul>
+<li><strong>Encapsulation</strong>: biến đầu vào, đầu ra rõ ràng</li>
+<li><strong>Reuse</strong>: viết 1 lần, dùng nhiều nơi</li>
+<li><strong>Testing surface</strong>: có thể test module độc lập</li>
+<li><strong>Abstraction</strong>: ẩn chi tiết phức tạp</li>
+</ul>
+
+<p><strong>Nguyên lý DRY áp dụng cho <em>cấu hình</em>, không cho <em>dữ liệu state</em>.</strong></p>
+
+<h3 id="part4-5">4.5 Workspaces vs directories</h3>
+
+<ul>
+<li><strong>Workspace</strong>: đổi <em>backend key</em> (<code>env:/dev/terraform.tfstate</code>), không đổi code</li>
+<li><strong>Directory</strong>: tách code thành thư mục riêng (env/dev, env/prod)</li>
+<li><strong>Repo</strong>: tách hoàn toàn thành repo riêng</li>
+</ul>
+
+<p>Cùng 1 graph, nhiều instance state → workspace.<br>
+Nhiều graph, nhiều state → directory/repo.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 Anatomy của terraform.tfstate (JSON, ví dụ rút gọn)</h3>
+
+<pre><code class="language-json">{
+  "version": 4,
+  "terraform_version": "1.9.8",
+  "serial": 14,
+  "lineage": "b8f2c1e0-1234-5678-abcd-ef0123456789",
+  "outputs": {
+    "hostname": {
+      "value": "glad-kookaburra",
+      "type": "string"
+    }
+  },
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "local_file",
+      "name": "hostname",
+      "provider": "provider[\"registry.terraform.io/hashicorp/local\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "filename": "/path/to/hosts/glad-kookaburra.txt",
+            "content": "host=glad-kookaburra\n"
+          }
+        }
+      ]
+    }
+  ]
+}</code></pre>
+
+<p><strong>Các field quan trọng:</strong></p>
+
+<ul>
+<li><strong><code>serial</code></strong>: tăng mỗi lần ghi → phát hiện write conflict
+  <ul>
+  <li>Client A đọc state (serial=14)</li>
+  <li>Client B ghi state (serial=15)</li>
+  <li>Client A ghi → bị reject vì serial cũ</li>
+  </ul>
+</li>
+<li><strong><code>lineage</code></strong>: UUID của state
+  <ul>
+  <li>State mới hoàn toàn có lineage khác</li>
+  <li>Nếu lineage thay đổi → cảnh báo state bị thay thế ngoài luồng</li>
+  </ul>
+</li>
+<li><strong><code>resources</code></strong>: danh sách resource đang quản lý
+  <ul>
+  <li><code>mode</code>: "managed" (Terraform tạo) hoặc "data" (chỉ đọc)</li>
+  <li><code>type</code>: loại resource (aws_instance, local_file...)</li>
+  <li><code>name</code>: tên trong code</li>
+  <li><code>instances</code>: các instance (với count/for_each)</li>
+  </ul>
+</li>
+<li><strong><code>outputs</code></strong>: giá trị đầu ra
+  <ul>
+  <li>Lưu cả sensitive output (nhưng không encrypt trong state!)</li>
+  </ul>
+</li>
+</ul>
+
+<p><strong>Partial state</strong>: một số provider ghi sensitive data tách riêng (ví dụ RDS password) để tránh lộ secret trong tfstate. Nhưng không phải provider nào cũng làm vậy → cẩn thận.</p>
+
+<h3 id="part5-2">5.2 Backend types &amp; locking</h3>
+
+<table>
+<thead>
+<tr><th>Backend</th><th>Locking</th><th>Versioning</th><th>Phù hợp</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>local</strong></td><td>file lock (chậm, cùng máy)</td><td>không (trừ <code>.backup</code>)</td><td>lab cá nhân</td></tr>
+<tr><td><strong>S3</strong></td><td>DynamoDB conditional PutItem</td><td>bucket versioning</td><td>production AWS</td></tr>
+<tr><td><strong>Terraform Cloud/Enterprise</strong></td><td>built-in</td><td>built-in</td><td>team lớn, policy as code</td></tr>
+<tr><td><strong>HTTP</strong></td><td>tùy provider</td><td>tùy</td><td>self-host</td></tr>
+<tr><td><strong>GCS</strong></td><td>native locking</td><td>bucket versioning</td><td>production GCP</td></tr>
+<tr><td><strong>Azure Blob</strong></td><td>native locking</td><td>soft delete</td><td>production Azure</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cơ chế locking với S3 + DynamoDB:</strong></p>
+
+<pre><code class="language-json">// DynamoDB table schema
+{
+  "TableName": "acme-tf-locks",
+  "KeySchema": [
+    { "AttributeName": "LockID", "KeyType": "HASH" }
+  ],
+  "AttributeDefinitions": [
+    { "AttributeName": "LockID", "AttributeType": "S" }
+  ],
+  "BillingMode": "PAY_PER_REQUEST"
+}</code></pre>
+
+<p><strong>Quy trình lock:</strong></p>
+<ol>
+<li>Client A bắt đầu apply → tạo item trong DynamoDB với <code>LockID = "state-key"</code></li>
+<li>Client B bắt đầu apply → cố tạo item cùng LockID → bị reject (conditional PutItem fail)</li>
+<li>Client A hoàn thành → xóa item lock</li>
+<li>Client B retry → thành công</li>
+</ol>
+
+<p><strong>Atomicity:</strong> lock giữ trong quá trình apply. Nếu apply crash giữa chừng, lock có thể bị "zombie".</p>
+
+<p><strong>Force unlock:</strong></p>
+<pre><code class="language-bash"># Chỉ khi chắc chắn apply đã chết
+terraform force-unlock &lt;LOCK_ID&gt;
+
+# Lấy LOCK_ID từ error message khi bị lock</code></pre>
+
+<div class="callout warn">
+  <div class="callout-title">Cảnh báo</div>
+  <p>force-unlock khi apply vẫn đang chạy → corrupt state.</p>
+</div>
+
+<h3 id="part5-3">5.3 Refactor state an toàn</h3>
+
+<p><strong>Tình huống 1: Đổi tên resource trong code</strong></p>
+<pre><code class="language-bash"># Code cũ: resource "aws_instance" "web_server" {...}
+# Code mới: resource "aws_instance" "web" {...}
+
+# KHÔNG làm: terraform destroy + apply (sẽ xóa và tạo lại instance!)
+# LÀM: state mv
+terraform state mv 'aws_instance.web_server' 'aws_instance.web'
+
+# Verify
+terraform plan  # → No changes</code></pre>
+
+<p><strong>Tình huống 2: Tách resource ra khỏi Terraform quản lý</strong></p>
+<pre><code class="language-bash"># Muốn giữ instance chạy nhưng không để Terraform quản lý nữa
+terraform state rm 'aws_instance.legacy'
+
+# CHÚ Ý: chỉ xóa khỏi state, KHÔNG xóa infra thực tế
+# Nếu muốn xóa infra: terraform destroy</code></pre>
+
+<p><strong>Tình huống 3: Đưa tài sản có thật vào state</strong></p>
+<pre><code class="language-bash"># Instance đã tồn tại trong AWS (tạo tay hoặc từ tool khác)
+# Muốn Terraform quản lý
+
+# Bước 1: Viết code matching với instance hiện tại
+resource "aws_instance" "existing" {
+  ami           = "ami-0abc123"  # phải khớp
+  instance_type = "t3.micro"     # phải khớp
+  # ... các attribute khác
+}
+
+# Bước 2: Import vào state
+terraform import aws_instance.existing i-0abc123def456
+
+# Bước 3: Plan để verify
+terraform plan
+# → Có thể có diff nếu code không khớp hoàn toàn
+# → Điều chỉnh code cho khớp rồi apply</code></pre>
+
+<p><strong>Tình huống 4: Đồng bộ state theo thực tế</strong></p>
+<pre><code class="language-bash"># Chỉ cập nhật state, không thay đổi infra
+terraform apply -refresh-only
+
+# Hoặc (Terraform &gt;= 1.4)
+terraform refresh
+
+# Dùng cẩn thận: nếu ai đó thay đổi infra tay, state sẽ cập nhật theo
+# → Có thể mask drift thay vì fix</code></pre>
+
+<h3 id="part5-4">5.4 Module design patterns</h3>
+
+<p><strong>Pattern 1: Wrapper module (thin)</strong></p>
+<pre><code class="language-bash"># modules/vpc/main.tf — chỉ wrap AWS module
+module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "~&gt; 5.1"
+  
+  name = var.name
+  cidr = var.cidr
+  # ... pass-through variables
+}</code></pre>
+
+<p><strong>Ưu:</strong> linh hoạt, dễ thay đổi<br>
+<strong>Nhược:</strong> ít abstraction, mỗi team dùng 1 kiểu</p>
+
+<p><strong>Pattern 2: Deep module (nhiều abstraction)</strong></p>
+<pre><code class="language-bash"># modules/network/main.tf — encapsulate best practices
+module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "~&gt; 5.1"
+  
+  name = var.name
+  cidr = var.cidr
+  
+  # Hard-coded best practices
+  enable_dns_hostnames = true
+  enable_dns_support   = true
+  
+  # Standardized subnet layout
+  public_subnets  = [for az in var.azs : cidrsubnet(var.cidr, 8, index(var.azs, az))]
+  private_subnets = [for az in var.azs : cidrsubnet(var.cidr, 8, index(var.azs, az) + 10)]
+  
+  # Standard tags
+  public_subnet_tags  = { Tier = "public" }
+  private_subnet_tags = { Tier = "private" }
+}</code></pre>
+
+<p><strong>Ưu:</strong> consistency cao, ẩn complexity<br>
+<strong>Nhược:</strong> khó thay đổi, interface phải ổn định</p>
+
+<p><strong>Khi nào chọn deep module?</strong></p>
+<ul>
+<li>Team &gt; 5 người</li>
+<li>Interface đã ổn định (ít thay đổi)</li>
+<li>Cần enforce best practices</li>
+<li>Có dedicated platform team maintain</li>
+</ul>
+
+<p><strong>Version pinning:</strong></p>
+<pre><code class="language-bash">module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "~&gt; 5.1"  # &gt;= 5.1.0, &lt; 6.0.0
+}</code></pre>
+
+<div class="callout warn">
+  <div class="callout-title">Lưu ý</div>
+  <p><code>.terraform.lock.hcl</code> pin <em>provider</em>, KHÔNG pin <em>module</em>. Module version pin bằng tham số <code>version=</code> trong source.</p>
+</div>
+
+<p><strong>Testing module:</strong></p>
+<pre><code class="language-bash"># tests/vpc.tftest.hcl
+run "creates_3_subnets" {
+  command = plan
+  
+  variables {
+    name = "test"
+    cidr = "10.0.0.0/16"
+    azs  = ["us-east-1a", "us-east-1b", "us-east-1c"]
+  }
+  
+  assert {
+    condition     = length(module.vpc.private_subnets) == 3
+    error_message = "expected 3 private subnets"
+  }
+}
+
+run "validates_cidr" {
+  command = plan
+  
+  variables {
+    name = "test"
+    cidr = "invalid"
+    azs  = ["us-east-1a"]
+  }
+  
+  expect_failures = [
+    var.cidr,
+  ]
+}</code></pre>
+
+<p><strong>Chạy test:</strong></p>
+<pre><code class="language-bash">terraform test</code></pre>
+
+<h3 id="part5-5">5.5 Workspaces mechanics</h3>
+
+<p><strong>Cơ bản:</strong></p>
+<pre><code class="language-bash"># Liệt kê workspaces
+terraform workspace list
+
+# Tạo workspace mới
+terraform workspace new dev
+terraform workspace new staging
+terraform workspace new prod
+
+# Chuyển workspace
+terraform workspace select prod
+
+# Xem workspace hiện tại
+terraform workspace show</code></pre>
+
+<p><strong>State key tự động đổi:</strong></p>
+<pre><code class="language-bash">default → terraform.tfstate
+dev     → env:/dev/terraform.tfstate
+staging → env:/staging/terraform.tfstate
+prod    → env:/prod/terraform.tfstate</code></pre>
+
+<p><strong>Dùng <code>terraform.workspace</code> trong code:</strong></p>
+<pre><code class="language-bash">locals {
+  env = terraform.workspace  # "dev" | "staging" | "prod"
+  
+  instance_type = local.env == "prod" ? "m6i.xlarge" : "t3.micro"
+  
+  enable_monitoring = local.env == "prod" ? true : false
+}
+
+resource "aws_instance" "web" {
+  ami           = "ami-0abc123"
+  instance_type = local.instance_type
+  
+  tags = {
+    Environment = local.env
+  }
+}</code></pre>
+
+<div class="callout danger">
+  <div class="callout-title">Cảnh báo quan trọng</div>
+  <p>Workspace <strong>KHÔNG</strong> cách ly:</p>
+  <ul>
+  <li>Credentials (vẫn dùng cùng AWS account)</li>
+  <li>Backend (vẫn cùng S3 bucket)</li>
+  <li>Variable files (vẫn dùng cùng <code>.tfvars</code>)</li>
+  </ul>
+  <p><strong>Rủi ro:</strong> developer select nhầm workspace → apply code dev lên state prod.</p>
+</div>
+
+<p><strong>Giải pháp:</strong></p>
+<ol>
+<li>Hiển thị workspace trên prompt shell:
+<pre><code class="language-bash">export PS1="[\W \$(terraform workspace show)]\$ "</code></pre>
+</li>
+<li>Dùng backend config per env (xem phần 9)</li>
+<li>CI không dùng workspace → tách directory/repo</li>
+</ol>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-1">6.1 Reconciliation loop &amp; vai trò của state</h3>
+
+<pre class="mermaid">
+flowchart LR
+    A[HCL Config&lt;br/&gt;desired state] --&gt; D[Terraform Core&lt;br/&gt;graph + diff]
+    B[State file&lt;br/&gt;last known state] --&gt; D
+    C[Provider Plugin&lt;br/&gt;AWS/local API] --&gt; D
+    
+    D --&gt; E[plan&lt;br/&gt;diff]
+    E --&gt; F[apply&lt;br/&gt;RPCs]
+    F --&gt; C
+    C --&gt; G[Real infra&lt;br/&gt;ground truth]
+    G --&gt;|refresh| B
+    
+    style B fill:#1f6feb,color:#fff
+    style G fill:#d29922,color:#000
+</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ol>
+<li>Terraform Core đọc HCL config (desired state)</li>
+<li>Đọc state file (last known state)</li>
+<li>Gọi provider API để lấy thông tin thực tế (refresh)</li>
+<li>So sánh 3 nguồn → tạo plan (diff)</li>
+<li>Apply: gọi provider API để thay đổi infra</li>
+<li>Cập nhật state file</li>
+</ol>
+
+<h3 id="part6-2">6.2 Drift types</h3>
+
+<pre class="mermaid">
+flowchart TB
+    subgraph SC["State vs Config (config drift)"]
+        C1[State: r4.large] --&gt; X1{plan}
+        C2[Code: r6i.large] --&gt; X1
+        X1 --&gt; R1["1 to change&lt;br/&gt;sửa bằng terraform apply"]
+    end
+    
+    subgraph SR["State vs Real (state drift)"]
+        S1[State: 3 subnets] --&gt; X2{refresh + plan}
+        S2["Cloud: 5 subnets&lt;br/&gt;(ai đó tạo tay)"] --&gt; X2
+        X2 --&gt; R2["phát hiện qua plan/refresh&lt;br/&gt;import nếu muốn Terraform quản lý"]
+    end
+</pre>
+
+<p><strong>Config drift:</strong> code thay đổi nhưng chưa apply<br>
+<strong>State drift:</strong> infra thay đổi ngoài Terraform (tay, console, tool khác)</p>
+
+<h3 id="part6-3">6.3 Workspaces &amp; backend key</h3>
+
+<pre class="mermaid">
+flowchart LR
+    CODE[1 bộ code HCL] --&gt; WS1["workspace dev&lt;br/&gt;env:/dev/terraform.tfstate"]
+    CODE --&gt; WS2["workspace staging&lt;br/&gt;env:/staging/terraform.tfstate"]
+    CODE --&gt; WS3["workspace prod&lt;br/&gt;env:/prod/terraform.tfstate"]
+    
+    WS1 --&gt; S3[(S3 bucket +&lt;br/&gt;DynamoDB lock)]
+    WS2 --&gt; S3
+    WS3 --&gt; S3
+</pre>
+
+<p><strong>Điểm chính:</strong></p>
+<ul>
+<li>Cùng 1 code, 3 state riêng biệt</li>
+<li>Cùng backend, cùng credentials</li>
+<li>Cách ly ở tầng state, không phải tầng code hay access</li>
+</ul>
+
+<h3 id="part6-4">6.4 CI/CD integration (nối lesson 53)</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant Dev as Dev (PR)
+    participant CI as CI (GitHub Actions)
+    participant S3 as State backend
+    participant Cloud as AWS
+    
+    Dev-&gt;&gt;CI: push HCL changes
+    CI-&gt;&gt;S3: terraform init (role OIDC, no long-lived keys)
+    CI-&gt;&gt;CI: fmt + validate + test + plan → PR comment
+    
+    Note over Dev,CI: PR review &amp; approve
+    
+    Dev-&gt;&gt;CI: merge to main
+    CI-&gt;&gt;S3: lock
+    CI-&gt;&gt;Cloud: terraform apply (gated approval)
+    CI-&gt;&gt;S3: unlock
+</pre>
+
+<p><strong>Best practices:</strong></p>
+<ul>
+<li>Dùng OIDC role, không access key static (liên quan lesson 55)</li>
+<li>Plan trong PR, apply chỉ từ main</li>
+<li>Required review trước merge</li>
+<li>Drift detection job chạy hàng đêm</li>
+</ul>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-caseA">Case A — Fintech VN (team 12, 3 env)</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>State lưu trên laptop developer</li>
+<li>3 người cùng apply → overwrites lẫn nhau</li>
+<li>Laptop hỏng → mất state</li>
+</ul>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li>Chuyển state sang S3 + DynamoDB</li>
+<li>Bật versioning, encryption</li>
+<li>CI/CD dùng OIDC role</li>
+</ul>
+
+<p><strong>Kết quả:</strong></p>
+<ul>
+<li>0 vụ "state mất sau laptop hỏng"</li>
+<li>Apply đồng thời bị chặn đúng (lock conflict thay vì overwrites)</li>
+<li>Thời gian onboard dev mới: 2 ngày → 2 giờ nhờ module VPC dùng chung</li>
+</ul>
+
+<h3 id="part7-caseB">Case B — Startup over-engineering</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>6 module depth-4 cho stage 2 người</li>
+<li>Mỗi thay đổi infra mất 3 PR (sửa module → bump version → update root)</li>
+</ul>
+
+<p><strong>Quyết định Staff:</strong></p>
+<ul>
+<li>Gộp về 1 module "network" interface 4 biến</li>
+<li>Trade-off: mất tính linh hoạt, đổi lấy tốc độ</li>
+</ul>
+
+<p><strong>Bài học:</strong></p>
+<ul>
+<li>Module depth phải tương xứng với team size</li>
+<li>Over-engineering = chi phí bảo trì &gt; chi phí copy-paste</li>
+</ul>
+
+<h3 id="part7-caseC">Case C — Drift incident</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Team data khoái tay <code>aws s3api create-bucket</code> trong lúc hỏa tốc</li>
+<li>3 tuần sau Terraform destroy xóa bucket có dữ liệu thật</li>
+<li>Bucket không nằm trong state nhưng code có bucket name trùng</li>
+</ul>
+
+<p><strong>Bài học:</strong></p>
+<ul>
+<li>Mọi tài sản phải đi qua pipeline</li>
+<li>Dùng SCP (Service Control Policies) chặn tạo resource ngoài Terraform</li>
+<li>Billing alarm phát hiện resource ngoài quản lý</li>
+</ul>
+
+<h3 id="part7-checklist">Production checklist</h3>
+
+<ul class="checklist">
+<li>State encrypted at rest + bucket versioning + lifecycle rule chuyển version cũ sang Glacier</li>
+<li>CI dùng OIDC role, không access key static (liên quan lesson 55)</li>
+<li><code>prevent_destroy</code> lifecycle cho resource có dữ liệu</li>
+<li><code>terraform plan</code> bắt buộc trong PR; apply chỉ từ main có required review</li>
+<li>Drift detection job chạy hàng đêm (<code>plan -detailed-exitcode</code>, exit 2 = có drift → alert Slack)</li>
+<li>Quarterly DR drill: restore state từ S3 version cũ vào workspace <code>drift-test</code>, chạy plan</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios (phần quan trọng — "khi nào thì đau")</h2>
+
+<h3 id="part8-1">8.1 State bị ghi đè do không có lock</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>2 người apply đồng thời</li>
+<li>Không có DynamoDB lock</li>
+<li>State bị ghi đè → resource này bị 2 bên tạo, một bên "thừa" không ai biết</li>
+</ul>
+
+<p><strong>Triệu chứng:</strong></p>
+<ul>
+<li>Console có máy trùng tên</li>
+<li>Plan clean (vì state chỉ biết về 1 máy)</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>DynamoDB lock + <code>serial</code> check</li>
+<li>Force-unlock chỉ khi chắc chắn apply đã chết</li>
+</ul>
+
+<h3 id="part8-2">8.2 State loss / corrupt</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Laptop hỏng, backup <code>.terraform.tfstate.backup</code> không còn</li>
+<li>State file bị corrupt (JSON invalid)</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>S3 versioning cứu: restore từ version cũ</li>
+<li><code>terraform state pull &gt; backup.json</code> trước khi thao tác nguy hiểm</li>
+<li>Quarterly DR drill để đảm bảo runbook hoạt động</li>
+</ul>
+
+<h3 id="part8-3">8.3 Drift kéo dài rồi destroy</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Code đổi <code>name_prefix</code> → apply destroy resource cũ trong state</li>
+<li>Resource mới bị tạo tay chưa vào state</li>
+<li>Destroy cuối cùng xóa thứ đang chạy</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Luôn plan review, không apply blind</li>
+<li>Cấm <code>apply -auto-approve</code> trên prod từ laptop</li>
+<li>Drift detection job phát hiện sớm</li>
+</ul>
+
+<h3 id="part8-4">8.4 <code>terraform state rm</code> nhầm vs <code>rm</code> infra</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Muốn xóa resource khỏi Terraform quản lý nhưng giữ infra chạy</li>
+<li>Nhầm <code>terraform state rm</code> thành <code>terraform destroy</code></li>
+<li>→ Data loss</li>
+</ul>
+
+<p><strong>Rule:</strong></p>
+<ul>
+<li><code>state rm</code> + <code>import</code> phải có checklist 2 người review</li>
+<li>Test trên dev/staging trước</li>
+<li>Backup state trước khi thao tác</li>
+</ul>
+
+<h3 id="part8-5">8.5 Workspace "prod" bị select nhầm trên local</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Developer vô tình apply code dev lên state prod</li>
+<li>Chỉ phát hiện khi thấy resource prod thay đổi</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Tách backend config per env (<code>-backend-config=env.hcl</code>)</li>
+<li>Tên workspace hiện trên prompt shell</li>
+<li>CI không dùng workspace mà tách directory/repo</li>
+</ul>
+
+<h3 id="part8-6">8.6 Module source đổi / registry yanked</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li><code>source</code> trỏ về git tag bị force-push</li>
+<li>Module registry yanked version đang dùng</li>
+<li><code>terraform init</code> fail hoặc logic thay đổi ngầm</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Pin version: <code>version = "~&gt; 5.1"</code></li>
+<li>Commit <code>.terraform.lock.hcl</code></li>
+<li>Mirror internal registry cho critical modules</li>
+</ul>
+
+<h3 id="part8-7">8.7 Sensitive data trong tfstate</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>tfstate chứa password RDS ở plaintext</li>
+<li>Partial state chỉ che một số provider</li>
+<li>State bucket bị leak → secret lộ</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Không đặt secret trong resource attributes</li>
+<li>Dùng secrets manager (lesson 55)</li>
+<li>IAM restrict <code>s3:GetObject</code> trên state bucket</li>
+<li>Encrypt state at rest (SSE-KMS)</li>
+</ul>
+
+<h3 id="part8-8">8.8 <code>refresh-only</code> / <code>import</code> sai lệch</h3>
+
+<p><strong>Tình huống:</strong></p>
+<ul>
+<li>Import tạo resource với attribute mặc định ≠ thực tế</li>
+<li>Plan toàn thay đổi không mong muốn</li>
+<li>Apply blind → infra thay đổi ngoài ý muốn</li>
+</ul>
+
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Import rồi <code>terraform plan</code> đọc kỹ</li>
+<li>Điều chỉnh code cho khớp thực tế trước khi apply</li>
+<li>Không apply blind sau import</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3 id="part9-table1">Bảng 1 — State backend</h3>
+
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Local file</th><th>S3 + DynamoDB</th><th>Terraform Cloud</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Collaboration</strong></td><td>tệ (copy tay)</td><td>tốt</td><td>rất tốt</td></tr>
+<tr><td><strong>Locking</strong></td><td>file lock cùng máy</td><td>conditional write</td><td>built-in</td></tr>
+<tr><td><strong>Cost</strong></td><td>0</td><td>~0.02$/GB + request</td><td>free tier → trả phí</td></tr>
+<tr><td><strong>Blast radius</strong></td><td>laptop mất = state mất</td><td>versioning + IAM</td><td>managed</td></tr>
+<tr><td><strong>Audit</strong></td><td>không</td><td>CloudTrail + Access Logs</td><td>built-in audit log</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>lab, 1 dev</td><td>team AWS production</td><td>multi-cloud, cần audit/policy</td></tr>
+</tbody>
+</table>
+
+<p><strong>Khuyến nghị:</strong></p>
+<ul>
+<li>Lab cá nhân: local file OK</li>
+<li>Team &lt; 5 người, AWS only: S3 + DynamoDB</li>
+<li>Multi-cloud hoặc cần policy as code: Terraform Cloud/Enterprise</li>
+</ul>
+
+<h3 id="part9-table2">Bảng 2 — Workspaces vs Separate directory vs Separate repo</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Workspaces</th><th>Tách directory (env/dev, env/prod)</th><th>Tách repo</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Cách ly code</strong></td><td>❌ cùng code</td><td>⚠️ cùng repo, có thể drift cấu hình</td><td>✅ hoàn toàn</td></tr>
+<tr><td><strong>Cách ly credentials</strong></td><td>❌</td><td>⚠️</td><td>✅</td></tr>
+<tr><td><strong>Chi phí bảo trì</strong></td><td>thấp</td><td>trung bình</td><td>cao</td></tr>
+<tr><td><strong>Rủi ro nhầm env</strong></td><td>cao (chỉ đổi lệnh)</td><td>trung bình</td><td>thấp</td></tr>
+<tr><td><strong>Drift giữa env</strong></td><td>không thể</td><td>có thể</td><td>không thể</td></tr>
+<tr><td><strong>Onboarding</strong></td><td>nhanh</td><td>trung bình</td><td>chậm</td></tr>
+<tr><td><strong>Khuyến nghị</strong></td><td>cùng loại env, vài env</td><td>2–3 env cần cấu hình khác</td><td>prod tách hẳn (SOX/compliance)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Quy tắc ngón tay:</strong></p>
+<ul>
+<li>Dev + staging cùng loại → workspace OK</li>
+<li>Prod khác biệt nhiều (size, region, compliance) → tách directory</li>
+<li>Prod cần audit riêng, team riêng → tách repo</li>
+</ul>
+
+<h3 id="part9-table3">Bảng 3 — Module abstraction depth</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Module mỏng (wrapper)</th><th>Module sâu (deep)</th><th>Copy-paste</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Tốc độ thay đổi nhanh</strong></td><td>cao</td><td>thấp (phải qua interface)</td><td>cao nhất</td></tr>
+<tr><td><strong>Consistency</strong></td><td>cao</td><td>rất cao</td><td>thấp</td></tr>
+<tr><td><strong>Over-engineering risk</strong></td><td>thấp</td><td>cao khi team &lt; 5</td><td>n/a</td></tr>
+<tr><td><strong>Testing</strong></td><td>dễ</td><td><code>terraform test</code> được</td><td>khó</td></tr>
+<tr><td><strong>Onboarding</strong></td><td>nhanh</td><td>chậm (phải học interface)</td><td>nhanh</td></tr>
+<tr><td><strong>Bảo trì</strong></td><td>thấp</td><td>cao (phải maintain interface)</td><td>cao (sửa N nơi)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Quy tắc ngón tay Staff:</strong></p>
+<ul>
+<li>Nếu interface module đổi &gt; 2 lần/tháng → module còn non, chưa chốt</li>
+<li>Nếu copy-paste &gt; 3 lần → đã đến lúc extract</li>
+<li>Nếu team &lt; 5 người → cẩn thận over-engineering</li>
+</ul>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="part10-lab1">Lab 54.1 — "Phòng thí nghiệm Drift" (30–45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> mô phỏng và chẩn đoán cả 2 loại drift.</p>
+
+<p><strong>Bước chuẩn bị:</strong></p>
+<pre><code class="language-bash">mkdir drift-lab &amp;&amp; cd drift-lab
+
+# Tạo cấu hình như PART 3.1
+cat &gt; main.tf &lt;&lt;'EOF'
+terraform {
+  required_version = "&gt;= 1.5.0"
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~&gt; 2.5"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~&gt; 3.6"
+    }
+  }
+}
+
+resource "random_pet" "server" {
+  length = 2
+}
+
+resource "local_file" "hostname" {
+  filename = "${path.module}/hosts/${random_pet.server.id}.txt"
+  content  = "host=${random_pet.server.id}\n"
+}
+
+output "hostname" {
+  value = random_pet.server.id
+}
+EOF
+
+terraform init
+terraform apply -auto-approve</code></pre>
+
+<p><strong>Thí nghiệm 1: Config drift</strong></p>
+<pre><code class="language-bash"># Sửa code
+sed -i 's/length = 2/length = 3/' main.tf
+
+# Plan
+terraform plan -detailed-exitcode
+echo $?  # → 2 (có drift)
+
+# Apply
+terraform apply -auto-approve
+
+# Verify
+terraform plan -detailed-exitcode
+echo $?  # → 0 (sạch)</code></pre>
+
+<p><strong>Thí nghiệm 2: State drift</strong></p>
+<pre><code class="language-bash"># Xóa file bên ngoài Terraform
+rm hosts/*.txt
+
+# Plan
+terraform plan -detailed-exitcode
+echo $?  # → 2 (drift: file bị xóa)
+
+# Refresh (cập nhật state theo thực tế)
+terraform apply -refresh-only -auto-approve
+
+# Plan lại
+terraform plan -detailed-exitcode
+echo $?  # → 2 (vẫn drift: state biết file không tồn tại, muốn tạo lại)
+
+# Apply để fix
+terraform apply -auto-approve</code></pre>
+
+<p><strong>Thí nghiệm 3: Import resource "ma"</strong></p>
+<pre><code class="language-bash"># Tạo file tay
+touch hosts/ghost-file.txt
+
+# Viết code cho resource mới
+cat &gt;&gt; main.tf &lt;&lt;'EOF'
+
+resource "local_file" "ghost" {
+  filename = "${path.module}/hosts/ghost-file.txt"
+  content  = "ghost\n"
+}
+EOF
+
+# Import
+terraform import local_file.ghost hosts/ghost-file.txt
+
+# Note: cú pháp import có thể khác tùy version Terraform
+# Terraform &gt;= 1.5 có thể dùng import block trong code
+
+# Verify
+terraform state list  # phải chứa local_file.ghost
+terraform plan        # → No changes</code></pre>
+
+<p><strong>Báo cáo drift-report.md:</strong></p>
+<pre><code class="language-markdown"># Drift Report
+
+## Config drift vs State drift
+
+### Config drift
+- **Định nghĩa:** code thay đổi nhưng chưa apply
+- **Phát hiện:** `terraform plan` cho thấy diff
+- **Fix:** `terraform apply`
+- **Ví dụ:** đổi `length = 2` → `length = 3`
+
+### State drift
+- **Định nghĩa:** infra thay đổi ngoài Terraform
+- **Phát hiện:** `terraform plan` hoặc `terraform refresh` + `plan`
+- **Fix:** `terraform apply` (recreate) hoặc `terraform import` (adopt)
+- **Ví dụ:** xóa file tay, tạo resource tay
+
+### Tại sao `rm file` làm plan muốn create?
+- State ghi file tồn tại
+- Thực tế file không tồn tại
+- Terraform muốn đưa thực tế về đúng state → create file</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>terraform plan</code> trả exit code 2 khi có drift, 0 khi sạch (chạy <code>echo $?</code> xác nhận)</li>
+<li>Sau <code>terraform apply</code>, file trùng nội dung với code, <code>plan</code> clean</li>
+<li>File "ma" được import thành công: <code>terraform state list</code> chứa nó, plan không đề nghị tạo lại</li>
+<li>Giải thích được vì sao <code>rm file</code> làm plan muốn <em>create</em> (state chưa biết file đã bị xóa ngoài)</li>
+</ul>
+
+<h3 id="part10-lab2">Lab 54.2 — "Module hóa + Workspaces 3 môi trường" (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> xây module <code>app_config</code> tái sử dụng và chạy dev/prod bằng workspace.</p>
+
+<p><strong>Bước 1: Tạo module</strong></p>
+<pre><code class="language-bash">mkdir -p modules/app_config
+
+cat &gt; modules/app_config/variables.tf &lt;&lt;'EOF'
+variable "environment" {
+  type        = string
+  description = "Môi trường: dev, staging, prod"
+  
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be dev|staging|prod."
+  }
+}
+
+variable "instance_size" {
+  type        = string
+  description = "Kích thước instance"
+  default     = "t3.micro"
+}
+
+variable "enable_monitoring" {
+  type        = bool
+  description = "Bật monitoring"
+  default     = false
+}
+EOF
+
+cat &gt; modules/app_config/main.tf &lt;&lt;'EOF'
+locals {
+  config = &lt;&lt;-EOT
+    environment=${var.environment}
+    instance_size=${var.instance_size}
+    monitoring=${var.enable_monitoring}
+  EOT
+}
+
+resource "local_file" "config" {
+  filename = "${path.module}/config-${var.environment}.txt"
+  content  = local.config
+}
+EOF
+
+cat &gt; modules/app_config/outputs.tf &lt;&lt;'EOF'
+output "rendered_config" {
+  description = "Config đã render"
+  value       = local.config
+}
+
+output "config_file" {
+  description = "Đường dẫn file config"
+  value       = local_file.config.filename
+}
+EOF</code></pre>
+
+<p><strong>Bước 2: Root module gọi module</strong></p>
+<pre><code class="language-bash">cat &gt; main.tf &lt;&lt;'EOF'
+terraform {
+  required_version = "&gt;= 1.5.0"
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~&gt; 2.5"
+    }
+  }
+}
+
+locals {
+  env = terraform.workspace
+  
+  instance_size = local.env == "prod" ? "m6i.xlarge" : "t3.micro"
+  enable_monitoring = local.env == "prod" ? true : false
+}
+
+module "app_config" {
+  source = "./modules/app_config"
+  
+  environment       = local.env
+  instance_size     = local.instance_size
+  enable_monitoring = local.enable_monitoring
+}
+
+output "config" {
+  value = module.app_config.rendered_config
+}
+EOF</code></pre>
+
+<p><strong>Bước 3: Tạo workspaces và apply</strong></p>
+<pre><code class="language-bash">terraform init
+
+# Dev
+terraform workspace new dev
+terraform apply -auto-approve
+terraform output config
+
+# Prod
+terraform workspace new prod
+terraform apply -auto-approve
+terraform output config</code></pre>
+
+<p><strong>Bước 4: So sánh 2 state</strong></p>
+<pre><code class="language-bash">terraform workspace select dev
+terraform state list
+
+terraform workspace select prod
+terraform state list</code></pre>
+
+<p><strong>Bước 5: Thêm prevent_destroy</strong></p>
+<pre><code class="language-bash"># Sửa modules/app_config/main.tf
+cat &gt; modules/app_config/main.tf &lt;&lt;'EOF'
+locals {
+  config = &lt;&lt;-EOT
+    environment=${var.environment}
+    instance_size=${var.instance_size}
+    monitoring=${var.enable_monitoring}
+  EOT
+}
+
+resource "local_file" "config" {
+  filename = "${path.module}/config-${var.environment}.txt"
+  content  = local.config
+  
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+EOF
+
+# Thử đổi config prod
+terraform workspace select prod
+# Đổi instance_size trong main.tf
+terraform plan
+# → Cảnh báo: Cannot destroy, prevent_destroy = true</code></pre>
+
+<p><strong>Bước 6: Viết test</strong></p>
+<pre><code class="language-bash">mkdir -p tests
+
+cat &gt; tests/validation.tftest.hcl &lt;&lt;'EOF'
+run "rejects_invalid_environment" {
+  command = plan
+  
+  module {
+    source = "./modules/app_config"
+  }
+  
+  variables {
+    environment = "qa"
+  }
+  
+  expect_failures = [
+    var.environment,
+  ]
+}
+EOF
+
+terraform test</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>terraform validate</code> pass; <code>terraform fmt -check</code> pass</li>
+<li><code>terraform workspace list</code> có dev + prod; state key khác nhau (<code>env:/dev/...</code> vs <code>env:/prod/...</code>)</li>
+<li>Output config khác nhau giữa 2 workspace (dev: <code>instance_size=t3.micro</code>, prod: <code>m6i.xlarge</code>) — trích xuất bằng <code>terraform output</code></li>
+<li><code>terraform test</code> (1 <code>.tftest.hcl</code>) assert biến validation reject giá trị <code>qa</code> — test fail đúng như kỳ vọng</li>
+<li>Ghi chú: workspace <em>không</em> cách ly credentials — bổ sung bằng <code>backend "local" { path = "state/${terraform.workspace}.tfstate" }</code> trong lab local</li>
+</ul>
+
+<h3 id="part10-lab3">Lab 54.3 (tùy chọn, stretch) — "Backend S3 với LocalStack/MinIO"</h3>
+
+<p><strong>Mục tiêu:</strong> mô phỏng backend S3 + DynamoDB lock locally.</p>
+
+<p><strong>Chạy MinIO:</strong></p>
+<pre><code class="language-bash">docker run -d \
+  --name minio \
+  -p 9000:9000 \
+  -p 9001:9001 \
+  -e MINIO_ROOT_USER=minioadmin \
+  -e MINIO_ROOT_PASSWORD=minioadmin \
+  minio/minio server /data --console-address ":9001"
+
+# Tạo bucket
+aws --endpoint-url http://localhost:9000 \
+  s3 mb s3://tfstate</code></pre>
+
+<p><strong>Cấu hình backend:</strong></p>
+<pre><code class="language-bash">terraform {
+  backend "s3" {
+    bucket                      = "tfstate"
+    key                         = "terraform.tfstate"
+    region                      = "us-east-1"
+    endpoint                    = "http://localhost:9000"
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_requesting_account_id  = true
+    
+    # DynamoDB lock (dùng localstack hoặc bỏ qua)
+    # dynamodb_table = "tf-locks"
+  }
+}</code></pre>
+
+<p><strong>Test lock:</strong></p>
+<pre><code class="language-bash"># Terminal 1
+terraform apply  # giữ lock
+
+# Terminal 2
+terraform apply  # → Error locking state
+
+# Force unlock
+terraform force-unlock &lt;LOCK_ID&gt;</code></pre>
+
+<p><strong>Acceptance:</strong></p>
+<ul class="checklist">
+<li>Lock conflict message xuất hiện</li>
+<li><code>terraform force-unlock &lt;ID&gt;</code> giải quyết được sau khi kill terminal 1</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="part11-1">11.1 State là ranh giới trách nhiệm (ownership boundary), không phải file</h3>
+
+<p><strong>Câu hỏi interview:</strong> "Ai sở hữu tfstate của prod?"</p>
+
+<p><strong>Câu trả lời đúng:</strong> Team platform, qua IAM + backend key namespace, không phải "anh X có file trên máy".</p>
+
+<p><strong>Ý nghĩa:</strong></p>
+<ul>
+<li>State không phải "file của dev"</li>
+<li>State là tài sản của tổ chức</li>
+<li>Access control qua IAM, không qua "ai có file"</li>
+</ul>
+
+<h3 id="part11-2">11.2 Drift là tín hiệu văn hóa, không chỉ kỹ thuật</h3>
+
+<p><strong>Drift chronic = quy trình thay đổi infra ngoài pipeline.</strong></p>
+
+<p><strong>Staff xử lý bằng:</strong></p>
+<ul>
+<li>Guardrail: SCP, required tags, drift alert</li>
+<li>Không phải bằng la mắng</li>
+<li>Root cause: tại sao dev tạo resource tay? (quy trình chậm? không biết cách? emergency?)</li>
+</ul>
+
+<p><strong>Metric:</strong></p>
+<ul>
+<li>Drift rate: số resource tạo ngoài pipeline / tháng</li>
+<li>Lead time: thời gian từ request đến khi resource sẵn sàng</li>
+<li>Nếu lead time &gt; 1 ngày → dev sẽ tạo tay</li>
+</ul>
+
+<h3 id="part11-3">11.3 Khi nào KHÔNG dùng Terraform</h3>
+
+<p><strong>Trường hợp:</strong></p>
+<ul>
+<li>Resource thay đổi tay hàng ngày bởi team khác (xem datasource/import)</li>
+<li>Infra ephemeral per-request (dùng Pulumi/CDK/CloudFormation hợp hơn)</li>
+<li>Team không có kỹ năng IaC (cần training trước)</li>
+</ul>
+
+<p><strong>Chọn công cụ theo:</strong></p>
+<ul>
+<li>Tốc độ thay đổi</li>
+<li>Team vận hành</li>
+<li>Không theo hype</li>
+</ul>
+
+<h3 id="part11-4">11.4 Cost của abstraction</h3>
+
+<p><strong>Mỗi module là 1 API nội bộ cần:</strong></p>
+<ul>
+<li>Versioning</li>
+<li>Documentation</li>
+<li>Deprecation policy</li>
+<li>Testing</li>
+<li>Support</li>
+</ul>
+
+<p><strong>"Chúng ta sẽ viết module chung" là commit sản phẩm, không phải việc phụ.</strong></p>
+
+<p><strong>Câu hỏi cần trả lời:</strong></p>
+<ul>
+<li>Ai maintain module?</li>
+<li>Khi nào breaking change?</li>
+<li>Cách migrate như thế nào?</li>
+<li>SLA là gì?</li>
+</ul>
+
+<h3 id="part11-5">11.5 Case study đa-team: chuẩn hóa Terraform trước PCI audit tại NovaMart</h3>
+
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): NovaMart — e-commerce VN, <strong>95 kỹ sư, 7 team</strong>, AWS ~<strong>1,400 resources</strong>. Terraform đã dùng 3 năm nhưng <strong>mỗi team tự xử lý</strong>: Payments giữ <code>terraform.tfstate</code> trong git repo riêng và apply prod từ laptop; Search dùng Terraform Cloud free tier (drift 4 tháng không ai xem); Data hay <code>aws s3api create-bucket</code> lúc hỏa tốc; Mobile-BFF còn CloudFormation song song. FinOps mới phát hiện <strong>31 resource "ma"</strong> (<strong>$4.2K/tháng</strong>), và <strong>PCI-DSS audit rơi vào 10 tuần nữa</strong> — auditor yêu cầu evidence "mọi thay đổi infra đi qua review". Đây là quyết định Principal-level: 7 team, đụng compliance deadline, và sai thì đắt cả hai hướng.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Quan tâm chính</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>14 eng</td><td>PCI scope, không đổi prod lúc audit</td><td>"State trong git chính là audit trail của chúng tôi"</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>9 eng</td><td>Một backend chuẩn + module registry</td><td>"2 state incident/tháng là không thể chấp nhận"</td></tr>
+<tr><td><strong>Data / ML</strong></td><td>10 eng</td><td>Tạo bucket/pipeline nhanh khi hỏa tốc</td><td>"SCP chặn console sẽ giết incident response"</td></tr>
+<tr><td><strong>Search &amp; Discovery</strong></td><td>11 eng</td><td>Index real-time, không downtime</td><td>"TF free đang chạy, đổi làm gì"</td></tr>
+<tr><td><strong>Mobile BFF</strong></td><td>8 eng</td><td>Push notification, CFN 2 năm nay ổn</td><td>"Đừng migrate khi chưa thấy giá trị"</td></tr>
+<tr><td><strong>FinOps</strong></td><td>—</td><td>$4.2K ghost + license mới</td><td>"Không approve chi phí lặp lại mới không có số"</td></tr>
+<tr><td><strong>Compliance</strong></td><td>—</td><td>Evidence 90 ngày thay đổi infra</td><td>"Log trên laptop không phải evidence"</td></tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>State ở đâu</td><td>Payments: git state = review được</td><td>Platform: S3 backend chuẩn, cấm git state</td><td>Chưa ai định nghĩa ownership (11.1); git state cho diff nhưng không cho lock/audit trail tập trung</td></tr>
+<tr><td>Deadline vs migration</td><td>Compliance: phải xong trước audit</td><td>Platform: migrate Payments cần freeze 1 đêm</td><td>Chưa ai quantify cost of delay của việc KHÔNG migrate</td></tr>
+<tr><td>Guardrail</td><td>Platform: SCP deny ngay</td><td>Data: cần break-glass khi incident</td><td>SCP cứng = incident response chết; chưa có break-glass flow</td></tr>
+<tr><td>Budget</td><td>Platform: 0.25 FTE ongoing + $30K migration</td><td>FinOps: license $0, budget $0 mới</td><td>Chưa ai so TCO status quo (ghost + firefighting) với investment</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước, Principal làm decider-facilitator:</strong></p>
+<ol>
+<li><strong>Classify:</strong> compliance deadline + 7 team → bắt buộc RFC, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Tách quyết định theo reversibility</strong> (bước phá deadlock — cùng khung Lesson 44):
+<ul>
+<li>(a) <strong>Backend chuẩn cho team MỚI + repo mới</strong> — reversible, chốt trong 1 tuần;</li>
+<li>(b) <strong>Migrate state Payments sang S3</strong> — one-way door: backup + plan <code>state mv</code> + freeze window 1 đêm;</li>
+<li>(c) <strong>SCP alert-only 30 ngày rồi mới deny</strong> — reversible theo phase;</li>
+<li>(d) <strong>Mobile BFF giữ CloudFormation</strong> — có ADR ghi "không migrate, xem lại Q+1".</li>
+</ul>
+Gộp 4 quyết định có reversibility khác nhau thành 1 = deadlock. Tách ra: Compliance có kế hoạch audit ở (b), Data có break-glass ở (c), Mobile không bị đụng ở (d), Platform có backend chuẩn ngay ở (a).</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> gặp team sẽ <em>mất</em> lợi ích nhiều nhất (Payments bị cấm git state, Data bị SCP) — devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm</strong> (chống reverse-engineer kết quả): Audit readiness 30% · Drift &amp; control 25% · Team velocity 20% · TCO 12 tháng 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng scoring và TCO ở 11.6) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Decision record 1 trang:</strong> RFC async <strong>5 ngày, silence = dissent</strong>; revisit date sau 6 tháng; <strong>kill criteria:</strong> drift rate không giảm 50% sau 90 ngày HOẶC ghost cost &gt; $1.5K/tháng → tự động mở lại RFC.</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Trọng số</th><th>A: Status quo</th><th>B: Central platform (chọn)</th><th>C: TF Cloud Enterprise</th></tr>
+</thead>
+<tbody>
+<tr><td>Audit readiness</td><td>30%</td><td>1/5</td><td>5/5</td><td>5/5</td></tr>
+<tr><td>Drift &amp; control</td><td>25%</td><td>2/5</td><td>5/5</td><td>4/5</td></tr>
+<tr><td>Team velocity</td><td>20%</td><td>5/5</td><td>3/5</td><td>3/5</td></tr>
+<tr><td>TCO 12 tháng</td><td>15%</td><td>4/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td>Exit cost</td><td>10%</td><td>5/5</td><td>3/5</td><td>2/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>2.90</strong></td><td><strong>4.25</strong></td><td><strong>3.60</strong></td></tr>
+</tbody>
+</table>
+
+<pre class="mermaid">
+flowchart TD
+    A["31 ghost resource<br/>+ audit PCI 10 tuần"] --> B{Classify:<br/>compliance + 7 team?}
+    B -- "Yes" --> C["Principal viết<br/>RFC 1 trang"]
+    C --> D["Consultation:<br/>bắt buộc Payments + Data"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 12 tháng<br/>+ sensitivity"]
+    F --> G["RFC review 5 ngày<br/>silence = dissent"]
+    G --> H["ADR Accepted<br/>+ revisit + kill criteria"]
+    H --> I["Measure 6 tháng<br/>hoặc Supersede"]
+    B -- "No" --> J["ADR nửa trang,<br/>Tech Lead approve"]
+</pre>
+
+<p><strong>Kết quả (mô phỏng, 6 tháng):</strong></p>
+<ul>
+<li>PCI audit: <strong>0 finding</strong> về change control (năm trước: 4 finding).</li>
+<li>Drift rate: <strong>38 → 5 resource/tháng (−87%)</strong>; ghost cost <strong>$4.2K → $0.6K/tháng</strong>.</li>
+<li>State incident (apply đồng thời / ghi đè): <strong>2/tháng → 0</strong>.</li>
+<li>Lead time request → resource sẵn sàng: <strong>3.5 ngày → 6 giờ</strong> — dưới ngưỡng 1 ngày ở 11.2, dev hết lý do tạo tay.</li>
+<li>Onboard dev mới lên chuẩn: <strong>5 ngày → 1 ngày</strong> nhờ module VPC/RDS dùng chung.</li>
+<li><strong>Anti-pattern đã tránh:</strong> big-bang migrate cả 7 team trước audit — freeze 2 tuần làm 6 team blocker, và 1 lỗi <code>state mv</code> sẽ xảy ra đúng lúc compliance đang nhìn.</li>
+</ul>
+
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>Deadlock thường do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra (khung Lesson 44).</li>
+<li>Guardrail không có break-glass = team bị hại sẽ né guardrail → drift tăng. Đúng như 11.2: drift là tín hiệu văn hóa, không phải lỗi đạo đức.</li>
+<li>Đặt <strong>revisit date + kill criteria</strong> ngay từ đầu — biến "one-way door" thành "one-way door có cửa thoát có plan".</li>
+</ul>
+
+<h3 id="part11-6">11.6 Phân tích định lượng: TCO · ROI · Cost of delay · Org metrics</h3>
+
+<p>Principal không bàn "chuẩn hóa hay không" bằng cảm tính — bàn <em>tốn bao nhiêu, tiết kiệm bao nhiêu, quyết định có robust trước sai lệch không</em>. Số liệu case NovaMart (mô phỏng; loaded cost <strong>$100/giờ</strong>; mọi giả định publicize).</p>
+
+<p><strong>Bước 1 — Chi phí status quo (A), đo trước khi bàn:</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần</th><th>Số tiền/năm</th><th>Cách tính</th></tr>
+</thead>
+<tbody>
+<tr><td>Ghost / unmanaged resources</td><td>$50,400</td><td>31 resource × trung bình $135/tháng × 12</td></tr>
+<tr><td>Drift firefighting</td><td>$36,000</td><td>30h/tháng × $100 × 12</td></tr>
+<tr><td>State overwrite incidents</td><td>$18,000</td><td>1.5/tháng × 10h × $100 × 12</td></tr>
+<tr><td>Audit evidence thủ công</td><td>$10,000</td><td>40h × 2 đợt × $100</td></tr>
+<tr><td><strong>Tổng A</strong></td><td><strong>$114,400</strong></td><td>≈ $9,533/tháng</td></tr>
+</tbody>
+</table>
+
+<p><strong>Bước 2 — TCO 12 tháng cho 3 phương án:</strong></p>
+<table>
+<thead>
+<tr><th>Hạng mục (12 tháng)</th><th>A: Status quo</th><th>B: Central platform (chọn)</th><th>C: TF Cloud Enterprise</th></tr>
+</thead>
+<tbody>
+<tr><td>Migration (one-time)</td><td>—</td><td>$30,000 (8 eng-weeks)</td><td>$20,000</td></tr>
+<tr><td>Ongoing platform</td><td>—</td><td>$50,000 (0.25 FTE)</td><td>$40,000 (0.2 FTE)</td></tr>
+<tr><td>License</td><td>—</td><td>—</td><td>$25,200 ($35/user × 60)</td></tr>
+<tr><td>Ghost (residual)</td><td>$50,400</td><td>$7,200</td><td>$7,200</td></tr>
+<tr><td>Firefighting</td><td>$36,000</td><td>$9,600 (8h/tháng)</td><td>$9,600</td></tr>
+<tr><td>State overwrite</td><td>$18,000</td><td>$0</td><td>$0</td></tr>
+<tr><td>Audit evidence</td><td>$10,000</td><td>$1,200</td><td>$1,200</td></tr>
+<tr><td><strong>TCO 12 tháng</strong></td><td><strong>$114,400</strong></td><td><strong>$98,000</strong> ✓</td><td><strong>$103,200</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Bước 3 — Sensitivity:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead>
+<tr><th>Kịch bản sai lệch</th><th>A</th><th>B</th><th>Winner</th></tr>
+</thead>
+<tbody>
+<tr><td>Base case</td><td>$114,400</td><td>$98,000</td><td>B (+$16,400)</td></tr>
+<tr><td>Migration overrun ×2 ($60K)</td><td>$114,400</td><td>$128,000</td><td>A (năm 1) — nhưng B thắng lại từ <strong>tháng 16</strong></td></tr>
+<tr><td>Ghost baseline chỉ $2K/tháng</td><td>$88,000</td><td>$95,600</td><td>A (+$7,600) — cờ vàng</td></tr>
+<tr><td>Platform cần 0.4 FTE (+$30K)</td><td>$114,400</td><td>$128,000</td><td>A (+$13,600)</td></tr>
+<tr><td>Migration ×2 <strong>VA</strong> ghost $2K</td><td>$88,000</td><td>$148,000</td><td><strong>A</strong> — điểm break của quyết định</td></tr>
+</tbody>
+</table>
+
+<p><strong>Break-even:</strong> B thắng A cho tới khi <strong>≥ 2 biến xấu cùng lúc</strong> (overrun ×2 VÀ ghost baseline &lt; $2K/tháng, hoặc platform cần ≥ 0.38 FTE). Kể cả khi năm 1 thua, dòng chảy tháng B rẻ hơn A <strong>$3,866/tháng</strong> → tích lũy bắt đầu dương ở <strong>tháng 16</strong>. Kết luận đưa vào ADR: <em>"B robust với sai lệch đơn lẻ; chỉ thua khi nhiều biến xấu cùng lúc — xác suất chấp nhận được, revisit sau 90 ngày sẽ bắt."</em></p>
+
+<p><strong>Bước 4 — Cost of delay của việc KHÔNG quyết định:</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần CoD/tháng</th><th>Số tiền</th><th>Cách tính</th></tr>
+</thead>
+<tbody>
+<tr><td>Burn đang xảy ra (ghost + firefighting + overwrite)</td><td><strong>$8,700</strong></td><td>$4.2K + $3.0K + $1.5K — số đo, confidence cao</td></tr>
+<tr><td>Rủi ro finding PCI (rải đều)</td><td><strong>≈ $800</strong></td><td>$10K remediation ước lượng ÷ 12 tháng, confidence thấp</td></tr>
+<tr><td><strong>Tổng CoD</strong></td><td><strong>≈ $9,500/tháng</strong></td><td>≈ $2,180/tuần</td></tr>
+</tbody>
+</table>
+
+<ul>
+<li>Còn <strong>10 tuần</strong> tới audit → trì hoãn quyết định tối đa ≈ <strong>$21.8K</strong>, cộng rủi ro finding (không tính vào CoD vì là deadline cố định).</li>
+<li><strong>Consultation</strong> 7 team × 1.5h × $100 = <strong>$1,050</strong> — bằng <strong>3.5 ngày CoD</strong>: tham vấn là khoản đầu tư rẻ nhất trong quyết định này.</li>
+<li>Nếu RFC trôi 4 tuần không chốt vì thiếu decider → mất <strong>$38K</strong> — <em>lỗi process, không phải lỗi kỹ thuật</em> (cùng bài học Lesson 44).</li>
+</ul>
+
+<p><strong>Bước 5 — ROI của quyết định:</strong></p>
+<pre><code class="language-text">Tiết kiệm ròng NĂM 1 (đã gồm migration):  A − B = $114,400 − $98,000 = $16,400
+Tiết kiệm NĂM 2+:                         $114,400 − $68,000  = $46,400/năm
+Tích lũy 3 năm:                            $343,200 − $234,000 = $109,200
+Payback (dòng chảy, tách migration 3 tháng đầu): ≈ tháng 8
+
+Break-even nhạy nhất: dù migration overrun ×2,
+B vẫn thắng tích lũy từ tháng 16 — "lỗ ngắn hạn, thắng dài hạn"
+không phải lý do để hoãn, mà là lý để đặt revisit date.</code></pre>
+
+<p><strong>Bước 6 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+<p>Drift đã có metric ở 11.2 — đây là bộ đủ cho cả quyết định này. Baseline lấy từ 3 tháng trước khi chuẩn hóa; "thực tế" là số sau 6 tháng — bằng chứng để <em>defend</em> cả practice lẫn quyết định:</p>
+<table>
+<thead>
+<tr><th>Metric</th><th>Baseline</th><th>Target 6 tháng</th><th>Thực tế 6 tháng</th><th>Cách đo</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Drift rate</strong> (resource ngoài pipeline/tháng)</td><td>38</td><td>≤ 6</td><td><strong>5</strong></td><td>Nightly <code>plan -detailed-exitcode</code> + AWS Config aggregator</td></tr>
+<tr><td><strong>Lead time</strong> request → resource, median</td><td>3.5 ngày</td><td>≤ 1 ngày</td><td><strong>6 giờ</strong></td><td>Timestamp ticket → CI apply</td></tr>
+<tr><td><strong>% resource có required tag + owner</strong></td><td>41%</td><td>≥ 95%</td><td><strong>97%</strong></td><td>AWS Config rule <code>required-tags</code> chạy hàng ngày</td></tr>
+<tr><td><strong>Ghost cost/tháng</strong></td><td>$4,200</td><td>≤ $800</td><td><strong>$600</strong></td><td>Cost Explorer, resource không match state</td></tr>
+<tr><td><strong>State incident</strong> (apply đồng thời/ghi đè)</td><td>2/tháng</td><td>0</td><td><strong>0</strong></td><td>Incident log, tag <code>source=state</code></td></tr>
+<tr><td><strong>PCI finding</strong> liên quan change control</td><td>4/năm</td><td>0</td><td><strong>0</strong></td><td>Audit report</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff Platform duy trì; <strong>Principal review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Chống gaming:</strong> không thưởng theo <em>số resource được import</em> (khuyến khích import rác) — thưởng drift ↓ và lead time ↓. Chất lượng đo bằng <em>incident không tái diễn</em>, không bằng độ dài runbook.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<h3 id="part11-7">11.7 Templates &amp; framework cho Principal</h3>
+
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay. (Decision ladder 6 bước và Design doc 1 trang: xem Lesson 44 — cùng khung, ở đây chỉ thêm 3 artifact chuyên biệt IaC.)</p>
+
+<p><strong>Template A — Module RFC checklist</strong> (tick hết mới publish lên registry):</p>
+<pre><code class="language-text">MODULE RFC CHECKLIST — trước khi publish
+□ Tên + owner + Slack channel (ai support khi break?)
+□ Interface: inputs ≤ 10; outputs đủ cho 3 use case thật
+□ Versioning: semantic (breaking = major);
+  deprecation policy: giữ ≥ 2 minor version
+□ Test: terraform validate + fmt + 1 plan fixture
+□ README với VÍ DỤ copy-paste được (không chỉ description)
+□ Security mặc định: encryption, no public access,
+  required tags (liên quan metric % tag ở 11.6)
+□ Cost estimate (infracost) cho defaults — module phải
+  rẻ mặc định, đắt phải opt-in
+□ Migration path: consumer hiện tại upgrade bằng
+  bump `source` version — có doc step-by-step
+□ Rollback: pin version cũ có còn plan được không?
+□ SLA: review PR module ≤ 1 ngày; incident ≤ 1 giờ
+□ Ai migrate consumer cũ khi breaking change?
+  (Câu trả lời "tự họ" = chưa có câu trả lời)</code></pre>
+
+<p><strong>Template B — State ownership RACI</strong> (dán vào wiki platform, xem 11.1):</p>
+<table>
+<thead>
+<tr><th>Tài sản</th><th>R (làm)</th><th>A (chịu)</th><th>C (tham vấn)</th><th>I (biết)</th></tr>
+</thead>
+<tbody>
+<tr><td>tfstate env prod (S3 + lock)</td><td>Platform</td><td>Staff Platform</td><td>Payments, Compliance</td><td>7 team</td></tr>
+<tr><td>Backend key namespace / workspace layout</td><td>Platform</td><td>Staff Platform</td><td>Team TLs</td><td>7 team</td></tr>
+<tr><td>Module registry + versioning</td><td>Team tạo module</td><td>Staff Platform</td><td>Consumer teams</td><td>7 team</td></tr>
+<tr><td>SCP + break-glass flow</td><td>Security</td><td>Principal</td><td>Platform, Data</td><td>7 team</td></tr>
+<tr><td>Drift nightly job + alert</td><td>Platform</td><td>Staff Platform</td><td>—</td><td>FinOps</td></tr>
+<tr><td>Quarterly state DR drill (11.8)</td><td>Platform</td><td>Staff Platform</td><td>Compliance</td><td>—</td></tr>
+</tbody>
+</table>
+
+<p><strong>Quy tắc RACI:</strong> 1 A duy nhất, không có "A chung"; team bị ảnh hưởng phải xuất hiện ở cột C; mọi thay đổi RACI đi qua PR vào repo governance — không họp miệng.</p>
+
+<p><strong>Template C — Drift governance framework</strong> (cadence cố định, không phải "khi nào nhớ"):</p>
+<table>
+<thead>
+<tr><th>Chu kỳ</th><th>Việc</th><th>Owner</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Hàng đêm</strong></td><td><code>terraform plan -detailed-exitcode</code> cho 3 env</td><td>CI</td><td>Exit 2 → alert Slack có link plan</td></tr>
+<tr><td><strong>Hàng tuần</strong></td><td>Drift triage 30 phút: root cause theo 11.2 (quy trình? kỹ năng? emergency?)</td><td>Platform + team có resource</td><td>Ticket fix hoặc import; không blame</td></tr>
+<tr><td><strong>Hàng tháng</strong></td><td>Ghost cost review với FinOps; tag compliance report</td><td>Platform</td><td>Dashboard cập nhật; ghost &gt; $800 → escalation</td></tr>
+<tr><td><strong>Hàng quý</strong></td><td>DR drill restore state (11.8) + review Module RFC đang open</td><td>Staff Platform</td><td>Drill report ≤ 1 trang</td></tr>
+<tr><td><strong>Khi incident</strong></td><td>Break-glass: role tạm có audit log, tự revoke sau 2 giờ</td><td>On-call</td><td>Tự apply về Terraform trong 24h — không để drift ngủ</td></tr>
+</tbody>
+</table>
+
+<p><strong>Khi nào dùng artifact nào</strong> (quyết định IaC):</p>
+<table>
+<thead>
+<tr><th>Phân loại</th><th>Artifact</th><th>Thời gian</th><th>Ai approve</th></tr>
+</thead>
+<tbody>
+<tr><td>Reversible · 1 team (thêm module, đổi instance type)</td><td>PR + Module RFC checklist</td><td>1 ngày</td><td>Tech Lead</td></tr>
+<tr><td>Reversible · nhiều team (bắt đầu dùng backend chuẩn)</td><td>RFC-lite + RACI cập nhật</td><td>3–5 ngày</td><td>Staff Platform</td></tr>
+<tr><td>One-way · 1 team (migrate state)</td><td>Design doc 1 trang + backup plan + freeze window</td><td>1 tuần</td><td>Staff + affected lead</td></tr>
+<tr><td>One-way · nhiều team / đụng compliance</td><td>RFC đầy đủ + TCO/sensitivity + ADR</td><td>2–3 tuần (review 5 ngày)</td><td>Principal (facilitator)</td></tr>
+</tbody>
+</table>
+
+<h3 id="part11-8">11.8 Disaster recovery drill</h3>
+
+<p><strong>Quarterly:</strong></p>
+<ol>
+<li>Restore state từ S3 version cũ vào workspace <code>drift-test</code></li>
+<li>Chạy plan</li>
+<li>Đảm bảo runbook viết sẵn hoạt động</li>
+</ol>
+
+<p><strong>State không được restore = chưa có DR.</strong></p>
+
+<p><strong>Runbook mẫu:</strong></p>
+<pre><code class="language-markdown"># State Recovery Runbook
+
+## Tình huống
+State bị corrupt hoặc mất
+
+## Các bước
+1. Xác định backend key: `env:/prod/terraform.tfstate`
+2. List S3 versions:
+   ```bash
+   aws s3api list-object-versions \
+     --bucket acme-tfstate-prod \
+     --key prod/terraform.tfstate
+   ```
+3. Download version gần nhất trước sự cố:
+   ```bash
+   aws s3api get-object \
+     --bucket acme-tfstate-prod \
+     --key prod/terraform.tfstate \
+     --version-id &lt;VERSION_ID&gt; \
+     backup.tfstate
+   ```
+4. Verify backup:
+   ```bash
+   cat backup.tfstate | python3 -m json.tool &gt; /dev/null &amp;&amp; echo "OK"
+   ```
+5. Restore:
+   ```bash
+   terraform state push backup.tfstate
+   ```
+6. Verify:
+   ```bash
+   terraform plan  # phải clean hoặc chỉ có drift nhỏ
+   ```
+
+## Contact
+- Platform team: #platform-slack
+- On-call: PagerDuty</code></pre>
+
+<h3 id="part11-9">11.9 Nối lesson 53/55</h3>
+
+<p><strong>Lesson 53 (GitOps):</strong></p>
+<ul>
+<li>Apply từ CI (OIDC) → state backend là điểm hội tụ duy nhất</li>
+<li>Plan trong PR, apply từ main</li>
+</ul>
+
+<p><strong>Lesson 55 (Secrets Management):</strong></p>
+<ul>
+<li>Secrets trong state → chuyển sang secrets manager trước</li>
+<li>State đã là "bảo mật khó" → không thêm secret vào</li>
+</ul>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3 id="part12-short">Câu hỏi ngắn (5 câu)</h3>
+
+<p><strong>Câu 1:</strong> State file gồm những phần chính nào và <code>serial</code>/<code>lineage</code> dùng để làm gì?</p>
+
+<p><strong>Câu 2:</strong> Phân biệt <em>config drift</em> và <em>state drift</em>; mỗi loại biểu hiện trong <code>terraform plan</code> ra sao?</p>
+
+<p><strong>Câu 3:</strong> <code>terraform state rm</code> khác <code>terraform destroy</code> như thế nào? Khi nào dùng cái nào?</p>
+
+<p><strong>Câu 4:</strong> Workspaces chia sẻ những gì và không chia sẻ những gì giữa môi trường dev và prod?</p>
+
+<p><strong>Câu 5:</strong> Vì sao production backend nên có cả encryption, versioning VÀ locking — thiếu từng cái sẽ ra sao?</p>
+
+<h3 id="part12-situational">Câu hỏi tình huống (3 câu)</h3>
+
+<p><strong>Câu 6:</strong> Sau khi apply, đồng nghiệp báo <code>Error: Error acquiring the state lock</code> — bạn chẩn đoán và xử lý từng bước (bao gồm cả khi lock "zombie")?</p>
+
+<p><strong>Câu 7:</strong> Đêm qua someone tạo tay 2 EKS cluster ngoài Terraform. Sáng nay cost dashboard cảnh báo. Bạn lập kế hoạch đưa chúng vào quản lý mà không đụng đến service đang chạy (import path, verification, rollback)?</p>
+
+<p><strong>Câu 8:</strong> Team bạn có 4 env trong 1 workspace với <code>terraform.workspace</code> switch; 1 dev apply nhầm code staging lên state prod. Bạn thiết kế lại cách cách ly môi trường như thế nào? Trình bày trade-off đã chọn.</p>
+
+<h3 id="part12-analysis">Câu hỏi phân tích (2 câu)</h3>
+
+<p><strong>Câu 9:</strong> Phân tích: vì sao "Terraform plan clean" không đồng nghĩa với "infra sạch"? Đưa ra tối thiểu 3 kịch bản plan clean nhưng reality khác.</p>
+
+<p><strong>Câu 10:</strong> So sánh dài hơn: monorepo+workspaces vs multi-repo+backend-per-repo cho tổ chức 50 kỹ sư, 8 services, compliance (audit log) — bạn chọn gì và tại sao?</p>
+
+<h3 id="part12-staff">Câu hỏi mở Staff (1 câu)</h3>
+
+<p><strong>Câu 11:</strong> Công ty bạn đang cân bằng giữa "mọi thứ qua Terraform module chung" và "team tự do tạo resource". Thiết lập nguyên tắc, metric đo lường (drift rate, lead time, onboarding time) và ngưỡng cảnh báo bạn sẽ đặt.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+  <div class="q">Flashcard 1 — Q:</div>
+  <p>Terraform state lưu gì và vì sao nó không phải ground truth?</p>
+  <div class="a"><strong>A:</strong> Map resource→ID, metadata, outputs, cache để plan; ground truth là cloud API → state chỉ là "nhận thức" gần nhất, lệch = drift.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 2 — Q:</div>
+  <p><code>terraform refresh</code> vs <code>terraform apply -refresh-only</code> vs <code>refresh=true</code>?</p>
+  <div class="a"><strong>A:</strong> Refresh cập nhật state theo thực tế (plan mặc định có refresh); <code>-refresh-only</code> apply <em>chỉ</em> cập nhật state, không đổi infra.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 3 — Q:</div>
+  <p>DynamoDB lock trong S3 backend dùng mechanism gì?</p>
+  <div class="a"><strong>A:</strong> Conditional PutItem trên item lock → chỉ 1 client tạo được lock; giá trị chứa LockID/OperationInfo.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 4 — Q:</div>
+  <p>Workspace đổi gì trong state backend?</p>
+  <div class="a"><strong>A:</strong> Chỉ đổi <em>key/prefix</em> (<code>env:/&lt;name&gt;/terraform.tfstate</code>) → cùng backend, cùng credentials, cùng code.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 5 — Q:</div>
+  <p>Khi nào <code>state mv</code> cần, khi nào cần <code>mv</code> trên cloud + <code>state rm</code>/<code>import</code>?</p>
+  <div class="a"><strong>A:</strong> Đổi <em>địa chỉ</em> trong code (refactor) → state mv. Đổi <em>tài nguyên thật</em> (tên bucket thực tế) → thay đổi code rồi import/replace có kiểm soát.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 6 — Q:</div>
+  <p><code>.terraform.lock.hcl</code> lock cái gì?</p>
+  <div class="a"><strong>A:</strong> Phiên bản <em>provider</em> (checksums), KHÔNG lock phiên bản module → module version pin bằng tham số <code>version=</code> trong source.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 7 — Q:</div>
+  <p>Dấu hiệu "workspace sai cách ly" là gì?</p>
+  <div class="a"><strong>A:</strong> Credentials/backend/variable file dùng chung; chỉ đổi bằng lệnh select → rủi ro apply nhầm env.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Flashcard 8 — Q:</div>
+  <p>3 lớp bảo vệ state production?</p>
+  <div class="a"><strong>A:</strong> Encrypt at rest (SSE/KMS), IAM least-privilege + bucket policy, locking + versioning/backup + audit (CloudTrail/Access Logs).</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt 5 ý chính</h3>
+
+<ol>
+<li><strong>State là bộ nhớ nhận thức của Terraform</strong> — cần đúng (không mất), sạch (không lệch), và được khóa (không ghi trùng).</li>
+<li><strong>Drift có 2 mặt:</strong> code ≠ state (sửa bằng apply) và state ≠ cloud (refresh/import/đưa về pipeline) — cả hai đều là <em>tín hiệu quy trình</em>, không chỉ lỗi kỹ thuật.</li>
+<li><strong>Modules là API nội bộ:</strong> pin version, validate input, test bằng <code>terraform test</code>; abstraction có chi phí.</li>
+<li><strong>Workspaces tiện cho nhiều env cùng loại;</strong> khi credentials/compliance cần cách ly → tách backend config, directory hoặc repo.</li>
+<li><strong>Production checklist:</strong> S3+DynamoDB+KMS+versioning, plan trong PR, OIDC từ CI, drift job hàng đêm, runbook restore state.</li>
+</ol>
+
+<h3 id="part14-criteria">Completion criteria (đánh giá đạt)</h3>
+
+<ul class="checklist">
+<li>Giải thích được vòng lặp reconciliation (config → state → API) và chỉ ra state nằm ở đâu</li>
+<li>Hoàn thành Lab 54.1 với plan exit code 2 → 0 đúng quy trình</li>
+<li>Hoàn thành Lab 54.2: 2 workspace, 2 state key, module validate + test</li>
+<li>Viết được đoạn code backend S3 + DynamoDB và giải thích từng field</li>
+<li>Trả lời được câu 6–8 (tình huống lock, import drift, cách ly env) không cần tài liệu</li>
+<li>Nêu 3 lỗi production nghiêm trọng nhất của state và biện pháp phòng ngừa tương ứng</li>
+</ul>
+
+<h3 id="part14-next">Chuẩn bị sang lesson_55 (Secrets Management)</h3>
+
+<p>State hiện lưu plaintext nhiều secret → bài sau:</p>
+<ul>
+<li>Cloud KMS encryption</li>
+<li>Secret injection khi apply</li>
+<li>Không commit <code>.tfvars</code> nhạy cảm</li>
+<li>OIDC từ CI thay vì access key static</li>
+</ul>
+
+<hr>
+
+<p><strong>Hết Lesson 54.</strong></p>
+
+<nav class="lesson-nav">
+  <a href="lesson_53.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Lesson 53: CI/CD and GitOps</div>
+  </a>
+  <a href="lesson_55.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Lesson 55: Secrets Management</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Infrastructure &amp; DevOps · Lesson 54 · Terraform IaC</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  const initMermaid = () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const renderId = 'mmdrender-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid';
+      el.replaceWith(div);
+      mermaid.render(renderId, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMermaid);
+  } else {
+    initMermaid();
+  }
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-54-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

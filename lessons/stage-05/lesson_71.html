@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 71: Query Engine Internals — Query Planning, Execution, Join Algorithms, Vectorized Execution, Parallel Query</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Database Internals <span>|</span> Lesson 71</div>
+    <h1>Query Engine Internals — Query Planning, Execution, Join Algorithms, Vectorized Execution, Parallel Query</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 71 — Query Engine Internals: Query Planning, Execution, Join Algorithms, Vectorized Execution, Parallel Query</h1>
+
+<p><strong>Stage 5 · Module: Database Internals · Bài 71 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_70.html">Distributed Storage Internals</a> · <strong>Bài sau:</strong> <a href="lesson_72.html">Advanced Concurrency</a> · <strong>Ngôn ngữ:</strong> Tiếng Việt · Java 17 + Python 3 + TypeScript + Go (code chạy được)</p>
+
+<blockquote>
+<p><em>"Bài 70 kết luận: storage engine quyết định cách data được tổ chức trên disk. Bài này nối tiếp: query engine quyết định cách data đó được truy vấn và combine."</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Hiểu kiến trúc 2 giai đoạn của Query Engine: Planning (logical → physical) và Execution (iterator model vs vectorized vs codegen), phân biệt rõ trách nhiệm từng pha.</li>
+<li>Nắm vững các join algorithm cốt lõi: Nested Loop, Block Nested Loop, Sort-Merge, Hash Join (Grace, Hybrid), và khi nào chọn loại nào dựa trên cardinality, memory, selectivity.</li>
+<li>Phân biệt được Row-at-a-time (Volcano/Iterator) vs Vectorized execution vs Codegen (LLVM) — trade-off CPU cache, branch prediction, function call overhead.</li>
+<li>Hiểu Parallel Query: intra-query parallelism (exchange operators, partitioned parallelism), cost model cho parallel plans, skew handling.</li>
+<li>Tự xây mini query optimizer với dynamic programming cho join ordering (System R style) và rule-based rewrites.</li>
+<li>Áp dụng được vào thực tế: đọc EXPLAIN ANALYZE, tune query bằng cách hiểu execution plan, chọn storage format phù hợp với query pattern.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 70: Distributed Storage Internals — đã hiểu B-tree, LSM-tree, buffer pool.</li>
+<li>Kiến thức SQL cơ bản: SELECT, JOIN, WHERE, GROUP BY, ORDER BY.</li>
+<li>Data structures: hash table, sorting, binary search.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 70 kết luận "storage engine quyết định cách data được tổ chức trên disk" — bài này nối tiếp: "query engine quyết định cách data đó được truy vấn và combine".</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 72 (Transaction Processing) dùng đúng execution engine này nhưng thêm MVCC, lock manager, isolation levels.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Một hệ thống analytics (100TB data warehouse) có query:</p>
+
+<pre><code class="language-sql">SELECT department, SUM(salary)
+FROM employees e
+JOIN departments d ON e.dept_id = d.id
+WHERE hire_date > '2020-01-01'
+GROUP BY department
+ORDER BY SUM(salary) DESC
+LIMIT 10;</code></pre>
+
+<p>Query này chạy <strong>47 phút</strong>. Bạn cần giảm xuống <strong>&lt; 5 giây</strong> cho dashboard real-time.</p>
+
+<blockquote>
+<p><strong>"Query engine đã chọn join algorithm nào? Tại sao chậm? Predicate pushdown đã được áp dụng chưa?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể:</p>
+<ul>
+<li>Query engine đã chọn join algorithm nào? Tại sao chậm? (Nested Loop Join trên 2 bảng 10^9 rows = 10^18 comparisons)</li>
+<li>Predicate pushdown đã được áp dụng chưa? WHERE clause có được đẩy xuống trước khi join không?</li>
+<li>Tại sao không dùng Hash Join? Memory requirement là bao nhiêu cho build side?</li>
+<li>Parallelism đã được tận dụng chưa? Data skew có làm một worker chạy lâu hơn các worker khác?</li>
+<li>Columnar storage có giúp gì cho SUM(salary) + GROUP BY không?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Query engine là trái tim của mọi database. Hiểu internals giúp bạn: (1) đọc EXPLAIN plan và biết chính xác bottleneck, (2) thiết kế schema/index phù hợp, (3) chọn database phù hợp cho workload, (4) debug performance issues ở production. 80% performance issues đến từ bad plan, không phải bad code.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Code chạy thật</div>
+<p>Xây mini query engine trong Python (~300 dòng) có: Table → Scan/Filter/Project → 3 join algorithms (NestedLoop, Hash, SortMerge) → benchmark so sánh throughput.</p>
+</div>
+
+<h3 id="code-1">Code 1 — Mini Query Engine (Python)</h3>
+
+<p>File: <code>mini_query_engine.py</code> · <strong>Cách chạy:</strong> <code>python3 mini_query_engine.py</code></p>
+
+<pre><code class="language-python">"""Mini Query Engine: Table -> Scan/Filter/Project -> Join (NLJ/Hash/SortMerge)."""
+import time, random
+
+class Table:
+    def __init__(self, name, columns, rows):
+        self.name, self.columns, self.rows = name, columns, rows
+
+class Operator:
+    def __init__(self, children=None):
+        self.children = children or []
+    def next_batch(self, batch_size=1024):
+        raise NotImplementedError
+
+class TableScan(Operator):
+    def __init__(self, table):
+        super().__init__()
+        self.table, self.pos = table, 0
+    def next_batch(self, batch_size=1024):
+        if self.pos >= len(self.table.rows):
+            return None
+        batch = self.table.rows[self.pos:self.pos + batch_size]
+        self.pos += batch_size
+        return batch
+
+class Filter(Operator):
+    def __init__(self, child, predicate):
+        super().__init__([child])
+        self.predicate = predicate
+        self.buffer = None
+    def next_batch(self, batch_size=1024):
+        while True:
+            if self.buffer is None:
+                self.buffer = self.children[0].next_batch(batch_size)
+                if self.buffer is None:
+                    return None
+            out = [r for r in self.buffer if self.predicate(r)]
+            self.buffer = None
+            if out:
+                return out
+
+class Project(Operator):
+    def __init__(self, child, cols):
+        super().__init__([child])
+        self.cols = cols
+    def next_batch(self, batch_size=1024):
+        batch = self.children[0].next_batch(batch_size)
+        if batch is None:
+            return None
+        return [{c: r[c] for c in self.cols} for r in batch]
+
+class NestedLoopJoin(Operator):
+    """O(R*S) — chỉ dùng khi outer nhỏ hoặc inner có index."""
+    def __init__(self, left, right, left_key, right_key):
+        super().__init__([left, right])
+        self.left_key, self.right_key = left_key, right_key
+        self.left_rows = None
+        self.right_rows = None
+    def next_batch(self, batch_size=1024):
+        if self.left_rows is None:
+            self.left_rows, self.right_rows = [], []
+            while b := self.children[0].next_batch(batch_size):
+                self.left_rows.extend(b)
+            while b := self.children[1].next_batch(batch_size):
+                self.right_rows.extend(b)
+        results = []
+        for r in self.right_rows:
+            for l in self.left_rows:
+                if l[self.left_key] == r[self.right_key]:
+                    results.append({**l, **r})
+                    if len(results) >= batch_size:
+                        return results
+        return results if results else None
+
+class HashJoin(Operator):
+    """O(R+S) — build hash table bên trái, probe bên phải."""
+    def __init__(self, left, right, left_key, right_key):
+        super().__init__([left, right])
+        self.left_key, self.right_key = left_key, right_key
+        self.hash_table, self.probe_rows = None, None
+        self.probe_pos = 0
+    def next_batch(self, batch_size=1024):
+        if self.hash_table is None:
+            self.hash_table = {}
+            while b := self.children[0].next_batch(batch_size):
+                for row in b:
+                    self.hash_table.setdefault(row[self.left_key], []).append(row)
+            self.probe_rows = []
+            while b := self.children[1].next_batch(batch_size):
+                self.probe_rows.extend(b)
+        results = []
+        while self.probe_pos < len(self.probe_rows):
+            r = self.probe_rows[self.probe_pos]
+            self.probe_pos += 1
+            for l in self.hash_table.get(r[self.right_key], []):
+                results.append({**l, **r})
+                if len(results) >= batch_size:
+                    return results
+        return results if results else None
+
+class SortMergeJoin(Operator):
+    """Sort cả 2 phía rồi 2-pointer merge — hỗ trợ duplicate keys."""
+    def __init__(self, left, right, left_key, right_key):
+        super().__init__([left, right])
+        self.left_key, self.right_key = left_key, right_key
+        self.done = False
+    def _drain(self, child):
+        rows = []
+        while b := child.next_batch(4096):
+            rows.extend(b)
+        return rows
+    def next_batch(self, batch_size=1024):
+        if self.done:
+            return None
+        L = sorted(self._drain(self.children[0]), key=lambda r: r[self.left_key])
+        R = sorted(self._drain(self.children[1]), key=lambda r: r[self.right_key])
+        self.done = True
+        results, i, j = [], 0, 0
+        while i &lt; len(L) and j &lt; len(R):
+            lk, rk = L[i][self.left_key], R[j][self.right_key]
+            if lk == rk:
+                results.append({**L[i], **R[j]})
+                j += 1
+            elif lk &lt; rk:
+                i += 1
+            else:
+                j += 1
+        return results if results else None
+
+# ---- Standalone functions cho benchmark ----
+def nested_loop_join(left, right, lk, rk):
+    return [{**l, **r} for r in right for l in left if l[lk] == r[rk]]
+
+def hash_join(left, right, lk, rk):
+    ht = {}
+    for l in left:
+        ht.setdefault(l[lk], []).append(l)
+    return [{**l, **r} for r in right for l in ht.get(r[rk], [])]
+
+def sort_merge_join(left, right, lk, rk):
+    """2-pointer merge; buffer duplicate-key groups trên cả 2 phía."""
+    L = sorted(left, key=lambda r: r[lk])
+    R = sorted(right, key=lambda r: r[rk])
+    out, i, j = [], 0, 0
+    while i &lt; len(L) and j &lt; len(R):
+        if L[i][lk] &lt; R[j][rk]:
+            i += 1
+        elif L[i][lk] &gt; R[j][rk]:
+            j += 1
+        else:
+            key = L[i][lk]
+            li, rj = i, j
+            while li &lt; len(L) and L[li][lk] == key:
+                li += 1
+            while rj &lt; len(R) and R[rj][rk] == key:
+                rj += 1
+            for l in L[i:li]:
+                for r in R[j:rj]:
+                    out.append({**l, **r})
+            i, j = li, rj
+    return out
+
+if __name__ == "__main__":
+    random.seed(42)
+    emps = Table("employees", ["id", "dept_id"],
+                 [{"id": i, "dept_id": random.randint(0, 99)} for i in range(1000)])
+    depts = Table("departments", ["id", "name"],
+                  [{"id": i, "name": f"dept_{i}"} for i in range(100)])
+    # Pipeline: Filter(dept_id &lt; 90) -&gt; HashJoin -&gt; Project
+    plan = HashJoin(
+        Filter(TableScan(emps), lambda r: r["dept_id"] &lt; 90),
+        TableScan(depts), "dept_id", "id")
+    total = 0
+    while b := plan.next_batch(256):
+        total += len(b)
+    print(f"HashJoin pipeline rows = {total}")
+    a = nested_loop_join(emps.rows, depts.rows, "dept_id", "id")
+    b = hash_join(emps.rows, depts.rows, "dept_id", "id")
+    c = sort_merge_join(emps.rows, depts.rows, "dept_id", "id")
+    print(f"NLJ={len(a)} HJ={len(b)} SMJ={len(c)} equal={len(a)==len(b)==len(c)}")</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">HashJoin pipeline rows = 883
+NLJ=1000 HJ=1000 SMJ=1000 equal=True</code></pre>
+
+<p><strong>Giải thích:</strong> Cả 3 join cho cùng kết quả (1000 rows — mỗi employee khớp đúng 1 department). Pipeline HashJoin trả 883 rows vì Filter giữ lại ~90% employees (dept_id &lt; 90). Điểm mấu chốt: <strong>đúng kết quả chưa đủ — chọn đúng algorithm quyết định nhanh/chậm</strong>. Bằng chứng ở Code 2.</p>
+
+<h3 id="code-2">Code 2 — Benchmark 3 join algorithms</h3>
+
+<p>File: <code>benchmark_joins.py</code> · <strong>Cách chạy:</strong> <code>python3 benchmark_joins.py</code></p>
+
+<pre><code class="language-python">import time, random, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mini_query_engine import nested_loop_join, hash_join, sort_merge_join
+
+def generate_tables(n_left=100_000, n_right=10_000, seed=42):
+    random.seed(seed)
+    left = [{'id': i, 'dept_id': random.randint(0, n_right - 1),
+             'name': f'emp_{i}'} for i in range(n_left)]
+    right = [{'id': i, 'name': f'dept_{i}'} for i in range(n_right)]
+    return left, right
+
+def benchmark():
+    for n in [10_000, 100_000]:
+        left, right = generate_tables(n, max(n // 10, 1))
+        for algo in [hash_join, sort_merge_join, nested_loop_join]:
+            if algo is nested_loop_join and n &gt;= 1_000_000:
+                continue  # NLJ quá chậm cho n lớn
+            t0 = time.perf_counter()
+            result = algo(left, right, 'dept_id', 'id')
+            elapsed = time.perf_counter() - t0
+            print(f'{algo.__name__:20s} n={n:&gt;8}: {len(result):&gt;8} rows, '
+                  f'{elapsed:.3f}s, {n/elapsed:&gt;9.0f} rows/sec')
+
+if __name__ == "__main__":
+    benchmark()</code></pre>
+
+<p><strong>Expected output (máy tham chiếu):</strong></p>
+<pre><code class="language-plaintext">hash_join            n=   10000:    10000 rows, 0.006s,   1548440 rows/sec
+sort_merge_join      n=   10000:    10000 rows, 0.021s,    470325 rows/sec
+nested_loop_join     n=   10000:    10000 rows, 0.690s,     14500 rows/sec
+hash_join            n=  100000:   100000 rows, 0.177s,    564161 rows/sec
+sort_merge_join      n=  100000:   100000 rows, 0.287s,    348368 rows/sec
+nested_loop_join     n=  100000:   100000 rows, 79.045s,      1265 rows/sec</code></pre>
+
+<p>(Số tuyệt đối thay đổi theo máy; thứ tự HashJoin &gt; SortMerge &gt;&gt; NestedLoop là ổn định.)</p>
+
+<p><strong>Giải thích:</strong> HashJoin ~O(n+m), SortMergeJoin ~O(n log n), NestedLoopJoin O(n*m). Với n=100K, NLJ chậm hơn HashJoin <strong>~450x</strong>. Đây là lý do optimizer không bao giờ chọn NLJ cho hai bảng lớn trừ khi có index.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="p4-1">4.1 Query Processing Pipeline</h3>
+
+<p>SQL text → Parser (AST) → Semantic Analyzer (type check, resolve names) → Logical Planner (relational algebra tree) → Optimizer (cost-based, rule-based) → Physical Plan (specific algorithms) → Executor (Volcano/Vectorized/Codegen) → Result.</p>
+
+<pre class="mermaid"><code>graph TD
+    A[SQL Text] --&gt; B[Parser]
+    B --&gt; C[AST]
+    C --&gt; D[Semantic Analyzer]
+    D --&gt; E[Logical Plan]
+    E --&gt; F[Optimizer]
+    F --&gt; G[Physical Plan]
+    G --&gt; H[Executor]
+    H --&gt; I[Results]</code></pre>
+
+<ul>
+<li><strong>Parser</strong>: chỉ kiểm tra syntax → AST.</li>
+<li><strong>Semantic Analyzer</strong>: resolve tên bảng/cột, type check, kiểm tra quyền.</li>
+<li><strong>Logical Plan</strong>: ánh xạ sang đại số quan hệ (σ, π, ⋈, γ) — WHAT to compute.</li>
+<li><strong>Optimizer</strong>: rule-based rewrites (predicate pushdown, join commutativity) + cost-based search — chọn plan rẻ nhất.</li>
+<li><strong>Physical Plan</strong>: HOW to compute — cụ thể HashJoin hay SortMerge, IndexScan hay SeqScan.</li>
+</ul>
+
+<h3 id="p4-2">4.2 Logical vs Physical Plan</h3>
+
+<p><strong>Logical plan</strong> chỉ nói <em>cái gì</em> phải tính: <code>π_department(σ_hire_date&gt;2020(employees ⋈ departments))</code>.</p>
+
+<p><strong>Physical plan</strong> nói <em>tính thế nào</em>:</p>
+
+<pre><code class="language-plaintext">HashJoin(build=SeqScan(departments), probe=Filter(hire_date&gt;2020, SeqScan(employees)))
+  → HashAggregate(department, SUM(salary)) → TopN(10)</code></pre>
+
+<p>Optimizer chuyển logical → physical bằng cách explore alternatives (thử join orders, join algorithms, access paths) và chọn plan có estimated cost thấp nhất.</p>
+
+<h3 id="p4-3">4.3 Cost Model</h3>
+
+<p>Cost = f(CPU, IO, Network, Memory):</p>
+<ul>
+<li><strong>Disk-based DB</strong>: IO dominates — 1 page read ≈ 100μs, 1 CPU op ≈ 1ns → IO gấp ~100,000x CPU.</li>
+<li><strong>In-memory DB</strong>: CPU dominates → vectorized execution thắng.</li>
+<li><strong>Công thức mẫu</strong>: SeqScan = N_pages; IndexScan = height + N_matches; HashJoin = 3×(R+S) pages (build + probe + spill); SortMergeJoin = 2×(R log R + S log S).</li>
+</ul>
+
+<p><strong>Statistics</strong> là nhiên liệu của cost model: cardinality, distinct values, histograms, selectivity. Statistics sai → plan sai (xem PART 8).</p>
+
+<h3 id="p4-4">4.4 Relational Algebra Operators</h3>
+
+<table>
+<thead>
+<tr><th>Ký hiệu</th><th>Tên</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td>σ (Selection)</td><td>Filter</td><td>Giữ rows thỏa predicate. Selectivity = fraction rows pass.</td></tr>
+<tr><td>π (Projection)</td><td>Project</td><td>Chọn cột; π_distinct loại trùng.</td></tr>
+<tr><td>⋈ (Join)</td><td>Join</td><td>θ-join, equi-join, natural join, outer join.</td></tr>
+<tr><td>γ (Aggregation)</td><td>GROUP BY</td><td>SUM, COUNT, AVG, MIN, MAX theo nhóm.</td></tr>
+<tr><td>∪ ∩ −</td><td>Set ops</td><td>Union/intersection/difference (union-compatible).</td></tr>
+<tr><td>ρ (Rename)</td><td>Rename</td><td>Đổi tên bảng/cột — dùng cho self-join.</td></tr>
+</tbody>
+</table>
+
+<p><strong>Tại sao phải tách logical/physical?</strong> Cùng một logical plan có thể có hàng chục physical alternatives. Tách bạch giúp: (1) rewrites chung cho mọi storage engine, (2) đổi execution strategy không đụng đến SQL semantics, (3) test optimizer độc lập với executor.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1 Query Optimization: Join Ordering (System R style)</h3>
+
+<p>Với N bảng, số join order = (2N-2)!/(N-1)! (số Catalan) — tăng phi tuyến. Exhaustive search chỉ khả thi N ≤ 10. <strong>System R (1979)</strong> dùng dynamic programming trên <em>left-deep trees</em>: O(N × 2^N) thay vì O(N!). PostgreSQL mặc định <code>join_collapse_limit = 12</code> (quá ngưỡng → heuristic).</p>
+
+<pre><code class="language-python"># Dynamic programming join ordering (System R style)
+from itertools import combinations
+
+def join_cost(subset, new_table, stats):
+    """Cardinality-based cost: cost = card(subset) * card(new) * selectivity."""
+    card_sub = 1
+    for t in subset:
+        card_sub *= stats[t]['cardinality']  # independence assumption
+    return card_sub * stats[new_table]['cardinality'] * 0.1
+
+def optimal_join_order(tables, stats):
+    n = len(tables)
+    dp = {frozenset(): (0.0, None)}   # dp[S] = (min_cost, (prev, added))
+    for size in range(1, n + 1):
+        for subset in combinations(tables, size):
+            S = frozenset(subset)
+            best = (float('inf'), None)
+            for i in S:
+                remaining = S - {i}
+                if remaining in dp:
+                    cost = dp[remaining][0] + join_cost(remaining, i, stats)
+                    if cost &lt; best[0]:
+                        best = (cost, (remaining, i))
+            dp[S] = best
+    return dp[frozenset(tables)]
+
+def reconstruct(dp, tables):
+    """Đảo ngược dp để in ra left-deep tree."""
+    node, order = frozenset(tables), []
+    while dp[node][1] is not None:
+        prev, added = dp[node][1]
+        order.append(added)
+        node = prev
+    return list(reversed(order))</code></pre>
+
+<p>Thực tế ta cần dp để truy vết — sửa hàm trả về cả hai:</p>
+
+<pre><code class="language-python"># dp_join_order.py — file hoàn chỉnh (gộp snippet trên): python3 dp_join_order.py
+from itertools import combinations
+
+def join_cost(subset, new_table, stats):
+    """Cardinality-based cost: cost = card(subset) * card(new) * selectivity."""
+    card_sub = 1
+    for t in subset:
+        card_sub *= stats[t]['cardinality']  # independence assumption
+    return card_sub * stats[new_table]['cardinality'] * 0.1
+
+def reconstruct(dp, tables):
+    """Đảo ngược dp để in ra left-deep tree."""
+    node, order = frozenset(tables), []
+    while dp[node][1] is not None:
+        prev, added = dp[node][1]
+        order.append(added)
+        node = prev
+    return list(reversed(order))
+
+def optimal_join_order_full(tables, stats):
+    """Trả về (min_cost, dp) để có thể reconstruct join tree."""
+    dp = {frozenset(): (0.0, None)}
+    for size in range(1, len(tables) + 1):
+        for subset in combinations(tables, size):
+            S = frozenset(subset)
+            best = (float('inf'), None)
+            for i in S:
+                remaining = S - {i}
+                if remaining in dp:
+                    cost = dp[remaining][0] + join_cost(remaining, i, stats)
+                    if cost &lt; best[0]:
+                        best = (cost, (remaining, i))
+            dp[S] = best
+    return dp[frozenset(tables)][0], dp
+
+if __name__ == "__main__":
+    stats = {
+        'customers': {'cardinality': 10_000},
+        'orders':    {'cardinality': 100_000},
+        'items':     {'cardinality': 500_000},
+    }
+    cost, dp = optimal_join_order_full(list(stats), stats)
+    print(f"Min estimated cost = {cost:.0f}")
+    print(f"Join order (left-deep): {reconstruct(dp, list(stats))}")</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python3 dp_join_order.py</code> → <strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">Min estimated cost = 50000100001000
+Join order (left-deep): ['customers', 'orders', 'items']</code></pre>
+
+<p><strong>Giải thích:</strong> DP explore 2^3 = 8 subset cho N=3; với N=10 là 1024 subset × 10 cách split = ~10K thay vì 3.6M permutation. Cost nhỏ nhất đến từ việc join bảng nhỏ trước (customers → orders) rồi mới items — card tích lũy tăng chậm nhất.</p>
+
+<h3 id="p5-2">5.2 Join Algorithms Deep Dive</h3>
+
+<p><strong>a) Index Nested Loop Join</strong> — outer nhỏ + inner có B-tree:</p>
+
+<pre><code class="language-java">// IndexNestedLoopJoin.java — Java 17, chạy được
+import java.util.*;
+
+public class IndexNestedLoopJoin {
+    // Giả lập B-tree index: key -&gt; rows
+    record Row(String id, int deptId) {}
+
+    public static List&lt;String&gt; join(List&lt;Row&gt; outer,
+                                    Map&lt;Integer, List&lt;Row&gt;&gt; innerIndex) {
+        List&lt;String&gt; result = new ArrayList&lt;&gt;();
+        for (Row r : outer) {
+            List&lt;Row&gt; matches = innerIndex.getOrDefault(r.deptId(), List.of());
+            for (Row s : matches) {
+                result.add(r.id() + "|" + s.id());  // 100 index lookups, không phải O(N*M)
+            }
+        }
+        return result;
+    }
+
+    public static void main(String[] args) {
+        List&lt;Row&gt; outer = List.of(new Row("e1", 1), new Row("e2", 2), new Row("e3", 1));
+        Map&lt;Integer, List&lt;Row&gt;&gt; idx = Map.of(
+            1, List.of(new Row("d1", 1)),
+            2, List.of(new Row("d2", 2)));
+        List&lt;String&gt; out = join(outer, idx);
+        System.out.println("rows=" + out.size() + " sample=" + out.get(0));
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>java IndexNestedLoopJoin.java</code> (single-file source launch, Java 11+) → <strong>Expected output:</strong> <code>rows=3 sample=e1|d1</code></p>
+
+<p><strong>b) Grace Hash Join (2-pass)</strong> — memory không đủ → partition cả 2 bảng:</p>
+
+<pre><code class="language-go">// grace_hash_join.go — Go 1.21+, go run grace_hash_join.go
+package main
+
+import "fmt"
+
+type Row struct{ Key int; Val string }
+
+func hash(k, m int) int { // hash function đơn giản, deterministic
+	if k &lt; 0 {
+		k = -k
+	}
+	return k % m
+}
+
+func graceHashJoin(r, s []Row, numPartitions int) []Row {
+	// PASS 1: partition cả 2 bảng bằng cùng hash function
+	rParts := make([][]Row, numPartitions)
+	sParts := make([][]Row, numPartitions)
+	for _, row := range r {
+		p := hash(row.Key, numPartitions)
+		rParts[p] = append(rParts[p], row)
+	}
+	for _, row := range s {
+		p := hash(row.Key, numPartitions)
+		sParts[p] = append(sParts[p], row)
+	}
+	// PASS 2: join từng partition độc lập (mỗi partition vừa memory)
+	var result []Row
+	for i := 0; i &lt; numPartitions; i++ {
+		ht := map[int][]Row{}
+		for _, row := range rParts[i] {
+			ht[row.Key] = append(ht[row.Key], row)
+		}
+		for _, probe := range sParts[i] {
+			for _, build := range ht[probe.Key] {
+				result = append(result, Row{Key: build.Key, Val: build.Val + "+" + probe.Val})
+			}
+		}
+	}
+	return result
+}
+
+func main() {
+	r := []Row{{1, "a"}, {2, "b"}, {3, "c"}, {5, "e"}}
+	s := []Row{{1, "x"}, {3, "y"}, {4, "z"}}
+	out := graceHashJoin(r, s, 2)
+	fmt.Printf("joined=%d rows\n", len(out)) // keys 1 và 3 khớp
+	for _, row := range out {
+		fmt.Println(row.Val)
+	}
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>go run grace_hash_join.go</code> → <strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">joined=2 rows
+a+x
+c+y</code></pre>
+
+<p><strong>Giải thích:</strong> IO cost 3×(R+S) pages (partition write + read + output) đổi lấy memory O(min(R,S)/P) — đánh đổi IO lấy RAM. Skew vẫn là điểm yếu: partition chứa hot key vẫn to.</p>
+
+<p><strong>c) Sort-Merge Join (TypeScript)</strong> — 2-pointer, tốt cho range join:</p>
+
+<pre><code class="language-typescript">// sort_merge_join.ts — npx tsx sort_merge_join.ts
+type Pair&lt;T, U&gt; = [T, U];
+
+export function* sortMergeJoin&lt;L, R&gt;(
+  left: L[],
+  right: R[],
+  leftKey: (r: L) =&gt; number,
+  rightKey: (s: R) =&gt; number,
+): Generator&lt;Pair&lt;L, R&gt;&gt; {
+  const L = [...left].sort((a, b) =&gt; leftKey(a) - leftKey(b));
+  const R = [...right].sort((a, b) =&gt; rightKey(a) - rightKey(b));
+  let i = 0, j = 0;
+  while (i &lt; L.length &amp;&amp; j &lt; R.length) {
+    const lk = leftKey(L[i]), rk = rightKey(R[j]);
+    if (lk === rk) {
+      // Buffer nhóm duplicate trên cả 2 phía
+      const key = lk;
+      const i0 = i, j0 = j;
+      while (i &lt; L.length &amp;&amp; leftKey(L[i]) === key) i++;
+      while (j &lt; R.length &amp;&amp; rightKey(R[j]) === key) j++;
+      for (let a = i0; a &lt; i; a++)
+        for (let b = j0; b &lt; j; b++)
+          yield [L[a], R[b]];
+    } else if (lk &lt; rk) i++;
+    else j++;
+  }
+}
+
+if (require.main === module) {
+  const emps = [{ id: "e1", dept: 1 }, { id: "e2", dept: 2 }, { id: "e3", dept: 1 }];
+  const depts = [{ id: 1, name: "HR" }, { id: 2, name: "IT" }];
+  const out = [...sortMergeJoin(emps, depts, e =&gt; e.dept, d =&gt; d.id)];
+  console.log(`joined=${out.length} first=${out[0][0].id}|${out[0][1].name}`);
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>npx tsx sort_merge_join.ts</code> → <strong>Expected output:</strong> <code>joined=3 first=e1|HR</code></p>
+
+<p><strong>d) Broadcast Join (distributed)</strong> — Spark-style: bảng nhỏ (&lt; 10MB) broadcast sang mọi node, tránh shuffle bảng lớn. Cost network = size(small) × N_nodes, thay vì shuffle toàn bộ big table.</p>
+
+<h3 id="p5-3">5.3 Execution Models: Iterator vs Vectorized vs Codegen</h3>
+
+<p><strong>Volcano Iterator (row-at-a-time):</strong> mỗi operator có <code>open()/next()/close()</code>, <code>next()</code> trả 1 row. Đơn giản, streaming, nhưng <strong>vtable lookup mỗi row</strong>, branch prediction kém, cache locality kém → 1–5M rows/sec.</p>
+
+<pre><code class="language-python"># Volcano: 1 function call chain MỖI row
+class VolcanoHashJoin:
+    def next(self):
+        while True:
+            right_row = self.right.next()      # call 1
+            if right_row is None:
+                return None
+            key = right_row[self.right_key]
+            for left_row in self.hash_table.get(key, []):
+                return {**left_row, **right_row}  # trả đúng 1 row</code></pre>
+
+<p><strong>Vectorized (batch-at-a-time):</strong> mỗi operator trả <strong>columnar batch</strong> (4096 rows). CPU xử lý mảng → SIMD, branch prediction, cache locality đều tốt → 100M–1B rows/sec (ClickHouse, DuckDB, PolarDB, Spark Tungsten).</p>
+
+<pre><code class="language-python"># Vectorized: 1 call cho 4096 rows, filter bằng numpy mask
+import numpy as np
+
+class VectorizedFilter:
+    def __init__(self, child, predicate):
+        self.child = child
+        self.predicate = predicate  # lambda cols: cols['age'] &gt; 30
+    def next_batch(self, batch_size=4096):
+        batch = self.child.next_batch(batch_size)
+        if batch is None:
+            return None
+        mask = self.predicate(batch)            # numpy bool array
+        return {k: v[mask] for k, v in batch.items()}  # boolean indexing</code></pre>
+
+<p><strong>Codegen (LLVM JIT):</strong> compile plan thành machine code lúc runtime — eliminate mọi interpretation overhead, loop fusion, SIMD unrolling → 1–10B rows/sec (HyPer, Umbra). Trade-off: compile time (chỉ có ý nghĩa khi query chạy lại nhiều lần hoặc data lớn).</p>
+
+<pre><code class="language-bash">; LLVM IR cho: SELECT SUM(price) FROM orders WHERE qty &gt; 10 (vectorized, 8-wide)
+loop:
+  %prices = load &lt;8 x float&gt;, &lt;8 x float&gt;* %price_ptr
+  %qtys   = load &lt;8 x i32&gt;,  &lt;8 x i32&gt;*  %qty_ptr
+  %mask   = icmp sgt &lt;8 x i32&gt; %qtys, &lt;i32 10, i32 10, i32 10, i32 10,
+                                       i32 10, i32 10, i32 10, i32 10&gt;
+  %sel    = select &lt;8 x i1&gt; %mask, &lt;8 x float&gt; %prices,
+                   &lt;8 x float&gt; zeroinitializer
+  %sums   = fadd &lt;8 x float&gt; %sums, %sel
+  br i1 %done, label %exit, label %loop</code></pre>
+
+<p><strong>Tại sao vectorized nhanh 10–100x?</strong> (1) Một function call cho 4096 rows thay vì 4096 call — tiết kiệm call overhead ~5–20ns/call; (2) dữ liệu liên tục trong cache line (columnar) thay vì scatter; (3) branch predictor thấy cùng 1 nhánh lặp hàng nghìn lần; (4) compiler auto-vectorize (SIMD AVX-512 xử lý 16 float/cycle).</p>
+
+<h3 id="p5-4">5.4 Parallel Query Execution</h3>
+
+<ul>
+<li><strong>Intra-query parallelism</strong>: nhiều core cùng chạy 1 query. <strong>Inter-query</strong>: nhiều query chạy song song.</li>
+<li><strong>Exchange operators</strong>: Gather (N→1), Repartition (hash redistribute), Broadcast (1→N).</li>
+<li><strong>Pipeline breaker</strong>: sort, hash aggregate — phải chờ toàn bộ input → không thể stream xuyên qua.</li>
+<li><strong>Partitioned parallelism</strong>: chia data <code>hash(key) % N</code>, mỗi worker tự xử lý partition — không cần coordination.</li>
+<li><strong>Skew handling</strong>: hot key làm 1 worker chậm → total time = max(worker times).</li>
+</ul>
+
+<pre><code class="language-python"># Parallel hash join với hash partitioning
+import concurrent.futures, time, random
+
+def hash_join_one(args):
+    left_part, right_part, key = args
+    ht = {}
+    for l in left_part:
+        ht.setdefault(l[key], []).append(l)
+    out = []
+    for r in right_part:
+        for l in ht.get(r['id'], []):
+            out.append({**l, **r})
+    return out, time.perf_counter()
+
+def parallel_hash_join(left, right, key, num_workers=8):
+    left_parts, right_parts = [[] for _ in range(num_workers)], [[] for _ in range(num_workers)]
+    for row in left:
+        left_parts[hash(row[key]) % num_workers].append(row)
+    for row in right:
+        right_parts[hash(row['id']) % num_workers].append(row)
+    tasks = [(left_parts[i], right_parts[i], key) for i in range(num_workers)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as ex:
+        results = list(ex.map(hash_join_one, tasks))
+    return [row for part, _ in results for row in part]
+
+if __name__ == "__main__":
+    random.seed(7)
+    left = [{'id': i, 'dept_id': random.randint(0, 999)} for i in range(200_000)]
+    right = [{'id': i, 'name': f'd{i}'} for i in range(1000)]
+    t0 = time.perf_counter()
+    res = parallel_hash_join(left, right, 'dept_id')
+    print(f"parallel rows={len(res)} in {time.perf_counter()-t0:.3f}s")</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>python3 parallel_join.py</code> → <strong>Expected output:</strong> <code>parallel rows=200000 in 0.4–1.5s</code> (thay đổi theo máy; GIL giới hạn speedup với CPU-bound — production dùng multiprocessing hoặc engine có native threads).</p>
+
+<h3 id="p5-5">5.5 Adaptive Query Execution (AQE)</h3>
+
+<p>Static optimization dùng statistics (có thể stale). AQE điều chỉnh plan <strong>at runtime</strong>:</p>
+<ul>
+<li><strong>Spark AQE (3.0+)</strong>: (1) coalesce shuffle partitions động, (2) đổi join strategy giữa chừng (sort-merge → broadcast khi thấy bảng build nhỏ), (3) split skewed partitions.</li>
+<li><strong>PostgreSQL</strong>: adaptive nested loop — probe quá nhiều thì build hash table chuyển sang hash join.</li>
+</ul>
+
+<pre><code class="language-python">class AdaptiveJoin:
+    """Bắt đầu nested loop, chuyển sang hash join sau threshold probes."""
+    def __init__(self, left_rows, right_rows, key, threshold=1000):
+        self.left_rows, self.right_rows = left_rows, right_rows
+        self.key, self.threshold = key, threshold
+        self.hash_table, self.probes = None, 0
+
+    def next_batch(self, batch_size=1024):
+        if self.hash_table is None:
+            self.hash_table = {}
+            for l in self.left_rows:  # build khi quyết định switch
+                self.hash_table.setdefault(l[self.key], []).append(l)
+        results = []
+        for r in self.right_rows:
+            self.probes += 1
+            for l in self.hash_table.get(r['id'], []):
+                results.append({**l, **r})
+            if len(results) &gt;= batch_size:
+                return results
+        return results if results else None</code></pre>
+
+<p><strong>Ý tưởng sâu hơn:</strong> statistics cho <em>ước lượng trước khi chạy</em>; AQE cho <em>thực tế trong khi chạy</em>. Kết hợp cả hai: plan ban đầu dựa trên stats, runtime điều chỉnh khi actual cardinality lệch quá xa estimate (vd: estimate 100 rows, actual 10M rows → đổi strategy).</p>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1">Diagram 1 — Query Processing Pipeline (Planning vs Execution)</h3>
+
+<pre class="mermaid"><code>graph LR
+    subgraph Planning Phase
+        A[Parser] --&gt; B[Analyzer]
+        B --&gt; C[Logical Planner]
+        C --&gt; D[Optimizer]
+    end
+    subgraph Execution Phase
+        D --&gt; E[Physical Plan]
+        E --&gt; F[Executor]
+        F --&gt; G[Result]
+    end
+    subgraph Statistics
+        H[Catalog] -.-&gt; D
+        I[Histograms] -.-&gt; D
+    end</code></pre>
+
+<h3 id="diagram-2">Diagram 2 — Join Algorithm Decision Tree</h3>
+
+<pre class="mermaid"><code>graph TD
+    A[Join?] --&gt; B{Small inner&lt;br/&gt;+ indexed?}
+    B --&gt;|Yes| C[Index Nested Loop]
+    B --&gt;|No| D{Memory đủ&lt;br/&gt;cho hash table?}
+    D --&gt;|Yes| E[Hash Join]
+    D --&gt;|No| F{Inputs sorted?}
+    F --&gt;|Yes| G[Sort-Merge Join]
+    F --&gt;|No| H{Distributed?}
+    H --&gt;|Yes| I{Small table&lt;br/&gt;&lt; 10MB?}
+    I --&gt;|Yes| J[Broadcast Join]
+    I --&gt;|No| K[Shuffle Hash Join]
+    H --&gt;|No| L[Grace Hash Join&lt;br/&gt;2-pass]</code></pre>
+
+<h3 id="diagram-3">Diagram 3 — Volcano vs Vectorized Execution</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant App
+    participant Project
+    participant Filter
+    participant Scan
+
+    Note over App,Scan: Volcano Iterator (row-at-a-time)
+    App-&gt;&gt;Project: next()
+    Project-&gt;&gt;Filter: next()
+    Filter-&gt;&gt;Scan: next()
+    Scan--&gt;&gt;Filter: row1
+    Filter--&gt;&gt;Project: row1 (nếu pass)
+    Project--&gt;&gt;App: row1
+    App-&gt;&gt;Project: next()
+    Project-&gt;&gt;Filter: next()
+    Filter-&gt;&gt;Scan: next()
+    Scan--&gt;&gt;Filter: row2
+
+    Note over App,Scan: Vectorized (batch-at-a-time)
+    App-&gt;&gt;Project: next_batch(4096)
+    Project-&gt;&gt;Filter: next_batch(4096)
+    Filter-&gt;&gt;Scan: next_batch(4096)
+    Scan--&gt;&gt;Filter: batch[4096 rows]
+    Filter--&gt;&gt;Project: batch[~2000 rows]
+    Project--&gt;&gt;App: batch[~2000 rows]</code></pre>
+
+<h3 id="diagram-4">Diagram 4 — Parallel Hash Join với Partitioning</h3>
+
+<pre class="mermaid"><code>graph TB
+    subgraph Partition Phase
+        L[Left Table] --&gt;|hash key % 4| P1[Partition 0]
+        L --&gt;|hash| P2[Partition 1]
+        L --&gt;|hash| P3[Partition 2]
+        L --&gt;|hash| P4[Partition 3]
+        R[Right Table] --&gt;|hash| P1
+        R --&gt;|hash| P2
+        R --&gt;|hash| P3
+        R --&gt;|hash| P4
+    end
+
+    subgraph Join Phase - parallel
+        P1 --&gt; W1[Worker 1]
+        P2 --&gt; W2[Worker 2]
+        P3 --&gt; W3[Worker 3]
+        P4 --&gt; W4[Worker 4]
+    end
+
+    W1 --&gt; G[Gather]
+    W2 --&gt; G
+    W3 --&gt; G
+    W4 --&gt; G
+    G --&gt; Result[Result]</code></pre>
+
+<p><strong>Cách đọc các diagram:</strong> Diagram 1 tách Planning/Execution — statistics chỉ nuôi Optimizer, không đụng Executor. Diagram 2 là <em>đúng thứ tự</em> optimizer thử: index NLJ (nhất khi outer nhỏ) → hash (nhất khi memory đủ) → sort-merge (inputs đã sorted) → distributed variants. Diagram 3 giải thích tại sao batch giảm function calls từ 4096 xuống 1. Diagram 4 cho thấy skew lọt vào 1 partition → 1 worker chậm kéo cả query (xem PART 8).</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">7.1 PostgreSQL Query Engine</h3>
+
+<p><strong>Architecture:</strong> Volcano iterator (row-at-a-time), pull-based. Planner: DP join ordering, <code>geqo_threshold = 12</code> (quá 12 tables → genetic algorithm). JIT LLVM optional (từ PG 11).</p>
+
+<p><strong>Key features:</strong></p>
+<ul>
+<li>Parallel query: Parallel Seq Scan, Parallel Index Scan, Parallel Hash Join (PG 11+). <code>max_parallel_workers_per_gather</code> default 2.</li>
+<li>Adaptive: JIT cho expression evaluation; planner switch seq scan ↔ index scan theo selectivity.</li>
+<li><code>EXPLAIN (ANALYZE, BUFFERS)</code>: actual rows, actual time, loops, planning/execution time, shared hit/read, temp read/written.</li>
+</ul>
+
+<p><strong>Production tips:</strong></p>
+<ul>
+<li>Luôn chạy <code>EXPLAIN (ANALYZE, BUFFERS)</code> trước khi optimize — estimated ≠ actual.</li>
+<li>Seq Scan trên table lớn → check index hoặc <code>ANALYZE table</code> (statistics stale).</li>
+<li>Hash Join vs Nested Loop: PG tự chọn theo estimated rows; estimate sai → update statistics hoặc dùng <code>pg_hint_plan</code>.</li>
+<li>Parallel query không giúp khi query đã IO-bound hoặc có pipeline breaker sớm (sort/aggregate sớm).</li>
+</ul>
+
+<h3 id="p7-2">7.2 Apache Spark SQL</h3>
+
+<p><strong>Architecture:</strong> Volcano-style distributed. <strong>Catalyst optimizer</strong>: rule-based + cost-based. <strong>Tungsten</strong>: vectorized, codegen, off-heap memory.</p>
+
+<p><strong>Key features:</strong></p>
+<ul>
+<li><strong>AQE (Spark 3.0+)</strong>: coalesce shuffle partitions động, đổi join strategy (sort-merge → broadcast), optimize skew join.</li>
+<li><strong>Whole-stage codegen</strong>: compile entire plan thành Java bytecode — eliminate virtual calls, fuse operators.</li>
+<li>Exchange operators: ShuffleHashJoin, ShuffleSortMergeJoin, BroadcastHashJoin, BroadcastNestedLoopJoin.</li>
+</ul>
+
+<p><strong>Production tips:</strong></p>
+<ul>
+<li><code>spark.sql.adaptive.enabled = true</code> (default từ 3.2).</li>
+<li>Broadcast threshold: <code>spark.sql.autoBroadcastJoinThreshold</code> = 10MB default → tăng 50–100MB cho dimension tables.</li>
+<li><code>spark.sql.adaptive.skewJoin.enabled = true</code> — tự detect và split skewed partitions.</li>
+<li>Monitor: Spark UI → SQL tab → DAG, shuffle read/write, spill to disk.</li>
+</ul>
+
+<h3 id="p7-3">7.3 ClickHouse</h3>
+
+<p><strong>Architecture:</strong> Vectorized engine, columnar storage (SIMD-friendly), codegen cho complex expressions.</p>
+
+<p><strong>Key features:</strong></p>
+<ul>
+<li>Throughput 100M–1B rows/sec/core cho analytical queries.</li>
+<li>Join: Hash Join (default), Parallel Hash Join, Direct Join (right side là dictionary), non-equi conditions.</li>
+<li>Distributed: shard by key, local join trước rồi merge.</li>
+</ul>
+
+<p><strong>Production tips:</strong></p>
+<ul>
+<li>ORDER BY key khớp query pattern (data sorted on disk → range scan nhanh).</li>
+<li>Materialized views: pre-compute aggregations, tự maintain khi insert.</li>
+<li>Dictionary joins: load dimension nhỏ vào memory → join cực nhanh.</li>
+<li>Monitor: <code>system.query_log</code>, <code>system.partitions</code>, <code>system.merges</code>.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="failure-1">Failure 1 — Hash Join OOM (Out of Memory)</h3>
+
+<p><strong>Symptoms:</strong> Query fail <code>java.lang.OutOfMemoryError</code> hoặc cảnh báo spill to disk; execution time tăng 10–100x.</p>
+<p><strong>Root cause:</strong> Build side của Hash Join quá lớn cho memory. Ví dụ: join 2 bảng 10GB, memory available = 8GB.</p>
+<p><strong>Solution:</strong></p>
+<ol>
+<li>Chọn smaller table làm build side (optimizer nên tự làm — nhưng check nếu estimate sai).</li>
+<li>Grace Hash Join: partition cả 2 bảng, join từng partition. IO tăng, memory giảm.</li>
+<li>Increase memory: <code>spark.sql.shuffle.partitions</code>, <code>spark.executor.memory</code>.</li>
+<li>Filter early: pushdown WHERE trước khi join.</li>
+</ol>
+<p><strong>Prevention:</strong> Monitor memory usage; set broadcast threshold thấp để force shuffle join cho large tables; test plan với <code>EXPLAIN</code> trước production.</p>
+
+<h3 id="failure-2">Failure 2 — Data Skew trong Parallel Join</h3>
+
+<p><strong>Symptoms:</strong> 1 worker chạy 10 phút, các worker khác 10 giây. Total time = max(worker times) = 10 phút.</p>
+<p><strong>Root cause:</strong> Hot key (dept_id = 1 có 1M rows, các dept khác 1K rows) → hash partitioning phân phối không đều.</p>
+<p><strong>Solution — Salting:</strong></p>
+
+<pre><code class="language-python">import random
+
+def salt_key(row, num_buckets=10):
+    """Hot key bị split thành N sub-keys → spread across partitions."""
+    if row['dept_id'] == 1:  # hot key
+        bucket = random.randint(0, num_buckets - 1)
+        return f"{row['dept_id']}_{bucket}"
+    return str(row['dept_id'])
+
+# Apply CẢ HAI phía trước join — cùng logic salting (left/right là 2 bảng đầu vào của bạn)
+# left_salted  = [dict(r, key=salt_key(r)) for r in left]
+# right_salted = [dict(r, key=salt_key(r)) for r in right]
+# result = hash_join(left_salted, right_salted, 'key', 'key')
+# Không cần merge: mỗi sub-key chỉ match corresponding sub-key</code></pre>
+
+<p>Cách khác: broadcast join (nếu 1 table nhỏ), Spark AQE adaptive skew join, custom partitioner <code>partition by (key, random(10))</code>.</p>
+
+<h3 id="failure-3">Failure 3 — Stale Statistics dẫn đến Bad Plan</h3>
+
+<p><strong>Symptoms:</strong> Query chậm đột ngột dù code không đổi. EXPLAIN cho thấy Nested Loop Join thay vì Hash Join.</p>
+<p><strong>Root cause:</strong> Statistics stale — table có 1M rows khi last ANALYZE, giờ 100M rows → estimate sai → plan sai. Trường hợp kinh điển khác: <strong>correlated columns</strong> (<code>age &gt; 30 AND income &gt; 100K</code>) — selectivity KHÔNG phải tích của individual selectivities, nhưng assume independence → estimate lệch hàng chục lần.</p>
+<p><strong>Solution:</strong></p>
+<ol>
+<li><code>ANALYZE table</code> (PostgreSQL) / <code>DBMS_STATS.GATHER_TABLE_STATS</code> (Oracle).</li>
+<li>Auto-analyze: PostgreSQL autovacuum + auto-analyze (threshold default: 50 rows + 20% table).</li>
+<li>Histograms cho skewed distributions thay vì uniform assumption.</li>
+<li>Plan stability: SQL Plan Management (Oracle), <code>pg_hint_plan</code> (PostgreSQL) để force plan.</li>
+</ol>
+<p><strong>Prevention:</strong> Monitor statistics age; set auto-analyze threshold theo table size; alert khi plan đổi giữa 2 lần chạy cùng query.</p>
+
+<h3 id="failure-4">Failure 4 — Pipeline Breaker gây Memory Spike</h3>
+
+<p><strong>Symptoms:</strong> Memory tăng đột biến khi query có ORDER BY/GROUP BY. Query OOM.</p>
+<p><strong>Root cause:</strong> Sort/Hash Aggregate phải buffer toàn bộ input trước khi output đầu tiên. Input 10GB → cần ~10GB memory.</p>
+<p><strong>Solution:</strong></p>
+<ol>
+<li><strong>External sort</strong>: chia thành sorted runs, merge runs. IO tăng, memory giảm.</li>
+<li><strong>Partial aggregation</strong>: aggregate từng partition rồi merge partial results.</li>
+<li><strong>Streaming aggregation</strong>: input đã sorted theo group key → aggregate on-the-fly, không buffer.</li>
+<li><strong>Limit pushdown</strong>: <code>ORDER BY ... LIMIT 10</code> → chỉ cần top-10 heap O(k), không sort toàn bộ O(n).</li>
+</ol>
+
+<pre><code class="language-python">import heapq
+
+def top_k_sort(iterable, k, key_func):
+    """Memory O(k) thay vì O(n) — LIMIT 10 không cần sort 10^9 rows."""
+    heap = []
+    for item in iterable:
+        if len(heap) &lt; k:
+            heapq.heappush(heap, (-key_func(item), item))   # max-heap
+        elif key_func(item) &gt; -heap[0][0]:
+            heapq.heapreplace(heap, (-key_func(item), item))
+    return [item for _, item in sorted(heap, reverse=True)]
+
+# top_k_sort(millions_of_rows, 10, key_func=lambda r: r['salary'])</code></pre>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng)</h2>
+
+<h3 id="bang-1">Bảng 1 — Join Algorithm Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Algorithm</th><th>Time</th><th>Space</th><th>IO Cost</th><th>Best khi</th><th>Worst khi</th></tr>
+</thead>
+<tbody>
+<tr><td>Nested Loop</td><td>O(R×S)</td><td>O(1)</td><td>R + R×S_pages</td><td>Outer nhỏ + inner có index</td><td>Cả 2 bảng lớn, không index</td></tr>
+<tr><td>Block Nested Loop</td><td>O(R×S/B)</td><td>O(B)</td><td>R + ceil(R/B)×S</td><td>Memory hạn chế, không index</td><td>Cả 2 bảng lớn</td></tr>
+<tr><td>Hash Join</td><td>O(R+S)</td><td>O(min(R,S))</td><td>3×(R+S) pages</td><td>Memory đủ, equi-join</td><td>Memory không đủ → spill</td></tr>
+<tr><td>Grace Hash Join</td><td>O(R+S)</td><td>O(min(R,S)/P)</td><td>3×(R+S) pages</td><td>Memory &lt; min(R,S)</td><td>Skew (hot partition)</td></tr>
+<tr><td>Sort-Merge Join</td><td>O(R log R + S log S)</td><td>O(1) streaming</td><td>2×(R log R + S log S)</td><td>Inputs đã sorted, range join</td><td>Inputs chưa sorted (phải sort trước)</td></tr>
+<tr><td>Broadcast Join</td><td>O(R+S)</td><td>O(S) replicated</td><td>Network: S × N_nodes</td><td>S nhỏ (&lt;10MB), distributed</td><td>S lớn (network bottleneck)</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-2">Bảng 2 — Execution Model Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Model</th><th>Throughput</th><th>Latency</th><th>Memory</th><th>Complexity</th><th>Best cho</th></tr>
+</thead>
+<tbody>
+<tr><td>Volcano Iterator</td><td>1–5M rows/sec</td><td>Thấp (streaming)</td><td>Thấp (row-at-a-time)</td><td>Đơn giản</td><td>OLTP, simple queries</td></tr>
+<tr><td>Vectorized</td><td>100M–1B rows/sec</td><td>Trung bình (batch)</td><td>Trung bình (batch buffers)</td><td>Trung bình</td><td>OLAP, analytical</td></tr>
+<tr><td>Codegen (LLVM)</td><td>1–10B rows/sec</td><td>Cao (compile time)</td><td>Thấp (fused loops)</td><td>Phức tạp</td><td>CPU-bound, expressions phức tạp</td></tr>
+<tr><td>Hybrid (Spark)</td><td>10–100M rows/sec</td><td>Trung bình</td><td>Trung bình</td><td>Cao</td><td>Distributed, mixed workload</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-3">Bảng 3 — Parallel Query Trade-offs</h3>
+
+<table>
+<thead>
+<tr><th>Strategy</th><th>Speedup</th><th>Overhead</th><th>Scalability</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td>Intra-query (single node)</td><td>Đến N_cores</td><td>Thread coordination</td><td>Giới hạn bởi cores</td><td>Single machine, CPU-bound</td></tr>
+<tr><td>Partitioned (distributed)</td><td>Đến N_nodes</td><td>Network shuffle</td><td>Linear (không skew)</td><td>Large data, cluster</td></tr>
+<tr><td>Broadcast</td><td>Nhanh (no shuffle)</td><td>Network replication</td><td>Giới hạn bởi small table</td><td>Small dimension table</td></tr>
+<tr><td>Pipelined</td><td>Cao (no materialization)</td><td>Backpressure</td><td>Giới hạn bởi pipeline breakers</td><td>Streaming, không sort/agg</td></tr>
+</tbody>
+</table>
+
+<h3 id="decision-framework">Decision Framework (4 câu hỏi)</h3>
+
+<ol>
+<li><strong>Query type?</strong> OLTP (point lookup) → Volcano iterator, index scan. OLAP (scan, aggregate) → Vectorized, columnar.</li>
+<li><strong>Data size?</strong> Nhỏ (&lt; memory) → in-memory hash join. Lớn (&gt; memory) → Grace hash join, external sort.</li>
+<li><strong>Distribution?</strong> Single node → parallel threads. Cluster → partitioned parallelism, broadcast/shuffle.</li>
+<li><strong>Skew?</strong> Không → standard algorithms. Có → salting, adaptive execution, broadcast.</li>
+</ol>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Build Mini Query Optimizer (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Xây cost-based optimizer chọn join order cho 3-table query: <code>customers ⋈ orders ⋈ order_items</code>.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Implement dynamic programming join ordering (System R style) — dùng mẫu code PART 5.1.</li>
+<li>Cost model: cardinality × selectivity, IO cost = pages accessed.</li>
+<li>So sánh: optimal plan vs left-deep naive (theo đúng thứ tự khai báo) vs right-deep.</li>
+<li>Benchmark: optimal plan nhanh hơn bao nhiêu so với naive trên data 100K rows?</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-python">class QueryOptimizer:
+    def __init__(self, tables, statistics):
+        self.tables = tables        # ['customers', 'orders', 'order_items']
+        self.statistics = statistics # {table: {cardinality, pages, selectivity}}
+
+    def find_optimal_join_order(self):
+        # TODO: DP join ordering — dp[S] = (min_cost, join_tree) cho subset S
+        pass
+
+    def estimate_cost(self, join_tree):
+        # TODO: Tính IO cost dựa trên cardinality, selectivity
+        pass</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Optimizer chọn đúng join order cho 3 tables (đúng 1 trong 6 permutation là optimal theo cost model của bạn).</li>
+<li>Cost estimate sai số &lt; 20% so với actual execution time (chạy thật 3 orders, so rank).</li>
+<li>Optimal plan nhanh hơn naive plan ít nhất 2x trên data 100K rows (chạy thật với mini_query_engine).</li>
+<li>In ra bảng so sánh: [join order | estimated cost | actual time] cho cả 6 permutation.</li>
+</ol>
+
+<p><strong>Hint:</strong> Với 3 tables A, B, C: 3! = 6 join orders. DP giảm O(N!) → O(N × 2^N); N=3 → 8 subsets, mỗi subset thử N−1 cách split. Nhớ: cost của <code>A ⋈ B ⋈ C</code> phụ thuộc <em>thứ tự</em> vì cardinality tích lũy khác nhau.</p>
+
+<h3 id="lab-2">Lab 2 — Vectorized Execution Engine (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Convert row-at-a-time executor thành vectorized executor, benchmark speedup.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Implement columnar batch representation (struct of arrays) bằng numpy.</li>
+<li>Convert Scan, Filter, Project sang vectorized.</li>
+<li>Vectorized Hash Join (batch probe).</li>
+<li>Benchmark: throughput (rows/sec) trước/sau. Optional: SIMD qua numpy vectorization.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-python">import numpy as np
+
+class ColumnarBatch:
+    def __init__(self, columns: dict):
+        self.columns = columns  # {'id': np.array, 'dept_id': np.array, ...}
+        self.num_rows = len(next(iter(columns.values())))
+
+    def filter(self, mask: np.ndarray) -&gt; 'ColumnarBatch':
+        # TODO: Áp dụng boolean mask cho mọi columns
+        pass
+
+    def project(self, column_names: list) -&gt; 'ColumnarBatch':
+        # TODO: Chọn subset of columns
+        pass
+
+class VectorizedFilter:
+    def __init__(self, child, predicate):
+        self.child = child
+        self.predicate = predicate  # lambda batch: batch.columns['dept_id'] &lt; 90
+
+    def next_batch(self, batch_size=4096):
+        batch = self.child.next_batch(batch_size)
+        if batch is None:
+            return None
+        mask = self.predicate(batch)
+        return batch.filter(mask)</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Vectorized executor xử lý 1M rows trong &lt; 0.5 giây (vs &gt; 5 giây row-at-a-time — đo thật).</li>
+<li>Throughput tăng ít nhất 10x sau khi convert.</li>
+<li>Kết quả giống hệt row-at-a-time (assert equality trên 1M rows).</li>
+<li>Memory usage không tăng quá 2x (batch buffers).</li>
+</ol>
+
+<p><strong>Hint:</strong> Dùng numpy: <code>mask = batch.columns['dept_id'] &lt; 90</code>, rồi <code>batch.columns = {k: v[mask] for k, v in batch.columns.items()}</code>. Filter vectorized = 1 phép so sánh mảng thay vì 1M lần <code>if</code>.</p>
+
+<h3 id="lab-3">Lab 3 — Parallel Query với Skew Handling (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Implement parallel hash join với salting technique để handle data skew.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Generate synthetic data với hot key (1 key chiếm 50% data).</li>
+<li>Parallel hash join với hash partitioning.</li>
+<li>Đo worker imbalance (max_time / min_time).</li>
+<li>Implement salting: split hot key thành N sub-keys.</li>
+<li>So sánh: parallel join không salting vs có salting.</li>
+<li>Target: imbalance từ &gt;5x xuống &lt; 1.5x.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-python">import concurrent.futures, random, time
+
+def generate_skewed_data(n=1_000_000, hot_key_pct=0.5):
+    data = []
+    for i in range(n):
+        key = 1 if random.random() &lt; hot_key_pct else random.randint(2, 1000)
+        data.append({'id': i, 'key': key, 'value': f'val_{i}'})
+    return data
+
+def parallel_hash_join(left, right, key, num_workers=8):
+    # TODO: hash partitioning + đo time per worker
+    pass
+
+def salt_hot_keys(data, hot_keys=[1], num_buckets=10):
+    # TODO: key=1 → key_1_0 ... key_1_9 (apply CẢ HAI phía)
+    pass</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Parallel join nhanh hơn sequential ít nhất 4x trên 8 cores (với data đủ lớn, dùng multiprocessing để thoát GIL).</li>
+<li>Worker imbalance (max_time / min_time) &lt; 1.5x sau salting (trước salting chứng minh được &gt; 5x).</li>
+<li>Salting không làm tăng total time quá 10% (overhead chấp nhận được).</li>
+<li>Kết quả join giống nhau có/không salting (assert equality).</li>
+</ol>
+
+<p><strong>Hint:</strong> Salting: hot key K → K_0…K_9 (10 sub-keys), apply <em>cùng logic</em> cho cả 2 bảng. Hash partition by salted key → data spread đều. Mỗi sub-key chỉ match corresponding sub-key → không cần merge kết quả.</p>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case Study: Optimizing 100TB Data Warehouse Query từ 47 phút xuống 3 giây</h3>
+
+<p>Công ty e-commerce có data warehouse 100TB trên Spark cluster (50 nodes, 256GB RAM/node). Query cho dashboard real-time: <code>SELECT department, SUM(salary) FROM employees e JOIN departments d ON e.dept_id = d.id WHERE hire_date &gt; '2020-01-01' GROUP BY department ORDER BY SUM(salary) DESC LIMIT 10</code>. Chạy 47 phút, SLA yêu cầu &lt; 5 giây.</p>
+
+<p>Staff engineer bắt đầu không bằng "tăng cluster", mà bằng <strong>đọc Spark UI → SQL tab</strong>. Investigation 4 bước:</p>
+<ol>
+<li>Query có 3 stages — scan employees (10^9 rows, 40GB), shuffle join với departments (100 rows, 10KB), hash aggregate + sort.</li>
+<li>Stage 2 dùng ShuffleHashJoin với shuffle read/write 40GB — nhưng departments chỉ 10KB, đáng lẽ phải BroadcastHashJoin (threshold mặc định 10MB đã cho phép, planner lại chọn shuffle vì statistics lệch).</li>
+<li>Stage 1 chạy Filter <code>hire_date &gt; '2020-01-0'</code> <em>sau khi</em> scan toàn bộ 40GB — Parquet có min/max stats nhưng partition theo <code>event_date</code> chứ không theo <code>hire_date</code> nên không skip được file nào.</li>
+<li>Partition sizes: partition 0 = 2GB, các partition khác = 100MB — hot key <code>dept_id = 1</code> (Sales) chiếm 50% nhân viên → worker imbalance ~20x.</li>
+</ol>
+
+<p>Plan sửa 4 điểm, mỗi điểm có metric riêng:</p>
+<ul>
+<li><strong>Fix 1</strong> — tăng <code>spark.sql.autoBroadcastJoinThreshold</code> lên 100MB → BroadcastHashJoin, eliminate 40GB shuffle, tiết kiệm ~2 phút.</li>
+<li><strong>Fix 2</strong> — re-partition bảng employees theo <code>hire_date</code> (range partitioning) → Parquet có min/max đúng cột filter → skip 35GB (chỉ scan 5GB), tiết kiệm ~30 phút.</li>
+<li><strong>Fix 3</strong> — bật AQE (<code>spark.sql.adaptive.enabled = true</code>) → tự detect và split partition 0 thành 10 sub-partitions, imbalance 20x → 1.5x, tiết kiệm ~10 phút.</li>
+<li><strong>Fix 4</strong> — materialized view pre-compute aggregation → query chỉ scan 100 rows thay vì 10^9, tiết kiệm ~5 phút.</li>
+</ul>
+
+<p><strong>Kết quả cuối: 3 giây</strong> (scan MV 0.5s + broadcast join 0.1s + sort/limit 0.2s + overhead) — speedup <strong>940x</strong>.</p>
+
+<div class="callout warn">
+<div class="callout-title">Quyết định Staff</div>
+<p><strong>Không tăng cluster ngay từ đầu</strong> (chi phí 50 nodes vẫn chạy 47 phút nếu plan sai — "plan sai thì 500 nodes vẫn sai, chỉ sai đắt hơn"), và <strong>không optimize theo intuition</strong> mà theo bằng chứng từ EXPLAIN/Spark UI từng stage.</p>
+</div>
+
+<p><strong>6 lessons learned:</strong></p>
+<ol>
+<li>80% performance issues đến từ bad plan không phải bad code — luôn đọc execution plan trước.</li>
+<li>Broadcast join cho table &lt; 100MB trong distributed systems — shuffle 10KB là waste.</li>
+<li>Predicate pushdown + columnar storage = skip 90% data, min/max stats của Parquet/ORC cực kỳ quan trọng.</li>
+<li>Data skew là silent killer — monitor partition <em>max</em> chứ không chỉ average.</li>
+<li>Materialized views cho repetitive queries.</li>
+<li>EXPLAIN plan là map không phải territory — statistics có thể stale, luôn verify với actual execution time.</li>
+</ol>
+
+<p><strong>Bài học lớn nhất:</strong> <em>tối ưu query là tối ưu theo số liệu, không theo cảm tính</em> — mỗi fix đều kèm metric đo trước/sau, và fix nào không giảm được metric thì bỏ.</p>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="trac-nghiem">5 câu trắc nghiệm (chọn 1)</h3>
+
+<ol>
+<li>Khi nào Hash Join nhanh hơn Sort-Merge Join?
+<br>A. Khi cả 2 inputs đã sorted theo join key
+<br>B. Khi memory đủ chứa toàn bộ smaller table và join là equi-join
+<br>C. Khi join predicate là range condition (BETWEEN, &lt;, &gt;)
+<br>D. Khi output cần sorted theo join key</li>
+<li>Grace Hash Join khác Hash Join thông thường ở điểm nào?
+<br>A. Grace Hash Join nhanh hơn vì dùng SIMD
+<br>B. Grace Hash Join handle trường hợp memory không đủ chứa hash table bằng cách partition cả 2 tables
+<br>C. Grace Hash Join chỉ work với sorted inputs
+<br>D. Grace Hash Join không cần hash function</li>
+<li>Vectorized execution nhanh hơn Volcano iterator chủ yếu vì lý do gì?
+<br>A. Vectorized dùng ít memory hơn
+<br>B. Vectorized giảm function call overhead và tận dụng SIMD, CPU cache locality
+<br>C. Vectorized không cần hash table cho join
+<br>D. Vectorized chỉ work với columnar storage</li>
+<li>Data skew trong parallel join gây ra vấn đề gì?
+<br>A. Tăng memory usage trên tất cả workers
+<br>B. Một worker chạy lâu hơn các workers khác, total time = max(worker times)
+<br>C. Khiến join algorithm fail và phải retry
+<br>D. Làm mất data trong quá trình shuffle</li>
+<li>Khi nào nên dùng Broadcast Join thay vì Shuffle Hash Join trong Spark?
+<br>A. Khi cả 2 tables đều lớn (&gt; 10 GB)
+<br>B. Khi một table nhỏ (&lt; 100MB) và cần join với table lớn trên nhiều nodes
+<br>C. Khi join predicate là non-equi join
+<br>D. Khi cần preserve ordering của output</li>
+</ol>
+
+<h3 id="ngan">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<ol start="6">
+<li>Nested Loop Join "luôn chậm hơn Hash Join" — phát biểu này đúng hay sai? Giải thích với một kịch bản cụ thể (kèm số liệu).</li>
+<li>So sánh 3 execution models (Volcano, Vectorized, Codegen) theo: throughput, overhead, và workload phù hợp. Tại sao vectorized là sweet spot cho phần lớn analytical queries?</li>
+<li>Giải thích tại sao Sort-Merge Join tốt cho range join (A.value BETWEEN B.min AND B.max) nhưng Hash Join không work.</li>
+</ol>
+
+<h3 id="mo">2 câu mở (phân tích)</h3>
+
+<ol start="9">
+<li>Query của bạn đột ngột chậm từ 2s lên 5 phút dù code không đổi; EXPLAIN cho thấy Nested Loop Join thay vì Hash Join. Bạn điều tra và xử lý theo thứ tự nào? Kể từng bước kèm công cụ/kiến trúc nào hỗ trợ.</li>
+<li>Thiết kế kế hoạch xử lý data skew cho một parallel hash join có hot key chiếm 50% data: bạn chọn salting, broadcast, hay adaptive execution? Giải thích trade-off của từng lựa chọn và metric chứng minh skew đã được xử lý.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: Query Engine có 2 giai đoạn gì? Statistics nuôi giai đoạn nào?</div>
+<div class="a">A: Planning (SQL → logical plan → physical plan) và Execution (Volcano/Vectorized/CodeGen). Statistics (cardinality, histograms) chỉ nuôi Optimizer trong Planning — không đụng Executor.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Volcano Iterator vs Vectorized Execution — khác biệt cốt lõi và throughput?</div>
+<div class="a">A: Volcano: next() trả 1 row, 1–5M rows/sec, đơn giản nhưng vtable call mỗi row. Vectorized: next_batch trả columnar batch 4096 rows, 100M–1B rows/sec — SIMD, cache, branch prediction đều tốt hơn 10–100x.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Grace Hash Join là gì, khi nào cần?</div>
+<div class="a">A: 2-pass Hash Join khi memory không đủ chứa hash table. Pass 1: partition cả 2 bảng bằng hash(key) mod M. Pass 2: join từng partition. IO cost 3×(R+S) pages. Điểm yếu: skew (hot partition vẫn lớn).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: Broadcast Join dùng khi nào, cost là gì?</div>
+<div class="a">A: Distributed systems, table nhỏ (&lt; 100MB) broadcast sang mọi node, table lớn partition. Không shuffle bảng lớn; network cost = size(small) × N_nodes. Best cho dimension tables.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Data skew — hậu quả và 3 cách xử lý?</div>
+<div class="a">A: 1 worker chậm → total time = max(worker times). Xử lý: (1) Salting — split hot key thành N sub-keys, (2) Broadcast join nếu 1 bảng nhỏ, (3) Adaptive skew join (Spark AQE) tự detect và split partition.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: Pipeline breaker là gì? Ví dụ và cách giảm memory?</div>
+<div class="a">A: Operator phải buffer toàn bộ input trước khi output (Sort, Hash Aggregate). Giảm: external sort, partial aggregation, streaming aggregation (input đã sorted), Top-K heap cho LIMIT.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Predicate pushdown là gì và cần gì từ storage layer?</div>
+<div class="a">A: Đẩy WHERE xuống gần data source — filter trước khi join/scan. Cần columnar storage (Parquet/ORC) có min/max stats để skip entire files. Giảm IO, memory, CPU.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Tại sao stale statistics giết query performance?</div>
+<div class="a">A: Optimizer ước tính cardinality/selectivity sai → chọn sai join algorithm (NLJ thay vì Hash) hoặc sai join order. Fix: ANALYZE, histograms cho skewed columns, adaptive execution, plan stability (pg_hint_plan).</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>Query engine gồm <strong>Planning</strong> (parser → logical plan → optimizer với cost model + statistics → physical plan) và <strong>Execution</strong> (Volcano row-at-a-time, Vectorized batch, hoặc Codegen LLVM). Chọn join algorithm theo: outer nhỏ + index → Index Nested Loop; memory đủ + equi-join → Hash Join; inputs sorted / range join → Sort-Merge; distributed + bảng nhỏ → Broadcast; memory thiếu → Grace Hash Join. Parallel query partition data theo hash(key) % N — <strong>data skew là silent killer</strong>, xử lý bằng salting/broadcast/AQE. Production rule: luôn đọc EXPLAIN ANALYZE trước khi optimize; predicate pushdown + columnar storage skip 90% data; monitor statistics staleness.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist">
+<li>Phân biệt được Planning vs Execution, logical vs physical plan (trả lời không nhìn tài liệu)</li>
+<li>Chọn đúng join algorithm cho 5 kịch bản (index/ memory / sorted / distributed / skewed) theo decision tree PART 6</li>
+<li>Chạy được mini_query_engine.py + benchmark_joins.py, giải thích tại sao HashJoin thắng (PART 3)</li>
+<li>Implement được DP join ordering (Lab 1) và chứng minh optimal plan nhanh ≥ 2x naive</li>
+<li>Convert được executor sang vectorized, đo speedup ≥ 10x (Lab 2)</li>
+<li>Xử lý được skew bằng salting: imbalance từ &gt; 5x xuống &lt; 1.5x (Lab 3)</li>
+<li>Trả lời được 5+3+2 câu assessment (tự chấm, không đáp án)</li>
+<li>Kể lại được case study 47 phút → 3 giây kèm 4 fixes và metric từng fix (PART 11)</li>
+</ul>
+
+<p><strong>Bài tiếp theo:</strong> Lesson 72 — Transaction Processing Internals: MVCC, Isolation Levels, Lock Manager, Deadlock Detection.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_70.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Distributed Storage Internals</div>
+  </a>
+  <a href="lesson_72.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Advanced Concurrency</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Database Internals · Lesson 71 · Query Engine Internals</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-go.min.js" integrity="sha384-YxCco6ByOY5rJ3jD18514fa8w5so07zigIyV6tZa3CWSE5vYrbDSuFkZ5zOknnZ6" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-71-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-71-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-71-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

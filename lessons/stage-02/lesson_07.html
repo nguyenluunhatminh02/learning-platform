@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 7: Đa luồng Java từ bản chất đến production: Thread, Executor và CompletableFuture — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 2</span>
+      <span class="badge module">Module: Java Mastery</span>
+      <span class="badge">Lesson 7</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson7done">
+        <input type="checkbox" id="lesson7done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Đa luồng Java từ bản chất đến production: Thread, Executor và CompletableFuture</h1>
+
+<blockquote>
+<p><strong>Stage 2 | Java Mastery | Lesson 7</strong><br>
+<strong>Bài trước</strong>: <a href="lesson_06.html">Lesson 06 — Java Collections Framework Deep Dive</a> ·
+<strong>Bài sau</strong>: <a href="lesson_08.html">Lesson 08 — JVM Internals: Memory Model, Garbage Collection</a></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Đa luồng Java từ bản chất đến production: Thread, Executor và CompletableFuture<br>
+(Phương án phụ: <em>Từ Thread sống sót đến pipeline bất đồng bộ: làm chủ concurrency trong Java 17</em>.)</p>
+
+<p><strong>Module:</strong> Java Mastery (Stage 2), Lesson 7 của module.</p>
+
+<p><strong>Objectives (đo được):</strong></p>
+
+<ol>
+<li>Giải thích được vòng đời thread, cơ chế thread-per-request vs thread pool, và cái giá của việc tạo thread tùy tiện.</li>
+<li>Chạy được và phân biệt 3 kiểu ExecutorService (<code>newFixedThreadPool</code>, <code>newCachedThreadPool</code>, <code>newScheduledThreadPool</code>) + virtual threads — nêu rõ trạng thái theo Java 17: <strong>preview trong 17 (JEP 425), ổn định (final) từ Java 21</strong>.</li>
+<li>Viết được pipeline CompletableFuture (<code>thenApply</code> / <code>thenCompose</code> / <code>thenCombine</code> / <code>allOf</code> / <code>exceptionally</code>) không block main thread.</li>
+<li>Phát hiện và sửa được deadlock, race condition, thread starvation, memory leak do thread không terminate.</li>
+<li>Chọn được chiến lược concurrency cho một API high-traffic: khi nào pool, khi nào async, khi nào queue.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 06 (Collections — đặc biệt <code>Map</code>, <code>BlockingQueue</code>, cấu trúc thread-safe); lambda/method reference; IO/network cơ bản.</p>
+
+<p><strong>Estimated time:</strong> 90–120 phút đọc + 60–90 phút lab.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong> Lesson 06 cung cấp cấu trúc dữ liệu thread-safe sẵn (<code>CopyOnWriteArrayList</code>, <code>ConcurrentHashMap</code>, <code>BlockingQueue</code>) — bài này trả lời <em>"ai là thread nào truy cập cấu trúc đó"</em>. Bài sau đi vào JMM &amp; GC giải thích <strong>tại sao</strong> visibility/atomicity hoạt động như vậy: khái niệm happens-before được "mở ngoặc" ở đây và sẽ được trả bài ở Lesson 08.</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="scenario-production">Scenario production</h3>
+
+<p>Endpoint thanh toán <code>/v1/checkout</code> của một e-commerce bị timeout khi <strong>200 user đồng thời</strong> gọi. Code hiện tại tạo <code>new Thread(...)</code> cho mỗi request, mỗi thread <code>Thread.sleep(500)</code> để mô phỏng gọi bank:</p>
+
+<pre><code class="language-java">// "gãy" — version chạy được nhưng sập service dưới load
+public class BrokenCheckout {
+    static final List&lt;Order&gt; orders = new ArrayList&lt;&gt;();   // shared, KHÔNG đồng bộ
+    static int lostUpdates = 0;
+
+    public void handle(Request req) {
+        new Thread(() -&gt; {
+            Order o = new Order(req.id, chargeBank(req)); // 500ms IO
+            orders.add(o);                                 // race: mất đơn hàng
+            System.out.println("done " + req.id);          // log xen kẽ, không đúng thứ tự
+        }).start();                                        // 200 thread = 200 * 1MB stack
+    }
+}</code></pre>
+
+<p><strong>Triệu chứng quan sát được:</strong></p>
+
+<ul>
+<li>Server chạm giới hạn thread của OS; log <code>OutOfMemoryError: unable to create new native thread</code>.</li>
+<li>Context switch CPU chiếm ~40% (chỉ để scheduler hoán đổi 200 thread, không tính toán gì cả).</li>
+<li>Latency p99 nhảy từ 300ms lên <strong>12 giây</strong>.</li>
+<li>Đơn hàng "biến mất": <code>orders.size()</code> &lt; số request — vì <code>ArrayList.add</code> không thread-safe, hai thread có thể ghi đè vùng buffer của nhau.</li>
+</ul>
+
+<h3 id="cau-hoi-socratic">Câu hỏi Socratic mở</h3>
+
+<blockquote class="socratic">
+<p><strong>Vì sao 200 thread "đơn giản" làm sập service, trong khi 200 request tuần tự chỉ mất 100 giây? Điều gì đang thực sự xảy ra bên trong JVM và OS?</strong></p>
+</blockquote>
+
+<p>Gợi ý hướng suy nghĩ (không phải đáp án cuối): thread không phải "miễn phí" — mỗi thread là một thực thể nhân (kernel entity) có stack ~1MB, và chi phí thật nằm ở <strong>context switch</strong> và <strong>shared state</strong>, không phải ở số dòng code. Part 3 sẽ viết lại bằng Executor + CompletableFuture và <strong>đo</strong> sự khác biệt bằng số.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First (Java 17)</h2>
+
+<p>Toàn bộ code bên dưới đã được biên dịch và chạy xác minh trên OpenJDK (cùng family Java 17/21, các API đều có sẵn từ Java 17 trở về trước; <code>orTimeout</code> là Java 9+).</p>
+
+<h3 id="code-1">Code 1 — Demo Race Condition</h3>
+
+<p><strong>Source</strong> (<code>RaceDemo.java</code>):</p>
+
+<pre><code class="language-java">import java.util.concurrent.atomic.AtomicInteger;
+
+public class RaceDemo {
+    private static final int LOOPS = 100_000;
+    private static int counter = 0;            // shared, KHÔNG synchronized
+
+    public static void main(String[] args) throws Exception {
+        // --- Phase 1: race condition ---
+        Thread t1 = new Thread(() -&gt; {
+            for (int i = 0; i &lt; LOOPS; i++) counter++;   // read-modify-write
+        }, "worker-1");
+        Thread t2 = new Thread(() -&gt; {
+            for (int i = 0; i &lt; LOOPS; i++) counter++;
+        }, "worker-2");
+
+        t1.start(); t2.start();
+        t1.join(); t2.join();
+        System.out.println("Race result      = " + counter + " (expected 200000)");
+
+        // --- Phase 2: fix bằng AtomicInteger ---
+        AtomicInteger safe = new AtomicInteger(0);
+        Thread s1 = new Thread(() -&gt; { for (int i = 0; i &lt; LOOPS; i++) safe.incrementAndGet(); }, "atomic-1");
+        Thread s2 = new Thread(() -&gt; { for (int i = 0; i &lt; LOOPS; i++) safe.incrementAndGet(); }, "atomic-2");
+        s1.start(); s2.start();
+        s1.join(); s2.join();
+        System.out.println("AtomicInteger    = " + safe.get() + " (expected 200000)");
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac RaceDemo.java &amp;&amp; java RaceDemo</code></pre>
+
+<p><strong>Expected output (đã xác minh — con số race dao động mỗi lần chạy):</strong></p>
+
+<pre><code class="language-text">Race result      = 121339 (expected 200000)
+AtomicInteger    = 200000 (expected 200000)</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>counter++</code> <strong>không phải</strong> một thao tác nguyên tử. Nó là <strong>read-modify-write</strong>: đọc <code>counter</code> vào register của luồng → cộng 1 → ghi lại. Hai thread có thể cùng đọc giá trị 5000, cùng ghi 5001 → mất 1 update.</li>
+<li><code>t1.join()</code> và <code>t2.join()</code> đảm bảo main chờ cả hai xong — nên sai số <strong>không phải do main đọc sớm</strong>, mà do mất update thật sự bên trong.</li>
+<li>Kết quả 121339 (thay đổi mỗi lần chạy, đôi khi ~199000) chứng minh: <strong>sai số không tất định (non-deterministic)</strong> — đó chính là đặc trưng của race condition, khiến nó khó tái hiện trong môi trường dev single-thread.</li>
+<li><code>AtomicInteger.incrementAndGet()</code> dùng <strong>CAS (Compare-And-Swap)</strong>: đọc giá trị, so sánh, ghi — nếu bị đổi giữa chừng thì retry. Không mất update, luôn đúng 200000.</li>
+</ol>
+
+<p><strong>Cách kiểm chứng:</strong> chạy <code>for i in {1..10} do java RaceDemo; done</code> — số race luôn ≤ 200000 và thường &lt; 200000; số AtomicInteger luôn đúng 200000. Đây là assertion tự động bạn có thể viết trong test.</p>
+
+<h3 id="code-2">Code 2 — Thread Pool vs raw Thread</h3>
+
+<p><strong>Source</strong> (<code>PoolVsRaw.java</code>):</p>
+
+<pre><code class="language-java">import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class PoolVsRaw {
+    static final int TASKS = 1000;
+
+    public static void main(String[] args) throws Exception {
+        // ---------- A. new Thread cho MỖI task ----------
+        long t0 = System.nanoTime();
+        AtomicInteger created = new AtomicInteger();
+        Thread[] raw = new Thread[TASKS];
+        for (int i = 0; i &lt; TASKS; i++) {
+            raw[i] = new Thread(() -&gt; {
+                created.incrementAndGet();
+                busyWork(2); // ~2ms CPU-sim
+            }, "raw-" + i);
+            raw[i].start();
+        }
+        for (Thread t : raw) t.join();
+        long rawMs = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("[raw Thread ] tasks=" + TASKS
+                + "  threadsCreated=" + created.get()
+                + "  activeCount=" + Thread.activeCount()
+                + "  elapsed=" + rawMs + "ms");
+
+        // ---------- B. FixedThreadPool(20) ----------
+        ExecutorService pool = Executors.newFixedThreadPool(20, r -&gt; {
+            Thread t = new Thread(r, "pool-worker");
+            return t;
+        });
+        long t1 = System.nanoTime();
+        for (int i = 0; i &lt; TASKS; i++) pool.submit(PoolVsRaw::busyWorkTask);
+        pool.shutdown();
+        pool.awaitTermination(60, TimeUnit.SECONDS);
+        long poolMs = (System.nanoTime() - t1) / 1_000_000;
+        int maxPoolSize = ((ThreadPoolExecutor) pool).getMaximumPoolSize();
+        System.out.println("[FixedPool  ] tasks=" + TASKS
+                + "  maxPoolSize=" + maxPoolSize
+                + "  elapsed=" + poolMs + "ms"
+                + "  (thread reuse: 20 workers xử lý 1000 task)");
+    }
+
+    static void busyWork(int ms) {
+        long end = System.nanoTime() + ms * 1_000_000L;
+        while (System.nanoTime() &lt; end) { /* spin ~ms */ }
+    }
+
+    static void busyWorkTask() { busyWork(2); }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>javac PoolVsRaw.java &amp;&amp; java PoolVsRaw</code></p>
+
+<p><strong>Expected output (đã xác minh):</strong></p>
+
+<pre><code class="language-text">[raw Thread ] tasks=1000  threadsCreated=1000  activeCount=1  elapsed=286ms
+[FixedPool  ] tasks=1000  maxPoolSize=20  elapsed=189ms  (thread reuse: 20 workers xử lý 1000 task)</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><strong>Branch A</strong> tạo đúng 1000 thread (mỗi thread stack mặc định 1MB → ~1GB commit ảo chỉ để <em>tồn tại</em>), rồi join cả 1000. Thời gian 286ms gồm: tạo thread (syscall <code>pthread_create</code>), schedule 1000 lần, context switch liên tục.</li>
+<li><strong>Branch B</strong> chỉ tạo tối đa 20 worker; 1000 task đi qua <strong>work queue</strong> (<code>LinkedBlockingQueue</code>), 20 thread xử lý lặp lại. <code>pool.shutdown()</code> + <code>awaitTermination</code> chờ hết task rồi terminate sạch — không leak thread.</li>
+<li><code>Thread.activeCount() = 1</code> sau branch A là bằng chứng các thread đã terminate — nhưng chi phí thì đã trả (286ms và peak 1000 native thread).</li>
+<li><code>((ThreadPoolExecutor) pool).getMaximumPoolSize()</code> = 20 cho thấy <strong>giới hạn cứng</strong>: đây là điểm khác biệt cốt lõi với <code>new Thread</code> không giới hạn.</li>
+<li>Tên thread <code>pool-worker</code> lặp lại chứng minh <strong>reuse</strong>: cùng 20 tên thread xử lý 1000 task (in tên trong task nếu muốn thấy trực tiếp).</li>
+</ol>
+
+<h3 id="code-3">Code 3 — CompletableFuture Pipeline</h3>
+
+<p><strong>Source</strong> (<code>CheckoutPipeline.java</code>):</p>
+
+<pre><code class="language-java">import java.util.concurrent.*;
+
+public class CheckoutPipeline {
+    // 3 "dịch vụ" giả lập, mỗi cái block ~150ms (mô phỏng IO)
+    static CompletableFuture&lt;String&gt; inventory(String sku) {
+        return CompletableFuture.supplyAsync(() -&gt; { sleep(150); return "IN_STOCK:" + sku; });
+    }
+    static CompletableFuture&lt;Double&gt; pricing(String sku) {
+        return CompletableFuture.supplyAsync(() -&gt; { sleep(150); return 99.50; });
+    }
+    static CompletableFuture&lt;String&gt; shipping(String city) {
+        return CompletableFuture.supplyAsync(() -&gt; { sleep(150); return "EXPRESS:" + city; });
+    }
+    static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt(); // tôn trọng interrupt
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        long wallStart = System.nanoTime();
+
+        CompletableFuture&lt;String&gt; inv = inventory("SKU-1");
+        CompletableFuture&lt;Double&gt; pr  = pricing("SKU-1");
+        CompletableFuture&lt;String&gt; sh  = shipping("Hanoi");
+
+        // 1) gộp 2 future: thenCombine
+        CompletableFuture&lt;String&gt; invPrice =
+            inv.thenCombine(pr, (s, p) -&gt; s + " @ " + p);
+
+        // 2) gộp 3 future: allOf + lấy kết quả
+        CompletableFuture&lt;String&gt; all = CompletableFuture.allOf(inv, pr, sh)
+            .thenApply(v -&gt; String.join(" | ",
+                inv.join(), pr.join().toString(), sh.join()));
+
+        // 3) timeout + fallback
+        CompletableFuture&lt;String&gt; guarded = all
+            .orTimeout(1, TimeUnit.SECONDS)                 // Java 9+
+            .exceptionally(ex -&gt; "FALLBACK: " + ex.getClass().getSimpleName());
+
+        System.out.println("invPrice = " + invPrice.join());
+        System.out.println("all      = " + guarded.join());
+
+        long elapsedMs = (System.nanoTime() - wallStart) / 1_000_000;
+        System.out.println("wall-clock = " + elapsedMs + "ms (3 x 150ms tuần tự ~450ms)");
+        System.out.println("main thread done, pool common parallelism: "
+            + ForkJoinPool.getCommonPoolParallelism());
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>javac CheckoutPipeline.java &amp;&amp; java CheckoutPipeline</code></p>
+
+<p><strong>Expected output (đã xác minh):</strong></p>
+
+<pre><code class="language-text">invPrice = IN_STOCK:SKU-1 @ 99.5
+all      = IN_STOCK:SKU-1 | 99.5 | EXPRESS:Hanoi
+wall-clock = 169ms (3 x 150ms tuần tự ~450ms)
+main thread done, pool common parallelism: 15</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+
+<ol>
+<li><code>supplyAsync</code> đẩy callable lên <strong>ForkJoinPool.commonPool</strong> (mặc định, song song độ = số core − 1) và <strong>trả về ngay</strong> một <code>CompletableFuture</code> — main thread không chờ.</li>
+<li><code>inv.thenCombine(pr, ...)</code> chạy khi <strong>cả hai</strong> hoàn thành; function được thực thi trên thread hoàn thành cái cuối cùng.</li>
+<li><code>CompletableFuture.allOf(inv, pr, sh)</code> hoàn thành khi cả 3 xong; <code>thenApply</code> lấy kết quả bằng <code>join()</code> (an toàn tại đây vì tất cả đã complete — <code>join()</code> không block vô hạn).</li>
+<li><strong>Wall-clock = 169ms ≈ max(150,150,150) + overhead</strong>, không phải sum (450ms). Đây là bằng chứng định lượng cho toàn bộ bài học.</li>
+<li><code>orTimeout(1, SECONDS)</code> ném <code>TimeoutException</code> nếu quá 1s → <code>exceptionally</code> chuyển thành giá trị fallback, chain <strong>không bao giờ chết im lặng</strong>.</li>
+<li><code>ForkJoinPool.getCommonPoolParallelism() = 15</code> trên máy 16 core — chứng minh code chạy trên common pool, không phải main thread.</li>
+</ol>
+
+<p><strong>Cách kiểm tra chung:</strong> thêm <code>System.out.println(Thread.currentThread().getName())</code> bên trong mỗi lambda để thấy tên thread (ví dụ <code>ForkJoinPool.commonPool-worker-3</code>); thêm assertion <code>assert elapsedMs &lt; 450</code> để chứng minh parallelism.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="ban-chat-concurrency">Bản chất của concurrency</h3>
+
+<p>Concurrency = <strong>nhiều luồng thực thi chia sẻ tài nguyên trong cùng một tiến trình</strong>. Đa luồng <strong>không</strong> đồng nghĩa đa lõi: scheduler của OS chia time-slice trên 1 lõi vẫn tạo ra concurrency (mất mát mỗi lần switch, nhưng vẫn "chạy cùng lúc" về mặt quan sát). Parallelism thật sự chỉ xảy ra khi ≥ 2 luồng chạy đồng thời trên ≥ 2 lõi.</p>
+
+<p>Hiểu đúng phân biệt này tránh 2 sai lầm: (a) tin rằng thêm thread luôn nhanh hơn, (b) tin rằng code chạy đúng trên dev 1 core thì production nhiều core cũng đúng — thực tế <strong>đúng ngược lại</strong>: nhiều lõi làm race condition hay bộc lộ hơn.</p>
+
+<h3 id="vong-doi-thread">Vòng đời thread Java</h3>
+
+<pre><code class="language-text">NEW → start() → RUNNABLE ⇄ (BLOCKED | WAITING | TIMED_WAITING) → TERMINATED</code></pre>
+
+<ul>
+<li><strong>NEW</strong>: <code>new Thread(...)</code> đã tạo object nhưng chưa có thực thể OS thread.</li>
+<li><strong>RUNNABLE</strong>: đang chạy hoặc sẵn sàng được scheduler chọn (JVM không phân biệt "running" vs "ready" trong API).</li>
+<li><strong>BLOCKED</strong>: đang chờ <strong>monitor lock</strong> (vào khối <code>synchronized</code> mà lock đã bị giữ).</li>
+<li><strong>WAITING</strong>: chờ vô thời hạn — <code>Object.wait()</code>, <code>Thread.join()</code>, <code>LockSupport.park()</code>.</li>
+<li><strong>TIMED_WAITING</strong>: chờ có thời hạn — <code>Thread.sleep(ms)</code>, <code>wait(ms)</code>, <code>join(ms)</code>.</li>
+<li><strong>TERMINATED</strong>: <code>run()</code> kết thúc — không thể <code>start()</code> lại.</li>
+</ul>
+
+<p><strong>Lỗi kinh điển <code>start()</code> vs <code>run()</code>:</strong> <code>t.start()</code> tạo thread mới và JVM gọi <code>run()</code> trên thread đó. Gọi <code>t.run()</code> <strong>trực tiếp</strong> chỉ là một hàm thường — chạy trên <strong>cùng thread</strong> gọi, không có thread nào mới. Triệu chứng: log "thread-2" xuất hiện nhưng lại in trên main; concurrency biến mất mà không báo lỗi.</p>
+
+<h3 id="monitor">Monitor: synchronized / wait / notify</h3>
+
+<p>Mỗi object có một <strong>monitor</strong> (khóa ẩn). <code>synchronized (obj)</code> hay <code>synchronized</code> method: thread phải <strong>acquire</strong> monitor mới vào được; thoát khối thì <strong>release</strong>. Hai tập con của monitor:</p>
+
+<ul>
+<li><strong>Entry set</strong>: các thread đang chờ acquire → khi release, JVM chọn (không đảm bảo fairness mặc định) một thread vào.</li>
+<li><strong>Wait set</strong>: thread đã sở hữu lock nhưng gọi <code>obj.wait()</code> → nhả lock, gia nhập wait set; chỉ thoát khi <code>notify()</code>/<code>notifyAll()</code> + được chọn lại acquire.</li>
+</ul>
+
+<p>Đây là nền tảng cho deadlock (Part 8) và cho happens-before (phần dưới).</p>
+
+<h3 id="jmm">JMM — mở ngoặc (trả bài ở Lesson 08)</h3>
+
+<p>Java Memory Model (JMM) quy định khi nào một thread <strong>bắt buộc</strong> thấy viết của thread khác:</p>
+
+<ul>
+<li><strong>Visibility</strong>: mỗi thread có thể cache giá trị biến vào working memory (compiler/ CPU register, L1 cache). Không có ràng buộc, thread B có thể lặp vô hạn đọc giá trị cũ dù thread A đã ghi.</li>
+<li><strong>Happen-before</strong>: nếu action A happen-before B thì B thấy mọi write của A. <code>synchronized</code> release happen-before acquire tiếp theo; <code>volatile</code> write happen-before read tiếp theo.</li>
+<li><strong>Vì sao <code>volatile</code> đủ cho flag nhưng không đủ cho <code>counter++</code>:</strong> <code>volatile</code> đảm bảo visibility của <em>việc đọc/ghi đơn lẻ</em>, nhưng <code>counter++</code> vẫn là read-modify-write <strong>không atomic</strong> — hai thread có thể cùng đọc trước khi ghi. <code>volatile</code> sửa được race <em>đọc-trước-khi-ghi-sau</em>, không sửa được race <em>mất update</em>.</li>
+</ul>
+
+<h3 id="executor-lifecycle">ExecutorService lifecycle</h3>
+
+<pre><code class="language-text">submit(task) → workQueue (BlockingQueue) → worker thread → Future</code></pre>
+
+<ul>
+<li><code>shutdown()</code>: từ chối task mới, <strong>chạy hết</strong> task đã nhận → <code>awaitTermination(timeout)</code> chờ tới khi tất cả TERMINATED.</li>
+<li><code>shutdownNow()</code>: từ chối task mới + <strong>ngắt</strong> các worker đang chạy (gửi interrupt), trả về danh sách task chưa chạy. Không force-kill được code không tôn trọng interrupt.</li>
+<li>Ba trạng thái: RUNNING → SHUTDOWN → TERMINATED (hoặc STOP/TIDYING bên trong ThreadPoolExecutor).</li>
+</ul>
+
+<h3 id="cf-internals">CompletableFuture internals</h3>
+
+<ul>
+<li>Mỗi CF có một <strong>completion stack</strong> (danh sách node phụ thuộc — dependent nodes) được đẩy/xếp chồng khi bạn gọi <code>thenApply</code>… Khi CF complete (bình thường hoặc exceptional), node được pop và chạy.</li>
+<li><strong>Completion executor</strong>: mặc định là <code>ForkJoinPool.commonPool()</code>; nếu <code>commonPool</code> bị tắt (parallelism &lt; 2) thì fallback dùng một thread mới cho mỗi completion — lý do nên set executor riêng cho workload nặng.</li>
+<li><strong>Exceptional completion lan truyền dọc chuỗi</strong>: nếu <code>thenApply</code> ném exception (hoặc upstream complete exceptionally), CF downstream chuyển sang exceptional với cùng cause — <em>cho tới khi</em> một node <code>exceptionally</code>/<code>handle</code> nuốt nó. Nếu không ai handle → exception <strong>im lặng</strong> (phải log bằng <code>whenComplete</code>).</li>
+</ul>
+
+<h3 id="memory-model">Giả định &amp; memory model thực tế</h3>
+
+<ul>
+<li><strong>Giả định của model bất đồng bộ</strong>: task độc lập, không chia sẻ mutable state không đồng bộ; nếu chia sẻ → dùng cấu trúc thread-safe từ Lesson 06.</li>
+<li><strong>Stack vs heap</strong>: mỗi thread có stack riêng (~1MB default, qua <code>-Xss</code>), chứa frame local/operand; <strong>heap là chung</strong> — mọi object (<code>ArrayList</code>, <code>Order</code>) nằm trên heap → chính là nơi race xảy ra. Tạo 1000 thread ≈ 1000MB stack + 1000 kernel thread object.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="architecture">Architecture: 3 mô hình phục vụ request</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Mô hình</th><th>Cách hoạt động</th><th>Áp lực khi traffic tăng</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Thread-per-request</strong> (servlet đồng bộ cổ điển)</td><td>Mỗi request = 1 thread, giữ kết nối suốt thời gian xử lý</td><td>Giới hạn OS thread + memory stack → sập ở vài nghìn concurrent</td></tr>
+<tr><td><strong>Worker pool + queue</strong> (Tomcat executor)</td><td>Nhận request → đưa vào queue → N worker xử lý</td><td>Queue phình → <strong>latency</strong> (chờ trong queue) trước khi sập</td></tr>
+<tr><td><strong>Async non-blocking</strong> (CompletableFuture / Reactive)</td><td>Thread trả về Future, event loop/ callback hoàn thành sau</td><td>Kết nối socket được giải phóng sớm; bottleneck chuyển sang event loop + backend</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Bài toán được đổi khác: từ <em>"mở bao nhiêu thread?"</em> sang <em>"task của tôi block ở đâu, và ai trả tiền cho chỗ block đó?"</em>.</p>
+
+<h3 id="algorithms">Algorithms &amp; data structures cốt lõi</h3>
+
+<ul>
+<li><strong>ForkJoinPool — work-stealing</strong>: mỗi worker có deque riêng; worker rảnh <strong>steal</strong> task từ <strong>tail</strong> deque của worker khác (trong khi owner push/pop ở head) → giảm contention, phân bố đều. Đây là xương sống của <code>parallelStream()</code> và <code>CompletableFuture.supplyAsync</code> mặc định.</li>
+<li><strong>BlockingQueue — backbone của executor</strong>: <code>ArrayBlockingQueue</code> (cố định, 1 lock), <code>LinkedBlockingQueue</code> (có thể unbounded — <strong>nguy hiểm</strong>, mặc định của <code>newFixedThreadPool</code>!), <code>SynchronousQueue</code> (0 chỗ chứa, handoff trực tiếp — dùng bởi <code>newCachedThreadPool</code>), <code>PriorityBlockingQueue</code>, <code>DelayQueue</code>.</li>
+<li><strong>Completion stack của CF</strong>: singly-linked list các node phụ thuộc, thao tác push/pop lock-free (CAS) ở head.</li>
+</ul>
+
+<h3 id="primitives">Concurrency primitives nâng cao</h3>
+
+<ul>
+<li><strong>AtomicInteger / CAS</strong>: compare-and-swap. Vấn đề <strong>ABA</strong> (giá trị đổi A→B→A, CAS không nhận ra) — giải quyết bằng <code>AtomicStampedReference</code> (stamp/version). Trong thực tế hiếm gặp với integer counter.</li>
+<li><strong>LongAdder</strong> (Java 8+): thay vì 1 ô như AtomicLong bị contention cao, LongAdder <strong>phân tán</strong> sang nhiều cell (mỗi thread ghi vào cell của mình, sum khi đọc). Phù hợp <strong>write-heavy counter</strong> (metrics, QPS); <code>get()</code> là giá trị tổng, không chính xác tức thì trong lúc đang ghi (một trade-off chấp nhận được cho monitoring).</li>
+<li><strong>ReentrantLock vs synchronized</strong>: <code>tryLock(timeout)</code> (chống deadlock chủ động), fairness option, <code>Condition</code> (thay <code>wait/notify</code> linh hoạt hơn, nhiều wait-set), lock có thể unlock từ thread khác (không nên). <code>synchronized</code> ngày nay đã nhanh (biased locking đã gỡ ở JDK 15+, nhưng lock coarsening/adaptive vẫn tốt) — <strong>chọn synchronized làm mặc định, ReentrantLock khi cần tính năng</strong>.</li>
+</ul>
+
+<h3 id="failure-handling">Failure handling</h3>
+
+<ul>
+<li><strong>UncaughtExceptionHandler</strong>: set cho thread/pool để bắt exception ngoài ý muốn trong <code>run()</code> — nếu không, default chỉ in stderr, thread chết âm thầm (task "biến mất" trong pool).</li>
+<li><strong><code>exceptionally</code> / <code>handle</code> / <code>whenComplete</code></strong>: <code>exceptionally(ex -&gt; fallback)</code> trả giá trị thay thế; <code>handle((r, ex) -&gt; ...)</code> nhận cả 2 nhánh (viết được logic cho cả success lẫn failure); <code>whenComplete((r, ex) -&gt; log)</code> <strong>side-effect</strong> không đổi kết quả — dùng để log luôn.</li>
+<li><strong>InterruptedException policy</strong>: <strong>không bao giờ nuốt</strong>. Nếu không làm gì được → <code>Thread.currentThread().interrupt()</code> (restore cờ) để caller phía trên còn biết; hoặc trả lời sớm bằng cách exit. Nuốt interrupt → <code>shutdownNow()</code> không thể dừng thread → <strong>shutdown treo</strong>.</li>
+<li><strong>Timeout</strong>: <code>orTimeout(timeout, unit)</code> (Java 9+) ném <code>TimeoutException</code>; <code>completeOnTimeout(value, timeout, unit)</code> trả giá trị mặc định thay vì throw. Mọi blocking call trong production cần timeout.</li>
+</ul>
+
+<h3 id="scalability">Scalability: sizing pool bằng toán</h3>
+
+<ul>
+<li><strong>Little's Law</strong>: <code>L ≈ λ × S</code> — số job trung bình trong hệ thống (L) = arrival rate (λ) × thời gian xử lý (S). Ví dụ: 20 req/s × 2s xử lý = <strong>40 job đang xử lý bất kỳ lúc nào</strong> → pool 10 threads thì queue dài ~30 và tiếp tục phình → timeout hàng loạt. Đây là công cụ dự báo <strong>trước</strong> khi sập.</li>
+<li><strong>CPU-bound</strong>: <code>threads ≈ N_cores + 1</code> (bù cho thread bị preempt). <strong>IO-bound</strong>: <code>threads ≈ cores × (1 + wait/compute ratio)</code> — với wait 2s, compute 0.1s → ratio = 20 → mỗi lõi ~21 threads. Đây là lý do pool IO lớn hơn pool CPU nhiều lần.</li>
+<li><strong>Amdahl</strong>: tốc độ tối đa bị chặn bởi phần tuần tự — tăng thread vô hạn không tăng throughput sau điểm bão hòa; chỉ tăng latency queue.</li>
+<li><strong>Pool bão hòa</strong> → queue phình → latency = queue_wait + service_time, phình vô định nếu λ &gt; μ (arrival &gt; capacity) → cần <strong>backpressure</strong> (bounded queue + rejection policy) chứ không phải tăng queue.</li>
+<li><strong>Virtual threads (Project Loom)</strong>: JEP 425 — <strong>preview trong Java 17</strong>, <strong>final từ Java 21</strong>. Tạo 1M thread rẻ (stack heap-allocated, scheduler của JVM mount lên carrier threads ~ số core). Đổi bài toán: không còn "tuning pool" cho IO-bound. Ba trade-off cần nhớ:
+<ul>
+<li><strong>Pinning</strong>: khi thread nằm trong <code>synchronized</code> (hoặc JNI), carrier bị block và mất benefit; Java 17/21 vẫn bị (JEP 491 ở Java 24 mới bỏ pin do <code>synchronized</code>).</li>
+<li><strong>Không tăng throughput CPU-bound</strong>: vẫn bị giới hạn số lõi.</li>
+<li><strong>Không thay thế pool cho resource-bound</strong>: DB connection pool 50 thì vẫn chỉ 50 — 1M virtual threads gọi DB = queue ở tầng connection.</li>
+</ul>
+Trong Java 17: dùng <code>--enable-preview</code> nếu muốn thử; code production Java 17 nên viết interface sẵn để đổi sang Loom sau.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="6-1">6.1 Vòng đời Thread</h3>
+
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; NEW: new Thread()
+    NEW --&gt; RUNNABLE: start()
+    RUNNABLE --&gt; BLOCKED: chờ acquire monitor lock (synchronized)
+    BLOCKED --&gt; RUNNABLE: được release lock
+    RUNNABLE --&gt; WAITING: wait() / join() / park()
+    WAITING --&gt; RUNNABLE: notify() / thread kết thúc
+    RUNNABLE --&gt; TIMED_WAITING: sleep(ms) / wait(ms) / join(ms)
+    TIMED_WAITING --&gt; RUNNABLE: hết thời gian / được notify
+    RUNNABLE --&gt; TERMINATED: run() kết thúc
+    TERMINATED --&gt; [*]</pre>
+
+<p><strong>Đọc sơ đồ:</strong> trạng thái duy nhất bạn <em>kiểm soát được</em> là NEW→RUNNABLE (<code>start()</code>, không phải <code>run()</code>). Ba trạng thái chờ (BLOCKED/WAITING/TIMED_WAITING) đều <strong>không tiêu tốn CPU</strong> nhưng <strong>tiêu tốn một native thread</strong> — đó là lý do thread-per-request lãng phí: 99% thời gian request đang <em>chờ</em> IO, mà mỗi request vẫn giữ trọn 1 thread.</p>
+
+<p>Khác biệt BLOCKED vs WAITING: BLOCKED = chờ <strong>lock</strong> (ai đó đang giữ monitor), WAITING = chờ <strong>sự kiện</strong> (notify/join) — thread dump phân biệt rõ hai loại, dùng để chẩn đoán deadlock vs logic chờ sai.</p>
+
+<h3 id="6-2">6.2 Kiến trúc ExecutorService</h3>
+
+<pre class="mermaid">flowchart LR
+    C[Client] --&gt;|submit(Callable/Runnable)| Q[WorkQueue&lt;br/&gt;BlockingQueue&lt;br/&gt;bounded?]
+    Q --&gt; W1[Worker Thread 1]
+    Q --&gt; W2[Worker Thread 2]
+    Q --&gt; WN[Worker Thread N&lt;br/&gt;core/max/keepAlive]
+    W1 --&gt;|complete| F[Future&lt;br/&gt;get/complete]
+    W2 --&gt; F
+    WN --&gt; F
+    Q -.-&gt;|queue đầy| P[RejectionPolicy&lt;br/&gt;Abort / CallerRuns / Discard]</pre>
+
+<p><strong>Đọc sơ đồ:</strong> <code>ThreadPoolExecutor</code> có <strong>corePoolSize</strong> (số thread sống tối thiểu, luôn giữ), <strong>maximumPoolSize</strong> (trần khi queue đã đầy — chi tiết quan trọng: pool chỉ tăng vượt core khi <strong>queue đầy</strong>, không phải khi có task mới), <strong>keepAliveTime</strong> (thread vượt core sống thêm bao lâu nếu rảnh).</p>
+
+<p>Khi submit: tạo thread mới nếu &lt; core → nếu đủ core thì <strong>đưa vào queue</strong> → chỉ khi queue đầy mới tạo thêm tới max → nếu vẫn đầy → <strong>RejectionPolicy</strong>. Sơ đồ này giải thích tại sao <code>newFixedThreadPool</code> (core=max, queue unbounded) <strong>không bao giờ</strong> kích hoạt rejection: nó ưu tiên giữ tối đa N thread và để queue phình vô hạn — đúng cho task nhẹ, sai cho task nặng.</p>
+
+<h3 id="6-3">6.3 Sequence: CompletableFuture pipeline</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant M as Main thread
+    participant A as supplyAsync (commonPool)
+    participant B as thenApply callback
+    participant E as exceptionally
+    M-&gt;&gt;A: supplyAsync(task) — trả về CF ngay, KHÔNG chờ
+    M-&gt;&gt;M: tiếp tục việc khác (non-blocking)
+    A--&gt;&gt;B: complete(result) → callback chạy TRÊN THREAD hoàn thành
+    B--&gt;&gt;E: nếu ném exception → exceptional completion lan xuống
+    E--&gt;&gt;M: join() nhận fallback</pre>
+
+<p><strong>Đọc sơ đồ:</strong> điểm mấu chốt — <strong>callback chạy trên thread hoàn thành upstream, không phải main thread</strong>. Hệ quả: (1) không được block trong callback (nó đang giữ thread của worker khác); (2) thread-name log trong callback sẽ là <code>ForkJoinPool.commonPool-worker-X</code>, không phải <code>main</code>; (3) <code>join()</code> ở main chỉ block <em>đến khi</em> chuỗi complete — với task async thật sự, main thường đã nhận CF và trả response trước.</p>
+
+<h3 id="6-4">6.4 Ba mô hình phục vụ request &amp; điểm nghẽn</h3>
+
+<pre class="mermaid">graph LR
+    subgraph T1["Thread-per-request"]
+        R1[Request 1] --&gt; TH1[Thread 1]
+        R2[Request 2] --&gt; TH2[Thread 2]
+        R3[Request N] --&gt; TH3[Thread N]
+        TH3 -.-&gt;|OS thread limit / 1MB stack mỗi thread| B1[❌ BOTTLENECK: native thread + memory]
+    end
+    subgraph T2["Pool + Queue"]
+        R4[Requests] --&gt; Q2[Bounded Queue] --&gt; P2[Pool N workers]
+        Q2 -.-&gt;|queue chờ| B2[⏳ BOTTLENECK: queue latency p99]
+    end
+    subgraph T3["Async non-blocking"]
+        R5[Requests] --&gt; EL[Event loop / CF callbacks]
+        EL --&gt; B3[🔥 BOTTLENECK: event loop + downstream]
+    end</pre>
+
+<p><strong>Đọc sơ đồ:</strong> điểm nghẽn <strong>dịch chuyển</strong>, không biến mất. Thread-per-request chết ở tài nguyên OS; Pool+Queue chết bằng <strong>latency âm thầm</strong> (request không lỗi, chỉ chậm — p99 tăng); async chết ở event loop (một thread CPU-bound callback làm nghẽn tất cả) và ở backend.</p>
+
+<p>Chọn mô hình = chọn <em>nơi bạn muốn trả tiền</em>, và đặt <strong>metrics</strong> đúng chỗ đó (queue size cho mô hình 2, event-loop lag cho mô hình 3).</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="payment-orchestration">Tình huống chính — Payment orchestration (production)</h3>
+
+<p><strong>Bối cảnh:</strong> endpoint <code>POST /v1/checkout</code> phải gọi <strong>3 dependency</strong>: inventory check, fraud scoring, charge authorize. <strong>SLO: p99 &lt; 500ms.</strong> Mỗi dependency latency ~150ms.</p>
+
+<p><strong>Phương án A — tuần tự (đang chạy):</strong> <code>150 × 3 = 450ms</code> — chạm SLO, thêm jitter từ backend là vượt. Với retry 1 lần cho charge → 600ms, <strong>vi phạm SLO</strong>.</p>
+
+<p><strong>Phương án B — song song với CompletableFuture:</strong></p>
+
+<pre><code class="language-java">CompletableFuture&lt;InventoryResult&gt; inv = CompletableFuture
+        .supplyAsync(() -&gt; inventoryClient.check(order), ioPool)
+        .orTimeout(200, TimeUnit.MILLISECONDS);
+
+CompletableFuture&lt;FraudResult&gt; fraud = CompletableFuture
+        .supplyAsync(() -&gt; fraudClient.score(order), ioPool)
+        .orTimeout(200, TimeUnit.MILLISECONDS);
+
+CompletableFuture&lt;ChargeResult&gt; charge = CompletableFuture
+        .supplyAsync(() -&gt; chargeClient.authorize(order), ioPool)
+        .orTimeout(200, TimeUnit.MILLISECONDS)
+        .thenCompose(r -&gt; retryWithBackoff(r, 2))          // retry trong chuỗi
+        .exceptionally(ex -&gt; ChargeResult.holdForReview()); // fraud/charge down → giữ đơn chờ review
+
+CompletableFuture&lt;CheckoutResult&gt; result = inv
+        .thenCombine(fraud, CheckoutResult::withInventoryFraud)
+        .thenCombine(charge, CheckoutResult::withCharge)
+        .orTimeout(500, TimeUnit.MILLISECONDS);            // SLO guard cuối</code></pre>
+
+<ul>
+<li>Wall-clock lý thuyết ≈ <strong>max(150,150,150) + overhead ≈ 160–200ms</strong> (đã đo trong Code 3: 169ms cho 3 call 150ms), dư dả budget cho SLO 500ms.</li>
+<li><strong>Fallback semantics:</strong> fraud service down → <code>exceptionally</code> trả <code>holdForReview</code> (đơn chờ duyệt tay) thay vì 500 toàn endpoint — <strong>degrade có kiểm soát</strong>.</li>
+<li>Đo <strong>p50/p99 trước/sau</strong> bằng histogram (HdrHistogram/Micrometer): trước p99 ~470ms, sau p99 ~210ms (số liệu mẫu minh họa — luôn đo trên hệ thống của bạn).</li>
+</ul>
+
+<h3 id="aggregator">Tình huống phụ — High-traffic aggregator</h3>
+
+<p>Aggregator gọi <strong>10 backend</strong> để dựng dashboard. Bài học cụ thể:</p>
+
+<ol>
+<li><strong>Không dùng <code>commonPool</code> cho task IO dài.</strong> <code>CompletableFuture.supplyAsync(fn)</code> mặc định dùng <code>ForkJoinPool.commonPool()</code> — pool chung với <code>parallelStream()</code>. Nếu 10 backend × nhiều request đều block trên common pool → <strong>pool chết cứng, cả JVM ảnh hưởng</strong>. Fix: <code>supplyAsync(fn, dedicatedIoPool)</code> với <code>Executors.newFixedThreadPool(32, namedThreadFactory)</code> cho mỗi loại dependency (bulkhead).</li>
+<li><strong>Biết cách tắt commonPool</strong> để kiểm chứng: <code>-Djava.util.concurrent.ForkJoinPool.common.parallelism=0</code> → các CF mặc định rơi vào chế độ fallback (mỗi completion tạo thread mới) — dùng khi debug ai đang dùng common pool.</li>
+<li><strong>Per-future timeout</strong> (<code>orTimeout</code> 2s mỗi cái) + <code>allOf</code> gộp: backend chậm nhất không kéo sập cả dashboard.</li>
+<li><strong>Bulkhead pattern</strong>: pool riêng cho inventory / payment / notification — crash hoặc chậm ở dependency này không nuốt hết thread của dependency kia.</li>
+<li><strong>Graceful shutdown</strong>: trong Spring implement <code>DisposableBean</code> (hoặc <code>@PreDestroy</code>):</li>
+</ol>
+
+<pre><code class="language-java">public void destroy() throws InterruptedException {
+    ioPool.shutdown();                          // không nhận task mới
+    if (!ioPool.awaitTermination(30, TimeUnit.SECONDS)) {
+        ioPool.shutdownNow();                   // interrupt những gì còn lại
+    }
+}</code></pre>
+
+<p>Không có bước này → JVM không thoát (non-daemon threads), container redeploy treo 10 phút chờ kill -9.</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<h3 id="fail-1">1. Race condition / visibility</h3>
+<ul>
+<li><strong>Lỗi:</strong> <code>counter++</code> mất update; <code>ArrayList.add</code> mất phần tử (đó là đơn hàng "biến mất" ở Part 2).</li>
+<li><strong>Detect:</strong> assertion trong test (<code>assertEquals(200_000, counter)</code> fail không ổn định); chạy stress loop; tool chuyên dụng như <strong>jcstress</strong> (OpenJDK) để tìm interleaving hiếm.</li>
+<li><strong>Handle:</strong> <code>synchronized</code> / <code>AtomicInteger</code> (counter thấp contention) / <code>LongAdder</code> (counter write-heavy) / dữ liệu bất biến (immutable object, copy-on-write) — ghép Lesson 06.</li>
+</ul>
+
+<h3 id="fail-2">2. Deadlock</h3>
+<ul>
+<li><strong>Lỗi:</strong> 2 thread, 2 lock, acquire <strong>ngược thứ tự</strong> (transfer <code>a→b</code> giữ lock a chờ b; <code>b→a</code> giữ b chờ a) → cả hai vĩnh viễn BLOCKED.</li>
+<li><strong>Detect:</strong> <code>jstack &lt;pid&gt;</code> in <code>"Found one Java-level deadlock"</code> kèm cả hai stack; programmatic: <code>ThreadMXBean.findDeadlockedThreads()</code> trả về mảng thread-id.</li>
+<li><strong>Handle:</strong> (a) <strong>lock ordering</strong> toàn cục (luôn lock theo <code>accountId</code> tăng dần); (b) <code>tryLock(timeout)</code> và backoff; (c) gom một lock duy nhất nếu critical section ngắn.</li>
+</ul>
+
+<h3 id="fail-3">3. Thread starvation / pool sizing sai</h3>
+<ul>
+<li><strong>Lỗi:</strong> pool=20, mỗi task block 5s chờ DB, arrival 20 req/s → xử lý được 4 req/s, queue 16 req/s × tăng → queue 10k → timeout hàng loạt. <strong>Service "sống" nhưng không serve ai.</strong></li>
+<li><strong>Detect:</strong> <code>((ThreadPoolExecutor)p).getQueue().size()</code> tăng đều; metric <code>active == poolSize</code> kéo dài; Little's Law: <code>20 × 5s = 100 job cần xử lý song song</code> nhưng pool chỉ có <strong>20</strong>.</li>
+<li><strong>Handle:</strong> tính lại sizing bằng Little's Law; tách <strong>IO pool riêng</strong>; hoặc chuyển sang async để không giữ thread khi chờ.</li>
+</ul>
+
+<h3 id="fail-4">4. Resource exhaustion</h3>
+<ul>
+<li><strong>Lỗi:</strong> <code>new Thread</code> per request → <code>OutOfMemoryError: unable to create new native thread</code> (thường gặp trước cả heap OOM).</li>
+<li><strong>Detect:</strong> log OOM này; <code>ps -o nlwp= -p &lt;pid&gt;</code> (số thread của process) tăng không dừng; thread dump khổng lồ.</li>
+<li><strong>Handle:</strong> luôn qua ExecutorService có <strong>bounded max</strong>; đặt giới hạn ở tầng nhận request (admission control).</li>
+</ul>
+
+<h3 id="fail-5">5. Thread leak</h3>
+<ul>
+<li><strong>Lỗi:</strong> vòng lặp <code>submit()</code> không bao giờ <code>shutdown()</code>; hoặc tạo <code>SingleThreadExecutor</code> trong mỗi request mà không tắt → thread tích lũy → JVM <strong>không exit</strong> sau khi main xong (pool threads là non-daemon).</li>
+<li><strong>Detect:</strong> JVM không tắt; số thread tăng đều theo thời gian (monitor qua <code>Thread.activeCount()</code> / JMX); thread dump thấy hàng loạt <code>WAITING</code> trong <code>ThreadPoolExecutor.getTask</code>.</li>
+<li><strong>Handle:</strong> try-finally với <code>shutdown()</code> + <code>awaitTermination</code>; dùng executor <strong>singleton</strong> cấp application, không tạo per-request.</li>
+</ul>
+
+<h3 id="fail-6">6. Nuốt InterruptedException</h3>
+<ul>
+<li><strong>Lỗi:</strong> <code>catch (InterruptedException e) { log.warn(...); }</code> rồi tiếp tục → mất khả năng cancel → <code>shutdownNow()</code> vô hiệu, deploy treo.</li>
+<li><strong>Detect:</strong> code review (pattern search); <code>awaitTermination</code> luôn trả false dù timeout ngắn.</li>
+<li><strong>Handle:</strong> restore cờ: <code>Thread.currentThread().interrupt();</code> rồi thoát/return sớm.</li>
+</ul>
+
+<h3 id="fail-7">7. CompletableFuture nuốt exception</h3>
+<ul>
+<li><strong>Lỗi:</strong> <code>thenApply</code> ném lỗi hoặc upstream exceptional, <strong>không ai</strong> gọi <code>exceptionally</code>/<code>handle</code> → future forgotten, không log, không fallback, request treo tới timeout.</li>
+<li><strong>Detect:</strong> <code>whenComplete</code> log mãi không thấy; exception "biến mất" không có ở đâu; alert p99 tăng mà error-rate không tăng.</li>
+<li><strong>Handle:</strong> nguyên tắc — <strong>mỗi chain kết thúc bằng <code>whenComplete</code> (log) hoặc <code>exceptionally</code> (fallback)</strong>; dùng <code>handle</code> khi cần xử lý cả 2 nhánh.</li>
+</ul>
+
+<h3 id="fail-8">8. Data consistency trên Map nhiều thread (ghép Lesson 06)</h3>
+<ul>
+<li><strong>Lỗi:</strong> <code>if (map.get(k) == null) map.put(k, v)</code> — hai thread cùng thấy null → cả hai put, hoặc lost update. Pattern <strong>check-then-act</strong> không atomic.</li>
+<li><strong>Detect:</strong> duplicate/tính toán sai dưới concurrency; stress test.</li>
+<li><strong>Handle:</strong> <code>map.computeIfAbsent(k, factory)</code> — thao tác <strong>atomic</strong> trong ConcurrentHashMap; <code>merge</code>, <code>putIfAbsent</code>.</li>
+</ul>
+
+<h3 id="fail-9">9. Security &amp; abuse</h3>
+<ul>
+<li><strong>Lỗi:</strong> credential để trong <code>static non-final</code> field → thread khác đọc được khi thay đổi; <strong>submit vô hạn</strong> từ untrusted input (user-controlled job) → queue phình = <strong>DoS nội bộ</strong>.</li>
+<li><strong>Detect:</strong> security review; queue size metric bất thường theo request rate của attacker.</li>
+<li><strong>Handle:</strong> immutable credential (final, không expose ra ngoài); <strong>bounded queue + rejection policy</strong> để submitter nhận exception ngay (fail fast) thay vì queue nuốt memory; giới hạn concurrency per user/tenant.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="tradeoff-main">Bảng chính — Giải pháp concurrency</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Thread-per-request</strong> (<code>new Thread</code>)</td>
+<td>Đơn giản, dễ hiểu, debug dễ</td>
+<td>Thread explosion, 1MB stack/thread, context switch cao, không giới hạn → OOM native</td>
+<td>Thấp</td>
+<td>Kém dưới load (p99 phình)</td>
+<td>Rất cao (crash, capacity planning tồi)</td>
+<td>Script ngắn, prototype, <strong>không bao giờ</strong> trong hot path production</td>
+</tr>
+<tr>
+<td><strong>FixedThreadPool</strong></td>
+<td>Giới hạn cứng tài nguyên, dự đoán được, reuse</td>
+<td>Queue mặc định <strong>unbounded</strong> → latency âm thầm khi bão hòa</td>
+<td>Thấp</td>
+<td>Tốt cho load ổn định</td>
+<td>Thấp</td>
+<td>CPU-bound hoặc IO có thể đoán trước, load tương đối đều</td>
+</tr>
+<tr>
+<td><strong>CachedThreadPool</strong></td>
+<td>Không backlog, task nhanh xong ngay</td>
+<td><code>SynchronousQueue</code> + max = <code>Integer.MAX_VALUE</code> → <strong>thread explosion</strong> khi burst</td>
+<td>Thấp</td>
+<td>Tốt khi task &lt;1ms</td>
+<td>Cao khi burst (crash tiềm ẩn)</td>
+<td>Task cực nhẹ, không dự đoán burst — <strong>tránh trong production</strong></td>
+</tr>
+<tr>
+<td><strong>ThreadPoolExecutor tùy chỉnh</strong> (bounded queue + CallerRunsPolicy)</td>
+<td>Backpressure thật sự, queue có giới hạn, rejection minh bạch</td>
+<td>Phức tạp hơn, phải tune tham số bằng số liệu</td>
+<td>Trung bình</td>
+<td>Tốt nhất có thể kiểm soát</td>
+<td>Trung bình (cần monitor queue)</td>
+<td><strong>Mặc định khuyến nghị</strong> cho service production</td>
+</tr>
+<tr>
+<td><strong>ForkJoinPool / parallelStream</strong></td>
+<td>Work-stealing tối ưu cho CPU-bound, song song hóa divide-and-conquer</td>
+<td><code>parallelStream</code> <strong>không</strong> dành cho IO; common pool chung gây ngộ độc chéo</td>
+<td>Trung bình</td>
+<td>Cấp speedup theo core cho CPU-bound</td>
+<td>Thấp</td>
+<td>CPU-heavy trên collection lớn (tính toán, transform thuần), KHÔNG cho call mạng</td>
+</tr>
+<tr>
+<td><strong>CompletableFuture + executor riêng</strong></td>
+<td>Composition khai báo, non-blocking, timeout/fallback rõ ràng, đo wall-clock được</td>
+<td>Callback hell nếu chuỗi dài; exception phải chủ động handle; debug khó hơn synchronous stack</td>
+<td>Trung bình–cao</td>
+<td>Cao (song song IO thật)</td>
+<td>Trung bình (nhiều pool phải quản lý)</td>
+<td>Gọi nhiều dependency song song, aggregator, SLO chặt</td>
+</tr>
+<tr>
+<td><strong>Virtual threads (Java 21+; preview ở 17)</strong></td>
+<td>Tạo rẻ, code đồng bộ viết như blocking nhưng scale 1M IO-bound</td>
+<td>Pinning (synchronized/JNI), không tăng throughput CPU-bound, không thay resource pool; ở 17 phải <code>--enable-preview</code></td>
+<td>Thấp (code như sync)</td>
+<td>Rất tốt cho IO-bound số lượng lớn</td>
+<td>Thấp (bỏ qua pool tuning)</td>
+<td>Service IO-bound many-connections; <strong>benchmark trước</strong>; không dùng cho CPU-bound hay DB-connection-bound</td>
+</tr>
+<tr>
+<td><strong>Message queue / external async</strong> (Kafka, SQS…)</td>
+<td>Đặt ranh giới process, durable, scale độc lập, chống crash lan</td>
+<td>Độ trễ thêm, eventual consistency, vận hành phức tạp (broker)</td>
+<td>Cao</td>
+<td>Throughput cao theo batch</td>
+<td>Cao (infra broker)</td>
+<td>Decouple giữa service, xử lý bất kỳ khi nào cần độ bền/ghi lại</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="tradeoff-blocking">Bảng phụ — Blocking vs Non-blocking API style (high-traffic)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Blocking (sync controller giữ thread)</th><th>Non-blocking (trả Future/CompletionStage)</th></tr>
+</thead>
+<tbody>
+<tr><td>Model tinh thần</td><td>"Mỗi request một luồng sống sót"</td><td>"Trả lời khi có dữ liệu, trả thread về pool"</td></tr>
+<tr><td>Threads cần cho 10k concurrent</td><td>~10.000 (không khả thi)</td><td>~50–200 (pool worker + event)</td></tr>
+<tr><td>Latency p99 khi queue phình</td><td>Tăng tuyến tính theo queue</td><td>Chỉ tăng nếu thật sự nghẽn CPU/backend</td></tr>
+<tr><td>Debuggability</td><td>Stack trace trực quan</td><td>Cần distributed tracing (thread id vô nghĩa khi di chuyển giữa callback)</td></tr>
+<tr><td>Error handling</td><td>try/catch bình thường</td><td><code>exceptionally</code>/<code>handle</code> — dễ bỏ sót (Part 8.7)</td></tr>
+<tr><td>Khi nào chọn</td><td>Monolith vừa, IO ngắn, team chưa vững async</td><td>Service high-traffic, SLO chặt, nhiều dependency song song</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="workload">Khuyến nghị chọn theo workload</h3>
+
+<ul>
+<li><strong>CPU-bound:</strong> <code>threads ≈ N_cpu + 1</code>. 16 core → pool ~17. Thêm nữa chỉ tăng context switch.</li>
+<li><strong>IO-bound:</strong> <code>threads ≈ cores × (1 + wait/compute ratio)</code>. Ví dụ wait 100ms, compute 10ms → ratio 10 → <code>16 × 11 ≈ 176</code> threads — và đây mới là nơi <strong>bounded queue + metric</strong> bắt buộc.</li>
+<li>Quy tắc phụ: luôn đặt <strong>timeout</strong> = budget của bạn / số hop; luôn đặt <strong>rejection</strong> = báo hiệu trước khi sập.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Sửa "Payment Checkout" đang sập (gần production)</h3>
+
+<p><strong>Problem statement:</strong> <code>CheckoutService</code> dùng <code>new Thread</code> mỗi request + shared <code>List&lt;Order&gt;</code> gây mất đơn và thread leak (code hỏng ở Part 2). Sửa để chịu được 200 request đồng thời.</p>
+
+<p><strong>Requirements:</strong></p>
+
+<ol>
+<li>Dùng <code>ThreadPoolExecutor</code> <strong>bounded</strong>: core=10, max=50, queue=100, <code>CallerRunsPolicy</code>.</li>
+<li>Trả <code>CompletableFuture&lt;Order&gt;</code> gộp 3 call (inventory, pricing, authorize).</li>
+<li>Timeout 500ms mỗi call; exceptional → <code>OrderStatus.PENDING_REVIEW</code>.</li>
+<li>Graceful shutdown trong &lt; 5s; log thread name + đo p99.</li>
+</ol>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.util.*;
+import java.util.concurrent.*;
+import java.util.stream.Collectors;
+
+public class CheckoutService {
+    public enum OrderStatus { OK, PENDING_REVIEW }
+    public record Order(String id, OrderStatus status, String detail) {}
+
+    // 3 dependency giả lập (Thread.sleep 100–300ms = IO mô phỏng)
+    String checkInventory(String sku) throws Exception { Thread.sleep(150); return "IN_STOCK"; }
+    double priceOrder(String sku)     throws Exception { Thread.sleep(100); return 99.5; }
+    String authorizePayment(String id) throws Exception { Thread.sleep(300); return "CHARGED"; }
+
+    // TODO(1): thay new Thread bằng ThreadPoolExecutor bounded
+    // TODO(2): pipeline thenCombine/thenCombine gộp 3 kết quả
+    // TODO(3): orTimeout(500ms) + exceptionally → PENDING_REVIEW
+    // TODO(4): log Thread.currentThread().getName() + đo p99
+    public Object handleBroken(String orderId, String sku) {
+        List&lt;Order&gt; orders = Collections.synchronizedList(new ArrayList&lt;&gt;());
+        new Thread(() -&gt; { /* ... race + leak ... */ }).start();
+        return null;
+    }
+
+    public static void main(String[] args) throws Exception {
+        // gọi 200 lần, đếm orders.size() == 200, đo p99, assert shutdown &lt; 5s
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong> (1) thay thread-per-request; (2) pipeline <code>thenCombine</code>; (3) thêm <code>exceptionally</code> trả <code>PENDING_REVIEW</code>; (4) log thread name + đo p99.</p>
+
+<p><strong>Expected behavior:</strong> 200 đơn được xử lý, ≤ 50 thread sống (<code>Thread.activeCount()</code> quanh pool), <strong>không mất đơn</strong>, JVM exit sạch sau shutdown.</p>
+
+<p><strong>Test cases:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Case</th><th>Expected</th></tr>
+</thead>
+<tbody>
+<tr><td>a</td><td>inventory ném exception</td><td>đơn về <code>PENDING_REVIEW</code>, không 500</td></tr>
+<tr><td>b</td><td>authorize vượt 500ms (sleep 600ms trong test)</td><td><code>orTimeout</code> → <code>PENDING_REVIEW</code></td></tr>
+<tr><td>c</td><td>200 request song song</td><td><code>orders.size() == 200</code> (không mất đơn)</td></tr>
+<tr><td>d</td><td>sau <code>shutdown()</code> + <code>awaitTermination(5s)</code></td><td>trả true; JVM tự exit</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Hints:</strong> <code>Executors.newFixedThreadPool</code> <strong>không đủ kiểm soát</strong> (queue unbounded) → dùng constructor <code>ThreadPoolExecutor(10, 50, 60L, SECONDS, new ArrayBlockingQueue&lt;&gt;(100), factory, new CallerRunsPolicy())</code>. <code>orTimeout</code> cần Java 9+ (OK với Java 17).</p>
+
+<p><strong>Acceptance criteria:</strong> không <code>new Thread</code> trong hot path; 4 test pass; shutdown trong &lt; 5s; p99 &lt; 700ms với 200 request.</p>
+
+<p><strong>Extension:</strong> thay <code>Thread.sleep</code> bằng <code>HttpClient</code> bất đồng bộ (<code>sendAsync</code>) với executor riêng; thêm Micrometer timer per dependency.</p>
+
+<hr>
+
+<h3 id="lab-2">Lab 2 — Pipeline CompletableFuture cho Aggregation API</h3>
+
+<p><strong>Problem:</strong> aggregator gọi 4 backend (user, profile, recommendations, notifications), mỗi backend 500ms, backend chậm nhất 2s, <strong>SLO 2.2s</strong>. Code hiện tại tuần tự → 4×500ms = 2s+, vượt khi có jitter.</p>
+
+<p><strong>Requirements:</strong> chạy song song bằng <code>allOf</code>, timeout 2s từng cái, <code>exceptionally</code> trả default, log tổng thời gian &lt; 2.2s.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.util.concurrent.*;
+
+public class AggregatorService {
+    // mỗi method: sleep 500ms rồi trả "data-&lt;name&gt;"; version fail/timeout để test
+    CompletableFuture&lt;String&gt; fetchUser(long userId) { ... }
+    CompletableFuture&lt;String&gt; fetchProfile(long userId) { ... }
+    CompletableFuture&lt;String&gt; fetchRecs(long userId) { ... }
+    CompletableFuture&lt;String&gt; fetchNotifications(long userId) { ... }
+
+    // TODO(1): supplyAsync × 4 (executor riêng, KHÔNG commonPool mặc định nếu IO dài)
+    // TODO(2): allOf(...).thenApply(v -&gt; ...) gộp 4 kết quả
+    // TODO(3): orTimeout(2s) từng future + exceptionally → default section
+    // TODO(4): chứng minh wall-clock ≈ max (500ms) không phải sum (2s)
+    CompletableFuture&lt;Dashboard&gt; getDashboard(long userId) { ... }
+}</code></pre>
+
+<p><strong>Tasks:</strong> (1) <code>supplyAsync</code>×4; (2) <code>allOf(...).thenApply(...)</code>; (3) timeout + fallback; (4) chứng minh wall-clock ≈ max.</p>
+
+<p><strong>Test cases:</strong> (a) 1 backend fail → dashboard vẫn render với default section; (b) backend nào đó sleep 3s → section "unavailable" nhưng dashboard trả về trong &lt; 2.2s; (c) elapsed đo được &lt; 2.5s với mỗi backend 500ms.</p>
+
+<p><strong>Acceptance:</strong> elapsed &lt; 2.5s với mỗi backend 500ms; main thread không block (in "main continues" ngay sau khi gọi <code>getDashboard</code> trước khi <code>join</code>); mọi section luôn có giá trị (không null).</p>
+
+<p><strong>Extension:</strong> viết version dùng virtual threads (<code>Executors.newVirtualThreadPerTaskExecutor()</code> — Java 21+) và benchmark so sánh với platform-thread pool.</p>
+
+<hr>
+
+<h3 id="lab-3">Lab 3 (bonus, nâng cao) — Phát hiện &amp; sửa Deadlock trong hệ thống chuyển khoản</h3>
+
+<p><strong>Problem:</strong></p>
+
+<pre><code class="language-java">class Account {
+    synchronized void transfer(Account to, int amount) {
+        // lock THIS rồi chờ lock TO — 2 thread làm ngược nhau → deadlock
+        synchronized (to) { this.balance -= amount; to.balance += amount; }
+    }
+}
+// thread A: a.transfer(b, 100);  thread B: b.transfer(a, 100);</code></pre>
+
+<p><strong>Tasks:</strong></p>
+
+<ol>
+<li><strong>Tái hiện deadlock:</strong> chạy 2 thread chạy ngược chiều nhau, chờ 3 giây rồi lấy thread dump:
+<ul>
+<li><code>jstack &lt;pid&gt;</code> → tìm mục <code>"Found one Java-level deadlock"</code>; hoặc</li>
+<li>programmatic: <code>ManagementFactory.getThreadMXBean().findDeadlockedThreads()</code> trả về 2 id.</li>
+</ul>
+</li>
+<li><strong>Sửa bằng lock ordering:</strong> trong <code>transfer</code>, lock 2 account theo <strong><code>accountId</code> tăng dần</strong> (<code>if (this.id &lt; to.id) { lock this then to } else { lock to then this }</code> — cẩn thận luôn cùng thứ tự, dùng block trùng hoặc helper <code>withTwoLocks</code>).</li>
+<li><strong>Chứng minh:</strong> chạy 10.000 transfer song song trên pool 20 thread, <code>findDeadlockedThreads()</code> trả <strong>null</strong> sau fix, số dư tổng bảo toàn (<code>sum == ban đầu</code>).</li>
+</ol>
+
+<p><strong>Test cases:</strong> (a) deadlock tái hiện được trước fix (assert non-null trong điều kiện có chủ đích); (b) sau fix: 10k transfer không deadlock, tổng tiền giữ nguyên; (c) interrupt một thread đang transfer → thoát sạch (nếu làm nâng cao với <code>tryLock</code>).</p>
+
+<p><strong>Acceptance:</strong> <code>findDeadlockedThreads()</code> trả null sau fix; test 10k pass; tổng balance invariant.</p>
+
+<p><strong>Extension:</strong> thử <code>tryLock(500ms)</code> cho cả 2 lock theo thứ tự — nếu không lấy được thì <strong>khóa cả 2 lại từ đầu</strong> (hoặc retry), chứng minh không bao giờ treo; so sánh chi phí với synchronized.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì để ship:</strong><br>
+Làm chủ API của <code>Executor</code>/<code>ThreadPoolExecutor</code> (biết core/max/queue/policy tác động gì), viết được pipeline <code>CompletableFuture</code> đúng compose/combine/error, debug được bằng <code>jstack</code>/thread dump, sizing pool bằng workload (Little's Law, CPU vs IO ratio). Đây là ngưỡng đủ để <strong>feature có concurrency đúng</strong> — không sập production vì leak hay deadlock.</p>
+
+<p><strong>Staff cần sâu hơn gì:</strong></p>
+
+<ul>
+<li><strong>Đo lường trước tối ưu:</strong> latency breakdown (queue wait vs execution), <code>getQueue().size()</code> làm metric, context-switch cost (<code>pidstat -w</code>), p99 phân theo dependency. Quyết định "tăng pool" phải đến từ số liệu, không từ cảm giác.</li>
+<li><strong>Thiết kế cho nhiều team dùng:</strong> executor <strong>naming convention</strong> (<code>"payments-io-%d"</code> — thread name xuất hiện trong mọi thread dump, là cứu tinh khi chẩn đoán), shutdown contract rõ (ai sở hữu, bao lâu được kill), review anti-pattern (new Thread, commonPool cho IO, nuốt interrupt).</li>
+<li>Quyết định <strong>pool-per-dependency (bulkhead) vs shared pool</strong>: shared pool đơn giản nhưng ngộ độc chéo (dependency chậm nuốt hết thread); per-dependency tốn resource nhưng cách ly thất bại. Staff cân bằng bằng dữ liệu failure-mode.</li>
+<li>Cân nhắc chuyển <strong>virtual threads</strong>: viết benchmark trước, đo pinning, giữ interface unchanged để rollback.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+
+<ul>
+<li><strong>Concurrency model gắn với kiến trúc tổng thể:</strong> thread-per-request vẫn OK cho monolith vừa với traffic vừa; event-driven/reactive hoặc virtual threads cho service lớn — nhưng đó là quyết định <strong>platform-wide</strong>, không phải per-team.</li>
+<li><strong>Chi phí vận hành:</strong> văn hóa thread dump (ai đọc, đọc thế nào, runbook), SLO p99 làm tiêu chí, capacity planning gắn với Little's Law.</li>
+<li><strong>Tiêu chuẩn hóa giữa team:</strong> có nên có một <code>ExecutorsFactory</code> chung từ platform team? Câu trả lời phải cân bằng: chuẩn hóa <strong>guardrail</strong> (bounded queue, naming, metrics, shutdown) nhưng cho phép <strong>tuning per workload</strong>.</li>
+<li><strong>Rủi ro tổ chức:</strong> mỗi team tự tạo executor → mỗi JVM vài chục pool không ai quản → resource contention chung, port/file descriptor exhaustion → cần platform-level policy về giới hạn tổng số thread mỗi process.</li>
+</ul>
+
+<p><strong>Câu hỏi dẫn dắt (không gán checklist cứng):</strong></p>
+
+<ul>
+<li><em>"Điều gì thay đổi nếu team khác deploy chung JVM (sidecar, plugin)?"</em> — pool của bạn không còn của riêng bạn.</li>
+<li><em>"Ai chịu trách nhiệm khi queue phình?"</em> — nếu câu trả lời là "team nào thấy alert", thì chưa ai chịu trách nhiệm.</li>
+<li><em>"Chúng ta có đo được chi phí context switch chưa, hay chỉ đang đoán?"</em></li>
+<li><em>"Giá trị của việc rewrite async là bao nhiêu p99 points — đã đo baseline chưa?"</em> — quyết định đầu tư phải gắn với số đo được, không phải trào lưu.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<p><em>(Không hiện đáp án — tự trả lời trước khi đối chiếu với Part 13 Flashcards và Part 14 Summary.)</em></p>
+
+<h3 id="assess-a">A. Câu hỏi hiểu biết (5)</h3>
+
+<ol>
+<li>Phân biệt <code>start()</code> và <code>run()</code>; gọi <code>run()</code> trực tiếp có tạo thread mới không? Điều gì quan sát được trên log thread name?</li>
+<li><code>newCachedThreadPool</code> và <code>newFixedThreadPool</code> khác nhau thế nào về sizing thread (core/max/queue) và khi nào dùng từng loại?</li>
+<li><code>thenApply</code> vs <code>thenCompose</code> — khi nào dùng từng loại? Suy nghĩ: mỗi loại trả về gì cho chuỗi tiếp theo?</li>
+<li><code>shutdown()</code> và <code>shutdownNow()</code> khác nhau thế nào? Sau <code>shutdown()</code>, task đang chạy xử lý ra sao? Task mới thì sao?</li>
+<li>Vì sao <code>counter++</code> không thread-safe dù mỗi thao tác "chỉ 1 dòng"? Giải thích bằng read-modify-write và tại sao <code>volatile</code> không đủ.</li>
+</ol>
+
+<h3 id="assess-b">B. Phân tích tình huống (3)</h3>
+
+<ol>
+<li>Thread dump cho thấy <strong>40 thread BLOCKED</strong> chờ monitor của <strong>cùng một object</strong>. Nhận định: deadlock hay starvation? Giải thích bằng <strong>evidence từ dump</strong> (40 thread chờ cùng lock thì deadlock chỉ có chu kỳ — làm sao phân biệt?) và đề xuất cách sửa.</li>
+<li>Hệ thống có pool 10 threads, mỗi task IO 2s, arrival rate 20 req/s. Tính utilization, tiên đoán queue growth bằng Little's Law, và đề xuất xử lý cụ thể (tăng pool? bounded queue? backpressure? async?).</li>
+<li>Log thấy <code>exceptionally</code> <strong>không bao giờ chạy</strong> dù backend hay lỗi. Giải thích cơ chế exceptional completion lan truyền trong CompletableFuture và chỉ ra 2 lý do phổ biến khiến handler không chạy + cách fix.</li>
+</ol>
+
+<h3 id="assess-c">C. Thiết kế hệ thống (2)</h3>
+
+<ol>
+<li><strong>Checkout service 1000 req/s</strong> với 5 dependency calls (mỗi 50ms), yêu cầu p99 &lt; 500ms: chọn concurrency model, sizing pool (nêu công thức + số), timeout/retry policy, failure strategy (fallback nào cho dependency nào). Vẽ kiến trúc và giải thích trade-off đã chấp nhận.</li>
+<li><strong>Job batch nightly</strong> xử lý 1M record từ DB song song với giới hạn <strong>50 connection DB</strong>: chọn executor, bounded queue, backpressure, graceful shutdown, giám sát (metric nào, ngưỡng nào).</li>
+</ol>
+
+<h3 id="assess-d">D. Bài tổng hợp (1)</h3>
+
+<ul>
+<li>Viết <strong>proposal kỹ thuật 1 trang</strong> chuyển 1 service từ thread-per-request sang model bạn chọn: (a) baseline đo được (p50/p99, thread count, error rate); (b) phương án + sizing kèm lý do; (c) rủi ro cụ thể (deadlock/leak/starvation) và mitigation; (d) plan rollout canary (% traffic, tuần tự); (e) tiêu chí rollback (metric nào, ngưỡng nào). <em>Chấm theo: độ cụ thể, khả năng đo lường, mọi claim đi kèm con số.</em></li>
+</ul>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard">
+<div class="q">1. Vòng đời thread Java gồm những state nào?</div>
+<div class="a">NEW → RUNNABLE ⇄ {BLOCKED, WAITING, TIMED_WAITING} → TERMINATED. BLOCKED = chờ monitor lock; WAITING = chờ notify/join (vô thời hạn); TIMED_WAITING = chờ có thời hạn (sleep/wait(ms)).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">2. <code>synchronized</code> guarantee gì theo JMM?</div>
+<div class="a">Mutual exclusion <strong>+ happens-before</strong>: read sau acquire thấy mọi write trước release của cùng monitor.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">3. <code>volatile</code> dùng cho gì, không dùng cho gì?</div>
+<div class="a">Visibility/ordered cho <strong>1 biến</strong> (flag, snapshot); <strong>không</strong> atomic hóa compound action (<code>counter++</code> vẫn race mất update).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">4. Khác biệt <code>thenApply</code> vs <code>thenCompose</code>?</div>
+<div class="a"><code>thenApply</code> = map (Function T→U); <code>thenCompose</code> = flatMap (Function T→CompletionStage&lt;U&gt;) — tránh <code>CompletableFuture&lt;CompletableFuture&lt;U&gt;&gt;</code> lồng nhau.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">5. Vì sao tránh <code>Executors.newCachedThreadPool</code> trong production?</div>
+<div class="a">Max = <code>Integer.MAX_VALUE</code> thread + <code>SynchronousQueue</code> → burst ngắn tạo hàng nghìn thread → native OOM/context switch storm.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">6. <code>CallerRunsPolicy</code> giải quyết vấn đề gì?</div>
+<div class="a"><strong>Backpressure</strong>: khi queue đầy, submitter tự chạy task → tự nhiên throttle (submitter chậm lại) thay vì ném exception hay nuốt task.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">7. Dấu hiệu thread leak?</div>
+<div class="a">JVM không exit sau main; số thread tăng đều theo thời gian; thread dump hàng loạt WAITING tại <code>ThreadPoolExecutor.getTask</code> (pool không shutdown).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">8. Khi nào dùng <code>allOf</code> vs <code>thenCombine</code>?</div>
+<div class="a"><code>thenCombine</code> cho <strong>đúng 2</strong> future và map kết quả liền; <code>allOf</code> cho <strong>n</strong> future rồi <code>thenApply</code> lấy kết quả từng cái (lưu ý: <code>allOf</code> hoàn thành cả khi 1 cái exceptional — vẫn phải handle lỗi từng future).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">9. Phân biệt deadlock / starvation / livelock?</div>
+<div class="a">Deadlock: vòng chờ vô hạn (cycle), không thread nào tiến. Starvation: có thread tiến nhưng bị giành liên tục bởi ưu tiên khác. Livelock: các thread đổi trạng thái liên tục nhưng không ai tiến (vẫn chạy CPU).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">10. Virtual threads giải quyết gì và không giải quyết gì?</div>
+<div class="a">Giải quyết: tạo rẻ cho <strong>IO-bound</strong>, viết code đồng bộ mà scale 1M connection. Không giải quyết: throughput <strong>CPU-bound</strong> (vẫn bị core chặn), <strong>resource pool</strong> (DB 50 connection thì vẫn 50), và pinning khi ở <code>synchronized</code>/JNI (Java 17/21 vẫn bị; JEP 491 ở Java 24 mới bỏ pin do <code>synchronized</code>).</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts</h3>
+
+<ul>
+<li><strong>Thread lifecycle</strong> (NEW/RUNNABLE/BLOCKED/WAITING/TIMED_WAITING/TERMINATED) và cái giá thật của thread (native + stack + context switch).</li>
+<li><strong>Monitor &amp; JMM mở ngoặc</strong>: <code>synchronized</code> = mutual exclusion + happens-before; <code>volatile</code> = visibility, không phải atomicity — chi tiết trả bài ở Lesson 08 (JMM, GC).</li>
+<li><strong>ThreadPoolExecutor anatomy</strong>: core / max / queue / keepAlive / rejection policy — và sự thật "pool chỉ vượt core khi queue đầy".</li>
+<li><strong>ForkJoinPool &amp; work-stealing</strong> — backbone của commonPool, <code>parallelStream</code>.</li>
+<li><strong>CompletableFuture composition</strong>: <code>thenApply</code> (map), <code>thenCompose</code> (flatMap), <code>thenCombine</code> (2), <code>allOf</code> (n), <code>exceptionally</code>/<code>handle</code>/<code>whenComplete</code>, <code>orTimeout</code>.</li>
+<li><strong>Virtual threads</strong> (preview Java 17 JEP 425, final Java 21) — đổi sizing bài toán IO-bound nhưng không thay resource pool.</li>
+<li><strong>Sizing bằng Little's Law</strong> <code>L ≈ λ×S</code> và công thức CPU vs IO.</li>
+<li><strong>Các pattern thất bại</strong>: deadlock, starvation, resource exhaustion, thread leak, swallowed interrupt, swallowed exception.</li>
+</ul>
+
+<h3 id="takeaways">Takeaways</h3>
+
+<ol>
+<li><strong>Đừng tạo thread thủ công trong hot path</strong> — luôn qua pool có bound (bounded queue + rejection policy).</li>
+<li><strong>CPU-bound vs IO-bound quyết định sizing</strong>, không phải "càng nhiều càng tốt"; tính bằng công thức, kiểm chứng bằng queue metrics.</li>
+<li><strong>CompletableFuture:</strong> compose bằng <code>thenCompose</code>, gộp bằng <code>thenCombine</code>/<code>allOf</code>, và <strong>không bao giờ bỏ qua <code>exceptionally</code>/<code>whenComplete</code></strong>.</li>
+<li><strong>Mọi blocking call cần timeout; mọi interrupt cần được tôn trọng</strong> (restore cờ, không nuốt).</li>
+<li><strong>Đo trước khi optimize</strong>: thread dump, queue size, p99 — không quyết định bằng cảm tính.</li>
+<li><strong>Điểm nghẽn dịch chuyển, không biến mất</strong> — chọn mô hình = chọn nơi trả tiền, và đặt metric đúng chỗ đó.</li>
+</ol>
+
+<h3 id="checklist">Checklist tự đánh giá</h3>
+
+<ul class="checklist" id="self-checklist">
+<li>Viết lại được RaceDemo mà kết quả AtomicInteger luôn đúng 200000 và giải thích được tại sao race &lt; 200000.</li>
+<li>Sửa xong Lab 1: 200 order không mất, ≤ 50 thread, shutdown &lt; 5s.</li>
+<li>Giải thích được bằng lời khác biệt Fixed vs Cached pool (core/max/queue, khi nào nổ).</li>
+<li>Phân tích được 1 thread dump: nhận ra BLOCKED vs WAITING, chỉ được nơi đang chờ.</li>
+<li>Thiết kế được pool cho service 1000 req/s kèm <strong>lý do sizing</strong> (Little's Law / CPU-IO ratio), không chỉ đưa con số.</li>
+<li>Trả lời được 10 flashcards mà không nhìn đáp án.</li>
+<li>Nói được rõ virtual threads giải quyết gì / không giải quyết gì, và trạng thái Java 17 vs 21.</li>
+</ul>
+
+<hr>
+
+<h2 id="tai-lieu">Tài liệu tham khảo</h2>
+
+<ol>
+<li>Brian Goetz, <em>Java Concurrency in Practice</em> (Addison-Wesley, 2006) — nguyên tắc thread-safety, executor lifecycle, lifecycle policies. <a href="https://jcip.net/" rel="noopener">jcip.net</a></li>
+<li><code>java.util.concurrent</code> API docs — Oracle: <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/package-summary.html" rel="noopener">docs.oracle.com/…/concurrent/package-summary.html</a></li>
+<li>Java Language Specification, Chapter 17 — Java Memory Model; Goetz, <em>JSR-133 FAQ</em> — <a href="https://www.cs.umd.edu/~pugh/java/memoryModel/jsr-133-faq.html" rel="noopener">cs.umd.edu/~pugh/java/memoryModel/jsr-133-faq.html</a></li>
+<li>JEP 425 — <em>Virtual Threads (Preview)</em>, Java 17; JEP 444 — <em>Virtual Threads</em>, Java 21 (final): <a href="https://openjdk.org/jeps/425" rel="noopener">openjdk.org/jeps/425</a>, <a href="https://openjdk.org/jeps/444" rel="noopener">openjdk.org/jeps/444</a></li>
+<li>W. Little, "A Proof for the Queuing Formula L = λW" (1961) — Little's Law.</li>
+<li>Oracle, <em>Java Platform, Standard Edition Tools Reference</em> — <code>jstack</code> / ThreadMXBean cho chẩn đoán deadlock: <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/man/jstack.html" rel="noopener">docs.oracle.com/…/man/jstack.html</a></li>
+</ol>
+
+<p><strong>Bài trước:</strong> <a href="lesson_06.html">Lesson 06 — Java Collections Framework Deep Dive</a> · <strong>Bài sau:</strong> <a href="lesson_08.html">Lesson 08 — JVM Internals: Memory Model, Garbage Collection</a></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_06.html">
+    <span class="dir">← Bài trước</span>
+    Java Collections Framework Deep Dive
+  </a>
+  <a class="next" href="lesson_08.html">
+    <span class="dir">Bài tiếp theo →</span>
+    JVM Internals: Memory Model, Garbage Collection
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-7-done ===== */
+  var KEY = "lesson-7-done";
+  var cb = document.getElementById("lesson7done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 61: Testing Strategies — Unit/Integration/E2E/Contract, Playwright, Pact</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Header */
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Navigation */
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-hover);
+    }
+
+    /* TOC */
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .toc ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .toc li {
+      margin: 0.25rem 0;
+    }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-color);
+    }
+
+    .toc .toc-h3 {
+      padding-left: 1rem;
+      font-size: 0.85rem;
+    }
+
+    /* Content */
+    .lesson-content {
+      background: var(--bg-primary);
+      padding: 2rem 0;
+    }
+
+    .lesson-content h2 {
+      font-size: 1.75rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 {
+      font-size: 1.35rem;
+      margin: 2rem 0 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content h4 {
+      font-size: 1.15rem;
+      margin: 1.5rem 0 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content p {
+      margin: 1rem 0;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content li {
+      margin: 0.5rem 0;
+    }
+
+    .lesson-content strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .lesson-content em {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    /* Code blocks */
+    .lesson-content pre {
+      position: relative;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lesson-content pre code {
+      display: block;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    .copy-btn.copied {
+      background: var(--success-color);
+      color: white;
+    }
+
+    .lesson-content code:not(pre code) {
+      background: var(--bg-tertiary);
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      color: var(--accent-color);
+    }
+
+    /* Tables */
+    .lesson-content table {
+      width: 100%;
+      margin: 1.5rem 0;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lesson-content th {
+      background: var(--bg-tertiary);
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .lesson-content td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .lesson-content tr:last-child td {
+      border-bottom: none;
+    }
+
+    .lesson-content tr:hover {
+      background: var(--bg-tertiary);
+    }
+
+    /* Callouts */
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+
+    .callout-info {
+      background: var(--callout-info-bg);
+      border-color: var(--callout-info-border);
+    }
+
+    .callout-warning {
+      background: var(--callout-warning-bg);
+      border-color: var(--callout-warning-border);
+    }
+
+    .callout-danger {
+      background: var(--callout-danger-bg);
+      border-color: var(--callout-danger-border);
+    }
+
+    .callout-success {
+      background: var(--callout-success-bg);
+      border-color: var(--callout-success-border);
+    }
+
+    .callout-title {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    /* Blockquote */
+    .lesson-content blockquote {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid var(--accent-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    /* Progress checkbox */
+    .progress-section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox input[type="checkbox"] {
+      width: 1.5rem;
+      height: 1.5rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox label {
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    /* Mermaid */
+    .mermaid {
+      margin: 2rem 0;
+      text-align: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .lesson-header h1 {
+        font-size: 1.5rem;
+      }
+
+      .lesson-content h2 {
+        font-size: 1.5rem;
+      }
+
+      .lesson-content h3 {
+        font-size: 1.25rem;
+      }
+
+      .toc {
+        position: static;
+        max-height: none;
+      }
+
+      .lesson-nav {
+        flex-direction: column;
+      }
+    }
+
+    /* Layout with TOC */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 61: Testing Strategies — Unit/Integration/E2E/Contract Testing, Playwright, Pact</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🧪 Module: Testing</span>
+        <span>📖 Lesson 61</span>
+        <span>⏱️ 5–6 giờ</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="../stage-04/lesson_60.html">← TCP/TLS/DNS Internals</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_62.html">Data Engineering →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+        <blockquote>
+<p><strong>Stage 6 · Module: Testing · Bài 61 · Thời gian ước tính: 5–6 giờ</strong></p>
+<p><strong>Bài trước:</strong> ../stage-04/lesson_60.html (TCP/TLS/DNS Internals) · <strong>Bài sau:</strong> lesson_62.html (Data Engineering)</p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Java 17 + TypeScript/Node.js (code chạy được)</p>
+</blockquote>
+
+<h2 id="part-1-learning-objectives">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Phân biệt chính xác 4 loại test (Unit / Integration / E2E / Contract) theo ranh giới (boundary), tốc độ, chi phí sửa khi fail, và bug classes bắt được — kèm "Test Pyramid" và các biến thể của nó (honeycomb, trophy).</li>
+<li>Viết unit test đúng triết lý: arrange-act-act, test isolation, mock vs stub vs fake vs spy, tại sao mock quá mức làm test brittle (mock cho "what" chứ không phải "how").</li>
+<li>Viết integration test: testcontainers / DB test thật, transaction rollback, sequential vs parallel, "integration test = unit test + môi trường thật ở 1 biên".</li>
+<li>Viết E2E với Playwright: locator strategy (getByRole ưu tiên), auto-waiting, page object, network interception, trace/screenshot on retry, anti-pattern của E2E chậm/chập chờn.</li>
+<li>Viết contract test với Pact: consumer-driven contract, provider verification, Pact Broker + can-i-deploy, tại sao contract test thay thế phần lớn E2E trong microservices.</li>
+<li>Thiết kế chiến lược test cho một service cụ thể (chọn % phân bổ, chọn CI gate) và giải thích trade-off bằng bảng số liệu (tốc độ, flakiness, coverage).</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 59 (gRPC), bài 60 (TCP/TLS/DNS) — đã hiểu service giao tiếp qua network.</li>
+<li>Đã viết ít nhất 1 unit test với JUnit 5 hoặc Jest/Vitest.</li>
+<li>Basic HTTP/JSON, biết chạy Docker ở mức <code>docker run</code>.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 60 kết luận "mỗi tầng có tín hiệu thất bại riêng" — bài này dùng đúng triết lý đó: mỗi loại test kiểm tra đúng 1 tầng/biên, không loại nào thay loại khác.</p>
+
+<p><strong>Liên hệ bài sau:</strong> Bài 62 (Data Engineering) sẽ dùng integration test cho pipeline (schema contract giữa producer/consumer data, E2E test cho DAG).</p>
+
+<hr>
+
+<h2 id="part-2-problem-first">PART 2 — Problem First</h2>
+
+<h3 id="tình-huống-mở-đầu">Tình huống mở đầu</h3>
+
+<p>Team có <strong>4,200 test, CI chạy 47 phút, 18% flaky</strong>. Mỗi lần flaky, engineer restart CI, không ai tin test nữa. Release chậm, bug production vẫn lọt: một API đổi field <code>userId</code> → <code>user_id</code> mà integration/E2E đều xanh vì mock tự viết theo code mới — chỉ production clients thật vỡ.</p>
+
+<p>Câu hỏi mở bài (blockquote socratic):</p>
+
+<blockquote>
+<p><strong>"Test xanh nghĩa là software đúng, hay nghĩa là test đã hết sức mô tả đúng phần bạn đã tưởng tượng?"</strong></p>
+</blockquote>
+
+<p>Điểm mấu chốt: test không phải là "sự thật" — test là <strong>đặc tả executable</strong>. Đặc tả sai, hoặc đặc tả được viết bằng mock tự sinh ra theo code, thì test xanh vẫn sai. 4,200 test xanh nhưng 18% chập chờn nghĩa là gần 1/5 tín hiệu của team là nhiễu; khi nhiễu cao, con người bắt đầu bỏ qua — và bug thật lọt qua đúng chỗ đó.</p>
+
+<h3 id="bài-này-trang-bị-gì">Bài này trang bị gì</h3>
+
+<p>Bảng "ma trận 4 loại test" — mỗi loại có boundary + tín hiệu fail riêng:</p>
+
+<table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Boundary kiểm</th>
+<th>Tốc độ</th>
+<th>Bug class bắt</th>
+<th>Không bắt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td>1 hàm/class, dependency mock</td>
+<td>ms</td>
+<td>logic, edge case</td>
+<td>wiring, network, schema</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>1 biên với infra thật (DB, HTTP, broker)</td>
+<td>giây–phút</td>
+<td>SQL, serialization, timeout config</td>
+<td>UX, multi-service flow</td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>Schema giữa 2 service (Pact)</td>
+<td>giây</td>
+<td>field đổi tên, type mismatch, endpoint mất</td>
+<td>business logic nội bộ</td>
+</tr>
+<tr>
+<td>E2E (Playwright)</td>
+<td>User journey qua UI</td>
+<td>phút</td>
+<td>regressions tích hợp toàn hệ thống</td>
+<td>mọi thứ ở tầng thấp</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout callout-success">
+<div class="callout-title">Thông điệp</div>
+<p><strong>Đủ 4 loại, đúng tỉ lệ, đúng chỗ</strong> — không phải "test càng nhiều càng tốt".</p>
+</div>
+
+<hr>
+
+<h2 id="part-3-runnable-code-first">PART 3 — Runnable Code First</h2>
+
+<h3 id="code-1-unit-test-junit-5">Code 1 — Unit test JUnit 5 (arrange-act-assert + parameterized)</h3>
+
+<pre><code class="language-java">// PricingServiceTest.java — unit test thuần, không network, không DB
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PricingServiceTest {
+
+    // Arrange-Act-Assert tường minh
+    @Test
+    void appliesBulkDiscount_above10Items() {
+        // Arrange: real collaborator TaxTable — không mock vì nó là lõi tính toán
+        PricingService svc = new PricingService(new TaxTable(List.of(new TaxRate("VND", 0.08))));
+        Order order = orderWithItems(12, Money.of(100_000, "VND"));
+
+        // Act
+        Money total = svc.total(order);
+
+        // Assert: 12 * 100_000 = 1_200_000; bulk discount 10% trên subtotal 1_200_000 -> 1_080_000;
+        // sau đó +8% VAT -> 1_166_400. Expected ghi rõ theo từng bước.
+        assertThat(total).isEqualTo(Money.of(1_166_400, "VND"));
+    }
+
+    // Boundary testing: 0, 1, 10, 11 — đúng các ranh giới của luật discount (&gt;10)
+    @ParameterizedTest
+    @CsvSource({
+        "0, 0",
+        "1, 108000",        // 1*100000 * 1.08
+        "10, 1080000",     // chưa được discount (10 không &gt; 10)
+        "11, 1069200"      // discount 10% bắt đầu tại đây: 11*100000*0.9*1.08 = 1_069_200
+    })
+    void boundaryQuantity(int qty, long expectedVnd) {
+        PricingService svc = new PricingService(new TaxTable(List.of(new TaxRate("VND", 0.08))));
+        Order order = orderWithItems(qty, Money.of(100_000, "VND"));
+        assertThat(svc.total(order).amountIn("VND")).isEqualTo(expectedVnd);
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">./gradlew test --tests 'PricingServiceTest'
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-none">&gt; Task :test
+PricingServiceTest &gt; appliesBulkDiscount_above10Items() PASSED
+PricingServiceTest &gt; boundaryQuantity()[1] PASSED
+...
+BUILD SUCCESSFUL in 3s
+</code></pre>
+
+<div class="callout callout-info">
+<div class="callout-title">Giải thích</div>
+<p><code>TaxTable</code> được truyền vào thật (không mock) vì nó là <em>lõi logic</em> cùng module — mock nó sẽ biến test thành "test cách bạn viết code". Chỉ mock ở biên (clock, network, repo ngoài phạm vi). <code>@ParameterizedTest</code> với <code>@CsvSource</code> nhắm đúng ranh giới 0/1/10/11 — nơi bug hay ẩn (điều kiện <code>&gt; 10</code> vs <code>&gt;= 10</code>).</p>
+</div>
+
+<h3 id="code-2-integration-test-testcontainers">Code 2 — Integration test với Testcontainers (PostgreSQL thật)</h3>
+
+<pre><code class="language-java">// OrderRepoIT.java — integration test: 1 biên (OrderRepo × PostgreSQL thật)
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Testcontainers
+class OrderRepoIT {
+
+    @Container
+    static PostgreSQLContainer&lt;?&gt; PG = new PostgreSQLContainer&lt;&gt;("postgres:16");
+
+    @Test
+    void persistsAndReloadsOrder() {
+        // Arrange: Flyway migration thật — kiểm cả schema, không chỉ code
+        DataSource ds = new HikariDataSource(hikariConfig(PG));
+        new SchemaMigrator(ds).migrate();
+        OrderRepo repo = new OrderRepo(ds);
+
+        // Act
+        repo.save(new Order("o-1", 42));
+
+        // Assert: đọc lại từ DB thật
+        assertThat(repo.findById("o-1"))
+            .isPresent()
+            .get()
+            .hasFieldOrPropertyWithValue("amount", 42);
+    }
+
+    @Test
+    void uniqueConstraint_rejectsDuplicateId() {
+        DataSource ds = new HikariDataSource(hikariConfig(PG));
+        new SchemaMigrator(ds).migrate();
+        OrderRepo repo = new OrderRepo(ds);
+        repo.save(new Order("o-2", 1));
+        // SQL constraint — bug class mà unit mock KHÔNG BAO GIỜ bắt được
+        assertThatThrownBy(() -&gt; repo.save(new Order("o-2", 2)))
+            .isInstanceOf(DuplicateKeyException.class);
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">./gradlew integrationTest   # cần Docker đang chạy
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-none">OrderRepoIT &gt; persistsAndReloadsOrder() PASSED
+OrderRepoIT &gt; uniqueConstraint_rejectsDuplicateId() PASSED
+BUILD SUCCESSFUL in 41s   # bao gồm ~8s start container
+</code></pre>
+
+<div class="callout callout-info">
+<div class="callout-title">Giải thích</div>
+<p>Testcontainers start PostgreSQL thật mỗi session, tự cleanup. Đây là "unit test + môi trường thật ở 1 biên": logic repo vẫn là code bạn sở hữu, nhưng <em>biên</em> (SQL, constraint, timezone, serialization) là infra thật. H2/embedded DB không thay thế được — behavior lệch (ON CONFLICT, JSONB, timezone).</p>
+</div>
+
+<h3 id="code-3-pact-contract-test">Code 3 — Pact contract test (consumer + provider)</h3>
+
+<p><strong>Consumer (Node/Jest) — <code>user.pact.test.js</code>:</strong></p>
+
+<pre><code class="language-javascript">// Consumer: web-frontend mô tả "tôi cần gì từ user-api"
+// npm i -D jest @pact-foundation/pact
+const path = require('node:path');
+const { PactV3 } = require('@pact-foundation/pact');
+
+const provider = new PactV3({
+  dir: path.resolve(process.cwd(), 'pacts'),
+  consumer: 'web-frontend',
+  provider: 'user-api',
+});
+
+test('gets user by id', async () =&gt; {
+  provider
+    .given('user 42 exists')
+    .uponReceiving('a request for user 42')
+    .withRequest({
+      method: 'GET',
+      path: '/users/42',
+      headers: { Accept: 'application/json' },
+    })
+    .willRespondWith({
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: { id: 42, name: 'Minh', roles: ['admin'] },
+    });
+
+  // executeTest: start mock server -&gt; chạy request thật -&gt; ghi pact file nếu pass
+  await provider.executeTest(async (mock) =&gt; {
+    const res = await fetch(`${mock.url}/users/42`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 42, name: 'Minh', roles: ['admin'] });
+  });
+});
+
+test('404 when user missing', async () =&gt; {
+  provider
+    .given('user 999 does not exist')
+    .uponReceiving('a request for missing user 999')
+    .withRequest({
+      method: 'GET',
+      path: '/users/999',
+      headers: { Accept: 'application/json' },
+    })
+    .willRespondWith({
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+      body: { error: 'not_found' },
+    });
+
+  await provider.executeTest(async (mock) =&gt; {
+    const res = await fetch(`${mock.url}/users/999`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found' });
+  });
+});
+</code></pre>
+
+<p><strong>Provider verification (JUnit 5, chạy trên code thật của user-api):</strong></p>
+
+<pre><code class="language-java">// build.gradle: testImplementation "au.com.dius.pact.provider:junit5:4.6.21"
+// UserApiPactVerificationTest.java — verify contract TRƯỚC khi deploy
+import au.com.dius.pact.provider.junitsupport.Provider;
+import au.com.dius.pact.provider.junitsupport.State;
+import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
+import au.com.dius.pact.provider.junitsupport.target.HttpTestTarget;
+import au.com.dius.pact.provider.junit5.PactVerificationContext;
+import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestTemplate;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+import java.net.URL;
+
+@Provider("user-api")
+@PactFolder("pacts")
+class UserApiPactVerificationTest {
+
+    // CÙNG database với user-api đang chạy ở :8080
+    private final JdbcTemplate db = new JdbcTemplate(new DriverManagerDataSource(
+        "jdbc:postgresql://localhost:5432/app", "app", "app"));
+
+    @BeforeEach
+    void setUp(PactVerificationContext context) throws Exception {
+        // Provider THẬT phải đang chạy: ./gradlew bootRun (user-api :8080)
+        context.setTarget(HttpTestTarget.fromUrl(new URL("http://localhost:8080")));
+    }
+
+    @TestTemplate
+    @ExtendWith(PactVerificationInvocationContextProvider.class)
+    void verifyPact(PactVerificationContext context) {
+        // Framework đọc pact file từ pacts/, gọi endpoint THẬT của user-api,
+        // chạy @State handler để set fixture, rồi so khớp response từng interaction.
+        context.verifyInteraction();
+    }
+
+    @State("user 42 exists")
+    void user42Exists() {
+        db.update("INSERT INTO users (id, name, roles) VALUES (42, 'Minh', '[\"admin\"]') "
+                + "ON CONFLICT (id) DO NOTHING");
+    }
+
+    @State("user 999 does not exist")
+    void user999Missing() {
+        db.update("DELETE FROM users WHERE id = 999");
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># 0. Prereqs: Pact Broker đang chạy (docker, xem Lab 2) + user-api thật đang chạy :8080
+# 1. Consumer sinh pact file (2 interactions) -&gt; pacts/web-frontend-user-api.json
+npx jest --runTestsByPath user.pact.test.js
+
+# 2. Publish pact (consumer version) lên Broker — npm i -D @pact-foundation/pact-cli
+npx pact broker publish ./pacts --consumer-app-version=1.0.0 \
+  --broker-base-url http://localhost:9292
+
+# 3. Provider verify trên code THẬT + publish kết quả verification lên Broker.
+#    build.gradle cần forward pact.* system properties sang test JVM:
+#    test { systemProperty 'pact.provider.version', System.getProperty('pact.provider.version')
+#           systemProperty 'pact.verifier.publishResults', System.getProperty('pact.verifier.publishResults') }
+./gradlew test --tests 'UserApiPactVerificationTest' \
+  -Dpact.provider.version=1.0.0 -Dpact.verifier.publishResults=true
+
+# 4. Gate deploy: user-api 1.0.0 có an toàn để deploy không?
+npx pact broker can-i-deploy --pacticipant user-api --version 1.0.0 \
+  --broker-base-url http://localhost:9292
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-none">&gt; Task :test
+UserApiPactVerificationTest &gt; verifyPact[Pact: user 42 exists - a request for user 42] PASSED
+UserApiPactVerificationTest &gt; verifyPact[Pact: user 999 does not exist - a request for missing user 999] PASSED
+BUILD SUCCESSFUL in 6s
+
+Can-i-deploy result:
+YES - all required interactions are satisfied -&gt; deployment is allowed
+</code></pre>
+
+<div class="callout callout-info">
+<div class="callout-title">Giải thích</div>
+<p>Consumer <em>định nghĩa</em> contract (<code>.given('user 42 exists')</code> là state, kèm request/response) và <code>executeTest</code> ghi pact file; provider verify <em>bằng code thật</em> — <code>@State("user 42 exists")</code> set fixture đúng trước khi framework gọi endpoint thật và so khớp. Breaking change (<code>userId</code> → <code>user_id</code>) sẽ làm provider verification FAIL <strong>trước khi deploy</strong>, nhờ <code>can-i-deploy</code>.</p>
+</div>
+
+<h3 id="code-4-playwright-e2e">Code 4 — Playwright E2E (getByRole, auto-wait, trace)</h3>
+
+<pre><code class="language-typescript">// tests/checkout.spec.ts
+import { test, expect } from '@playwright/test';
+
+test('checkout flow', async ({ page }) =&gt; {
+  await page.goto('/login');
+  // getByRole dựa trên accessibility tree — bền hơn CSS/XPath khi designer đổi class
+  await page.getByRole('textbox', { name: 'Email' }).fill('minh@example.com');
+  await page.getByRole('textbox', { name: 'Password' }).fill('secret123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  // expect(...) có auto-wait — KHÔNG cần sleep, KHÔNG cần waitForTimeout
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+  await page.getByTestId('add-to-cart').click();
+  await expect(page.getByText('1 item in cart')).toBeVisible();
+});
+</code></pre>
+
+<pre><code class="language-typescript">// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+export default defineConfig({
+  retries: 2,                    // retry khi flaky — trace vẫn giữ nếu lần cuối fail
+  workers: 4,
+  use: {
+    trace: 'retain-on-failure',  // trace.zip chỉ xuất hiện khi fail
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+  ],
+});
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx playwright test --project=chromium
+# Khi fail: mở trace
+npx playwright show-trace test-results/.../trace.zip
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-none">  1 passed (2.4s)
+# Khi fail chủ động:
+  1 failed — trace.zip xuất hiện trong test-results/
+</code></pre>
+
+<div class="callout callout-info">
+<div class="callout-title">Giải thích</div>
+<p>Không bao giờ <code>page.waitForTimeout(3000)</code> — vừa chậm vừa không determinism. Locator hierarchy: <code>getByRole</code> &gt; <code>getByLabel</code> &gt; <code>getByTestId</code> &gt; CSS/XPath (cuối cùng). Auto-wait của <code>expect</code> retry đến khi điều kiện đúng hoặc timeout.</p>
+</div>
+
+<h3 id="code-5-đo-phân-bổ-test-trong-ci">Code 5 (tùy chọn) — Đo phân bổ test trong CI (đo, không đoán)</h3>
+
+<pre><code class="language-bash"># Đếm số test từng lớp + wall time — cơ sở cho bảng trade-off PART 9
+./gradlew test integrationTest --rerun-tasks --console=plain 2&gt;&amp;1 \
+  | grep -E 'Task :.*(test|Test)'
+
+# Jest: đếm + đo time
+npx jest --listTests | wc -l
+time npx jest --silent
+
+# Playwright: đếm scenario + time
+npx playwright test --list
+time npx playwright test --project=chromium
+</code></pre>
+
+<p><strong>Expected output (mẫu):</strong></p>
+
+<pre><code class="language-none">Unit suite:      812 tests, 4.2s
+Integration:      47 tests, 38s
+Contract:         23 interactions, 19s
+E2E:              12 scenarios, 54s
+Total CI:         ~2m35s
+</code></pre>
+
+<div class="callout callout-info">
+<div class="callout-title">Giải thích</div>
+<p>Số liệu thật này — không phải đoán — là cơ sở cho bảng trade-off PART 9 và cho quyết định phân bổ CI budget. "Đo ngược bằng coverage" là anti-pattern; đo wall time + flaky rate + mutation score mới cho tín hiệu thật.</p>
+</div>
+
+<hr>
+
+<h2 id="part-4-first-principles">PART 4 — First Principles</h2>
+
+<ol>
+<li><strong>Test là đặc tả (specification as executable docs):</strong> test xanh = code khớp đặc tả, không = code "đúng". Đặc tả sai → test xanh vẫn sai. Đây là câu trả lời cho câu hỏi mở bài.</li>
+<li><strong>Cost of failure càng về production càng đắt</strong> → test càng sớm (shift-left) càng rẻ. Mỗi lớp test đổi lấy 1 thứ: <strong>speed ↔ fidelity</strong> (độ trung thực với production). Unit nhanh nhưng fidelity thấp; E2E chậm nhưng fidelity cao nhất.</li>
+<li><strong>Phân biệt "đo được" vs "chứng minh được":</strong> coverage % là proxy — 100% coverage vẫn thiếu assertion. Mutation testing (Stryker/PIT) đo xem test có thực sự bắt đổi mã: sửa code mà test vẫn xanh = test yếu.</li>
+<li><strong>Flakiness là nợ kỹ thuật:</strong> test không determinism = có state/time/network không kiểm soát → cô lập (isolate), freeze time, fake network. Flaky test giết niềm tin nhanh hơn test thiếu — engineer bắt đầu "retry until xanh", lúc đó test không còn là gate.</li>
+<li><strong>Theo dõi ranh giới (boundary testing):</strong> bug hay nằm ở ranh giới (0/1/n, timeout ±1ms, schema version) — thay vì test trung tâm của input space. <code>@CsvSource</code> với 0/1/10/11 cụ thể hóa nguyên tắc này.</li>
+<li><strong>Consumer-driven contract:</strong> "đúng" của 1 service được định nghĩa bởi những gì consumers <em>thực sự dùng</em> — không phải bằng suy nghĩ của provider. Provider nghĩ field là <code>userId</code>, consumer dùng <code>user_id</code> → contract test bắt, unit test của provider không bắt.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5-deep-technical-exploration">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="51-test-pyramid-và-các-biến-thể">5.1 Test Pyramid và các biến thể</h3>
+
+<ul>
+<li><strong>Original pyramid (Mike Cohn):</strong> nhiều unit, ít integration, rất ít E2E. Tỉ lệ vàng phổ biến: ~70/20/10.</li>
+<li><strong>Google honeycomb / "Testing Trophy" (Kent C. Dodds):</strong> integration là lõi (vì bắt được nhiều bug nhất trên mỗi dollar), cộng static analysis (type check, lint) ở đỉnh.</li>
+<li><strong>Số liệu minh họa cho 1 team:</strong> pyramidal 70/20/10 unit/integration/E2E → CI ~6 phút, flaky &lt;1%. Ngược lại "ice-cream cone" 90% E2E → CI 47 phút, flaky 18% (gọi lại Problem First). Lý do: E2E mỗi test 10–60s, đụng network/browser/db — biến số tăng theo cấp số nhân.</li>
+</ul>
+
+<p>Chọn mô hình nào? Nếu product chủ yếu là web app nhiều user journey → trophy (integration-heavy). Nếu domain logic phức tạp (pricing, risk) → pyramid cổ điển. Cả hai đều đúng <em>giả định</em>: đừng viết 90% test ở lớp đắt nhất.</p>
+
+<h3 id="52-unit-test-mock-đúng-mock-sai">5.2 Unit test — mock đúng, mock sai</h3>
+
+<ul>
+<li><strong>Stub</strong> (trả dữ liệu tĩnh), <strong>Mock</strong> (kỳ vọng hành vi, verify được), <strong>Fake</strong> (bản thật nhanh: InMemoryRepo), <strong>Spy</strong> (ghi lại lời gọi).</li>
+<li>Quy tắc: <strong>mock ở biên (boundary), real ở lõi logic</strong>. Mock internal collaboration → test ghi lại <em>cách code viết</em>; đổi cách viết (refactor) là fail → brittle.</li>
+<li>Self-shaming test: <code>verify(service).doSomething()</code> — assert cái gì người dùng quan tâm, không assert chuỗi lời gọi nội bộ. Test viết "bản mô phỏng của code" thay vì "hành vi quan sát được".</li>
+</ul>
+
+<p>Ví dụ: <code>PricingService</code> gọi <code>TaxTable</code> — cả hai cùng module, cùng logic tính tiền → <strong>real</strong>. <code>PricingService</code> gọi <code>Clock</code> (để check hạn) hoặc <code>OrderRepo</code> (biên DB) → <strong>mock/fake</strong>.</p>
+
+<h3 id="53-integration-test-môi-trường-thật">5.3 Integration test — môi trường thật, chi phí thật</h3>
+
+<ul>
+<li><strong>Testcontainers vs docker-compose vs embedded DB:</strong> H2 ≠ PostgreSQL (behavior lệch: ON CONFLICT, JSONB, timezone, serial). Embedded DB nhanh nhưng <em>che</em> đúng class bug bạn muốn bắt.</li>
+<li><strong>Parallelism:</strong> shared DB → dùng schema-per-test hoặc testcontainers riêng mỗi class; tránh race giữa 2 test cùng transaction.</li>
+<li><strong>Timeouts &amp; retry phải test ở integration</strong> (config thật, network thật) — unit không bao giờ bắt được <code>connectionTimeoutMillis=0</code> hay <code>socketTimeout</code> sai vì mock không mô phỏng network.</li>
+</ul>
+
+<h3 id="54-contract-testing-với-pact">5.4 Contract testing với Pact — cơ chế chi tiết</h3>
+
+<ul>
+<li>Consumer publish Pact file (JSON) lên Broker; provider chạy verification với states (<code>given('user 42 exists')</code>).</li>
+<li><strong>Versioning:</strong> breaking change = major version; <strong>can-i-deploy</strong> chặn deploy provider khi consumer chưa upgrade tương thích.</li>
+<li><strong>Pact vs schema-only (OpenAPI/protobuf):</strong> Pact kiểm tra <em>behavior</em> theo interaction (method, path, body, status, state), không chỉ shape. Schema nói "có field name"; Pact nói "GET /users/42 trả 200 với roles là array string khi user tồn tại".</li>
+<li><strong>Khi nào Pact thay E2E:</strong> 2 microservice giao tiếp qua HTTP/JSON → contract test bắt field đổi, chạy giây. <strong>Khi nào không:</strong> flow nhiều bước qua UI + DB chung + timing thật → vẫn cần vài E2E mỏng.</li>
+</ul>
+
+<h3 id="55-e2e-với-playwright-chống-flaky">5.5 E2E với Playwright — chống flaky</h3>
+
+<ul>
+<li><strong>Locator hierarchy:</strong> <code>getByRole</code> &gt; <code>getByLabel</code> &gt; <code>getByTestId</code> &gt; CSS/XPath (cuối cùng) — accessibility tree ổn định hơn DOM structure.</li>
+<li><strong>Auto-wait:</strong> không <code>sleep</code>; dùng <code>expect(...).toBeVisible()</code> có retry. <code>page.waitForLoadState('networkidle')</code> là anti-pattern (SPA luôn có network activity).</li>
+<li><strong>Trace viewer, <code>--ui</code>, video/screenshot on retry;</strong> page object model giữ selector tập trung.</li>
+<li><strong>"E2E mỏng":</strong> 3–10 journey quan trọng nhất (login, checkout, create-order), phần còn lại đẩy xuống contract/integration.</li>
+</ul>
+
+<h3 id="56-chọn-chiến-lược-cho-1-service">5.6 Chọn chiến lược cho 1 service</h3>
+
+<ul>
+<li>Bắt đầu từ <strong>failure modes</strong> (PART 8), không bắt đầu từ % coverage.</li>
+<li><strong>CI gates:</strong> unit+contract mỗi PR (&lt;3 phút), integration trên PR (&lt;10 phút), E2E nightly/on-merge.</li>
+<li><strong>Quality metrics cần theo dõi:</strong> pass rate, p50/p95 duration, flaky rate (target &lt;1%), mutation score (target ≥60% ở module critical).</li>
+</ul>
+
+<h3 id="57-property-based-testing">5.7 Property-based testing (jqwik / fast-check) — staff depth</h3>
+
+<p><strong>Khái niệm.</strong> Example-based test hỏi <em>"input này → output này?"</em>. Property-based test hỏi <em>"với <strong>mọi</strong> input thoả điều kiện, tính chất P có đúng không?"</em>. Bạn viết <strong>property</strong> (một hàm boolean trên input), thư viện sinh hàng trăm–hàng nghìn input ngẫu nhiên từ <strong>generator</strong> (<code>Arbitrary</code> trong jqwik, <code>fc.Arbitrary</code> trong fast-check), chạy property, và khi fail thì <strong>shrinking</strong> — thu nhỏ counterexample về ví dụ nhỏ nhất còn fail.</p>
+
+<p>Ba thành phần bắt buộc:</p>
+
+<ul>
+<li><strong>Generator (Arbitrary):</strong> định nghĩa không gian input — <code>Arbitraries.integers().list().ofSize(0, 100)</code>, <code>fc.array(fc.integer())</code>. Generator tốt bao phủ edge case (rỗng, lớn, âm, trùng lặp) mà bạn hay <em>quên</em> viết tay.</li>
+<li><strong>Property:</strong> một mệnh đề đúng với mọi input, ví dụ <em>"mọi input sort vẫn là permutation của input và đã sắp xếp"</em>.</li>
+<li><strong>Shrinking:</strong> từ counterexample to (vd mảng 14 phần tử), thư viện bóc dần về mẫu tối giản còn fail (vd <code>[1, 0]</code>) — bạn debug trên cái nhỏ nhất, không phải cái ngẫu nhiên to nhất.</li>
+</ul>
+
+<p><strong>Ví dụ Java — jqwik</strong> (chạy thật: 2 property × 1000 tries, cả hai pass):</p>
+
+<pre><code class="language-java">// SortProperties.java — jqwik 1.9.x, chạy qua JUnit Platform
+import net.jqwik.api.*;
+import java.util.*;
+
+public class SortProperties {
+
+    // Property: với mọi List&lt;Integer&gt;, sort trả về permutation và đã sắp xếp
+    @Property
+    boolean sort_is_permutation_and_sorted(@ForAll List&lt;Integer&gt; input) {
+        List&lt;Integer&gt; sorted = new ArrayList&lt;&gt;(input);
+        sorted.sort(Comparator.naturalOrder());
+
+        // (1) đã sắp xếp
+        for (int i = 1; i &lt; sorted.size(); i++)
+            if (sorted.get(i - 1) &gt; sorted.get(i)) return false;
+
+        // (2) cùng multiset phần tử (permutation)
+        Map&lt;Integer, Integer&gt; count = new HashMap&lt;&gt;();
+        for (int x : input) count.merge(x, 1, Integer::sum);
+        for (int x : sorted) {
+            Integer c = count.get(x);
+            if (c == null || c == 0) return false;
+            count.put(x, c - 1);
+        }
+        return count.values().stream().allMatch(v -&gt; v == 0);
+    }
+
+    @Property
+    boolean sort_idempotent(@ForAll List&lt;Integer&gt; input) {
+        List&lt;Integer&gt; once = new ArrayList&lt;&gt;(input);
+        once.sort(Comparator.naturalOrder());
+        List&lt;Integer&gt; twice = new ArrayList&lt;&gt;(once);
+        twice.sort(Comparator.naturalOrder());
+        return once.equals(twice);
+    }
+}
+</code></pre>
+
+<pre><code class="language-bash"># build.gradle: testImplementation "net.jqwik:jqwik:1.9.3"
+./gradlew test --tests 'SortProperties'
+# hoặc chạy standalone:
+java -cp "jqwik-*.jar:junit-platform-console-standalone.jar:." \
+  org.junit.platform.console.ConsoleLauncher execute --select-class=SortProperties
+</code></pre>
+
+<p><strong>Expected output (đã xác minh):</strong> <code>sort is permutation and sorted</code> ✔ và <code>sort idempotent</code> ✔ — mỗi property <code>tries = 1000</code>, <code>checks = 1000</code>, <code>generation = RANDOMIZED</code>.</p>
+
+<p><strong>Demo shrinking (property cố tình sai):</strong> <em>"phần tử đầu giữ nguyên sau sort"</em> fail với sample <code>[91, 8, 25, 67, 0, 1, ...]</code> (14 phần tử) → jqwik shrink 9 bước về <strong><code>arg0: [1, 0]</code></strong> — mẫu tối giản còn fail. Seed in kèm (<code>seed = 9046103037080135767</code>) để reproduce.</p>
+
+<p><strong>Ví dụ TypeScript — fast-check</strong> (chạy thật: 200 runs pass; property sai shrink về <code>[[1, 0]]</code> sau 14 lần):</p>
+
+<pre><code class="language-typescript">// sort.property.test.ts — fast-check 3.x + node:test hoặc vitest/jest
+import fc from "fast-check";
+import assert from "node:assert";
+
+// Property: với mọi mảng số, sort là permutation và đã sắp xếp
+fc.assert(
+  fc.property(fc.array(fc.integer()), (input) =&gt; {
+    const sorted = [...input].sort((a, b) =&gt; a - b);
+
+    // (1) đã sắp xếp
+    for (let i = 1; i &lt; sorted.length; i++)
+      if (sorted[i - 1] &gt; sorted[i]) return false;
+
+    // (2) cùng multiset phần tử
+    const count = (arr: number[]) =&gt; {
+      const m = new Map&lt;number, number&gt;();
+      for (const x of arr) m.set(x, (m.get(x) ?? 0) + 1);
+      return m;
+    };
+    const a = count(input), b = count(sorted);
+    if (a.size !== b.size) return false;
+    for (const [k, v] of a) if (b.get(k) !== v) return false;
+    return true;
+  }),
+  { numRuns: 200, seed: 42 }   // seed cố định → reproduce được
+);
+</code></pre>
+
+<pre><code class="language-bash">npm i -D fast-check typescript tsx
+npx tsx sort.property.test.ts   # không in gì = pass
+</code></pre>
+
+<p><strong>Demo shrinking:</strong> property sai <em>"input[0] === sorted[0]"</em> → fast-check báo <code>Property failed after 2 tests</code>, <code>Counterexample: [[1, 0]]</code>, <code>Shrunk 14 time(s)</code> — cùng mẫu tối giản <code>[1, 0]</code> như jqwik.</p>
+
+<p><strong>So sánh với example-based:</strong></p>
+
+<table>
+<thead>
+<tr><th></th><th>Example-based (JUnit <code>@Test</code>)</th><th>Property-based (jqwik / fast-check)</th></tr>
+</thead>
+<tbody>
+<tr><td>Bạn viết</td><td>input cụ thể + expected cụ thể</td><td>tính chất + generator</td></tr>
+<tr><td>Bắt bug</td><td>bug bạn <em>nghĩ ra</em> (boundary bạn biết)</td><td>bug bạn <em>không nghĩ ra</em> (input ngẫu nhiên chui vào)</td></tr>
+<tr><td>Khi fail</td><td>biết ngay case nào</td><td>phải đọc counterexample (nhưng đã được shrink nhỏ)</td></tr>
+<tr><td>Chi phí</td><td>1 test = 1 input, ms</td><td>1 property = 100–1000 input, ~100ms–1s</td></tr>
+<tr><td>Không thay được</td><td>UI flow, contract với service ngoài, setup môi trường</td><td>—</td></tr>
+</tbody>
+</table>
+
+<p><strong>Khi nào dùng:</strong> domain logic thuần và hàm có nhiều input (parser, serializer, sort/compare, pricing rule, state machine, crypto/encoding roundtrip) — <em>"mọi input sort vẫn là permutation"</em>, <em>"decode(encode(x)) === x"</em>, <em>"json parse(stringify(x)) === x"</em>. <strong>Khi nào không:</strong> I/O, UI, side effect — property không mô phỏng được môi trường thật (vẫn cần example-based + integration ở PART 3). Bắt đầu bằng 1 property quan trọng nhất, đừng viết property cho mọi hàm.</p>
+
+<p><strong>Rule of thumb:</strong> example-based trả lời <em>"case này đúng không"</em>; property-based trả lời <em>"đúng với mọi input chưa"</em>. Dùng cả hai — property bắt bug bạn không ngờ, example bắt bug bạn đã biết và document hành vi mong đợi.</p>
+
+<hr>
+
+<h2 id="part-6-visual-explanation-mermaid">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1-test-pyramid-vs-ice-cream-cone">Diagram 1 — Test Pyramid vs Ice-cream cone</h3>
+
+<div class="mermaid">
+flowchart TB
+    subgraph P["Test Pyramid (tốt)"]
+        direction TB
+        E2E1["E2E (Playwright) — ít, phút"]
+        INT1["Integration + Contract — vừa, giây"]
+        U1["Unit — nhiều, ms"]
+        E2E1 --- INT1 --- U1
+    end
+    subgraph I["Ice-cream cone (hỏng)"]
+        direction TB
+        E2E2["E2E — 90%, 47 phút, 18% flaky"]
+        INT2["Integration — mỏng"]
+        U2["Unit — gần như không có"]
+        E2E2 --- INT2 --- U2
+    end
+    P -->|"bug production lọt dù test xanh"| I
+</div>
+
+<h3 id="diagram-2-pact-flow">Diagram 2 — Pact flow consumer → broker → provider</h3>
+
+<div class="mermaid">
+sequenceDiagram
+    participant C as Consumer (web-frontend)
+    participant B as Pact Broker
+    participant P as Provider (user-api)
+    C->>C: Viết test + run → sinh pact file
+    C->>B: Publish contract (v1)
+    B->>B: Lưu version, tag "main"
+    P->>B: can-i-deploy? (provider → consumer deps)
+    B-->>P: OK (chưa breaking) / FAIL (cần upgrade)
+    P->>P: Pact verification với states
+    P->>B: Publish verification result (green)
+    Note over C,P: Breaking change (userId→user_id) bị chặn TRƯỚC khi deploy
+</div>
+
+<h3 id="diagram-3-bốn-loại-test">Diagram 3 — Bốn loại test và boundary</h3>
+
+<div class="mermaid">
+flowchart LR
+    subgraph App["Hệ thống"]
+        F["Frontend UI"]
+        API["Order API"]
+        DB[("PostgreSQL")]
+        Q[("Kafka")]
+    end
+    T1["Unit: PricingService (mock repo)"] -.->|kiểm tra| API
+    T2["Integration: OrderRepo + Testcontainers PG"] -.->|kiểm tra| DB
+    T3["Contract (Pact): web → order-api"] -.->|kiểm tra| API
+    T4["E2E (Playwright): login → checkout"] -.->|kiểm tra| F
+    T4 --> T3 --> T2 --> T1
+</div>
+
+<h3 id="diagram-4-ci-pipeline-gates">Diagram 4 — CI pipeline gates</h3>
+
+<div class="mermaid">
+flowchart LR
+    PR[PR opened] --> U[Unit + Lint 3 phút] --> C[Contract verify 2 phút] --> I[Integration Testcontainers 8 phút] --> M{Merge?}
+    M -->|pass| MERGE[Merge to main] --> E[E2E Playwright nightly] --> D[Deploy: can-i-deploy gate]
+    M -->|fail| BLOCK[Blocked]
+</div>
+
+<hr>
+
+<h2 id="part-7-real-world-engineering">PART 7 — Real-World Engineering</h2>
+
+<ol>
+<li><strong>Spotify &amp; microservices:</strong> nhiều team tự chọn stack → contract testing (Pact) trở thành "ngôn ngữ chung" giữa team; consumer-driven contract cho phép team deploy độc lập mà không cần staging môi trường tích hợp chung (điều không khả thi với hàng trăm service).</li>
+<li><strong>Google's "Test Size" (small/medium/large):</strong> thay vì pyramid cứng, Google quy định theo <em>độ lớn</em> — small (unit, 1 process, &lt;100ms), medium (1 host, 1 service), large (nhiều host, network thật) — và quy tắc: test lớn tốn tài nguyên nên phải viết ít, viết kỹ; ratio do đội platform theo dõi.</li>
+<li><strong>Netflix:</strong> E2E trên hàng trăm device/thị trường → phân tầng: contract test cho API gateway (mỗi partner), E2E mỏng cho critical journeys; monkey-testing (Chaos Engineering) bổ sung lớp fault-injection mà test bình thường không mô phỏng được (đèn tắt giữa chừng, network partition).</li>
+<li><strong>Incident style (giống lesson 60):</strong> test xanh trên staging nhưng production fail do config khác biệt (env var, TLS cert) → bài học: integration test phải chạy với <em>cùng cấu hình</em> production-like, không chỉ cùng code. "Same code, different config" là biên mà unit test không chạm tới.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-8-failure-scenarios">PART 8 — Failure Scenarios</h2>
+
+<ol>
+<li><strong>Flaky E2E do race + sleep:</strong> <code>waitForTimeout(3000)</code> → chậm và vẫn thỉnh thoảng fail (máy CI yếu hơn laptop). <strong>Sửa:</strong> locator-based auto-wait + <code>expect().toBeVisible()</code> + retry với trace.</li>
+<li><strong>Mock drift (Problem First):</strong> mock tự viết theo code mới → contract đổi mà test vẫn xanh. <strong>Sửa:</strong> Pact publish từ consumer thật, provider verify bằng code thật.</li>
+<li><strong>"Đo ngược" bằng coverage:</strong> 100% line coverage, mỗi test chỉ <code>assertNotNull</code>. <strong>Sửa:</strong> mutation score (PIT/Stryker) làm gate bổ sung — test phải bắt được "sát thủ" (mutation) thì mới đáng tin.</li>
+<li><strong>Testcontainers OOM/CI chậm:</strong> mỗi test class 1 container → CI 47 phút. <strong>Sửa:</strong> reuse container/session-scoped, chia tag <code>smoke</code>/<code>full</code>, chạy full suite nightly.</li>
+<li><strong>E2E chập chờn trên CI:</strong> shared staging env bị người khác đổi dữ liệu. <strong>Sửa:</strong> ephemeral env per-PR, seeded data idempotent (mỗi PR một DB sạch).</li>
+<li><strong>Contract verification bỏ qua states:</strong> provider verify với data mặc định → pass giả (fixture sai nhưng không ai check). <strong>Sửa:</strong> <code>given</code> states map đúng fixture, fail nếu state không được set.</li>
+<li><strong>Time-dependent test:</strong> test "hết hạn sau 30 ngày" fail khi tháng đổi. <strong>Sửa:</strong> inject <code>java.time.Clock</code> / fake timers (Jest <code>useFakeTimers</code>) — freeze time thay vì dựa vào system clock.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-9-engineering-trade-offs">PART 9 — Engineering Trade-offs (bảng)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Unit</th>
+<th>Integration</th>
+<th>Contract (Pact)</th>
+<th>E2E (Playwright)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tốc chạy (mẫu)</td>
+<td>~1–5 ms/test</td>
+<td>0.5–5 s/test</td>
+<td>1–3 s/interaction</td>
+<td>10–60 s/scenario</td>
+</tr>
+<tr>
+<td>Fidelity với production</td>
+<td>thấp (mock)</td>
+<td>cao (infra thật)</td>
+<td>cao ở schema/behavior</td>
+<td>cao nhất (toàn chuỗi)</td>
+</tr>
+<tr>
+<td>Bug class bắt</td>
+<td>logic, edge</td>
+<td>SQL, timeout, wiring</td>
+<td>field/endpoint đổi</td>
+<td>regressions UX, tích hợp</td>
+</tr>
+<tr>
+<td>Bug class KHÔNG bắt</td>
+<td>network, schema</td>
+<td>multi-service flow</td>
+<td>logic nội bộ</td>
+<td>chi tiết tầng thấp</td>
+</tr>
+<tr>
+<td>Flakiness</td>
+<td>thấp (nếu isolate)</td>
+<td>trung bình (infra)</td>
+<td>thấp</td>
+<td>cao nhất</td>
+</tr>
+<tr>
+<td>Chi phí sửa khi fail</td>
+<td>thấp</td>
+<td>trung bình</td>
+<td>thấp (1 file contract)</td>
+<td>cao (nhiều bước)</td>
+</tr>
+<tr>
+<td>Số lượng khuyến nghị</td>
+<td>60–70%</td>
+<td>15–25%</td>
+<td>5–15% (microservices)</td>
+<td>5–10% (3–10 journeys)</td>
+</tr>
+<tr>
+<td>Khi nào KHÔNG chọn</td>
+<td>—</td>
+<td>thiếu Docker trong CI</td>
+<td>1 service đơn lẻ, không API khác</td>
+<td>không thay contract; chỉ smoke</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout callout-warning">
+<div class="callout-title">Quy tắc chọn</div>
+<p>Bug class nào team từng vỡ production → thêm loại test bắt đúng bug class đó <em>trước</em>, tăng số lượng sau. Không chọn theo phong trào ("team X dùng Pact nên mình cũng dùng").</p>
+</div>
+
+<hr>
+
+<h2 id="part-10-hands-on-labs">PART 10 — Hands-on Labs</h2>
+
+<p><strong>Starter repo:</strong> scaffold app mẫu + skeleton tests (unit/Pact/Playwright) + <code>scripts/verify.sh</code> — xem <a href="../../labs/lesson_61/">labs/lesson_61/</a> (README có setup và cách chạy).</p>
+
+<h3 id="lab-1-unit-integration">Lab 1 — Unit + Integration cho 1 Order Service (40–50 phút)</h3>
+
+<ul>
+<li>Tạo service Java 17 (Spring Boot hoặc JUnit thuần): <code>OrderService</code> + <code>OrderRepo</code> (JDBC/PostgreSQL).</li>
+<li>Viết ≥6 unit test (parameterized boundary: qty 0/1/10/11), ≥3 integration test với Testcontainers + Flyway.</li>
+<li>Chạy: <code>./gradlew test integrationTest</code>.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Mọi test pass lần đầu với <code>--rerun-tasks</code> (không cache).</li>
+<li>Có đúng 1 test cố tình break assertion rồi chứng minh nó fail — rồi restore (minh chứng test có tín hiệu thật).</li>
+<li>Document: mỗi integration test ghi rõ "biên nào" nó kiểm (SQL constraint? timezone? serialization?).</li>
+<li>Wall time: unit suite &lt;5s, integration suite &lt;60s.</li>
+</ol>
+
+<h3 id="lab-2-pact-contract">Lab 2 — Pact contract cho 2 service (40–50 phút)</h3>
+
+<ul>
+<li>Consumer <code>web-frontend</code> viết ≥3 interactions (GET user, POST order, error 404/422) + publish pact lên Broker (docker <code>pactfoundation/pact-broker</code> + Postgres).</li>
+<li>Provider <code>order-api</code> viết verification với ≥2 states; chạy can-i-deploy.</li>
+<li>Sửa 1 field (<code>userId</code>→<code>user_id</code>) ở provider → chứng minh verification FAIL trước khi deploy.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Broker hiển thị contract xanh (matrices tab).</li>
+<li><code>can-i-deploy</code> chặn deploy sau breaking change.</li>
+<li>Khôi phục → pass lại.</li>
+<li>1 đoạn giải thích: bug nào scenario này bắt mà unit/E2E không bắt (trả lời: bug tích hợp schema giữa 2 service độc lập — unit của từng service không thấy; E2E chậm và không phủ mọi cặp service).</li>
+</ol>
+
+<h3 id="lab-3-playwright-e2e-mỏng">Lab 3 — Playwright E2E mỏng (40–50 phút)</h3>
+
+<ul>
+<li>Cài Playwright, viết ≥2 journey (login → dashboard; thêm item → thấy "1 item in cart") trên app mẫu (có thể dùng fixture app tĩnh/local).</li>
+<li>Bật <code>trace: 'retain-on-failure'</code>, <code>retries: 2</code>; chủ động gây fail 1 lần để mở trace viewer và trích 1 screenshot.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li><code>npx playwright test</code> pass ổn định 3 lần liên tiếp (0 flaky).</li>
+<li>Locator dùng <code>getByRole</code>/<code>getByTestId</code>, không dùng XPath tĩnh.</li>
+<li>trace.zip mở được, chỉ ra đúng bước fail.</li>
+<li>Tổng E2E suite &lt;60s.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-11-staff-engineer-perspective">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Case: "Đại phẫu CI từ 47 phút/18% flaky xuống 6 phút/&lt;1% flaky" (đội Platform, services đơn vị fintech — mô hình sự cố tái diễn trong ngành).</strong></p>
+
+<p>Staff engineer bắt đầu không bằng "thêm test", mà bằng <strong>đo 3 tháng flaky logs</strong>: 71% flaky đến từ 9 E2E dùng <code>waitForTimeout</code> trên staging dùng chung; 19% từ integration test share 1 DB; 10% từ unit có random seed. Plan 4 tuần, mỗi tuần 1 quyết định kèm metric:</p>
+
+<ol>
+<li><strong>Tuần 1 — cô lập nguồn flaky:</strong> thay <code>waitForTimeout</code> bằng locator auto-wait, dựng ephemeral env per-PR. <strong>Metric:</strong> flaky 18% → 9%.</li>
+<li><strong>Tuần 2 — Pact cho 8 cặp service giao tiếp qua REST:</strong> 40 E2E tích hợp giữa services bị <strong>xoá</strong>, thay bằng 40 contract test (giây thay vì phút). <strong>Metric:</strong> CI 47 → 18 phút.</li>
+<li><strong>Tuần 3 — pyramid đúng chỗ:</strong> bù 120 unit test cho logic pricing/risk từng mock quá mức; đổi mock internal → real collaborator ở lõi. <strong>Metric:</strong> mutation score (PIT) 41% → 63%.</li>
+<li><strong>Tuần 4 — gates:</strong> PR gate &lt;6 phút (unit+contract), nightly E2E 12 journey; báo cáo flaky tự động, flaky &gt;1% 2 ngày liên tiếp → quarantine + owner 48h phải sửa hoặc xoá (test không ai tin thì không có giá trị).</li>
+</ol>
+
+<div class="callout callout-success">
+<div class="callout-title">Quyết định Staff đưa ra mà Junior hay sai</div>
+<p>Không đuổi coverage về 100%; đặt <strong>quality gates đa trục</strong>: (a) flaky &lt;1%, (b) mutation ≥60% ở module critical, (c) contract can-i-deploy luôn chạy, (d) E2E chỉ 12 journey — số test giảm ~30% nhưng bug production bắt được tăng, CI 8× nhanh hơn.</p>
+</div>
+
+<p><strong>Bài học:</strong> <strong>test strategy là portfolio management</strong> — phân bổ "ngân sách CI" vào loại test trả lại nhiều bug nhất/đồng, và nói "không" với test xanh vô nghĩa. Junior đuổi theo số lượng test; Staff đuổi theo <em>tín hiệu</em> mỗi test mang lại.</p>
+
+<hr>
+
+<h2 id="part-12-knowledge-assessment">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="5-câu-trắc-nghiệm">5 câu trắc nghiệm (chọn 1)</h3>
+
+<ol>
+<li><p>Test nào mô phỏng đúng ranh giới "OrderRepo nói chuyện với PostgreSQL thật"?</p>
+<ul>
+<li>A. Unit test với mock DataSource</li>
+<li>B. Integration test với Testcontainers chạy PostgreSQL thật</li>
+<li>C. Contract test Pact</li>
+<li>D. E2E Playwright chỉ click UI</li>
+</ul>
+</li>
+<li><p>Trong Pact, <code>given('user 42 exists')</code> dùng để gì?</p>
+<ul>
+<li>A. Set fixture dữ liệu cho provider verification</li>
+<li>B. Khởi tạo mock server của consumer</li>
+<li>C. Tính version của contract</li>
+<li>D. Bật retry trong CI</li>
+</ul>
+</li>
+<li><p>Playwright locator nào bền nhất theo thời gian khi designer đổi CSS?</p>
+<ul>
+<li>A. <code>page.click('#checkout-btn-v2')</code></li>
+<li>B. <code>page.locator('div &gt; form &gt; button:nth-child(3)')</code></li>
+<li>C. <code>page.getByRole('button', { name: 'Checkout' })</code></li>
+<li>D. <code>page.mouse.click(340, 220)</code></li>
+</ul>
+</li>
+<li><p>Unit test fail với mock internal collaboration thường là dấu hiệu của?</p>
+<ul>
+<li>A. Bug production nghiêm trọng</li>
+<li>B. Test brittle — test đang ghi lại cách code được triển khai chứ không phải hành vi quan sát được</li>
+<li>C. Thiếu coverage</li>
+<li>D. Docker chưa chạy</li>
+</ul>
+</li>
+<li><p>Khi nào contract test KHÔNG thể thay E2E?</p>
+<ul>
+<li>A. Khi cần kiểm tra multi-step journey qua UI với DB chung và timing thật</li>
+<li>B. Khi 2 service trao đổi JSON qua HTTP</li>
+<li>C. Khi provider có nhiều states</li>
+<li>D. Khi dùng Pact Broker</li>
+</ul>
+</li>
+</ol>
+
+<h3 id="3-câu-ngắn">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<ol start="6">
+<li>Phân biệt stub, mock, fake, spy bằng 1 ví dụ code trong bài.</li>
+<li>Vì sao "100% line coverage" không đủ để tin vào test suite? Đưa 1 metric thay thế.</li>
+<li>Mô tả luồng can-i-deploy trong Pact Broker: ai publish gì, gate nằm ở đâu?</li>
+</ol>
+
+<h3 id="2-câu-mở">2 câu mở (phân tích)</h3>
+
+<ol start="9">
+<li>Service của bạn có CI 40 phút, flaky 15%, 85% là E2E. Thiết kế plan 4 tuần giảm flaky &lt;2% và CI &lt;10 phút — mỗi tuần làm gì, metric gì chứng minh?</li>
+<li>Đội bạn sắp đổi API <code>GET /orders</code> trả <code>{items: [...]}</code> sang <code>{orders: [...]}</code> với 5 consumers. Theo chiến lược contract testing, bạn lên kế hoạch migration an toàn từng bước (versioning, can-i-deploy, thời điểm xoá hỗ trợ cũ) và chọn test nào bắt lỗi ở mỗi bước?</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13-flashcards">PART 13 — Flashcards (≥5)</h2>
+
+<ol>
+<li><p><strong>Q:</strong> 4 loại test và boundary của từng loại?<br>
+<strong>A:</strong> Unit — 1 unit với mock (ms); Integration — 1 biên với infra thật (giây); Contract — schema/behavior 2 service (giây); E2E — user journey toàn chuỗi (phút).</p></li>
+<li><p><strong>Q:</strong> Stub vs Mock vs Fake vs Spy?<br>
+<strong>A:</strong> Stub trả dữ liệu tĩnh; Mock kỳ vọng hành vi (verify được); Fake là bản thật nhanh (InMemoryRepo); Spy ghi lại lời gọi để assert sau.</p></li>
+<li><p><strong>Q:</strong> Vì sao <code>waitForTimeout</code> là anti-pattern trong Playwright?<br>
+<strong>A:</strong> Vừa chậm vừa không determinism — thay bằng locator + auto-wait (<code>toBeVisible</code>), giữ <code>trace: retain-on-failure</code>.</p></li>
+<li><p><strong>Q:</strong> Pact bắt được bug gì mà unit test không bắt?<br>
+<strong>A:</strong> Đổi tên/đổi type field, đổi method/path/status giữa consumer và provider — bug tích hợp schema, không phải logic nội bộ.</p></li>
+<li><p><strong>Q:</strong> Test flaky có nên giữ lại để "biết đâu bắt được bug"?<br>
+<strong>A:</strong> Không — flaky giết niềm tin, engineer bắt đầu bỏ qua; quarantine + 48h sửa hoặc xoá.</p></li>
+<li><p><strong>Q:</strong> Test nào nên mock, test nào nên dùng real collaborator?<br>
+<strong>A:</strong> Mock ở biên (network, clock, DB ngoài phạm vi test); dùng real cho lõi logic/collaborator trong cùng module — tránh brittle.</p></li>
+<li><p><strong>Q:</strong> can-i-deploy trong Pact Broker chặn điều gì?<br>
+<strong>A:</strong> Chặn deploy provider khi còn interaction/version contract chưa được verify hoặc consumer chưa compatible với breaking change mới.</p></li>
+<li><p><strong>Q:</strong> Mutation testing đo điều gì coverage không đo?<br>
+<strong>A:</strong> Đo xem test có thực sự bắt được thay đổi mã (sát thủ) — test chỉ assertNotNull sẽ fail mutation dù coverage 100%.</p></li>
+</ol>
+
+<hr>
+
+<h2 id="part-14-summary-completion-criteria">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tóm-tắt-30-giây">Tóm tắt 30 giây</h3>
+
+<p><strong>Unit</strong> nhanh và cô lập cho logic lõi; <strong>Integration</strong> dùng infra thật bắt wiring/SQL/timeout; <strong>Contract (Pact)</strong> khóa hành vi giữa 2 service trước khi deploy; <strong>E2E (Playwright)</strong> mỏng nhưng thật cho critical journeys. Chiến lược tốt = đúng 4 loại, đúng tỉ lệ (pyramid), đúng chỗ (mỗi loại bắt bug class riêng), CI gates + metric (flaky &lt;1%, mutation ≥60% ở critical) — test xanh chỉ có ý nghĩa khi đặc tả đúng và không flaky.</p>
+
+<h3 id="completion-checklist-localstorage">Completion checklist (localStorage)</h3>
+
+<ul>
+<li>[ ] Phân biệt được 4 loại test theo boundary + bug class bắt được (trả lời không nhìn tài liệu)</li>
+<li>[ ] Viết được ≥6 unit test parameterized + ≥3 integration test Testcontainers (Lab 1)</li>
+<li>[ ] Publish được Pact contract, chạy provider verification, chứng minh can-i-deploy chặn breaking change (Lab 2)</li>
+<li>[ ] Viết được ≥2 E2E Playwright dùng getByRole, pass ổn định 3 lần, mở trace viewer khi fail (Lab 3)</li>
+<li>[ ] Giải thích được bằng bảng trade-off: khi nào chọn contract thay E2E, khi nào không</li>
+<li>[ ] Trả lời được 5+3+2 câu assessment (tự chấm, không đáp án)</li>
+<li>[ ] Nêu được 1 plan cải thiện CI (flaky + thời gian) kèm metric — theo mẫu Staff Engineer Perspective</li>
+</ul>
+
+<hr>
+<p><em>Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Stage 6 | Testing | Lesson 61.</em></p>
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="../stage-04/lesson_60.html">← TCP/TLS/DNS Internals</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_62.html">Data Engineering →</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-61-done';
+
+      // Load state
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      // Save state
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    // Initialize everything
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+    });
+  </script>
+</body>
+</html>

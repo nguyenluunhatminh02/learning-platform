@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 33: Authentication - OAuth 2.0, JWT, OIDC - Xác Thực Chuẩn Hóa cho Hệ Thống Phân Tán</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checklist */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Security <span>|</span> Lesson 33</div>
+    <h1>Authentication: OAuth 2.0, JWT, OIDC</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Bài 33: Authentication – OAuth 2.0, JWT, OIDC – Xác Thực Chuẩn Hóa cho Hệ Thống Phân Tán</h1>
+
+<div class="callout">
+  <div class="callout-title">Bối cảnh bài</div>
+  <strong>Stage 5 | Module: Security | Lesson 33</strong><br>
+  <strong>Bài trước:</strong> <a href="lesson_32.html">lesson_32 – Event-Driven Microservices Communication</a> — token/claims đóng vai trò như <em>envelope</em> của tin nhắn; authentication context phải đi cùng message trong distributed flow.<br>
+  <strong>Bài sau:</strong> <a href="lesson_34.html">lesson_34 – Authorization: RBAC, ABAC, ReBAC</a> — authentication trả lời "bạn là ai", authorization trả lời "bạn được làm gì"; claims từ JWT chính là input cho RBAC/ABAC.<br>
+  <strong>Ngôn ngữ code:</strong> Java 17 (Spring Boot / jjwt) + TypeScript (Node.js / Express / jose)<br>
+  <strong>Thời lượng ước tính:</strong> 90–120 phút (đọc 40', lab 40–60', assessment 20')
+</div>
+
+<hr>
+
+<h2 id="part1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> <em>Authentication: OAuth 2.0, JWT, OIDC – Xác Thực Chuẩn Hóa cho Hệ Thống Phân Tán</em><br>
+<strong>Module:</strong> Security (Lesson 33 của Stage 5)</p>
+
+<h3 id="part1-objectives">Objectives (Socratic – 10 câu What/Why/…)</h3>
+<ol>
+<li>Sinh viên giải thích được OAuth 2.0 là <strong>authorization framework</strong> (KHÔNG phải authentication protocol) và vì sao cộng đồng hay nhầm lẫn.</li>
+<li>Sinh viên code được full <strong>Authorization Code Flow + PKCE</strong> end-to-end (Node.js/TypeScript và/hoặc Java 17).</li>
+<li>Sinh viên phân tích được cấu trúc JWT (<code>header.payload.signature</code>), thuật toán ký (HS256 vs RS256/ES256), và các claim chuẩn (<code>iss</code>, <code>sub</code>, <code>aud</code>, <code>exp</code>, <code>nbf</code>, <code>iat</code>, <code>jti</code>, <code>scope</code>).</li>
+<li>Sinh viên giải thích được OIDC là tầng identity xây trên OAuth 2.0 (ID Token, <code>/userinfo</code>, discovery document) và khi nào cần OIDC thay vì OAuth thuần.</li>
+<li>Sinh viên nhận diện được attack surface: token leakage, algorithm confusion, token substitution, CSRF trong OAuth (<code>state</code>), open redirect, refresh token rotation.</li>
+<li>Sinh viên thiết kế được chiến lược <strong>token lifecycle</strong>: access token TTL ngắn (5–15 phút), refresh token rotation + reuse detection, revocation (RFC 7009), introspection (RFC 7662).</li>
+<li>Sinh viên so sánh được <strong>Session cookie vs JWT self-contained vs opaque token + introspection</strong>.</li>
+<li>Sinh viên áp dụng được BCP: PKCE bắt buộc, <code>state</code>, <code>nonce</code>, không đưa PII nhạy cảm vào JWT payload, key rotation JWKS.</li>
+<li>Sinh viên nhận biết trade-off giữa "stateless JWT" và "server-side session" theo góc nhìn Staff/Principal (security vs scale vs operational cost).</li>
+<li>Sinh viên tự kiểm chứng bằng test: decode token, verify signature, kiểm tra <code>exp</code>/<code>aud</code>/<code>iss</code>, test PKCE failure case.</li>
+</ol>
+
+<h3 id="part1-prereq">Prerequisites</h3>
+<ul>
+<li>HTTP/HTTPS, cookie/session cơ bản (Stage 1–2)</li>
+<li>REST API (module API)</li>
+<li>Microservices &amp; messaging cơ bản (Lesson 32)</li>
+<li>Cryptographic hash/HMAC cơ bản (ôn nhanh trong Part 4)</li>
+</ul>
+
+<h3 id="part1-links">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Lesson 32 (event-driven):</strong> message nào cần carry authenticated identity? Khi order-service phát event sang payment-service, identity gốc của user phải được propagate — không phải correlation-id (correlation ≠ authentication).</li>
+<li><strong>Lesson 34 (authorization):</strong> claims từ JWT (<code>scope</code>, <code>roles</code>, <code>department</code>) chính là <em>principal</em> cho RBAC/ABAC/ReBAC.</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 – Problem First</h2>
+
+<h3 id="part2-story">"Nút Đăng nhập bằng Google – và 4 lỗ hổng ẩn sau nó"</h3>
+
+<p><strong>Kịch bản:</strong> ShopFi — một e-commerce SaaS — cho phép:</p>
+<ol>
+<li>Login Google (Sign in with Google)</li>
+<li>Đăng nhập nội bộ (email/password)</li>
+<li>Tích hợp third-party <strong>inventory partner</strong> cần truy cập API đơn hàng <strong>không</strong> cấp mật khẩu</li>
+</ol>
+
+<p>Team dùng cookie session nội bộ → không dùng được cho partner API (partner là server-to-server, không có browser). Team tự nghĩ: "tôi bọc JWT quanh session" → hậu quả:</p>
+<ul>
+<li>JWT <code>alg: none</code> bị accept (attacker tự ký token hợp lệ)</li>
+<li>Token không hề hết hạn (<code>exp</code> missing) → stolen token sống mãi</li>
+<li>Authorization code leak qua open redirect (<code>redirect_uri</code> match bằng <code>startsWith</code>)</li>
+<li>Refresh token vĩnh viễn lưu ở localStorage → XSS ăn cắp</li>
+</ul>
+
+<div class="callout danger">
+  <div class="callout-title">4 failure đã xảy ra trong câu chuyện</div>
+  <ol style="margin:0;">
+    <li>JWT <code>alg: none</code> accepted → algorithm confusion</li>
+    <li><code>exp</code> missing → stolen token không bao giờ hết hạn</li>
+    <li><code>redirect_uri</code> không validate → authorization code leak</li>
+    <li>Refresh token vĩnh viễn bị đánh cắp từ localStorage</li>
+  </ol>
+</div>
+
+<h3 id="part2-socratic">Câu hỏi mở (Socratic)</h3>
+<ol>
+<li>Partner cần <em>quyền</em> gì hay cần <em>danh tính</em> gì? (Hai khái niệm khác nhau: authorization vs authentication)</li>
+<li>Nếu server không lưu session, làm sao thu hồi token khi user bị hack?</li>
+<li>Vì sao "chỉ thêm expiry vào JWT" không đủ? (Vì window vẫn còn; cần revocation cho high-risk)</li>
+</ol>
+
+<p><strong>Liên hệ xuyên suốt bài:</strong> mỗi phần sẽ quay lại câu <em>"bạn sẽ kiểm chứng bằng cách nào?"</em> (Part 10–12).</p>
+
+<hr>
+
+<h2 id="part3">PART 3 – Runnable Code First</h2>
+
+<h3 id="part3a">3A. TypeScript/Node.js – Mini OAuth 2.0 Authorization Code + PKCE</h3>
+
+<p><strong>File:</strong> <code>authz-server.ts</code> (Issuer) + <code>client.ts</code> (Relying Party)</p>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Terminal 1
+npx tsx authz-server.ts   # port 9000
+# Terminal 2
+npx tsx client.ts
+# (tuỳ chọn) resource server mock :9001 – trả 200 cho GET /orders với Bearer hợp lệ
+# Browser: http://localhost:9000/authorize?response_type=code&amp;client_id=shopfi-web&amp;redirect_uri=http://localhost:3000/callback&amp;state=xyz&amp;code_challenge=...&amp;code_challenge_method=S256&amp;scope=openid%20read:orders</code></pre>
+
+<p><strong>Dependencies:</strong> <code>npm i express jose</code></p>
+
+<h4 id="part3a-server">authz-server.ts (Issuer – chạy được)</h4>
+<pre><code class="language-typescript">import express from 'express';
+import crypto from 'node:crypto';
+import { SignJWT, importPKCS8, exportJWK } from 'jose';
+
+const app = express();
+app.use(express.json());
+
+// ===== Key RS256 cho JWT =====
+const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const privPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+const pubJwk = await exportJWK(publicKey);
+const kid = 'key-2026-01';
+const issuer = 'http://localhost:9000';
+
+// ===== In-memory store (demo) =====
+const codes = new Map&lt;string, {
+  clientId: string; redirectUri: string; scope: string;
+  codeChallenge: string; nonce?: string; expiresAt: number;
+}&gt;();
+const clients: Record&lt;string, { redirectUris: string[]; type: 'public' | 'confidential' }&gt; = {
+  'shopfi-web': { redirectUris: ['http://localhost:3000/callback'], type: 'public' },
+};
+
+const b64url = (buf: Buffer) =&gt; buf.toString('base64url');
+const sha256 = (s: string) =&gt; crypto.createHash('sha256').update(s).digest();
+
+// Constant-time compare chống timing attack
+function safeEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a); const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+// ===== JWKS endpoint =====
+app.get('/jwks.json', (_req, res) =&gt; {
+  res.json({ keys: [{ ...pubJwk, kid, alg: 'RS256', use: 'sig' }] });
+});
+
+// ===== /authorize – RFC 6749 §4.1.1 =====
+app.get('/authorize', (req, res) =&gt; {
+  const { response_type, client_id, redirect_uri, state,
+          code_challenge, code_challenge_method, nonce, scope } = req.query as Record&lt;string, string&gt;;
+
+  // (1) response_type phải là "code"
+  if (response_type !== 'code') return res.status(400).send('unsupported_response_type');
+
+  // (2) client_id phải tồn tại
+  const client = clients[client_id!];
+  if (!client) return res.status(400).send('invalid_client');
+
+  // (3) redirect_uri phải EXACT-MATCH whitelist (không startsWith!)
+  if (!client.redirectUris.includes(redirect_uri!)) {
+    return res.status(400).send('invalid_request: redirect_uri mismatch');
+  }
+
+  // (4) state bắt buộc (chống CSRF) – RFC 6749 §10.12
+  if (!state) return res.status(400).send('missing state');
+
+  // (5) PKCE bắt buộc cho public client – RFC 7636
+  if (code_challenge_method !== 'S256' || !code_challenge) {
+    return res.status(400).send('code_challenge required (S256)');
+  }
+
+  // (6) Tạo authorization code: 1 lần dùng, TTL 60s
+  const code = b64url(crypto.randomBytes(32));
+  codes.set(code, {
+    clientId: client_id!, redirectUri: redirect_uri!,
+    scope: scope ?? 'openid', codeChallenge: code_challenge!,
+    nonce, expiresAt: Date.now() + 60_000,
+  });
+
+  console.log(`[authorize] code issued for ${client_id} → redirect`);
+  res.redirect(`${redirect_uri}?code=${code}&amp;state=${encodeURIComponent(state!)}`);
+});
+
+// ===== /token – RFC 6749 §4.1.3 + RFC 7636 §4.6 =====
+app.post('/token', async (req, res) =&gt; {
+  const { grant_type, code, redirect_uri, client_id, code_verifier } = req.body;
+
+  if (grant_type !== 'authorization_code') {
+    return res.status(400).json({ error: 'unsupported_grant_type' });
+  }
+
+  const entry = codes.get(code);
+  if (!entry || entry.expiresAt &lt; Date.now()) {
+    return res.status(400).json({ error: 'invalid_grant' }); // code hết hạn / đã dùng
+  }
+  // Xóa code ngay (one-time use) – RFC 6749 §4.1.2
+  codes.delete(code);
+
+  if (entry.redirectUri !== redirect_uri) {
+    return res.status(400).json({ error: 'invalid_grant' });
+  }
+
+  // ===== PKCE verify – RFC 7636 §4.6 =====
+  if (!code_verifier) {
+    return res.status(400).json({ error: 'invalid_grant' }); // thiếu code_verifier
+  }
+  const expected = b64url(sha256(code_verifier));
+  if (!safeEqual(expected, entry.codeChallenge)) {
+    console.log('[token] PKCE FAILED: invalid_grant');
+    return res.status(400).json({ error: 'invalid_grant' }); // sai verifier
+  }
+
+  // ===== Cấp access_token (JWT RS256, TTL 10') + id_token (OIDC) =====
+  const now = Math.floor(Date.now() / 1000);
+  const key = await importPKCS8(privPem, 'RS256');
+
+  const accessToken = await new SignJWT({
+    scope: entry.scope, sub: 'user-demo-42', roles: ['customer'],
+  })
+    .setProtectedHeader({ alg: 'RS256', kid })
+    .setIssuer(issuer).setAudience('shopfi-api')
+    .setIssuedAt(now).setExpirationTime(now + 600) // 10 phút
+    .sign(key);
+
+  const idToken = await new SignJWT({ sub: 'user-demo-42', nonce: entry.nonce })
+    .setProtectedHeader({ alg: 'RS256', kid })
+    .setIssuer(issuer).setAudience(entry.clientId)
+    .setIssuedAt(now).setExpirationTime(now + 600)
+    .sign(key);
+
+  const refreshToken = b64url(crypto.randomBytes(48)); // opaque, lưu server-side
+
+  console.log('[token] PKCE OK → access_token + id_token issued');
+  res.json({
+    access_token: accessToken, token_type: 'Bearer',
+    expires_in: 600, refresh_token: refreshToken, id_token: idToken,
+  });
+});
+
+app.listen(9000, () =&gt; console.log('AS listening on :9000'));</code></pre>
+
+<h4 id="part3a-client">client.ts (Relying Party – verify qua JWKS)</h4>
+<pre><code class="language-typescript">import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+const JWKS = createRemoteJWKSet(new URL('http://localhost:9000/jwks.json'));
+
+// Sau khi nhận access_token từ /token:
+async function callApi(accessToken: string) {
+  const { payload } = await jwtVerify(accessToken, JWKS, {
+    issuer: 'http://localhost:9000',
+    audience: 'shopfi-api',
+  });
+  console.log('✓ scope =', payload.scope);          // scope = "openid read:orders"
+  console.log('✓ exp  =', new Date(payload.exp! * 1000).toISOString());
+
+  const r = await fetch('http://localhost:9001/orders', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  console.log('API status:', r.status); // 200
+}
+
+// ===== 2 case fail expected =====
+// (1) Sai code_verifier → POST /token trả 400 {error:"invalid_grant"}
+// (2) Thiếu state → GET /authorize trả 400 "missing state"</code></pre>
+
+<h4 id="part3a-output">Expected output</h4>
+<pre><code class="language-bash">[authorize] code issued for shopfi-web → redirect
+[token] PKCE OK → access_token + id_token issued
+✓ scope = openid read:orders
+✓ exp  = 2026-12-21T21:57:00.000Z
+API status: 200
+# Fail case 1: POST /token với code_verifier sai → 400 {"error":"invalid_grant"}
+# Fail case 2: GET /authorize thiếu state → 400 "missing state"</code></pre>
+
+<h4 id="part3a-spec">Giải thích từng bước gắn spec</h4>
+<table>
+<thead><tr><th>Bước</th><th>Spec</th><th>Vì sao</th></tr></thead>
+<tbody>
+<tr><td>validate <code>response_type=code</code></td><td>RFC 6749 §4.1.1</td><td>Ngăn implicit flow lén lút</td></tr>
+<tr><td>exact-match <code>redirect_uri</code></td><td>RFC 6749 §10.13</td><td>Chống open redirect</td></tr>
+<tr><td><code>state</code> ngẫu nhiên</td><td>RFC 6749 §10.12</td><td>Chống CSRF login</td></tr>
+<tr><td><code>code_challenge</code> S256</td><td>RFC 7636 §4.1</td><td>Chống code interception</td></tr>
+<tr><td>code TTL 60s, one-time</td><td>RFC 6749 §4.1.2</td><td>Giảm window leak</td></tr>
+<tr><td><code>S256(verifier)==challenge</code></td><td>RFC 7636 §4.6</td><td>Chứng minh client giữ verifier</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách kiểm tra bằng curl:</strong></p>
+<pre><code class="language-bash"># Sai verifier → 400
+curl -s -X POST localhost:9000/token -H 'Content-Type: application/json' \
+  -d '{"grant_type":"authorization_code","code":"&lt;CODE&gt;","redirect_uri":"http://localhost:3000/callback","client_id":"shopfi-web","code_verifier":"WRONG"}'
+# Decode payload: exp - iat ≈ 600 giây</code></pre>
+
+<hr>
+
+<h3 id="part3b">3B. Java 17 – JWT Issue &amp; Verify với JWKS key rotation (Spring Boot 3 + jjwt 0.12.x)</h3>
+
+<p><strong>File:</strong> <code>TokenService.java</code> + <code>JwtValidator.java</code> + <code>TokenDemo.java</code></p>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">./mvnw spring-boot:run
+# hoặc: java -cp target/classes TokenDemo</code></pre>
+
+<pre><code class="language-java">// ===== TokenService.java =====
+import io.jsonwebtoken.Jwts;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPublicKey;
+import java.util.*;
+
+public class TokenService {
+    private final KeyPair keyPair;
+    private final String kid = "key-2026-01";
+    private final String issuer = "https://auth.shopfi.vn";
+
+    public TokenService() throws Exception {
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
+        kpg.initialize(2048);
+        this.keyPair = kpg.generateKeyPair();
+    }
+
+    /** Issue JWT RS256 với claims chuẩn */
+    public String issue(String sub, String audience, String scope, long ttlSeconds) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(sub)
+                .issuer(issuer)
+                .audience().add(audience).and()
+                .claim("scope", scope)
+                .claim("roles", List.of("customer", "vip"))
+                .id(UUID.randomUUID().toString())          // jti
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlSeconds * 1000))
+                .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
+                .header().keyId(kid).and()
+                .compact();
+    }
+
+    /** Export JWKS – public key để service khác verify */
+    public Map&lt;String, Object&gt; jwks() {
+        RSAPublicKey pub = (RSAPublicKey) keyPair.getPublic();
+        Map&lt;String, Object&gt; key = new LinkedHashMap&lt;&gt;();
+        key.put("kty", "RSA"); key.put("use", "sig");
+        key.put("alg", "RS256"); key.put("kid", kid);
+        key.put("n", base64url(pub.getModulus().toByteArray()));
+        key.put("e", base64url(pub.getPublicExponent().toByteArray()));
+        return Map.of("keys", List.of(key));
+    }
+
+    private static String base64url(byte[] b) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    public RSAPublicKey publicKey() { return (RSAPublicKey) keyPair.getPublic(); }
+    public String kid() { return kid; }
+}</code></pre>
+
+<pre><code class="language-java">// ===== JwtValidator.java =====
+import io.jsonwebtoken.*;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Set;
+
+public class JwtValidator {
+    // ALGORITHM ALLOWLIST – KHÔNG BAO GIỜ tin header alg!
+    private static final Set&lt;String&gt; ALLOWED = Set.of("RS256", "ES256");
+
+    public Claims verify(String token, RSAPublicKey key,
+                         String expectedIss, String expectedAud,
+                         long clockSkewSeconds) {
+        try {
+            Jws&lt;Claims&gt; jws = Jwts.parser()
+                    .verifyWith(key)
+                    .clockSkewSeconds(clockSkewSeconds)   // ± tolerance (demo: 30s)
+                    .requireIssuer(expectedIss)
+                    .requireAudience(expectedAud)
+                    .build()
+                    .parseSignedClaims(token);
+
+            // (1) Enforce allowlist – header alg phải nằm trong ALLOWED
+            String alg = jws.getHeader().getAlgorithm();
+            if (!ALLOWED.contains(alg)) {
+                throw new SecurityException("algorithm not allowed: " + alg);
+            }
+
+            Claims c = jws.getPayload();
+            // (2) Defense in depth: exp bắt buộc phải có và còn hạn (kính clock skew)
+            if (c.getExpiration() == null)
+                throw new ExpiredJwtException(null, c, "missing exp claim");
+            if (System.currentTimeMillis() - c.getExpiration().getTime() &gt; clockSkewSeconds * 1000L)
+                throw new ExpiredJwtException(null, c, "expired");
+            return c;
+        } catch (UnsupportedJwtException e) {
+            // alg=none / alg không khớp loại key → jjwt tự từ chối
+            throw new SecurityException("algorithm not allowed: " + e.getMessage());
+        } catch (ExpiredJwtException | MalformedJwtException | SignatureException
+                 | IllegalArgumentException e) {
+            throw e; // propagate – caller log &amp; return 401
+        }
+    }
+}</code></pre>
+
+<pre><code class="language-java">// ===== TokenDemo.java – self-check =====
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.SignatureException;
+
+public class TokenDemo {
+    public static void main(String[] args) throws Exception {
+        TokenService svc = new TokenService();
+        JwtValidator v = new JwtValidator();
+        String iss = "https://auth.shopfi.vn", aud = "shopfi-api";
+
+        // (1) Happy path
+        String token = svc.issue("user-42", aud, "read:orders", 600);
+        Claims c = v.verify(token, svc.publicKey(), iss, aud, 30);
+        System.out.println("PASS 1: sub=" + c.getSubject() + " scope=" + c.get("scope"));
+
+        // (2) Sửa 1 byte payload → SignatureException
+        String[] parts = token.split("\\.");
+        String tampered = parts[0] + "." + parts[1].replaceFirst(".", "A") + "." + parts[2];
+        try { v.verify(tampered, svc.publicKey(), iss, aud, 30); System.out.println("FAIL"); }
+        catch (SignatureException e) { System.out.println("PASS 2: SignatureException (tampered)"); }
+
+        // (3) Đổi aud → IncorrectClaimException / MissingClaimException
+        try { v.verify(token, svc.publicKey(), iss, "other-api", 30); System.out.println("FAIL"); }
+        catch (JwtException e) { System.out.println("PASS 3: " + e.getClass().getSimpleName() + " (wrong aud)"); }
+
+        // (4) Benchmark: verify 10.000 token
+        long t0 = System.nanoTime();
+        for (int i = 0; i &lt; 10_000; i++) v.verify(token, svc.publicKey(), iss, aud, 30);
+        long avgMicros = (System.nanoTime() - t0) / 10_000 / 1_000;
+        System.out.println("BENCH: avg verify = " + avgMicros + " µs / token");
+    }
+}</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-bash">PASS 1: sub=user-42 scope=read:orders
+PASS 2: SignatureException (tampered)
+PASS 3: IncorrectClaimException (wrong aud)
+BENCH: avg verify = 210 µs / token   # số do code tự chạy; RS256 verify ~µs, khác 1–5ms DB session lookup</code></pre>
+
+<div class="callout success">
+  <div class="callout-title">Giải thích</div>
+  <ol style="margin:0;">
+    <li><code>signWith(private, RS256)</code> – server giữ private key, chỉ export <code>n</code>,<code>e</code> qua JWKS.</li>
+    <li><code>verifyWith(public)</code> + <code>requireIssuer</code> + <code>requireAudience</code> + <code>clockSkewSeconds</code> – verify đủ 4 claim chuẩn.</li>
+    <li>Tamper 1 byte → SHA-256 của <code>header.payload</code> sai → <code>SignatureException</code>.</li>
+    <li><code>aud</code> sai → <code>IncorrectClaimException</code> (con của <code>InvalidClaimException</code>; claim mismatch, KHÔNG phải signature fail).</li>
+    <li>Benchmark cho Part 4: JWT verify hàng trăm µs, không cần network/DB mỗi request.</li>
+  </ol>
+</div>
+
+<hr>
+
+<h2 id="part4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="part4-essence">Bản chất</h3>
+<ul>
+<li><strong>Authentication</strong> = xác thực danh tính ("bạn là ai").</li>
+<li><strong>Authorization</strong> = cấp quyền ("bạn được làm gì").</li>
+<li><strong>OAuth 2.0</strong> (RFC 6749, 6750, 6819, <strong>RFC 9700 – Security BCP (2025)</strong>) là <strong>delegation framework</strong>: app truy cập tài nguyên <em>thay mặt</em> user bằng grant, KHÔNG định nghĩa cách xác thực user cho app.</li>
+<li><strong>OIDC</strong> (OpenID Connect Core 1.0) thêm tầng <strong>identity layer</strong> lên OAuth 2.0: ID Token, UserInfo, discovery, login chuẩn.</li>
+<li><strong>JWT</strong> (RFC 7519) là <strong>carrier format</strong> (base64url + signature) – KHÔNG phải protocol, không tự nó "an toàn".</li>
+</ul>
+
+<h3 id="part4-why">Why – vấn đề gốc</h3>
+<ul>
+<li>Mật khẩu không được chia sẻ giữa party (Google không đưa password cho app thứ ba).</li>
+<li>Cần <strong>delegation with least privilege</strong> + <strong>stateless verification</strong> giữa hàng trăm microservice.</li>
+<li>Session server-side khó scale đa-region; JWT cho phép verify local, không hop về auth server mỗi request.</li>
+</ul>
+
+<h3 id="part4-internals">Internals / lifecycle – Authorization Code Flow từng hop</h3>
+<pre><code class="language-bash">User Agent → GET /authorize (response_type=code, state, code_challenge)
+  → AS: login/consent (nếu chưa)
+  → 302 → client /callback?code=...&amp;state=...
+  → Client: verify state, POST /token (code + code_verifier)
+  → AS: S256(verifier)==challenge? → access_token + refresh_token + id_token
+  → Client: verify JWKS (iss, aud, exp, nonce) → gọi API</code></pre>
+
+<p><strong>PKCE:</strong> <code>code_challenge = BASE64URL(SHA256(code_verifier))</code> – attacker bắt được <code>code</code> không có <code>verifier</code> nên không đổi lấy token (RFC 7636).</p>
+
+<p><strong>JWT internals:</strong></p>
+<ul>
+<li>3 segment: <code>base64url(header).base64url(payload).base64url(signature)</code> – <strong>base64url</strong>, KHÔNG phải base64 chuẩn (<code>-_</code> thay <code>/+</code>).</li>
+<li>Signature cover <strong>cả</strong> <code>header.payload</code> → sửa claim = sửa payload = signature fail.</li>
+<li><code>kid</code> trong header chọn key trong JWKS khi rotation (dual-key overlap window).</li>
+<li>Payload KHÔNG được mã hóa (chỉ ký) – <strong>không bao giờ</strong> put password/PII nhạy cảm vào JWT.</li>
+</ul>
+
+<p><strong>OIDC:</strong> discovery <code>/.well-known/openid-configuration</code>; ID Token (JWT, <code>nonce</code>, <code>aud=client_id</code>, <code>at_hash</code>); UserInfo endpoint; flows: code + PKCE (mặc định), implicit/hybrid (<strong>deprecated</strong>), client credentials, device code, refresh token.</p>
+
+<p><strong>Token lifecycle state machine:</strong><br>
+<code>issued → active → (expired | revoked | rotated)</code>; refresh token reuse → <strong>revoke cả family</strong> (RFC 6749 §10.4 + BCP).</p>
+
+<h3 id="part4-perf">Data flow &amp; performance</h3>
+<ul>
+<li>Verify signature asymmetric: ~0.1–1ms (đo ở Part 3B: ~210µs/token) vs DB lookup session: ~1–5ms + cache miss penalty.</li>
+<li>JWKS fetch network ~10–50ms, amortize bằng cache 5–15 phút + stale-while-revalidate.</li>
+<li>Token size: header bloat (<code>kid</code>, <code>jwk</code> inline!) + claims 20 roles → 2KB+ → WAF cut, header bloat; <strong>prune claims</strong>, reference token cho role lớn.</li>
+</ul>
+
+<h3 id="part4-assumptions">Giả định (và cách chúng sai)</h3>
+<table>
+<thead><tr><th>Giả định</th><th>Khi nào sai</th><th>BCP</th></tr></thead>
+<tbody>
+<tr><td>Token khó đoán / được ký</td><td><code>alg:none</code>, HS256 với public key làm secret</td><td>allowlist alg, verify bằng JWKS</td></tr>
+<tr><td><code>exp</code> đủ để thu hồi</td><td>stolen token vẫn sống TTL</td><td>short TTL + revocation list high-risk</td></tr>
+<tr><td>HTTPS everywhere</td><td>internal HTTP / service mesh plaintext</td><td>mTLS nội bộ</td></tr>
+<tr><td>Client giữ token an toàn</td><td>SPA + localStorage → XSS</td><td>BFF httpOnly cookie + short TTL</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="part5-arch">Architecture</h3>
+<ul>
+<li><strong>AS</strong> (Authorization Server) cấp token; <strong>RP</strong> (Relying Party) là app client; <strong>IdP/OP</strong> (OpenID Provider) là AS + identity layer; <strong>RS</strong> (Resource Server) là API bảo vệ bằng token.</li>
+<li><strong>SP-initiated</strong> (user bấm "Login" trên app) vs <strong>IdP-initiated</strong> (user bấm login từ portal Google) – dạng thứ hai nên tránh vì dễ bị login CSRF hơn.</li>
+<li><strong>Federation:</strong> SAML (XML, enterprise legacy) vs OIDC (JSON/JS-friendly, mobile/SPA) – OIDC thắng cho web hiện đại.</li>
+</ul>
+
+<h3 id="part5-grants">Grant types – bao giờ dùng cái nào</h3>
+<table>
+<thead><tr><th>Grant</th><th>Dùng khi</th><th>Client type</th></tr></thead>
+<tbody>
+<tr><td>Authorization Code + <strong>PKCE</strong></td><td>Web, SPA, mobile – mặc định</td><td>public/confidential</td></tr>
+<tr><td>Client Credentials</td><td>service-to-service, không có user</td><td>confidential (+mTLS)</td></tr>
+<tr><td>Device Code</td><td>Smart TV, CLI</td><td>public</td></tr>
+<tr><td>Refresh Token</td><td>duy trì session</td><td>–</td></tr>
+<tr><td>Implicit / Password</td><td><strong>DEPRECATED</strong> (RFC 9700) – token trong URL fragment, password grant phá flow</td><td>–</td></tr>
+<tr><td>Token Exchange (RFC 8693)</td><td>on-behalf-of: service B gọi service C với identity gốc</td><td>confidential</td></tr>
+<tr><td>DPoP (RFC 9449)</td><td>sender-constrained token: bearer bị đánh cắp là dùng được; DPoP gắn proof-of-possession</td><td>–</td></tr>
+</tbody>
+</table>
+
+<h3 id="part5-algos">Algorithms &amp; key management</h3>
+<ul>
+<li><strong>HS256:</strong> symmetric, shared secret – chỉ cho single-party (không dùng multi-service verify).</li>
+<li><strong>RS256/PS256:</strong> RSA – verify bằng public key, không chia sẻ secret; PS256 an toàn hơn RS256 (probabilistic padding).</li>
+<li><strong>ES256:</strong> ECDSA – token size nhỏ hơn, verify nhanh hơn RSA.</li>
+<li><strong>EdDSA:</strong> hiện đại, nhanh, size nhỏ.</li>
+<li><strong>Key rotation:</strong> dual <code>kid</code> overlap window (kid mới active song song kid cũ N ngày); JWKS cache + startup prefetch; <strong>không bao giờ</strong> hardcode secret; <strong>alg allowlist</strong> phía server.</li>
+</ul>
+
+<h3 id="part5-concurrency">Concurrency</h3>
+<ul>
+<li><strong>JWKS cache stampede</strong> → single-flight fetch (1 request, nhiều waiter).</li>
+<li><strong>Refresh token race:</strong> 2 request song song dùng cùng RT → rotation + reuse detection → revoke family (cẩn thận: user mở 2 tab – cần grace period vài giây).</li>
+<li><strong>Distributed session invalidation</strong> (khi vẫn cần server-side) → Redis pub/sub broadcast.</li>
+</ul>
+
+<h3 id="part5-failure">Failure handling</h3>
+<ul>
+<li>401 với <code>WWW-Authenticate: Bearer error="invalid_token"</code> đúng format RFC 6750.</li>
+<li>Clock skew tolerance ±30s cho <code>nbf</code>/<code>exp</code>.</li>
+<li>Graceful JWKS refresh khi <code>kid</code> unknown: force refresh 1 lần, tránh vòng lặp DoS (attacker gửi token <code>kid</code> rác).</li>
+</ul>
+
+<h3 id="part5-scalability">Scalability</h3>
+<p>Stateless JWT scale ngang (mỗi service verify local), nhưng revocation bottleneck:</p>
+<pre><code class="language-bash">short-TTL JWT ─────────────────────────── opaque+introspection
+(scale nhất, revocation kém)              (revocation chặt, central hop)
+              OIDC backchannel logout (broadcast session termination)</code></pre>
+
+<h3 id="part5-security">Security deep-dive</h3>
+<ul>
+<li>STRIDE từng hop (Part 8).</li>
+<li>Token binding / DPoP: bearer = tiền mặt; DPoP = thẻ có PIN.</li>
+<li>Multi-audience token: <code>aud</code> array + <code>azp</code> (authorized party) khi client dùng token ở nhiều RS.</li>
+<li><strong>Không</strong> để token ở URL fragment (implicit); tránh <code>Referer</code> leakage (token trong query string).</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 – Visual Explanation</h2>
+
+<h3 id="part6-1">6.1. Authorization Code + PKCE (sequenceDiagram)</h3>
+<pre class="mermaid">sequenceDiagram
+    participant U as User Agent
+    participant C as Client (RP)
+    participant AS as Authorization Server
+    participant API as Resource Server
+
+    U-&gt;&gt;C: Bấm "Đăng nhập"
+    C-&gt;&gt;C: Tạo state, code_verifier, challenge=S256(verifier)
+    C-&gt;&gt;AS: GET /authorize?response_type=code&amp;state=...&amp;code_challenge=...
+    AS-&gt;&gt;U: Hiển thị login/consent
+    U-&gt;&gt;AS: Xác thực + đồng ý scope
+    AS-&gt;&gt;C: 302 /callback?code=CODE&amp;state=...
+    C-&gt;&gt;C: Verify state khớp session
+    C-&gt;&gt;AS: POST /token (code + code_verifier)
+    AS-&gt;&gt;AS: S256(verifier)==challenge? code 1 lần dùng?
+    AS-&gt;&gt;C: access_token (JWT RS256, 10') + refresh_token + id_token
+    C-&gt;&gt;API: GET /orders (Bearer access_token)
+    API-&gt;&gt;API: JWKS verify sig, iss, aud, exp, scope
+    API-&gt;&gt;C: 200 JSON đơn hàng</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích</div>
+  <code>code</code> là "vé số 1 lần dùng" – attacker intercept được nhưng không có <code>code_verifier</code> nên không đổi được token. <code>state</code> bind callback về đúng browser session (chống CSRF login). <code>nonce</code> (OIDC) bind ID Token về đúng auth request (chống replay).
+</div>
+
+<h3 id="part6-2">6.2. So sánh 3 kiến trúc xác thực (flowchart)</h3>
+<pre class="mermaid">flowchart TD
+    A[Cần xác thực request?] --&gt; B{Cần revocation tức thì?}
+    B --&gt;|Có, high-risk| C[Opaque token + introspection]
+    B --&gt;|Không, scale quan trọng| D{Có browser/user session?}
+    D --&gt;|Có, web truyền thống| E[Session cookie server-side]
+    D --&gt;|Không, API/SPA/mobile| F[JWT self-contained]
+    C --&gt; G[1 hop mạng / request&lt;br/&gt;revocation chặt]
+    E --&gt; H[Cần Redis/DB&lt;br/&gt;khó đa-region]
+    F --&gt; I[Verify local, scale ngang&lt;br/&gt;TTL ngắn + rotation bù revocation]</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích</div>
+  Session cho revocation tức thì nhưng tốn store; JWT scale tốt nhưng "stolen token sống tới TTL"; opaque+introspection cân bằng nhưng thêm hop. BCP hiện đại: <strong>JWT ngắn TTL + refresh rotation</strong>, dùng opaque/introspection cho payment/high-risk.
+</div>
+
+<h3 id="part6-3">6.3. Kiến trúc OIDC (component)</h3>
+<pre class="mermaid">flowchart LR
+    RP[Relying Party&lt;br/&gt;ShopFi Web] --&gt; OP[OpenID Provider&lt;br/&gt;Google / Keycloak]
+    OP --&gt; DD["/.well-known/&lt;br/&gt;openid-configuration"]
+    OP --&gt; JWKS["/jwks.json&lt;br/&gt;public keys + kid"]
+    OP --&gt; UI["/userinfo&lt;br/&gt;profile claims"]
+    RP --&gt;|ID Token JWT| RP
+    OP --&gt;|backchannel logout| RP</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích</div>
+  Discovery document cho RP tự động tìm endpoints (authorization, token, userinfo, jwks, revocation). JWKS tách riêng public key để rotation không downtime. Backchannel logout broadcast "đăng xuất" từ OP → RP khi user logout tại IdP.
+</div>
+
+<h3 id="part6-4">6.4. JWT anatomy cắt ngang</h3>
+<pre class="mermaid">flowchart LR
+    subgraph JWT
+        H["header&lt;br/&gt;{'alg':'RS256','kid':'key-2026-01'}"] --&gt; P[payload&lt;br/&gt;iss, sub, aud, exp, scope] --&gt; S["signature&lt;br/&gt;RS256(header.payload)"]
+    end
+    ATK[Attacker đổi payload&lt;br/&gt;sub → admin] --&gt;|signature fail| S</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích</div>
+  Header chứa <code>alg</code> + <code>kid</code> (chọn key trong JWKS). Payload là claims dạng JSON <strong>plaintext</strong> – ai cũng đọc được, chỉ chống <em>tamper</em> chứ không chống <em>disclosure</em>. Signature tính trên <code>header.payload</code> → sửa bất kỳ byte nào đều fail verify.
+</div>
+
+<h3 id="part6-5">6.5. Token lifecycle timeline + refresh rotation</h3>
+<pre><code class="language-bash">access TTL 10'        refresh TTL 30d (idle 7d)
+|--[0']--active--[10']--expired
+                    |
+                    v  POST /token grant=refresh_token
+              rotate: RT mới, RT cũ bị thu hồi
+                    |
+        ┌───────────┴───────────┐
+   RT hợp lệ lần 1        RT đã dùng (reuse!)
+   → cấp AT + RT mới       → REVOKE CẢ FAMILY
+                            → user phải login lại</code></pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích</div>
+  Rotation giới hạn window stolen-token về TTL của RT cuối. Reuse detection phát hiện RT bị đánh cắp (attacker dùng RT đã bị rotate đi) → kill cả chuỗi RT liên quan (BCP RFC 9700).
+</div>
+
+<h3 id="part6-6">6.6. Attack map → mitigations</h3>
+<table>
+<thead><tr><th>Attack</th><th>Arrow</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>alg confusion (<code>alg:none</code>, HS256+public key)</td><td>header → verify</td><td><strong>allowlist alg</strong>, JWKS</td></tr>
+<tr><td>XSS token theft</td><td>localStorage → JS</td><td><strong>BFF httpOnly cookie</strong> + short TTL</td></tr>
+<tr><td>CSRF login</td><td>forged callback</td><td><strong><code>state</code></strong></td></tr>
+<tr><td>Open redirect</td><td>wildcard redirect_uri</td><td><strong>exact-match whitelist</strong></td></tr>
+<tr><td>Code interception</td><td>stolen <code>code</code></td><td><strong>PKCE S256</strong></td></tr>
+<tr><td>JWKS poisoning</td><td>attacker JWKS</td><td><strong>HTTPS + cert pinning / internal JWKS</strong></td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="part7-main">Scenario chính: "ShopFi – 1 IdP nội bộ cho 12 microservice + Google + partner API"</h3>
+
+<p><strong>Kiến trúc:</strong></p>
+<ul>
+<li><strong>Sign in with Google:</strong> dùng OIDC discovery của Google, <code>access_type=offline</code> để lấy refresh token, rotate khi có thể.</li>
+<li><strong>Tự host OP (Keycloak/ory) cho nhân viên + internal service</strong> dùng client credentials.</li>
+<li><strong>Frontend SPA (React):</strong> access token giữ <strong>trong memory</strong> (không localStorage); refresh qua <strong>httpOnly cookie</strong> theo <strong>BFF pattern</strong> (backend-for-frontend giữ refresh token, browser không thấy). XSS không ăn được cookie <code>httpOnly</code> + <code>Secure</code> + <code>SameSite=Lax</code>.</li>
+<li><strong>Microservice B (order-service)</strong> từ Lesson 32 nhận event → cần gọi service C với <strong>identity gốc</strong> → dùng <strong>token exchange</strong> (RFC 8693) / on-behalf-of: service B đổi external token sang internal token có claim <code>act</code> (actor) + <code>may_act</code>.</li>
+<li><strong>Partner API:</strong> client credentials + scope <code>orders:read</code>, TTL 5 phút, mTLS.</li>
+</ul>
+
+<p><strong>Số liệu kiểu production</strong> (số liệu minh hoạ, bám theo triết lý "tự chạy đo" – benchmark ở Part 3B):</p>
+<table>
+<thead><tr><th>Metric</th><th>Giá trị</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>JWT verify p99</td><td>0.4 ms</td><td>local RS256, không network</td></tr>
+<tr><td>JWKS cache hit</td><td>99.7%</td><td>TTL 5' + stale-while-revalidate</td></tr>
+<tr><td>Token size</td><td>1.2 KB</td><td>prune roles &gt; 3 claims → 700B</td></tr>
+<tr><td>Login sau bật PKCE</td><td>0 redirect-uri mismatch / 30 ngày</td><td>exact match</td></tr>
+</tbody>
+</table>
+
+<h3 id="part7-m2m">Scenario phụ: Machine-to-machine payment flow</h3>
+<p><code>client_credentials</code> + mTLS giữa payment-gateway ↔ ledger-service, scope <code>payments:write</code>, <strong>TTL 5 phút</strong> + DPoP proof – stolen token không dùng được trên máy khác.</p>
+
+<hr>
+
+<h2 id="part8">PART 8 – Failure Scenarios</h2>
+
+<table>
+<thead><tr><th>#</th><th>Symptom</th><th>Root cause</th><th>Detection</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Token <code>alg:none</code> accepted</td><td>Tin <code>alg</code> từ header</td><td>WAF/log <code>alg:none</code>; test suite</td><td><strong>allowlist alg</strong>, JWKS</td></tr>
+<tr><td>2</td><td>Login CSRF / code replay</td><td>Thiếu <code>state</code>/<code>nonce</code></td><td>callback không có state</td><td>state ngẫu nhiên + bind session; nonce OIDC</td></tr>
+<tr><td>3</td><td>Code leak → token đổi được</td><td><code>redirect_uri</code> wildcard</td><td>log redirect_uri lạ</td><td>exact-match whitelist</td></tr>
+<tr><td>4</td><td>XSS ăn token</td><td>localStorage</td><td>CSP, audit storage</td><td><strong>BFF httpOnly</strong> + short TTL</td></tr>
+<tr><td>5</td><td>Stolen RT vẫn hoạt động</td><td>Không rotation</td><td>RT reuse alert</td><td><strong>rotation + reuse detection</strong> → revoke family</td></tr>
+<tr><td>6</td><td>WAF cắt header 431</td><td>JWT 2KB+</td><td>log size p95</td><td>prune claims; reference token</td></tr>
+<tr><td>7</td><td>Token "valid" lệch clock</td><td>không có skew tolerance</td><td>nbf/exp drift alert</td><td>±30s tolerance (NTP sync)</td></tr>
+<tr><td>8</td><td>Toàn bộ verify fail 503</td><td>JWKS down</td><td>healthcheck JWKS</td><td>cache + S-W-R + startup prefetch</td></tr>
+<tr><td>9</td><td>Logout 1 tab còn login tab khác</td><td>không backchannel logout</td><td>OIDC logout event</td><td>backchannel/frontchannel logout; sliding timeout</td></tr>
+<tr><td>10</td><td>User đổi mật khẩu, token vẫn sống</td><td>không revocation</td><td>–</td><td>short TTL + revocation list high-risk</td></tr>
+</tbody>
+</table>
+
+<p><strong>Mini middleware Express – reject <code>alg</code> không allowlist:</strong></p>
+<pre><code class="language-typescript">import { jwtVerify, createRemoteJWKSet } from 'jose';
+const JWKS = createRemoteJWKSet(new URL('https://auth.shopfi.vn/jwks.json'));
+
+export async function auth(req: any, res: any, next: any) {
+  const token = (req.headers.authorization ?? '').replace('Bearer ', '');
+  try {
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: 'https://auth.shopfi.vn',
+      algorithms: ['RS256', 'ES256'],   // ← ALLOWLIST – không tin header
+    });
+    req.user = payload;
+    next();
+  } catch (e) {
+    res.status(401).set('WWW-Authenticate',
+      `Bearer error="invalid_token", error_description="${(e as Error).message}"`).end();
+  }
+}
+// Test: token alg:none → 401; token RS256 hợp lệ → 200</code></pre>
+
+<hr>
+
+<h2 id="part9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="part9-b1">Bảng 1 – Session vs Opaque+Introspection vs JWT</h3>
+<table>
+<thead><tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td><strong>Session server-side</strong></td><td>Revocation tức thì; data fresh</td><td>Tốn DB/Redis; khó đa-region; sticky/central store</td><td>Thấp</td><td>1–5ms lookup</td><td>Redis cluster</td><td>Web app nội bộ, admin</td></tr>
+<tr><td><strong>Opaque + introspection</strong></td><td>Revocation chặt; token nhỏ</td><td>Mỗi request +1 hop; AS là SPOF</td><td>Trung bình</td><td>+1 RTT</td><td>AS scale</td><td>Payment, high-risk API</td></tr>
+<tr><td><strong>JWT stateless</strong></td><td>Scale ngang; verify local</td><td>Revocation khó; payload stale; size</td><td>Trung bình</td><td>~µs local</td><td>Thấp (no session store)</td><td>Microservice internal, SPA + BFF</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-b2">Bảng 2 – Grant types</h3>
+<table>
+<thead><tr><th>Grant</th><th>Security profile</th><th>UX</th><th>Use case</th><th>Client</th></tr></thead>
+<tbody>
+<tr><td>Auth Code + <strong>PKCE</strong></td><td>Cao (BCP mặc định)</td><td>Tốt</td><td>Web/SPA/mobile</td><td>public/confidential</td></tr>
+<tr><td>Client Credentials</td><td>Cao (+mTLS)</td><td>N/A</td><td>M2M</td><td>confidential</td></tr>
+<tr><td>Device Code</td><td>Trung bình</td><td>TV/CLI</td><td>IoT</td><td>public</td></tr>
+<tr><td>Implicit / Password</td><td><strong>Thấp – deprecated</strong></td><td>Mượt nhưng nguy hiểm</td><td>Không dùng</td><td>–</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-b3">Bảng 3 – Signing algorithms</h3>
+<table>
+<thead><tr><th>Algorithm</th><th>Key sharing</th><th>Verify cost</th><th>Token size</th><th>Rotation</th><th>Khi nào dùng</th></tr></thead>
+<tbody>
+<tr><td>HS256</td><td>Shared secret</td><td>Rất nhanh</td><td>Nhỏ</td><td>Khó (phải distribute secret)</td><td>Single-party, internal</td></tr>
+<tr><td>RS256</td><td>Public verify</td><td>~µs–ms</td><td>Lớn (mod 2048)</td><td>Dễ (JWKS)</td><td>Multi-service mặc định</td></tr>
+<tr><td>PS256</td><td>Public verify</td><td>Như RS256</td><td>Lớn</td><td>Dễ</td><td>RS256 + padding an toàn hơn</td></tr>
+<tr><td>ES256</td><td>Public verify</td><td>Nhanh hơn RSA</td><td>Nhỏ (điểm EC)</td><td>Dễ</td><td>Token size critical</td></tr>
+<tr><td>EdDSA</td><td>Public verify</td><td>Rất nhanh</td><td>Nhỏ nhất</td><td>Dễ</td><td>Modern stack</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-b4">Bảng 4 – OIDC vs OAuth 2.0 thuần vs SAML</h3>
+<table>
+<thead><tr><th></th><th>OAuth 2.0 thuần</th><th>OIDC</th><th>SAML</th></tr></thead>
+<tbody>
+<tr><td>Identity layer</td><td>Không (chỉ delegation)</td><td><strong>Có</strong> (ID Token, UserInfo)</td><td>Có (Assertions XML)</td></tr>
+<tr><td>Format</td><td>Token opaque/JWT</td><td>JSON/JWT</td><td>XML</td></tr>
+<tr><td>Mobile/JS friendly</td><td>Cao</td><td><strong>Cao</strong></td><td>Thấp</td></tr>
+<tr><td>Legacy enterprise</td><td>Trung bình</td><td>Cao</td><td><strong>Cao</strong></td></tr>
+<tr><td>Khi dùng</td><td>Chỉ cần API scope</td><td><strong>Login user</strong></td><td>Enterprise SSO cũ</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-b5">Bảng 5 – Short-TTL + refresh vs Long-TTL JWT</h3>
+<table>
+<thead><tr><th></th><th>Short-TTL (5–15') + RT rotation</th><th>Long-TTL (24h+) JWT</th></tr></thead>
+<tbody>
+<tr><td>Stolen window</td><td>Nhỏ (TTL AT)</td><td>Lớn (cả ngày)</td></tr>
+<tr><td>Refresh call volume</td><td>Cao (cần rotation)</td><td>Thấp</td></tr>
+<tr><td>Revocation</td><td>Rotation bù</td><td>Cần DPoP / revocation list</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-choose">How to choose</h3>
+<ul>
+<li><strong>SPA:</strong> BFF + JWT trong memory, RT httpOnly cookie; PKCE bắt buộc.</li>
+<li><strong>Mobile:</strong> auth code + PKCE; secure storage (Keychain/Keystore), không SharedPreferences.</li>
+<li><strong>B2B API:</strong> client credentials + mTLS + scope chặt; JWT internal.</li>
+<li><strong>Internal m2m:</strong> JWT ngắn TTL (5') hoặc opaque + introspection; propagation qua event cần <strong>ký message</strong> (HMAC/JWS) ngoài JWT (Lesson 32).</li>
+</ul>
+
+<hr>
+
+<h2 id="part10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1 (~45') – "Sửa một Login tự chế hỏng hóc"</h3>
+
+<p><strong>Problem:</strong> Repo starter có login tự viết JWT với <code>alg:none</code> fallback, <code>redirect_uri</code> regex lỏng, state không tồn tại.</p>
+
+<p><strong>Starter code (<code>server.js</code> – các đoạn TODO):</strong></p>
+<pre><code class="language-javascript">// TODO1: ALLOWED_ALGS = ['RS256'] – reject nếu alg khác
+// TODO2: redirect_uri phải exact-match whitelist (KHÔNG regex)
+// TODO3: tạo state = randomBytes(16).toString('hex'), bind session, verify khi callback
+// TODO4: PKCE – verify S256(code_verifier) == code_challenge (crypto.timingSafeEqual)</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Bật allowlist algorithm RS256 – token <code>alg:none</code> bị reject.</li>
+<li>Implement <code>state</code> + verify khi callback.</li>
+<li>Exact redirect match (không <code>startsWith</code>, không regex).</li>
+<li>PKCE S256 verify tại <code>/token</code>.</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<table>
+<thead><tr><th>ID</th><th>Case</th><th>Expected</th></tr></thead>
+<tbody>
+<tr><td>T1</td><td>Token <code>alg:none</code></td><td>401 / reject</td></tr>
+<tr><td>T2</td><td>Callback thiếu state</td><td>400</td></tr>
+<tr><td>T3</td><td>Sai <code>code_verifier</code></td><td>400 <code>invalid_grant</code></td></tr>
+<tr><td>T4</td><td>Happy path</td><td>200, <code>id_token</code> có <code>nonce</code> khớp</td></tr>
+</tbody>
+</table>
+
+<p><strong>Hints (ẩn):</strong> <code>crypto.createHash('sha256')</code>, <code>crypto.timingSafeEqual</code>, <code>redirectUri !== expected</code> exact.</p>
+<p><strong>Acceptance criteria:</strong> 4/4 test pass; không còn <code>alg:none</code> trong code; regex redirect bị xóa.</p>
+<p><strong>Extension:</strong> thêm refresh token rotation + reuse detection.</p>
+
+<h3 id="part10-lab2">Lab 2 (~60') – "OIDC RP với Google + tự host OP, JWKS rotation"</h3>
+
+<p><strong>Problem:</strong> ShopFi cần đăng nhập bằng Google cho khách hàng và bằng OP tự host cho nhân viên, cùng một codebase RP. Bạn phải dựng flow OIDC hoàn chỉnh (discovery → code+PKCE → verify JWKS → refresh rotation → logout) và chứng minh JWKS rotation không downtime.</p>
+
+<p><strong>Setup:</strong> mock OP local (<code>oidc-provider</code>) để lab chạy offline, hoặc đăng ký OAuth client Google. Express + <code>openid-client</code> (TS) hoặc Spring Security OAuth2 Client (Java 17).</p>
+
+<p><strong>Starter code (<code>rp.ts</code> – các đoạn TODO):</strong></p>
+<pre><code class="language-typescript">// TODO1: discovery – Issuer.discover('https://op.example/.well-known/openid-configuration')
+// TODO2: authorizationUrl với code_challenge S256 + state + nonce lưu session
+// TODO3: callback – verify state, exchange code (code_verifier), verify ID token (iss, aud, nonce, exp) qua JWKS
+// TODO4: refresh – rotate refresh token, ghi log 5 dòng chuẩn (KHÔNG log access_token/id_token)
+// TODO5: logout – backchannel logout endpoint của OP</code></pre>
+
+<p><strong>Requirements:</strong> discovery, PKCE, nonce, token verify qua JWKS, refresh rotation, structured logging (<strong>không log token!</strong>), logout.</p>
+
+<p><strong>Expected log (5 dòng chuẩn):</strong></p>
+<pre><code class="language-bash">auth_start  state=... challenge=...
+callback    code received, state verified
+token_issued kid=key-2026-01 exp=+600s
+api_call GET /me 200 sub=user-42
+logout      backchannel 200</code></pre>
+
+<p><strong>Test cases:</strong> sai nonce → reject; JWKS rotate (kid mới + kid cũ grace 7 ngày) → không downtime; token hết hạn → silent refresh.</p>
+<p><strong>Acceptance criteria:</strong> 5 log chuẩn; JWKS rotation không downtime; token hết hạn tự refresh.</p>
+<p><strong>Extension:</strong> DPoP (RFC 9449) hoặc <code>resource</code> indicators (RFC 8707).</p>
+
+<h3 id="part10-lab3">Lab 3 (~60') – "Thiết kế Auth cho 12 microservice theo bài 32"</h3>
+
+<p><strong>Problem:</strong> Event-driven system cần <strong>propagate identity</strong> (Lesson 32) + gateway verify token 1 lần (token exchange sang internal token).</p>
+
+<p><strong>Starter code (template ADR – các đoạn TODO):</strong></p>
+<pre><code class="language-markdown"># ADR: Authentication cho 12 microservice (ShopFi)
+## Context
+- Clients: web SPA, mobile, partner API, 12 service event-driven
+- TODO1: Chọn JWT vs opaque + lý do (trade-off theo Part 9)
+- TODO2: TTL cụ thể cho từng tier (partner / internal / admin) + revocation strategy
+- TODO3: Key rotation runbook (JWKS dual-kid, grace window, rollback)
+- TODO4: Threat model STRIDE 5 mục (token leakage, alg confusion, CSRF, open redirect, RT reuse)
+- TODO5: Identity propagation qua event – ký message (HMAC/JWS) ngoài JWT
+## Decision
+- TODO: Bảng quyết định + diagram Mermaid (gateway → token exchange → services)</code></pre>
+
+<p><strong>Requirements:</strong> viết <strong>ADR 1 trang</strong> (template sẵn): chọn JWT vs opaque, TTL, revocation strategy, key rotation runbook, threat model 5 mục (STRIDE).</p>
+
+<p><strong>Deliverable:</strong> diagram Mermaid + bảng quyết định; test cases = câu hỏi review checklist.</p>
+<p><strong>Hints:</strong> correlation id ≠ authentication; identity propagation trong message cần <strong>ký message</strong> (HMAC/JWS) ngoài JWT.</p>
+<p><strong>Acceptance criteria:</strong> ADR đủ 5 mục; diagram thể hiện gateway + token exchange + event signing.</p>
+<p><strong>Extension:</strong> implement <code>X-Internal-Token</code> propagation qua header NATS/Kafka.</p>
+
+<hr>
+
+<h2 id="part11">PART 11 – Staff Engineer Perspective</h2>
+
+<h3 id="part11-senior">Senior Engineer cần gì</h3>
+<ul>
+<li>Chạy được flow đúng, đọc được spec (RFC 6749/7636/7519), fix được bug PKCE/redirect, viết được test verify token.</li>
+<li>Chẩn đoán được 401 theo từng claim (<code>iss</code>/<code>aud</code>/<code>exp</code>/<code>kid</code>) thay vì "token hỏng" chung chung.</li>
+<li>Viết được test case cho happy path + tamper + wrong-aud + PKCE fail (Lab 1, 4/4).</li>
+</ul>
+
+<h3 id="part11-staff">Staff Engineer cần sâu hơn</h3>
+<ul>
+<li>Threat model <strong>chủ động trước khi ship</strong> (không đợi pentest).</li>
+<li>Chọn TTL/revocation theo <strong>risk tier</strong> của hệ thống (payment vs blog) — ma trận ở mục Framework bên dưới.</li>
+<li>Đo JWKS/verify latency, JWKS cache hit rate (p50/p99, không chỉ trung bình).</li>
+<li>Viết <strong>migration plan</strong> session → JWT (hoặc ngược lại) với giai đoạn song song + rollback.</li>
+<li>Điều phối 1 PR cross-team: gateway + 3 service đổi format claim cùng lúc (tương tự event schema contract Lesson 32).</li>
+</ul>
+
+<h3 id="part11-principal">Principal Engineer quan tâm chiến lược</h3>
+<ul>
+<li><strong>Build vs buy:</strong> mua IdP (Auth0/Okta/Cognito) vs self-host (Keycloak/ory) theo team size, compliance (SOC2, PCI-DSS cho payment), time-to-market — case study dưới đây.</li>
+<li>Identity là <strong>platform capability</strong> ảnh hưởng mọi product – không để mỗi team tự làm auth (drift + lỗ hổng).</li>
+<li>Quyết định <strong>claims contract</strong> giữa team: schema evolution, versioning, backward compat – tương tự event schema trong Lesson 32.</li>
+<li>Organizational trade-off: 1 central security team ra standard vs mỗi team tự làm → drift.</li>
+<li><strong>Đặt guardrail thay vì gatekeeper:</strong> Principal viết RFC checklist + TTL matrix một lần để 7 team tự resolve nhất quán, không approve từng quyết định auth.</li>
+</ul>
+
+<h3 id="part11-case">Case study đa-team: mua Auth0 hay self-host Keycloak cho ShopFi? (quyết định trước PCI-DSS &amp; Black Friday)</h3>
+
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): ShopFi — e-commerce SaaS 2.1M MAU, 85 kỹ sư, 7 team. Auth hiện tại là <strong>5 cơ chế song song</strong>, mỗi team tự làm:</p>
+<ul>
+<li>Payments tự ký JWT <code>HS256</code> bằng shared secret rải 4 repo.</li>
+<li>Checkout dùng session cookie nội bộ.</li>
+<li>Mobile app giữ refresh token trong localStorage (2.4M cài đặt).</li>
+<li>18 partner B2B dùng <strong>static API key</strong> không có rotation.</li>
+<li>12 internal service verify JWKS mỗi kiểu một chút.</li>
+</ul>
+
+<p><strong>Trigger:</strong> audit PCI-DSS quý II phát hiện <strong>6 findings</strong> (shared secret, key không rotation, refresh token vĩnh viễn, thiếu audit log, <code>alg</code> allowlist không thống nhất, admin không MFA); SOC2 Type I cần evidence quý IV. Đồng thời <strong>Black Friday 11.11 còn 6 tuần</strong> — Checkout đóng băng code auth tới sau BF. Đây là quyết định Principal-level: 7 team, ràng buộc compliance + contract partner, và sai thì đắt cả hai hướng.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead><tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr></thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>9 eng</td><td>Đóng 6 PCI findings <strong>trước ngày đóng băng BF</strong>; cần audit log mọi payment action</td></tr>
+<tr><td><strong>Checkout / Web</strong></td><td>12 eng</td><td>Ship one-click checkout cho BF — <strong>0 thay đổi flow login</strong> trước 11.11</td></tr>
+<tr><td><strong>Mobile</strong></td><td>7 eng</td><td>Đưa refresh token khỏi localStorage (Keychain/Keystore) — nhưng app review 7 ngày, không kịp BF</td></tr>
+<tr><td><strong>Partner / BizDev</strong></td><td>4 eng</td><td>18 partner đang trả phí API — migration không được làm partner churn</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>10 eng</td><td>Đã vận hành 12 service k8s, đề xuất <strong>Keycloak self-host</strong> (không lock-in)</td></tr>
+<tr><td><strong>Security / Compliance</strong></td><td>3 eng</td><td>Đẩy <strong>Auth0</strong> (SOC2 report + MFA + audit log có sẵn); evidence cho Q4</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>Cap recurring budget <strong>$3.5K/tháng</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<table>
+<thead><tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr></thead>
+<tbody>
+<tr><td>Timeline</td><td>Payments: migrate ngay, compliance là đỏ</td><td>Checkout: freeze mọi auth tới sau BF</td><td>Cùng 6 tuần, khác loại rủi ro (phạt vs regression conversion)</td></tr>
+<tr><td>Buy vs self-host</td><td>Security: Auth0, evidence có sẵn</td><td>Platform: Keycloak, không lock-in + đã có k8s</td><td>Khác cost center — Finance cap $3.5K, Platform không trả license</td></tr>
+<tr><td>Scope migration</td><td>Platform: migrate hết 5 cơ chế một lần</td><td>Mobile + Partner: wave-by-wave, app review + partner contract</td><td>Migrate = rủi ro cho team phải đổi integration</td></tr>
+<tr><td>Ai chịu partner churn?</td><td>BizDev: 18 partner static key phải giữ dual-run</td><td>Platform: dual-run = 2 stack, ops nhân đôi</td><td>Chưa ai quantify <strong>cost of dual-run</strong> vs <strong>cost of partner churn</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước, Staff làm decider-facilitator:</strong></p>
+<ol>
+<li><strong>Classify:</strong> multi-team + vendor contract (one-way door phần lớn) → bắt buộc RFC, Principal làm decider-facilitator — không team nào tự chốt.</li>
+<li><strong>Tách quyết định theo reversibility</strong> (bước phá deadlock):
+<ul>
+<li>(a) <strong>Claims contract + SDK verify tập trung</strong> (1 library, alg allowlist) — reversible, làm ngay tuần 1, không đụng UX;</li>
+<li>(b) <strong>Auth0 cho employee + admin</strong> (MFA + audit log đóng PCI findings) — reversible 30 ngày exit, làm trước freeze;</li>
+<li>(c) <strong>Partner: static key → OAuth client credentials</strong>, dual-run 90 ngày — reversible, wave theo contract từng partner;</li>
+<li>(d) <strong>Customer session migration sang IdP</strong> — one-way door (đụng mobile app + BF) → hoãn RFC riêng, revisit sau BF.</li>
+</ul>
+Gộp 4 quyết định có reversibility khác nhau thành 1 = deadlock (bài học L44). Tách ra: Payments thắng (a)(b), Checkout giữ nguyên login trước BF, Partner có dual-run, Mobile có wave riêng.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, <strong>bắt buộc</strong> hỏi team sẽ <em>mất</em> lợi ích (Checkout: "điều gì bắt bạn freeze auth?"; Partner: "điều gì làm partner churn?") — devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer): Compliance readiness 30% · TCO 3 năm 25% · Ops burden 20% · Migration risk 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + TCO + sensitivity</strong> (bảng bên dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li><strong>Chọn Auth0 cho employee/admin + partner OAuth</strong> (thắng weighted score), với <strong>firm quote 3 năm ≤ $6K/tháng</strong> — vượt thì RFC tự mở lại (break-even ở mục quant);</li>
+<li>Customer session <strong>giữ JWT homegrown</strong> với claims contract mới + TTL matrix — revisit RFC sau BF (one-way door có cửa thoát);</li>
+<li>18 partner dual-run 90 ngày, kill static key theo lịch contract;</li>
+<li>Revisit date: sau 6 tháng. Kill criteria: Auth0 price &gt; $6K/tháng 2 tháng liên tiếp, HOẶC auth incident &gt; 1/tháng → xem lại.</li>
+</ul></li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead><tr><th>Tiêu chí</th><th>Trọng số</th><th>Auth0 (chọn)</th><th>Keycloak self-host</th><th>Status quo 5 cơ chế</th></tr></thead>
+<tbody>
+<tr><td>Compliance readiness</td><td>30%</td><td>5</td><td>3</td><td>1</td></tr>
+<tr><td>TCO 3 năm</td><td>25%</td><td>3</td><td>4</td><td>2</td></tr>
+<tr><td>Ops burden</td><td>20%</td><td>5</td><td>3</td><td>1</td></tr>
+<tr><td>Migration risk</td><td>15%</td><td>4</td><td>3</td><td>4</td></tr>
+<tr><td>Exit cost</td><td>10%</td><td>2</td><td>5</td><td>5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>4.05</strong></td><td><strong>3.45</strong></td><td><strong>2.10</strong></td></tr>
+</tbody>
+</table>
+
+<pre class="mermaid">flowchart TD
+    A["6 PCI findings + 5 cơ chế auth"] --&gt; B{Multi-team +&lt;br/&gt;vendor contract?}
+    B -- "Yes" --&gt; C["RFC 1 trang&lt;br/&gt;Principal = decider-facilitator"]
+    C --&gt; D["Consultation:&lt;br/&gt;hỏi team sẽ MẤT lợi ích"]
+    D --&gt; E["Agree tiêu chí&lt;br/&gt;+ weighted scoring"]
+    E --&gt; F["TCO 3 năm&lt;br/&gt;+ sensitivity + break-even"]
+    F --&gt; G["RFC review 5 ngày&lt;br/&gt;silence = dissent"]
+    G --&gt; H["Decision: Auth0 + waves&lt;br/&gt;+ revisit + kill criteria"]
+    H --&gt; I["Measure → Revisit&lt;br/&gt;hoặc Supersede"]
+    B -- "No, 1 team + reversible" --&gt; J["Staff approve&lt;br/&gt;ADR nửa trang"]</pre>
+
+<p><strong>Kết quả (mô phỏng, 6 tháng):</strong></p>
+<ul>
+<li>Đóng <strong>6/6 PCI findings</strong> đúng hạn trước freeze BF — 0 penalty contract.</li>
+<li>BF 11.11: <strong>0 auth incident</strong>, Checkout không đổi 1 dòng flow login (đạt cả hai mục tiêu).</li>
+<li>18/18 partner migrate sang client credentials trong window dual-run 90 ngày — <strong>0 partner churn</strong>.</li>
+<li>Onboard 12 internal service vào standard mới: <strong>5 ngày/service → 0.5 ngày</strong> (SDK tự đăng ký qua discovery).</li>
+<li>SOC2 evidence collection: <strong>3 tuần → 2 ngày</strong> (export từ IdP thay vì thu thập tay).</li>
+<li>Auth incident: <strong>1.7/tháng → 0.3/tháng (−82%)</strong>; shared secret còn lại: <strong>4 repo → 0</strong>.</li>
+</ul>
+
+<h3 id="part11-quant">Phân tích định lượng: TCO 3 năm · cost of delay · sensitivity · ROI · org metrics</h3>
+
+<p>Principal không bàn "Auth0 đắt hơn Keycloak" — bàn <em>TCO 3 năm bao nhiêu, giá của việc KHÔNG quyết định, quyết định có robust trước sai lệch không</em>. Số liệu case study ShopFi (mô phỏng; eng-month <strong>$15K</strong>, FTE fully-loaded <strong>$165K/năm</strong>, 36 tháng):</p>
+
+<p><strong>1. Cost of delay — giá của việc KHÔNG quyết định:</strong></p>
+<pre><code class="language-text">CoD/tuần = penalty PCI + incident auth tiếp tục + audit re-work
+  PCI findings treo (deadline 6 tuần): penalty contract $20K/tháng ≈ $4.6K/tuần
+  Incident auth:   1.7/tháng × $4.5K business cost ≈ $1.8K/tuần
+  Audit re-work:   6 findings × $1K/tuần external consultant ≈ $6K/tuần
+  → CoD ≈ $12K/tuần — treo 6 tuần deadline = ~$72K
+  (SOC2 Type I trễ 1 quý còn mất 2 deal enterprise ≈ $60K — one-time, ghi riêng)
+  → Đó là NGÔN NGỮ stakeholder hiểu,
+    không phải "auth quan trọng nên làm sớm"</code></pre>
+
+<p><strong>2. TCO 3 năm — 3 phương án:</strong></p>
+<table>
+<thead><tr><th>Thành phần (36 tháng)</th><th>A: Auth0 managed (chọn)</th><th>B: Keycloak self-host</th><th>C: Status quo 5 cơ chế</th></tr></thead>
+<tbody>
+<tr><td>License / infra</td><td>$126K ($3.5K/tháng)</td><td>$22K (k8s cluster $600/tháng)</td><td>—</td></tr>
+<tr><td>Nhân sự vận hành</td><td>$49.5K (0.1 FTE)</td><td>$247.5K (0.5 FTE)</td><td>$346.5K (0.7 FTE cho 5 stack)</td></tr>
+<tr><td>Migration (eng-months)</td><td>$60K (4 EM)</td><td>$75K (5 EM)</td><td>—</td></tr>
+<tr><td>Compliance evidence tự build</td><td>—</td><td>$30K (audit log + SOC2 pack)</td><td>$60K (external consultant)</td></tr>
+<tr><td>Incident auth (ước lượng, confidence thấp)</td><td>$49K (0.3/tháng)</td><td>$81K (0.5/tháng)</td><td>$275K (1.7/tháng)</td></tr>
+<tr><td>Deal mất vì SOC2 trễ</td><td>—</td><td>—</td><td>$60K</td></tr>
+<tr><td>Exit provision</td><td>$15K (export + overlap 30 ngày)</td><td>—</td><td>—</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$299.5K</strong></td><td><strong>$455.5K</strong></td><td><strong>$741.5K</strong></td></tr>
+</tbody>
+</table>
+<p><em>Mọi giá × $4.5K/incident × số tháng; ops = FTE × $165K/năm × 3.</em></p>
+
+<p><strong>Đọc bảng:</strong> status quo "miễn phí" là ảo giác — $741.5K, gấp <strong>2.5×</strong> Auth0. Keycloak thắng trên license nhưng thua trên ops (0.5 FTE vận hành + compliance tự làm). Break-even <strong>A vs B</strong> khi license Auth0 vượt <strong>≈ $7.8K/tháng</strong> (tính: $299.5K = 36×L + $173.5K chi phí cố định khác → L ≈ $7.8K); cushion <strong>+124%</strong> so với $3.5K quote.</p>
+
+<p><strong>3. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<table>
+<thead><tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr></thead>
+<tbody>
+<tr><td>Auth0 license +50% ($5.25K/tháng)</td><td>MAU tăng, giá list</td><td>A ≈ $362K; B $455.5K</td><td><strong>Không</strong> — A vẫn thắng; cushion còn lớn</td></tr>
+<tr><td>Auth0 license +124% ($7.8K/tháng)</td><td>giá list gấp 2.2×</td><td>A = B ≈ $456K</td><td><strong>CÓ — đây là điểm break.</strong> RFC phải chốt <strong>firm quote ≤ $6K</strong> (an toàn 24% dưới break-even) trước khi ký</td></tr>
+<tr><td>Keycloak ops 0.5 → 0.15 FTE</td><td>Platform tự động hoá giỏi hơn ước tính rất nhiều</td><td>B ≈ $282K; A $299.5K</td><td><strong>CÓ</strong> — B thắng. Platform phải chứng minh bằng <strong>số liệu ops 3 tháng</strong>, không phải lời hứa</td></tr>
+<tr><td>Migration overrun ×1.5</td><td>Ước tính 4 EM → 6 EM</td><td>A ≈ $330K; B ≈ $493K</td><td>Không — C luôn thua, thứ tự A/B giữ nguyên</td></tr>
+<tr><td>SOC2 không cần (không bán enterprise)</td><td>Trừ $60K deal mất</td><td>C ≈ $681K; A $299.5K</td><td>Không — C vẫn thua; <strong>PCI vẫn bắt buộc</strong>, compliance không phải driver duy nhất</td></tr>
+<tr><td>Partner churn 2/18 nếu migrate nhanh</td><td>Mất $45K ARR mỗi partner — cả A lẫn B</td><td>A ≈ $345K; B ≈ $501K</td><td>Không — dual-run 90 ngày (đã chọn) chính là bảo hiểm cho trục này</td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+  <div class="callout-title">Quy tắc sensitivity cho Principal</div>
+  Nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em> ở đúng trục đó: thu thập dữ liệu <strong>trước</strong> commit. Trường hợp này recommendation đổi ở <strong>2 trục nhưng cả hai đều đo được trước khi ký</strong>: (1) giá Auth0 — chốt bằng firm quote 3 năm ≤ $6K; (2) ops Keycloak — đo 3 tháng nếu muốn giữ cửa fallback. Các trục khác (migration overrun, SOC2, partner churn) không đổi thứ tự → tiến hành, ghi assumptions + revisit date. RFC ShopFi có điều kiện approve: <em>"chốt khi Auth0 confirm ≤ $6K/tháng + exit clause 30 ngày; nếu fail → auto-fallback Keycloak với capacity ops đã budget"</em>. <strong>Đừng cộng incident hai lần</strong> — hàng incident trong TCO đã là chi phí; ROI bên dưới chỉ tách benefit ra để trả lời "khi nào hoà vốn", không phải bảng thứ hai.
+</div>
+
+<p><strong>4. ROI của chính việc chuẩn hoá identity</strong> (Principal phải defend cả "tại sao tốn 4 eng-months cho auth khi team cần feature"):</p>
+<table>
+<thead><tr><th>Thành phần</th><th>Ước tính/năm</th><th>Giả định</th></tr></thead>
+<tbody>
+<tr><td><strong>Chi phí:</strong> migration + review</td><td>−$30K</td><td>4 EM = $60K một lần, amortize 2 năm</td></tr>
+<tr><td><strong>Onboard service nhanh hơn</strong></td><td>+$33K</td><td>12 service/năm × 4.5 ngày × $620/ngày</td></tr>
+<tr><td><strong>Giảm incident</strong></td><td>+$75K</td><td>1.4 incident/tháng × $4.5K × 12 tháng</td></tr>
+<tr><td><strong>SOC2 evidence tự động</strong></td><td>+$40K</td><td>2 đợt × 3 tuần × 40h × $100/h ≈ $24K + deal velocity $16K</td></tr>
+<tr><td><strong>Net benefit (sau năm 1)</strong></td><td><strong>≈ +$118K/năm · ROI ≈ 3.9×</strong></td><td>Payback ≈ 6 tháng ($60K ÷ $118K)</td></tr>
+</tbody>
+</table>
+
+<p><strong>5. Org metrics — measure trước/sau 6 tháng</strong> (không measure thì không improve, và không defend được quyết định ở review):</p>
+<table>
+<thead><tr><th>Metric</th><th>Trước</th><th>Sau 6 tháng</th><th>Nguồn đo</th></tr></thead>
+<tbody>
+<tr><td>Số cơ chế auth song song</td><td>5</td><td>2 (IdP + customer JWT contract)</td><td>repo inventory</td></tr>
+<tr><td>Mean time onboard service → SSO</td><td>5 ngày</td><td>0.5 ngày</td><td>ticket timestamps</td></tr>
+<tr><td>PCI findings còn mở</td><td>6</td><td>0</td><td>audit tracker</td></tr>
+<tr><td>Auth incident / tháng</td><td>1.7</td><td>0.3</td><td>incident log</td></tr>
+<tr><td>Time xoay partner API key</td><td>45 ngày (manual)</td><td>0 (tự động, 90 ngày grace)</td><td>partner dashboard</td></tr>
+<tr><td>SOC2 evidence collection</td><td>3 tuần</td><td>2 ngày</td><td>audit prep log</td></tr>
+<tr><td>Shared secret trong repo</td><td>4</td><td>0</td><td>secret scanner</td></tr>
+</tbody>
+</table>
+
+<h3 id="part11-framework">Framework: Design doc 1 trang · RFC checklist · TTL/risk matrix + decision ladder</h3>
+
+<p>Bullet chung chung không scale — Principal cần <strong>artifact copy-paste được</strong> cho 7 team. Ba công cụ, ba câu hỏi: <em>Design doc</em> trả lời "cái này đáng quyết không", <em>RFC checklist</em> trả lời "quyết định này đã đủ chắc chưa", <em>TTL matrix + ladder</em> trả lời "team tự quyết được tới đâu".</p>
+
+<p><strong>Template A — Design doc 1 trang cho quyết định auth</strong> (≤ 600 từ; vượt = chưa đủ chín, cắt chứ không thêm trang):</p>
+<pre><code class="language-text">════════════════════════════════════════════════════════
+AUTH DESIGN DOC — 1 TRANG (≤ 600 từ)
+════════════════════════════════════════════════════════
+TITLE        · Status: Draft/Review/Accepted · Deciders: [...] · Date
+
+1. PROBLEM         2–3 câu, BẮT BUỘC có con số:
+                   "5 cơ chế song song, 6 PCI findings,
+                   CoD $12K/tuần."
+2. THREAT MODEL    3–5 dòng STRIDE áp dụng cho thay đổi này
+                   (token leakage? alg confusion? CSRF?
+                    open redirect? RT reuse?) — không phải
+                   full STRIDE 12 cột, chỉ delta so với hiện tại.
+3. GOALS           3–5 bullet đo được (đóng 6 findings,
+                   onboard ≤ 1 ngày).
+   NON-GOALS       2–3 bullet (KHÔNG migrate customer session
+                   trong RFC này — wave riêng).
+4. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 3 năm.
+5. RECOMMENDATION  Option thắng + bảng weighted criteria
+                   (tiêu chí phải đã agree với stakeholders).
+6. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực: "exit cost $15K", "0.1 FTE ops".
+7. METRICS         2–3 org metric theo dõi sau khi ship.
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (giá &gt; $6K/tháng → tự mở lại RFC).
+8. REFERENCES      Link RFC 6749/7636/9700, threat model,
+                   dashboard TCO, incident trước đây.
+────────────────────────────────────────────────────────
+Quy tắc: pre-read ≥ 24h trước meeting. Meeting 30 phút
+         — không đọc doc trong meeting.
+════════════════════════════════════════════════════════</code></pre>
+
+<p><strong>Template B — RFC checklist cho quyết định auth đa-team</strong> (tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC CHECKLIST — AUTH / IDENTITY (trước khi gửi review)
+□ Problem statement có CoD định lượng ($/tuần trì hoãn)
+□ ĐÚNG 3 options thật — không phải 1 real + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã hỏi team MẤT lợi ích chưa? (ghi tên, không ghi "team")
+□ Threat model delta 3–5 dòng (mục 2 của design doc)
+□ Migration waves: reversible trước, one-way door sau;
+  mỗi wave có rollback plan 1 dòng
+□ Backward compat: claim schema versioning + dual-run
+  window (RFC 8693 / event contract Lesson 32)
+□ Compliance evidence: option này đóng findings nào?
+  (liệt kê ID findings)
+□ TTL matrix áp dụng cho token mới (mục C bên dưới)
+□ Org metrics trước/sau + source đo (ticket? scanner?)
+□ Revisit date ≤ 6 tháng + kill criteria dạng số
+□ Security review sign-off (1 reviewer ngoài team đề xuất)
+Silence = dissent trong 5 ngày. Một approver duy nhất.
+════════════════════════════════════════════════════════</code></pre>
+
+<p><strong>Template C — TTL / risk-tier matrix</strong> (Staff viết một lần, mọi team tự áp — thay cho mỗi PR lại bàn TTL):</p>
+<table>
+<thead><tr><th>Risk tier</th><th>Ví dụ claim/scope</th><th>Access TTL</th><th>Refresh</th><th>Revocation</th><th>Controls bắt buộc</th></tr></thead>
+<tbody>
+<tr><td><strong>Tier 1 — high-risk</strong></td><td><code>payments:write</code>, admin, PII export</td><td><strong>5 phút</strong></td><td>7 ngày, rotation + reuse detection → revoke family</td><td>Introspection bắt buộc (RFC 7662)</td><td>DPoP/mTLS, audit log mọi call, MFA</td></tr>
+<tr><td><strong>Tier 2 — standard</strong></td><td><code>orders:read</code>, profile, checkout</td><td><strong>15 phút</strong></td><td>30 ngày, rotation</td><td>Short TTL bù; denylist high-risk <code>jti</code></td><td>alg allowlist, claim prune, JWKS cache</td></tr>
+<tr><td><strong>Tier 3 — low-risk</strong></td><td>public content, search, analytics</td><td><strong>60 phút</strong></td><td>90 ngày</td><td>Chấp nhận TTL (không revoke sớm)</td><td>alg allowlist, exact-match <code>aud</code></td></tr>
+</tbody>
+</table>
+
+<p><strong>Decision ladder — team tự quyết được tới đâu</strong> (Principal đặt guardrail, không approve từng cái):</p>
+<table>
+<thead><tr><th>Cấp</th><th>Điều kiện</th><th>Quyết bởi</th><th>Artifact</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Two-way door, 1 team</strong></td><td>Thêm claim, đổi TTL trong matrix, thêm scope</td><td>Tech lead team</td><td>PR 1 dòng trong decision log</td></tr>
+<tr><td><strong>2. Multi-team HOẶC đổi matrix</strong></td><td>2+ team dùng cùng claim/token, đổi TTL matrix</td><td>Staff (decider-facilitator)</td><td>ADR nửa trang + consultation 1h</td></tr>
+<tr><td><strong>3. One-way door + multi-team</strong></td><td>Đổi IdP/vendor, kill cơ chế auth cũ, partner contract</td><td>Principal + RFC</td><td>Design doc 1 trang + RFC checklist B</td></tr>
+<tr><td><strong>4. Compliance deadline &lt; 2 tuần</strong></td><td>PCI/SOC2 findings đỏ</td><td>Principal, emergency ADR 24h</td><td>1 trang, CoD viết trước, revisit 30 ngày</td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+  <div class="callout-title">Ba công cụ, ba câu hỏi</div>
+  <strong>Design doc</strong> trả lời "đáng quyết không" (threat model + CoD). <strong>RFC checklist</strong> trả lời "đủ chắc chưa" (3 options + waves + kill criteria). <strong>TTL matrix + ladder</strong> trả lời "ai quyết tới đâu" (7 team tự resolve nhất quán). Senior chạy ladder cấp 1–2 cho việc thường ngày; Staff viết matrix + checklist cho công ty; Principal viết policy một lần — đúng mục "guardrail thay vì gatekeeper" ở đầu PART.
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">Tình huống quyết định</div>
+  <em>"Giảm refresh call volume 40% bằng cách tăng access TTL lên 24h – Staff đề xuất gì?"</em><br>
+  → Bàn về: stolen window tăng 144×; cần DPoP (sender-constrained) + risk-based TTL theo matrix (admin Tier 1 = 5', customer Tier 2 = 15', chỉ Tier 3 được dài) + revocation list; measurement trước/sau (refresh QPS, stolen-token incidents). TTL 24h cho Tier 1 = tự reject bằng chính matrix bạn đã agree.
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 – Knowledge Assessment (KHÔNG hiện đáp án)</h2>
+
+<h3 id="part12-5q">5 câu hiểu biết</h3>
+<ol>
+<li>OAuth 2.0 khác gì OIDC? Vì sao nói "dùng OAuth để login" là sai về mặt khái niệm?</li>
+<li><code>state</code> và <code>nonce</code> giải quyết 2 vấn đề gì, khác nhau thế nào?</li>
+<li>Giải thích tại sao JWT <code>alg</code> phải được allowlist phía server thay vì tin header.</li>
+<li>Refresh token rotation + reuse detection hoạt động ra sao, sự cố gì nó phát hiện được?</li>
+<li>JWKS dùng để làm gì, <code>kid</code> đóng vai trò gì khi rotate key?</li>
+</ol>
+
+<h3 id="part12-3q">3 phân tích tình huống</h3>
+<ol start="6">
+<li>SPA lưu access token 24h trong localStorage; attacker qua XSS ăn token. Phân tích chuỗi tấn công và thiết kế lại (BFF? TTL? DPoP?).</li>
+<li>Service A verify token thành công nhưng gọi Service B bị 401 <code>invalid_aud</code> – chẩn đoán root cause theo từng khả năng (aud claim, issuer, clock, JWKS kid).</li>
+<li>Đội phát hiện refresh token bị đánh cắp nhưng access token vẫn sống 10 phút – kế hoạch ứng phó (revocation, session termination, log, force re-login) và bài học kiến trúc.</li>
+</ol>
+
+<h3 id="part12-2q">2 thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế authentication cho e-commerce có web + mobile + third-party partner API + 10 microservice event-driven: chọn grant nào cho từng client, TTL, revocation, cách propagate identity qua event (Lesson 32), tiêu chí để chọn self-host OP.</li>
+<li>Thiết kế migration từ session cookie truyền thống sang OIDC+self-host cho hệ thống đang chạy production 2 triệu user/ngày: giai đoạn song song, rollback plan, đo lường, rủi ro.</li>
+</ol>
+
+<h3 id="part12-1q">1 bài tổng hợp</h3>
+<ol start="11">
+<li>Viết threat model (STRIDE) + bảng trade-off + recommendation 1 trang cho startup fintech chọn giải pháp authentication, với ràng buộc: team 4 người, cần SSO Google, API partner, tuân thủ PCI-DSS, ngân sách $0–500/tháng.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 – Flashcards</h2>
+
+<div class="flashcard"><div class="q">1. Q: OAuth 2.0 là gì?</div><div class="a">A: Authorization framework cho phép app truy cập tài nguyên thay mặt user bằng grant delegation, không định nghĩa authentication cho người dùng.</div></div>
+<div class="flashcard"><div class="q">2. Q: OIDC thêm gì trên OAuth?</div><div class="a">A: ID Token (JWT), UserInfo, discovery, flows login chuẩn – biến OAuth thành authentication protocol.</div></div>
+<div class="flashcard"><div class="q">3. Q: Purpose của <code>state</code>?</div><div class="a">A: Chống CSRF / authorization code injection – bind request đến browser session, ngẫu nhiên &amp; verify khi callback.</div></div>
+<div class="flashcard"><div class="q">4. Q: Purpose của <code>nonce</code>?</div><div class="a">A: Chống replay ID token trong OIDC, bind token đến auth request cụ thể.</div></div>
+<div class="flashcard"><div class="q">5. Q: <code>iss</code>, <code>aud</code>, <code>exp</code> lần lượt kiểm tra gì?</div><div class="a">A: issuer nào cấp, audience nào được dùng, hết hạn lúc nào.</div></div>
+<div class="flashcard"><div class="q">6. Q: PKCE giải quyết gì mà <code>state</code> không?</div><div class="a">A: Chống interception của authorization code ở public client (S256 challenge); <code>state</code> chống CSRF.</div></div>
+<div class="flashcard"><div class="q">7. Q: Khi nào chọn opaque token + introspection thay JWT?</div><div class="a">A: Khi cần revocation tức thì, kiểm soát tập trung, token nhỏ – chấp nhận thêm 1 hop.</div></div>
+<div class="flashcard"><div class="q">8. Q: Dấu hiệu nhận biết algorithm confusion?</div><div class="a">A: Server tin <code>alg</code> từ header; HS256 ký bằng public key (secret attacker biết từ JWKS) → attacker tự ký token hợp lệ.</div></div>
+
+<hr>
+
+<h2 id="part14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-core">Core concepts</h3>
+<ul>
+<li><strong>OAuth 2.0</strong> = delegation; <strong>OIDC</strong> = identity layer; <strong>JWT</strong> = carrier format – phân tách rõ 3 khái niệm.</li>
+<li><strong>Authorization Code + PKCE</strong> là flow mặc định (BCP RFC 9700).</li>
+<li>Token lifecycle: <strong>TTL ngắn + rotation + revocation + introspection</strong>.</li>
+<li><strong>JWKS &amp; key rotation</strong> không downtime; <strong>alg allowlist</strong> bắt buộc.</li>
+</ul>
+
+<h3 id="part14-takeaways">Key takeaways</h3>
+<ol>
+<li>"OAuth không phải login" – đó là delegation framework.</li>
+<li>"JWT là trust document – verify mọi claim, không tin header."</li>
+<li>"Stateless đổi lấy khó thu hồi – bù bằng TTL + rotation + revocation list."</li>
+<li>"PKCE không phải optional" cho public client.</li>
+<li>"Bearer token = tiền mặt – DPoP là thẻ có PIN."</li>
+<li>"Exact-match redirect_uri, không regex, không startsWith."</li>
+<li>"Không log token, không put PII vào JWT payload."</li>
+<li>"Correlation id ≠ authentication" (Lesson 32).</li>
+</ol>
+
+<h3 id="part14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Chạy được Lab 1 với 4/4 test pass</li>
+<li>Giải thích được bằng lời khác nhau 3 khái niệm (OAuth/OIDC/JWT)</li>
+<li>Vẽ được sequence flow từ trí nhớ</li>
+<li>Chỉ ra 5 failure trong Part 8 kèm fix</li>
+<li>Viết được bảng trade-off cho case của mình</li>
+<li>Trả lời được 11 câu assessment mà không cần mở tài liệu</li>
+</ul>
+
+<h3 id="part14-links">Liên hệ tiếp</h3>
+<ul>
+<li><strong>Lesson 34 (Authorization):</strong> dùng <code>scope</code>/<code>roles</code>/<code>claims</code> từ JWT này để ra quyết định RBAC/ABAC/ReBAC.</li>
+<li><strong>Đọc thêm:</strong> RFC 6749, RFC 7636, RFC 7519, RFC 7662, OIDC Core 1.0, OAuth 2.0 Security BCP (RFC 9700), OWASP JWT Cheat Sheet, Spring Security OAuth2 docs.</li>
+</ul>
+
+<nav class="lesson-nav">
+  <a href="lesson_32.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Event-Driven Microservices Communication</strong></div>
+  </a>
+  <a class="next" href="lesson_34.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Authorization: RBAC, ABAC, ReBAC</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Security · Lesson 33 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js (SRI integrity) -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js" integrity="sha384-Uq05+JLko69eOiPr39ta9bh7kld5PKZoU+fF7g0EXTAriEollhZ+DrN8Q/Oi8J2Q" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js" integrity="sha384-6QJu8apxMmB9TiPVWzYKF5pRgKcz7snO0/QU+MrWmgBLECQjoa6erxX2VQ5t41Jd" crossorigin="anonymous"></script>
+
+<!-- Mermaid (pinned version) -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-33-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

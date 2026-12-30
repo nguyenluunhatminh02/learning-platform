@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 79: LLM Evals & Cost Engineering — Eval Frameworks, Token Cost, Latency Budget</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+.mermaid-output { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; cursor: pointer; user-select: none; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+.checklist li.done { color: var(--text-muted); text-decoration: line-through; }
+.checklist li.done::before { content: "☑ "; color: var(--accent-2); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 7 <span>|</span> AI Engineering <span>|</span> Lesson 79</div>
+    <h1>LLM Evals & Cost Engineering — Eval Frameworks, Token Cost, Latency Budget</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 79 — LLM Evals & Cost Engineering: Eval Frameworks, Token Cost, Latency Budget</h1>
+
+<p><strong>Stage 7 · Module: AI Engineering · Bài 79 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_78.html">Lesson 78 — RAG Production Stack</a> · <strong>Bài sau:</strong> <a href="lesson_80.html">Lesson 80 — AI-assisted Development Workflow</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Python 3.10+ + TypeScript (code chạy được)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Thiết kế được eval framework cho LLM feature: phân biệt 3 loại eval (exact match, semantic/human-in-loop, LLM-as-judge) và biết khi nào dùng loại nào.</li>
+<li>Xây dựng được eval dataset + regression CI gate: golden dataset, test set splitting (dev/test holdout), và cách chặn regression khi ship prompt/model mới.</li>
+<li>Mô hình hóa được token cost chính xác: input/output/cache pricing, cách tính cost per request, cost per feature, và cách reduce cost bằng prompt caching + output length control.</li>
+<li>Thiết kế được latency budget cho LLM feature: TTFT (time to first token), throughput (tokens/s), streaming vs non-streaming, và cách phân bổ budget cho từng stage (retrieval + prompt build + inference).</li>
+<li>Vận hành được rate limit & retry cho inference API: exponential backoff, jitter, circuit breaker, và cách xử lý quota exhaustion (429) mà không drop request.</li>
+<li>Ra quyết định được khi nào fine-tune vs RAG vs prompt-only: framework dựa trên data availability, cost, latency, và maintenance burden.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 78 (RAG Production Stack) — hiểu pipeline RAG và retrieval eval.</li>
+<li>Hiểu cơ bản về LLM API (OpenAI, Anthropic): prompt, completion, token.</li>
+<li>Kiến thức TypeScript/Python cơ bản.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 78 đã dạy cách đo retrieval quality (recall@k, MRR, nDCG) — bài này mở rộng sang đo generation quality và chi phí: retrieval tốt rồi, nhưng answer có faithful không, tốn bao nhiêu tiền, và có regress không khi ship prompt mới?</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 80 dạy AI-assisted development workflow — sau khi biết eval và cost engineering (bài này), bài sau áp dụng vào việc dùng AI để viết code hiệu quả.</p>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Phân biệt 3 loại eval (exact/semantic/LLM-as-judge)</li>
+<li>Xây dựng được eval dataset + CI regression gate</li>
+<li>Mô hình hóa được token cost với cache pricing</li>
+<li>Thiết kế được latency budget (TTFT, throughput, streaming)</li>
+<li>Vận hành được rate limit & retry cho inference</li>
+<li>Ra quyết định fine-tune vs RAG vs prompt</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Team product xây 3 feature LLM: (1) summarize email, (2) extract structured data từ invoice, (3) customer support chatbot. Mỗi feature ship "nhanh" trong 1 tuần, demo hoạt động tốt.</p>
+
+<p>3 tháng sau, 3 vấn đề ập đến:</p>
+<ul>
+<li><strong>Vấn đề 1 — "Không biết tốn bao nhiêu tiền"</strong>: finance gửi cảnh báo — bill LLM tháng trước $12,000, tháng này $45,000. Nobody trong team biết feature nào tốn nhất, cost per request là bao nhiêu, hay tại sao tăng 4x. Team ship prompt dài hơn ("để answer chi tiết hơn") mà không đo output tokens.</li>
+<li><strong>Vấn đề 2 — "Không biết chất lượng có regress không"</strong>: sau khi update prompt cho feature extract invoice, accuracy drop từ 95% xuống 70% — nhưng chỉ phát hiện khi customer complaint sau 2 tuần. Không có eval dataset, không có CI gate, không ai biết trước khi ship.</li>
+<li><strong>Vấn đề 3 — "Latency quá chậm"</strong>: chatbot p99 = 8s (SLA 2s). User drop-off 40%. Không ai đo TTFT (time to first token) — chỉ đo total response time, không biết bottleneck ở retrieval hay inference hay generation dài.</li>
+</ul>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+<blockquote>
+<p><strong>"Ship feature LLM mà không đo eval và cost — bạn đang phóng tàu vũ trụ mà không có dashboard: bạn có biết nó đang bay đúng hướng, tốn bao nhiêu nhiên liệu, và đến khi nào thì hết pin không?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể dẫn dắt:</p>
+<ul>
+<li>Eval "chất lượng LLM" đo bằng gì — exact match được không, hay cần LLM-as-judge? Khi nào dùng loại nào?</li>
+<li>Cost per request tính ra sao — input tokens, output tokens, cache tokens mỗi loại giá thế nào? Làm sao reduce cost mà không giảm quality?</li>
+<li>Latency budget phân bổ thế nào cho từng stage — retrieval mất 200ms, prompt build mất 50ms, inference mất 3s — fix chỗ nào có ROI cao nhất?</li>
+<li>Khi nào nên fine-tune thay vì prompt engineering? Data cần bao nhiêu, cost bao nhiêu, và có maintain được không?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>LLM feature có failure mode <em>silent</em> — không crash, chỉ trả lời sai hoặc tốn tiền mà không ai biết. Hiểu eval và cost engineering giúp bạn: (1) đo được quality trước khi ship, (2) chặn regression khi update prompt/model, (3) tính được cost per request và optimize, (4) phân bổ latency budget và fix bottleneck, (5) chọn đúng technique (prompt/RAG/fine-tune) theo data và requirement.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>Xây <strong>2 tool bằng Python/TypeScript</strong>: (1) Eval framework với pytest — golden dataset, exact match, semantic match, LLM-as-judge, regression gate, (2) Cost calculator TypeScript — token cost modeling với cache pricing, latency budget allocation. Chạy được ngay trên máy local.</p>
+</div>
+
+<h3 id="code-1">Code 1 — Eval Framework với pytest (Python) — <code>llm_eval.py</code> + <code>test_llm_eval.py</code></h3>
+
+<pre><code class="language-python">"""LLM eval framework: golden dataset + 3 eval types + regression gate.
+Chạy: python3 -m pytest test_llm_eval.py -v
+Expected output: pass/fail cho từng test case, regression gate report.
+"""
+import json
+import re
+from typing import List, Dict, Callable
+from dataclasses import dataclass, field
+from enum import Enum
+
+# ==================== DATA MODELS ====================
+class EvalType(Enum):
+    EXACT_MATCH = "exact_match"
+    SEMANTIC = "semantic"
+    LLM_JUDGE = "llm_judge"
+
+@dataclass
+class EvalCase:
+    """1 test case cho eval."""
+    id: str
+    input: str  # User input / prompt
+    expected_output: str  # Ground truth answer
+    eval_type: EvalType
+    metadata: Dict = field(default_factory=dict)
+
+@dataclass
+class EvalResult:
+    """Kết quả eval của 1 case."""
+    case_id: str
+    passed: bool
+    score: float  # 0.0 - 1.0
+    actual_output: str
+    eval_type: EvalType
+    details: str = ""
+
+# ==================== EVAL FUNCTIONS ====================
+def normalize_text(text: str) -> str:
+    """Normalize text: lowercase, remove extra spaces, remove punctuation."""
+    text = text.lower().strip()
+    text = re.sub(r'[^\w\s]', '', text)
+    text = re.sub(r'\s+', ' ', text)
+    return text
+
+def exact_match_eval(expected: str, actual: str) -> EvalResult:
+    """Exact match: so sánh text đã normalize.
+    Dùng khi: output phải chính xác 100% (ví dụ: structured data extraction).
+    """
+    norm_expected = normalize_text(expected)
+    norm_actual = normalize_text(actual)
+    passed = norm_expected == norm_actual
+    score = 1.0 if passed else 0.0
+    return EvalResult(
+        case_id="",
+        passed=passed,
+        score=score,
+        actual_output=actual,
+        eval_type=EvalType.EXACT_MATCH,
+        details=f"Expected: '{norm_expected}' | Actual: '{norm_actual}'"
+    )
+
+def semantic_match_eval(expected: str, actual: str, threshold: float = 0.7) -> EvalResult:
+    """Semantic match: so sánh bằng keyword overlap (mock — production dùng embedding similarity).
+    Dùng khi: output có thể paraphrase nhưng cùng nghĩa (ví dụ: summarization, QA).
+    """
+    expected_keywords = set(normalize_text(expected).split())
+    actual_keywords = set(normalize_text(actual).split())
+    if not expected_keywords:
+        return EvalResult(case_id="", passed=True, score=1.0, actual_output=actual,
+                         eval_type=EvalType.SEMANTIC, details="Empty expected")
+    # Jaccard similarity
+    intersection = expected_keywords & actual_keywords
+    union = expected_keywords | actual_keywords
+    similarity = len(intersection) / len(union) if union else 0.0
+    passed = similarity >= threshold
+    return EvalResult(
+        case_id="",
+        passed=passed,
+        score=similarity,
+        actual_output=actual,
+        eval_type=EvalType.SEMANTIC,
+        details=f"Jaccard similarity: {similarity:.3f} (threshold: {threshold})"
+    )
+
+def llm_judge_eval(expected: str, actual: str, query: str = "") -> EvalResult:
+    """LLM-as-judge: mock — production gọi LLM API với prompt đánh giá.
+    Dùng khi: output phức tạp, cần đánh giá nhiều dimension (faithfulness, relevance, coherence).
+    """
+    # Mock: heuristic-based scoring
+    expected_keywords = set(normalize_text(expected).split())
+    actual_keywords = set(normalize_text(actual).split())
+    query_keywords = set(normalize_text(query).split()) if query else set()
+    # Faithfulness: overlap với expected
+    faithfulness = len(expected_keywords & actual_keywords) / len(expected_keywords) if expected_keywords else 0.0
+    # Relevance: overlap với query
+    relevance = len(query_keywords & actual_keywords) / len(query_keywords) if query_keywords else 0.5
+    # Combined score (weighted)
+    score = 0.7 * faithfulness + 0.3 * relevance
+    passed = score >= 0.6
+    return EvalResult(
+        case_id="",
+        passed=passed,
+        score=score,
+        actual_output=actual,
+        eval_type=EvalType.LLM_JUDGE,
+        details=f"Faithfulness: {faithfulness:.3f}, Relevance: {relevance:.3f}, Combined: {score:.3f}"
+    )
+
+# ==================== EVAL RUNNER ====================
+class EvalRunner:
+    """Chạy eval trên golden dataset, generate report."""
+    def __init__(self, generation_fn: Callable[[str], str]):
+        self.generation_fn = generation_fn
+        self.results: List[EvalResult] = []
+
+    def run_case(self, case: EvalCase) -> EvalResult:
+        """Chạy 1 eval case."""
+        actual_output = self.generation_fn(case.input)
+        if case.eval_type == EvalType.EXACT_MATCH:
+            result = exact_match_eval(case.expected_output, actual_output)
+        elif case.eval_type == EvalType.SEMANTIC:
+            result = semantic_match_eval(case.expected_output, actual_output)
+        elif case.eval_type == EvalType.LLM_JUDGE:
+            result = llm_judge_eval(case.expected_output, actual_output, query=case.input)
+        else:
+            raise ValueError(f"Unknown eval type: {case.eval_type}")
+        result.case_id = case.id
+        self.results.append(result)
+        return result
+
+    def run_all(self, cases: List[EvalCase]) -> Dict:
+        """Chạy toàn bộ eval cases, generate report."""
+        self.results = []
+        for case in cases:
+            self.run_case(case)
+        total = len(self.results)
+        passed = sum(1 for r in self.results if r.passed)
+        avg_score = sum(r.score for r in self.results) / total if total > 0 else 0.0
+        by_type = {}
+        for r in self.results:
+            if r.eval_type not in by_type:
+                by_type[r.eval_type] = {"total": 0, "passed": 0, "scores": []}
+            by_type[r.eval_type]["total"] += 1
+            by_type[r.eval_type]["passed"] += 1 if r.passed else 0
+            by_type[r.eval_type]["scores"].append(r.score)
+        return {
+            "total": total,
+            "passed": passed,
+            "pass_rate": passed / total if total > 0 else 0.0,
+            "avg_score": avg_score,
+            "by_type": {
+                t.value: {
+                    "total": v["total"],
+                    "passed": v["passed"],
+                    "pass_rate": v["passed"] / v["total"] if v["total"] > 0 else 0.0,
+                    "avg_score": sum(v["scores"]) / len(v["scores"]) if v["scores"] else 0.0,
+                }
+                for t, v in by_type.items()
+            },
+            "failures": [
+                {"case_id": r.case_id, "score": r.score, "details": r.details}
+                for r in self.results if not r.passed
+            ]
+        }
+
+    def regression_gate(self, baseline_report: Dict, current_report: Dict,
+                        max_pass_rate_drop: float = 0.05) -> bool:
+        """Regression gate: chặn ship nếu pass rate drop quá nhiều."""
+        baseline_rate = baseline_report["pass_rate"]
+        current_rate = current_report["pass_rate"]
+        drop = baseline_rate - current_rate
+        if drop > max_pass_rate_drop:
+            print(f"❌ REGRESSION GATE FAILED: pass rate drop {drop:.3f} > {max_pass_rate_drop}")
+            print(f"   Baseline: {baseline_rate:.3f}, Current: {current_rate:.3f}")
+            return False
+        print(f"✅ Regression gate passed: drop {drop:.3f} ≤ {max_pass_rate_drop}")
+        return True
+
+# ==================== GOLDEN DATASET ====================
+def create_sample_dataset() -> List[EvalCase]:
+    """Tạo sample golden dataset để demo."""
+    return [
+        EvalCase(
+            id="case_001",
+            input="Summarize: The quarterly revenue increased by 15% driven by strong enterprise sales.",
+            expected_output="Revenue up 15% due to enterprise sales.",
+            eval_type=EvalType.SEMANTIC,
+        ),
+        EvalCase(
+            id="case_002",
+            input='Extract invoice number from: "Invoice #INV-2024-001, Date: 2024-01-15"',
+            expected_output="INV-2024-001",
+            eval_type=EvalType.EXACT_MATCH,
+        ),
+        EvalCase(
+            id="case_003",
+            input="What is the capital of France?",
+            expected_output="Paris is the capital of France.",
+            eval_type=EvalType.LLM_JUDGE,
+        ),
+    ]
+
+# ==================== MAIN ====================
+def mock_generation_fn(query: str) -> str:
+    """Mock LLM generation — production thay bằng API call."""
+    if "invoice" in query.lower():
+        return "INV-2024-001"
+    elif "capital" in query.lower():
+        return "Paris is the capital of France."
+    elif "summarize" in query.lower():
+        return "Revenue increased 15% from enterprise sales."
+    else:
+        return "I don't know."
+
+def main():
+    """Demo eval framework."""
+    print("=== LLM Eval Framework Demo ===\n")
+    cases = create_sample_dataset()
+    print(f"Loaded {len(cases)} eval cases\n")
+    runner = EvalRunner(mock_generation_fn)
+    report = runner.run_all(cases)
+    print("=== Eval Report ===")
+    print(f"Total: {report['total']}, Passed: {report['passed']}")
+    print(f"Pass rate: {report['pass_rate']:.3f}")
+    print(f"Avg score: {report['avg_score']:.3f}\n")
+    print("By eval type:")
+    for eval_type, stats in report["by_type"].items():
+        print(f"  {eval_type}: {stats['passed']}/{stats['total']} ({stats['pass_rate']:.3f}), avg_score={stats['avg_score']:.3f}")
+    if report["failures"]:
+        print("\nFailures:")
+        for f in report["failures"]:
+            print(f"  {f['case_id']}: score={f['score']:.3f}, {f['details']}")
+    print("\n=== Regression Gate Demo ===")
+    baseline = {"pass_rate": 0.95}
+    current_good = {"pass_rate": 0.93}
+    current_bad = {"pass_rate": 0.85}
+    runner.regression_gate(baseline, current_good)
+    runner.regression_gate(baseline, current_bad)
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># 1. Cài pytest
+pip install pytest
+# 2. Chạy demo
+python3 llm_eval.py
+# 3. Chạy unit tests (nếu có test_llm_eval.py)
+python3 -m pytest test_llm_eval.py -v</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>=== LLM Eval Framework Demo ===
+
+Loaded 3 eval cases
+
+=== Eval Report ===
+Total: 3, Passed: 2
+Pass rate: 0.667
+Avg score: 0.798
+
+By eval type:
+  semantic: 0/1 (0.000), avg_score=0.444
+  exact_match: 1/1 (1.000), avg_score=1.000
+  llm_judge: 1/1 (1.000), avg_score=0.950
+
+Failures:
+  case_001: score=0.444, Jaccard similarity: 0.444 (threshold: 0.7)
+
+=== Regression Gate Demo ===
+✅ Regression gate passed: drop 0.020 ≤ 0.05
+❌ REGRESSION GATE FAILED: pass rate drop 0.100 > 0.05
+   Baseline: 0.950, Current: 0.850</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Data models</strong>: <code>EvalCase</code> (input + expected + eval_type), <code>EvalResult</code> (passed + score + actual).</li>
+<li><strong>3 eval functions</strong>: <code>exact_match_eval</code> (string equality sau normalize), <code>semantic_match_eval</code> (Jaccard similarity), <code>llm_judge_eval</code> (mock heuristic).</li>
+<li><strong>EvalRunner</strong>: chạy generation_fn trên mỗi case, evaluate, generate report.</li>
+<li><strong>Regression gate</strong>: so sánh current report với baseline — nếu pass_rate drop > 5%, chặn ship.</li>
+</ol>
+
+<h3 id="code-2">Code 2 — Cost Calculator + Latency Budget (TypeScript) — <code>cost-calculator.ts</code></h3>
+
+<pre><code class="language-typescript">// cost-calculator.ts — LLM Cost Modeling + Latency Budget
+// Chạy: npx ts-node cost-calculator.ts
+interface ModelPricing {
+  name: string;
+  inputPer1K: number;
+  outputPer1K: number;
+  cachedInputPer1K: number;
+  maxContext: number;
+}
+
+interface RequestMetrics {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  uncachedInputTokens: number;
+}
+
+interface LatencyBudget {
+  retrievalMs: number;
+  promptBuildMs: number;
+  ttftMs: number;
+  generationMs: number;
+  totalBudgetMs: number;
+}
+
+// Pricing table (as of 2024 — verify before production)
+const PRICING: Record&lt;string, ModelPricing&gt; = {
+  "gpt-4o": {
+    name: "GPT-4o",
+    inputPer1K: 0.0025,
+    outputPer1K: 0.01,
+    cachedInputPer1K: 0.00125,
+    maxContext: 128000,
+  },
+  "gpt-4o-mini": {
+    name: "GPT-4o-mini",
+    inputPer1K: 0.00015,
+    outputPer1K: 0.0006,
+    cachedInputPer1K: 0.000075,
+    maxContext: 128000,
+  },
+  "claude-3-5-sonnet": {
+    name: "Claude 3.5 Sonnet",
+    inputPer1K: 0.003,
+    outputPer1K: 0.015,
+    cachedInputPer1K: 0.0003,
+    maxContext: 200000,
+  },
+  "claude-3-5-haiku": {
+    name: "Claude 3.5 Haiku",
+    inputPer1K: 0.0008,
+    outputPer1K: 0.004,
+    cachedInputPer1K: 0.00008,
+    maxContext: 200000,
+  },
+};
+
+class CostCalculator {
+  private pricing: ModelPricing;
+  constructor(modelName: string) {
+    const pricing = PRICING[modelName];
+    if (!pricing) throw new Error(`Unknown model: ${modelName}`);
+    this.pricing = pricing;
+  }
+
+  calculateCost(metrics: RequestMetrics) {
+    const inputCost = (metrics.uncachedInputTokens / 1000) * this.pricing.inputPer1K;
+    const cachedInputCost = (metrics.cachedInputTokens / 1000) * this.pricing.cachedInputPer1K;
+    const outputCost = (metrics.outputTokens / 1000) * this.pricing.outputPer1K;
+    const totalCost = inputCost + cachedInputCost + outputCost;
+    return { inputCost, cachedInputCost, outputCost, totalCost };
+  }
+
+  compareWithCaching(totalInputTokens: number, outputTokens: number, cacheHitRate: number = 0.8) {
+    const withoutCache = (totalInputTokens / 1000) * this.pricing.inputPer1K +
+                        (outputTokens / 1000) * this.pricing.outputPer1K;
+    const cachedTokens = totalInputTokens * cacheHitRate;
+    const uncachedTokens = totalInputTokens * (1 - cacheHitRate);
+    const withCache = (uncachedTokens / 1000) * this.pricing.inputPer1K +
+                     (cachedTokens / 1000) * this.pricing.cachedInputPer1K +
+                     (outputTokens / 1000) * this.pricing.outputPer1K;
+    const savings = withoutCache - withCache;
+    const savingsPct = (savings / withoutCache) * 100;
+    return { withCache, withoutCache, savings, savingsPct };
+  }
+}
+
+class LatencyBudgetAllocator {
+  allocate(totalBudgetMs: number, profile: "fast" | "balanced" | "thorough"): LatencyBudget {
+    const profiles = {
+      fast: { retrieval: 0.10, promptBuild: 0.025, ttft: 0.25, generation: 0.625 },
+      balanced: { retrieval: 0.15, promptBuild: 0.05, ttft: 0.30, generation: 0.50 },
+      thorough: { retrieval: 0.25, promptBuild: 0.10, ttft: 0.25, generation: 0.40 },
+    };
+    const p = profiles[profile];
+    return {
+      retrievalMs: Math.round(totalBudgetMs * p.retrieval),
+      promptBuildMs: Math.round(totalBudgetMs * p.promptBuild),
+      ttftMs: Math.round(totalBudgetMs * p.ttft),
+      generationMs: Math.round(totalBudgetMs * p.generation),
+      totalBudgetMs,
+    };
+  }
+}
+
+function main() {
+  console.log("=== LLM Cost Calculator + Latency Budget Demo ===\n");
+  const calc = new CostCalculator("gpt-4o");
+  const metrics: RequestMetrics = {
+    inputTokens: 1500,
+    outputTokens: 300,
+    cachedInputTokens: 1200,
+    uncachedInputTokens: 300,
+  };
+  const cost = calc.calculateCost(metrics);
+  console.log("1. Cost per request (GPT-4o):");
+  console.log(`   Total: $${cost.totalCost.toFixed(6)}\n`);
+  const cacheComparison = calc.compareWithCaching(1500, 300, 0.8);
+  console.log("2. Cache savings (80% hit rate):");
+  console.log(`   Without cache: $${cacheComparison.withoutCache.toFixed(6)}`);
+  console.log(`   With cache: $${cacheComparison.withCache.toFixed(6)}`);
+  console.log(`   Savings: $${cacheComparison.savings.toFixed(6)} (${cacheComparison.savingsPct.toFixed(1)}%)\n`);
+  const allocator = new LatencyBudgetAllocator();
+  const budget = allocator.allocate(2000, "balanced");
+  console.log("3. Latency budget (2000ms, balanced):");
+  console.log(`   Retrieval: ${budget.retrievalMs}ms`);
+  console.log(`   TTFT: ${budget.ttftMs}ms`);
+  console.log(`   Generation: ${budget.generationMs}ms\n`);
+  console.log("4. Model comparison:");
+  for (const modelName of Object.keys(PRICING)) {
+    const c = new CostCalculator(modelName);
+    const cost = c.calculateCost(metrics);
+    console.log(`   ${modelName}: $${cost.totalCost.toFixed(6)}/request`);
+  }
+}
+
+main();
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># 1. Cài TypeScript (nếu chưa có)
+npm install -g typescript ts-node
+# 2. Chạy
+npx ts-node cost-calculator.ts</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>=== LLM Cost Calculator + Latency Budget Demo ===
+
+1. Cost per request (GPT-4o):
+   Total: $0.005250
+
+2. Cache savings (80% hit rate):
+   Without cache: $0.006750
+   With cache: $0.005250
+   Savings: $0.001500 (22.2%)
+
+3. Latency budget (2000ms, balanced):
+   Retrieval: 300ms
+   TTFT: 600ms
+   Generation: 1000ms
+
+4. Model comparison:
+   gpt-4o: $0.005250/request
+   gpt-4o-mini: $0.000315/request
+   claude-3-5-sonnet: $0.006000/request
+   claude-3-5-haiku: $0.001600/request</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="nguyen-tac-1">Nguyên tắc 1: Eval = Đo trước khi ship, đo liên tục trong production</h3>
+
+<p>LLM feature có failure mode <strong>silent</strong> (không crash, chỉ trả lời sai/sai quality) — không eval = không biết quality có regress không khi ship prompt/model mới.</p>
+
+<p><strong>First principle</strong>: Mọi LLM feature phải có eval dataset + CI gate trước khi ship. Eval không phải optional — nó là safety net.</p>
+
+<p><strong>Hệ quả</strong>:</p>
+<ul>
+<li>Golden dataset: 50-500 test cases với expected output.</li>
+<li>CI gate: chạy eval trước khi merge — nếu pass_rate drop > 5%, chặn ship.</li>
+<li>Online monitoring: LLM-as-judge trên sample queries, user feedback loop.</li>
+</ul>
+
+<h3 id="nguyen-tac-2">Nguyên tắc 2: Cost = f(input tokens, output tokens, cache hit rate, model choice)</h3>
+
+<p>Token cost không phải "1 con số cố định" — nó phụ thuộc vào 4 biến:</p>
+<ol>
+<li><strong>Input tokens</strong>: system prompt + few-shot + user query + context.</li>
+<li><strong>Output tokens</strong>: answer length.</li>
+<li><strong>Cache hit rate</strong>: bao nhiêu % input tokens hit cache (rẻ hơn 50-90%).</li>
+<li><strong>Model choice</strong>: GPT-4o-mini rẻ hơn GPT-4o ~17x.</li>
+</ol>
+
+<p><strong>First principle</strong>: Cost engineering = optimize 4 biến này mà không giảm quality.</p>
+
+<h3 id="nguyen-tac-3">Nguyên tắc 3: Latency = f(retrieval, prompt build, TTFT, generation)</h3>
+
+<p>Total latency = retrieval time + prompt build time + TTFT (time to first token) + generation time (remaining tokens).</p>
+
+<p><strong>First principle</strong>: Latency budget phải phân bổ cho từng stage, và bottleneck là stage vượt budget nhiều nhất.</p>
+
+<h3 id="nguyen-tac-4">Nguyên tắc 4: Fine-tune vs RAG vs Prompt — chọn theo data + cost + maintenance</h3>
+
+<ul>
+<li><strong>Prompt-only</strong>: nhanh nhất, rẻ nhất, nhưng limited by model capability.</li>
+<li><strong>RAG</strong>: thêm context từ external knowledge, nhưng cần retrieval pipeline + eval.</li>
+<li><strong>Fine-tune</strong>: customize model behavior, nhưng cần training data + retrain khi data thay đổi.</li>
+</ul>
+
+<p><strong>First principle</strong>: Chọn theo data availability, cost, và maintenance burden — không phải theo "hotness" của technique.</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="eval-types">5.1 — Eval Types: Exact Match, Semantic, LLM-as-Judge</h3>
+
+<p><strong>Exact match</strong>:</p>
+<ul>
+<li>So sánh text đã normalize (lowercase, remove punctuation, remove extra spaces).</li>
+<li><strong>Ưu điểm</strong>: deterministic, fast, không cần LLM.</li>
+<li><strong>Nhược điểm</strong>: strict — paraphrase bị coi là fail.</li>
+<li><strong>Khi nào dùng</strong>: structured data extraction (ví dụ: extract invoice number), classification.</li>
+</ul>
+
+<p><strong>Semantic match</strong>:</p>
+<ul>
+<li>So sánh bằng similarity metric (Jaccard, embedding cosine, BLEU, ROUGE).</li>
+<li><strong>Ưu điểm</strong>: linh hoạt hơn exact match — paraphrase được chấp nhận.</li>
+<li><strong>Nhược điểm</strong>: cần threshold tuning, có thể có false positive.</li>
+<li><strong>Khi nào dùng</strong>: summarization, QA, translation.</li>
+</ul>
+
+<p><strong>LLM-as-judge</strong>:</p>
+<ul>
+<li>Dùng LLM để đánh giá quality của answer (faithfulness, relevance, coherence).</li>
+<li><strong>Ưu điểm</strong>: đánh giá được nhiều dimension, giống human judgment.</li>
+<li><strong>Nhược điểm</strong>: tốn tiền (gọi LLM API), không deterministic.</li>
+<li><strong>Khi nào dùng</strong>: complex tasks cần multi-dimensional evaluation (ví dụ: customer support chatbot).</li>
+</ul>
+
+<h3 id="token-cost">5.2 — Token Cost Modeling</h3>
+
+<p><strong>Cost formula</strong>:</p>
+<pre><code>Cost = (uncachedInput × inputPrice + cachedInput × cachedPrice + output × outputPrice) / 1000</code></pre>
+
+<p><strong>Cost reduction strategies</strong>:</p>
+<ol>
+<li><strong>Prompt caching</strong>: cache system prompt + few-shot examples → giảm input cost 50-90%.</li>
+<li><strong>Output length control</strong>: prompt instruction "Answer in ≤ N words" → giảm output cost 50-70%.</li>
+<li><strong>Model selection</strong>: dùng model rẻ hơn cho task đơn giản → giảm cost 10-17x.</li>
+</ol>
+
+<h3 id="latency-budget">5.3 — Latency Budget</h3>
+
+<p><strong>Latency components</strong>:</p>
+<ol>
+<li><strong>Retrieval time</strong>: vector search + BM25 + rerank (RAG feature).</li>
+<li><strong>Prompt build time</strong>: format prompt từ template + context.</li>
+<li><strong>TTFT (Time to First Token)</strong>: thời gian từ request đến token đầu tiên — user perceived latency.</li>
+<li><strong>Generation time</strong>: thời gian generate remaining tokens (output tokens / throughput).</li>
+</ol>
+
+<p><strong>Latency optimization</strong>:</p>
+<ol>
+<li><strong>Streaming</strong>: giảm perceived latency — user thấy tokens ngay dù total latency không đổi.</li>
+<li><strong>TTFT optimization</strong>: chọn model nhanh hơn, giảm input tokens.</li>
+<li><strong>Generation optimization</strong>: giảm max_tokens, thêm instruction "Answer in ≤ N words".</li>
+</ol>
+
+<h3 id="rate-limit">5.4 — Rate Limit & Retry</h3>
+
+<p><strong>Retry strategy</strong>:</p>
+<ul>
+<li><strong>Exponential backoff</strong>: retry sau 1s, 2s, 4s, 8s... (max 5 retries).</li>
+<li><strong>Jitter</strong>: thêm random delay (0-1s) tránh thundering herd.</li>
+<li><strong>Circuit breaker</strong>: nếu fail > 5 lần liên tiếp, mở circuit (fail fast) trong 30s.</li>
+</ul>
+
+<h3 id="fine-tune-vs-rag">5.5 — Fine-tune vs RAG vs Prompt</h3>
+
+<table>
+<thead><tr><th>Yếu tố</th><th>Prompt-only</th><th>RAG</th><th>Fine-tune</th></tr></thead>
+<tbody>
+<tr><td><strong>Data needed</strong></td><td>&lt; 100 examples</td><td>1000+ docs</td><td>10000+ labeled examples</td></tr>
+<tr><td><strong>Cost</strong></td><td>Lowest</td><td>Medium</td><td>High</td></tr>
+<tr><td><strong>Latency</strong></td><td>Lowest</td><td>Medium (+ retrieval)</td><td>Lowest</td></tr>
+<tr><td><strong>Maintenance</strong></td><td>Low</td><td>Medium</td><td>High</td></tr>
+<tr><td><strong>Customization</strong></td><td>Limited</td><td>Medium</td><td>High</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation</h2>
+
+<h3 id="diagram-1">Diagram 1: Eval Framework Flow</h3>
+
+<pre class="mermaid"><code>graph TB
+    A[Golden Dataset] --> B[Eval Runner]
+    B --> C{Eval Type}
+    C --> D[Exact Match]
+    C --> E[Semantic Match]
+    C --> F[LLM-as-Judge]
+    D --> G[Eval Report]
+    E --> G
+    F --> G
+    G --> H{Regression Gate}
+    H -->|Pass| I[Ship to Production]
+    H -->|Fail| J[Block Ship - Fix First]
+    I --> K[Online Monitoring]
+    K --> L[Update Baseline]
+
+    style G fill:#4dabf7,stroke:#333,stroke-width:2px
+    style H fill:#ffa94d,stroke:#333,stroke-width:2px</code></pre>
+
+<h3 id="diagram-2">Diagram 2: Cost Breakdown</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Request] --> B[Input Tokens]
+    A --> C[Output Tokens]
+    B --> D{Cache Hit?}
+    D -->|Yes| E[Cached Price]
+    D -->|No| F[Full Price]
+    C --> G[Output Price]
+    E --> H[Total Cost]
+    F --> H
+    G --> H
+
+    style E fill:#69db7c,stroke:#333,stroke-width:2px
+    style F fill:#ff6b6b,stroke:#333,stroke-width:2px</code></pre>
+
+<h3 id="diagram-3">Diagram 3: Latency Budget Allocation</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Total Budget 2000ms] --> B[Retrieval 300ms]
+    A --> C[Prompt Build 100ms]
+    A --> D[TTFT 600ms]
+    A --> E[Generation 1000ms]
+
+    style D fill:#ffa94d,stroke:#333,stroke-width:2px</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="production-stack">Production Eval Stack</h3>
+
+<p><strong>Typical stack</strong>:</p>
+<ul>
+<li><strong>Eval framework</strong>: Braintrust, LangSmith, Langfuse, hoặc custom (pytest + golden dataset).</li>
+<li><strong>Golden dataset</strong>: JSON/CSV file, version-controlled trong git.</li>
+<li><strong>CI gate</strong>: GitHub Actions / GitLab CI chạy eval trước khi merge.</li>
+<li><strong>Online monitoring</strong>: LLM-as-judge trên sample queries, user feedback dashboard.</li>
+<li><strong>Cost tracking</strong>: OpenAI/Anthropic usage dashboard + custom cost aggregator.</li>
+</ul>
+
+<h3 id="cost-patterns">Cost Engineering Patterns</h3>
+
+<p><strong>Pattern 1: Prompt Caching</strong></p>
+<ul>
+<li>System prompt + few-shot examples được cache (1 lần).</li>
+<li>Requests sau đó hit cache → input cost giảm 50-90%.</li>
+</ul>
+
+<p><strong>Pattern 2: Output Length Control</strong></p>
+<ul>
+<li>Prompt instruction: "Answer in ≤ 100 words", "Be concise".</li>
+<li><strong>Impact</strong>: output tokens giảm 50-70% → cost giảm 50-70%.</li>
+</ul>
+
+<p><strong>Pattern 3: Model Routing</strong></p>
+<ul>
+<li>Task đơn giản (classification, extraction) → model rẻ (GPT-4o-mini, Haiku).</li>
+<li>Task phức tạp (reasoning, generation) → model tốt (GPT-4o, Sonnet).</li>
+<li><strong>Impact</strong>: cost giảm 10-17x cho task đơn giản.</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="failure-1">Failure 1: Ship Prompt Mới Mà Không Có Eval</h3>
+
+<p><strong>Symptom</strong>: Accuracy drop 95% → 70% sau khi update prompt, chỉ phát hiện sau 2 tuần khi customer complaint.</p>
+<p><strong>Root cause</strong>: Không có eval dataset, không có CI gate.</p>
+<p><strong>Fix</strong>:</p>
+<ul>
+<li>Bắt buộc eval dataset + CI gate trước khi ship mọi prompt/model change.</li>
+<li>Golden dataset ≥ 50 test cases, cover edge cases.</li>
+<li>Regression gate: pass_rate drop > 5% → block ship.</li>
+</ul>
+
+<h3 id="failure-2">Failure 2: Cost Explosion Do Output Quá Dài</h3>
+
+<p><strong>Symptom</strong>: Bill LLM tăng 4x trong 1 tháng.</p>
+<p><strong>Root cause</strong>: Team ship prompt "để answer chi tiết hơn" → output tokens tăng 4x.</p>
+<p><strong>Fix</strong>:</p>
+<ul>
+<li>Prompt instruction: "Answer in ≤ N words".</li>
+<li>Đo output tokens trước/sau, verify quality không drop.</li>
+</ul>
+
+<h3 id="failure-3">Failure 3: Latency Quá Chậm Do Không Đo TTFT</h3>
+
+<p><strong>Symptom</strong>: Chatbot p99 = 8s (SLA 2s), user drop-off 40%.</p>
+<p><strong>Root cause</strong>: Chỉ đo total response time, không đo TTFT.</p>
+<p><strong>Fix</strong>:</p>
+<ul>
+<li>Đo TTFT riêng — đây là perceived latency.</li>
+<li>Streaming response: user thấy tokens ngay.</li>
+<li>Phân bổ latency budget cho từng stage, fix bottleneck.</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="bang1">Bảng 1: Eval Types</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Eval type</strong></td><td>Exact match</td><td>Semantic match</td><td>Structured output (invoice number, classification)</td><td>Free-form output (summarization, QA)</td></tr>
+<tr><td><strong>Dataset size</strong></td><td>50 cases</td><td>500 cases</td><td>Prototyping, edge cases ít</td><td>Production, cần statistical significance</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang2">Bảng 2: Cost Optimization</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Prompt caching</strong></td><td>Có</td><td>Không</td><td>System prompt ổn định, > 1024 tokens</td><td>System prompt thay đổi mỗi request</td></tr>
+<tr><td><strong>Model choice</strong></td><td>GPT-4o-mini</td><td>GPT-4o</td><td>Task đơn giản (classification, extraction)</td><td>Task phức tạp (reasoning, generation)</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang3">Bảng 3: Latency vs Quality</h3>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi...</th><th>Chọn B khi...</th></tr></thead>
+<tbody>
+<tr><td><strong>Response mode</strong></td><td>Streaming</td><td>Non-streaming</td><td>Realtime chat, perceived latency quan trọng</td><td>Batch processing</td></tr>
+<tr><td><strong>Output length</strong></td><td>Short (≤ 100 words)</td><td>Long (≥ 500 words)</td><td>Quick answer</td><td>Detailed analysis</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab1">Lab 1 — Eval Framework với pytest + Regression Gate (60–90 phút)</h3>
+
+<p><strong>Objective:</strong> Xây eval framework hoàn chỉnh với 3 eval types + CI regression gate.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Hoàn thành <code>llm_eval.py</code> + <code>test_llm_eval.py</code> (Code 1 ở PART 3).</li>
+<li>Tạo golden dataset ≥ 50 cases (tự generate từ task của bạn).</li>
+<li>Chạy eval trên 3 eval types: exact match, semantic match, LLM-as-judge.</li>
+<li>Implement regression gate: so sánh current report với baseline, block nếu pass_rate drop > 5%.</li>
+<li>Thêm GitHub Actions workflow chạy eval trước khi merge PR.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Golden dataset ≥ 50 cases với expected output.</li>
+<li>Bảng eval report: pass_rate, avg_score, breakdown by eval type.</li>
+<li>Regression gate demo: baseline 95% → current 93% (pass), current 85% (fail).</li>
+<li>GitHub Actions workflow file (YAML) chạy pytest + regression gate.</li>
+<li>Viết 1 paragraph giải thích tại sao regression gate quan trọng hơn eval đơn thuần.</li>
+</ol>
+</div>
+
+<div class="lab-box">
+<h3 id="lab2">Lab 2 — Cost Calculator + Latency Budget (TypeScript) (45–60 phút)</h3>
+
+<p><strong>Objective:</strong> Xây cost calculator + latency budget allocator, optimize cost và latency cho 1 feature LLM.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Hoàn thành <code>cost-calculator.ts</code> (Code 2 ở PART 3).</li>
+<li>Tính cost cho 3 scenarios: (1) không có cache, (2) có cache 80% hit, (3) giảm output 500 → 150 tokens.</li>
+<li>Phân bổ latency budget cho 3 profiles: fast, balanced, thorough.</li>
+<li>So sánh cost across 4 models: GPT-4o, GPT-4o-mini, Claude 3.5 Sonnet, Claude 3.5 Haiku.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ol>
+<li>Bảng cost comparison: 3 scenarios × 4 models (12 rows).</li>
+<li>Latency budget allocation cho 3 profiles (fast/balanced/thorough).</li>
+<li>Model comparison: GPT-4o-mini rẻ hơn GPT-4o bao nhiêu % (số đo thật).</li>
+<li>Viết 1 paragraph giải thích cost optimization strategy cho 1 feature cụ thể.</li>
+</ol>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case Study: Fintech AI Features — từ $45K/tháng bill xuống $12K với eval + cost engineering</h3>
+
+<p>Công ty fintech 500 nhân viên, 3 feature LLM: (1) summarize email, (2) extract invoice, (3) customer support chatbot. Ship "nhanh" 1 tuần mỗi feature, demo tốt.</p>
+
+<p>3 tháng sau, 3 vấn đề:</p>
+<ol>
+<li>Bill LLM: $12K → $45K/tháng (4x increase).</li>
+<li>Extract invoice accuracy: 95% → 70% sau prompt update, phát hiện sau 2 tuần.</li>
+<li>Chatbot p99: 8s (SLA 2s), user drop-off 40%.</li>
+</ol>
+
+<p>Staff engineer bắt đầu bằng 3 câu hỏi:</p>
+<ol>
+<li>Cost per feature là bao nhiêu?</li>
+<li>Quality có regress không?</li>
+<li>Bottleneck latency ở đâu?</li>
+</ol>
+
+<p><strong>Plan sửa theo thứ tự có metric từng bước</strong>:</p>
+
+<p><strong>Fix 1 (Eval framework, 2 ngày)</strong>: tạo golden dataset 100 cases cho 3 features. Implement eval framework với 3 eval types + regression gate. Kết quả: extract invoice accuracy baseline = 95%.</p>
+
+<p><strong>Fix 2 (Cost tracking + optimization, 3 ngày)</strong>:</p>
+<ul>
+<li>Prompt caching: cache system prompt → cache hit rate 75%, input cost giảm 60%.</li>
+<li>Output length control: "Answer in ≤ 150 words" cho chatbot → output tokens 800 → 250 (-69%).</li>
+<li>Model routing: extract invoice dùng GPT-4o-mini → cost giảm 17x.</li>
+<li>Kết quả: bill $45K → $18K/tháng (-60%).</li>
+</ul>
+
+<p><strong>Fix 3 (Regression gate, 1 ngày)</strong>: thêm CI gate — chạy eval trước khi merge. Kết quả: extract invoice accuracy giữ ở 95%, không còn silent regression.</p>
+
+<p><strong>Fix 4 (Latency optimization, 2 ngày)</strong>:</p>
+<ul>
+<li>Streaming response: perceived latency giảm từ 8s → 1.5s.</li>
+<li>Reduce input: cache system prompt → TTFT 4.5s → 1.2s.</li>
+<li>Model routing: chatbot dùng GPT-4o-mini cho simple queries → TTFT 1.2s → 0.4s cho 80% queries.</li>
+<li>Kết quả: p99 8s → 1.8s (SLA 2s), user drop-off 40% → 5%.</li>
+</ul>
+
+<p><strong>Kết quả cuối</strong>:</p>
+<ul>
+<li>Bill LLM: $45K → $12K/tháng (-73%).</li>
+<li>Extract invoice accuracy: 95% (giữ nguyên).</li>
+<li>Chatbot p99: 8s → 1.8s (-77%), user drop-off 40% → 5%.</li>
+</ul>
+
+<div class="callout success">
+<div class="callout-title">6 Lessons Chốt Lại</div>
+<ol>
+<li><strong>Eval framework là safety net bắt buộc</strong> — không eval = không biết quality có regress không.</li>
+<li><strong>Cost = f(input, output, cache, model)</strong> — optimize 4 biến này.</li>
+<li><strong>Prompt caching + output length control</strong> giảm cost 50-70% mà không giảm quality.</li>
+<li><strong>Model routing</strong> giảm cost 10-17x cho task đơn giản.</li>
+<li><strong>TTFT là perceived latency</strong> — user judge speed bằng token đầu tiên.</li>
+<li><strong>Streaming + reduce input</strong> giảm perceived latency 5x.</li>
+</ol>
+</div>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (chọn 1)</h3>
+
+<p><strong>Câu 1:</strong> Eval type nào phù hợp nhất cho structured data extraction (ví dụ: extract invoice number)?</p>
+<ul>
+<li>A. Exact match</li>
+<li>B. Semantic match</li>
+<li>C. LLM-as-judge</li>
+<li>D. Human evaluation</li>
+</ul>
+
+<p><strong>Câu 2:</strong> Token cost được tính từ những biến nào?</p>
+<ul>
+<li>A. Chỉ input tokens</li>
+<li>B. Chỉ output tokens</li>
+<li>C. Input tokens, output tokens, cache hit rate, model choice</li>
+<li>D. Chỉ model choice</li>
+</ul>
+
+<p><strong>Câu 3:</strong> TTFT (Time to First Token) là gì và tại sao nó quan trọng?</p>
+<ul>
+<li>A. Thời gian generate toàn bộ answer — quan trọng vì quyết định total latency</li>
+<li>B. Thời gian từ request đến token đầu tiên — quan trọng vì đây là perceived latency</li>
+<li>C. Thời gian retrieval — quan trọng vì quyết định RAG quality</li>
+<li>D. Thời gian prompt build — quan trọng vì quyết định cost</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Prompt caching giảm cost bằng cách nào?</p>
+<ul>
+<li>A. Giảm output tokens</li>
+<li>B. Giảm input tokens tính full price (thay vào đó tính cached price rẻ hơn)</li>
+<li>C. Giảm model choice (dùng model rẻ hơn)</li>
+<li>D. Giảm số requests</li>
+</ul>
+
+<p><strong>Câu 5:</strong> Khi nào nên dùng fine-tune thay vì RAG?</p>
+<ul>
+<li>A. Data &lt; 100 examples</li>
+<li>B. Data > 10000 examples + custom behavior cần customize + data ổn định</li>
+<li>C. Luôn luôn dùng fine-tune</li>
+<li>D. Không bao giờ dùng fine-tune</li>
+</ul>
+
+<h3 id="short-answers">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích sự khác biệt giữa 3 eval types (exact match, semantic match, LLM-as-judge). Kèm ví dụ cụ thể về 1 task phù hợp với mỗi loại.</p>
+
+<p><strong>Câu 7:</strong> Mô hình hóa cost cho 1 request: 1500 input tokens (80% cached), 300 output tokens, GPT-4o ($0.0025/1K input, $0.00125/1K cached, $0.01/1K output). Tính cost. Sau đó tính savings nếu cache hit rate tăng từ 80% lên 95%.</p>
+
+<p><strong>Câu 8:</strong> Latency budget 2000ms được phân bổ: retrieval 300ms, promptBuild 100ms, ttft 600ms, generation 1000ms. Actual latency: retrieval 350ms, ttft 800ms, generation 900ms. Phân tích bottleneck và recommend fix.</p>
+
+<h3 id="essay-questions">2 câu mở (phân tích)</h3>
+
+<p><strong>Câu 9:</strong> Bạn build feature "summarize email" cho 100K users. Task: input = email body (2000 tokens), output = summary (200 tokens). Bạn chọn model nào (GPT-4o, GPT-4o-mini, Claude 3.5 Haiku), có dùng prompt caching không, và có limit output length không? Giải thích trade-off và ước lượng cost/tháng (100K requests/day).</p>
+
+<p><strong>Câu 10:</strong> Team ship prompt mới cho feature extract invoice, accuracy drop từ 95% xuống 70%. Bạn điều tra và xử lý theo thứ tự nào? Kể từng step kèm metric đo trước/sau mỗi fix. Làm sao ngăn chặn regression này xảy ra lần nữa?</p>
+
+<h3 id="case-question">1 câu tình huống (case study ngắn — tính điểm tổng hợp)</h3>
+
+<p><strong>Câu 11:</strong> Công ty bạn có 3 feature LLM: summarize (10K requests/day), extract (50K requests/day), chatbot (100K requests/day). Bill tháng này $50K. Bạn được tasked với "giảm 50% cost mà không giảm quality". Viết plan chi tiết: feature nào optimize trước, bằng cách nào (cache/output/model/batch), metric gì để verify quality không drop, và ước lượng savings.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: 3 eval types cho LLM là gì, và khi nào dùng loại nào?</div>
+<div class="a">A1: Exact match (string equality — dùng cho structured output như invoice number), Semantic match (similarity metric — dùng cho free-form output như summarization/QA), LLM-as-judge (LLM đánh giá — dùng cho complex multi-dimensional tasks như chatbot cần faithfulness + relevance + tone).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Regression CI gate làm gì, và tại sao nó quan trọng hơn eval đơn thuần?</div>
+<div class="a">A2: Regression gate so sánh current eval report với baseline, block ship nếu pass_rate drop > 5%. Quan trọng hơn eval đơn thuần vì: eval chỉ cho biết quality hiện tại, gate chặn regression khi ship prompt/model mới — prevent silent quality drop trước khi user thấy.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Token cost được tính từ 4 biến nào, và cách reduce cost cho từng biến?</div>
+<div class="a">A3: (1) Input tokens — reduce bằng prompt caching, (2) Output tokens — reduce bằng instruction "Answer in ≤ N words", (3) Cache hit rate — increase bằng cách cache phần stable, (4) Model choice — dùng model rẻ hơn cho task đơn giản.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: TTFT là gì, và tại sao nó quan trọng hơn total latency?</div>
+<div class="a">A4: TTFT (Time to First Token) = thời gian từ request đến token đầu tiên. Quan trọng hơn total latency vì đây là perceived latency — user judge speed bằng token đầu tiên, không phải toàn bộ answer. Streaming response giảm perceived latency dù total latency không đổi.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Khi nào dùng prompt-only vs RAG vs fine-tune?</div>
+<div class="a">A5: Prompt-only: data &lt; 100 examples, task đơn giản. RAG: data 1000+ docs, cần external knowledge. Fine-tune: data > 10000 labeled examples, custom behavior, data ổn định.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: Prompt caching hoạt động thế nào và giảm bao nhiêu cost?</div>
+<div class="a">A6: Cache system prompt + few-shot examples — requests sau hit cache, input tokens tính cached price (rẻ hơn 50-90%). OpenAI: automatic caching cho prompt > 1024 tokens. Anthropic: explicit cache_control → cache hit giảm 90% cost.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Rate limit 429 nên xử lý thế nào?</div>
+<div class="a">A7: Exponential backoff + jitter (retry sau 1s, 2s, 4s, 8s... với random delay). Circuit breaker: fail > 5 lần → mở circuit 30s → half-open. Giảm concurrency khi đến gần rate limit.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Streaming response cải thiện latency như thế nào?</div>
+<div class="a">A8: Streaming gửi tokens ngay khi generate — user thấy token đầu tiên sau TTFT (ví dụ 500ms) thay vì chờ toàn bộ answer (ví dụ 5s). Perceived latency giảm từ 5s → 0.5s dù total latency không đổi.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary & Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>LLM Evals & Cost Engineering = <strong>đo trước khi ship</strong> (golden dataset + 3 eval types + regression CI gate) và <strong>tối ưu 4 biến cost</strong> (input tokens, output tokens, cache hit rate, model choice). Eval types: exact match (structured output), semantic match (free-form), LLM-as-judge (complex multi-dimensional). Cost reduction: prompt caching (50-90%), output length control (50-70%), model routing (10-17x), batch processing (50%). Latency budget: TTFT (perceived latency) + streaming + reduce input. Rate limit: exponential backoff + circuit breaker. Fine-tune vs RAG vs prompt: chọn theo data volume + cost + maintenance. Production discipline: eval framework, cost tracking, latency budget, retry logic — <strong>không đo = không biết = không cải thiện được</strong>.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist" id="completion-checklist">
+<li>Phân biệt được 3 eval types (exact/semantic/LLM-as-judge) kèm ví dụ task phù hợp</li>
+<li>Xây dựng được eval framework với pytest + golden dataset ≥ 50 cases</li>
+<li>Implement được regression CI gate: block ship nếu pass_rate drop > 5%</li>
+<li>Mô hình hóa được token cost: tính cost/request với cache pricing</li>
+<li>Đo được savings từ prompt caching + output length control</li>
+<li>Phân bổ được latency budget cho từng stage (retrieval, promptBuild, ttft, generation)</li>
+<li>Phân tích được bottleneck latency và recommend fix</li>
+<li>Vận hành được rate limit retry: exponential backoff + circuit breaker</li>
+<li>Ra quyết định được fine-tune vs RAG vs prompt theo framework</li>
+<li>Hoàn thành Lab 1: eval framework + regression gate + CI workflow</li>
+<li>Hoàn thành Lab 2: cost calculator + latency budget + model comparison</li>
+<li>Kể lại được case study $45K → $12K/month kèm 4 fixes theo thứ tự và metric từng fix (PART 11)</li>
+<li>Trả lời được assessment 5+3+2+1 câu (tự chấm, không đáp án)</li>
+</ul>
+
+<p><strong>Bài trước:</strong> <a href="lesson_78.html">Lesson 78 — RAG Production Stack</a> · <strong>Bài sau:</strong> <a href="lesson_80.html">Lesson 80 — AI-assisted Development Workflow</a></p>
+
+<nav class="lesson-nav">
+  <a href="lesson_78.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>RAG Production Stack</div>
+  </a>
+  <a href="lesson_80.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>AI-assisted Development Workflow</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 7 · AI Engineering · Lesson 79 · LLM Evals & Cost Engineering</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init — dark mode sync localStorage (lesson-79-theme)
+(function() {
+  var mmdSeq = 0;
+  function isDark() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    try {
+      var t = localStorage.getItem('lesson-79-theme');
+      if (t) return t === 'dark';
+    } catch (e) {}
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function renderMermaid() {
+    if (typeof mermaid === 'undefined') return;
+    try {
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default', securityLevel: 'loose' });
+    } catch (e) { console.warn('mermaid init failed', e); return; }
+    document.querySelectorAll('.mermaid-output').forEach(function(div) {
+      var code = div.getAttribute('data-code') || '';
+      var id = 'mmd-' + (++mmdSeq) + '-' + Math.random().toString(36).slice(2, 7);
+      mermaid.render(id, code).then(function(r) { div.innerHTML = r.svg; }).catch(function() {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  }
+  window.__renderMermaid = renderMermaid;
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('pre.mermaid').forEach(function(el) {
+      var code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      var div = document.createElement('div');
+      div.className = 'mermaid-output';
+      div.setAttribute('data-code', code);
+      el.replaceWith(div);
+    });
+    renderMermaid();
+  });
+})();
+
+// Copy button on every pre (skip mermaid)
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async function() {
+      var code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3 + active tracking
+document.addEventListener('DOMContentLoaded', function() {
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach(function(h, i) {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+  var links = Array.from(tocList.querySelectorAll('a'));
+  var sections = links.map(function(a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+  var onScroll = function() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].offsetTop <= y) current = sections[i];
+    }
+    links.forEach(function(a) {
+      a.classList.toggle('active', current && a.getAttribute('href') === '#' + current.id);
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage: lesson-79-done
+(function() {
+  var KEY = 'lesson-79-done';
+  var cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    cb.checked = localStorage.getItem(KEY) === '1';
+  } catch (e) {}
+  cb.addEventListener('change', function() {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Completion checklist localStorage: lesson_79_checklist
+(function() {
+  var KEY = 'lesson_79_checklist';
+  var list = document.getElementById('completion-checklist');
+  if (!list) return;
+  var items = Array.from(list.querySelectorAll('li'));
+  var state = [];
+  try { state = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { state = []; }
+  items.forEach(function(li, i) {
+    if (state[i]) li.classList.add('done');
+    li.addEventListener('click', function() {
+      li.classList.toggle('done');
+      state[i] = li.classList.contains('done');
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    });
+  });
+})();
+
+// Dark mode toggle (persist to localStorage lesson-79-theme, re-render mermaid)
+(function() {
+  var btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  var saved = null;
+  try { saved = localStorage.getItem('lesson-79-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  var sync = function() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (!document.documentElement.getAttribute('data-theme')) {
+      try { dark = localStorage.getItem('lesson-79-theme') === 'dark'; } catch (e) {}
+      if (!dark && saved !== 'dark' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        // light default
+      } else if (saved !== 'light' && (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) {
+        dark = true;
+      }
+    }
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', function() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) {
+      cur = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      try { if (localStorage.getItem('lesson-79-theme')) cur = localStorage.getItem('lesson-79-theme'); } catch (e) {}
+    }
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-79-theme', next); } catch (e) {}
+    sync();
+    if (window.__renderMermaid) window.__renderMermaid();
+  });
+})();
+</script>
+
+</body>
+</html>

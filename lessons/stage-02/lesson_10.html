@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 10: TypeScript Decorators and Metadata Reflection — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+.theme-toggle{
+  background:var(--bg-2); color:var(--text); border:1px solid var(--border);
+  border-radius:999px; padding:6px 12px; font-size:.85rem; cursor:pointer;
+}
+.theme-toggle:hover{border-color:var(--accent)}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 2</span>
+      <span class="badge module">Module: TypeScript Mastery</span>
+      <span class="badge">Lesson 10</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Chế độ sáng/tối">🌙 Tối</button>
+      <label class="progress-box" for="lesson10done">
+        <input type="checkbox" id="lesson10done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 10 — TypeScript Decorators and Metadata Reflection: Kiến trúc khai báo trong thực tiễn production</h1>
+
+<blockquote>
+<p><strong>Stage 02 | TypeScript Mastery | Bài 10</strong><br>
+Bài trước: <code>stage-02/lesson_09.html</code> — Advanced Types &amp; Generics<br>
+Bài sau: <code>stage-03/lesson_11.html</code> — RESTful API Design Principles<br>
+Ngôn ngữ code: <strong>TypeScript 5.x</strong> (chạy với <code>ts-node</code> / <code>tsc</code> + Node.js)</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> "TypeScript Decorators and Metadata Reflection: Kiến trúc khai báo trong thực tiễn production"</p>
+<p><strong>Module:</strong> TypeScript Mastery (Stage 02 — Backend Engineering Foundations)</p>
+<p><strong>Thời gian ước tính:</strong> 60–75 phút (đọc 30' + lab 35' + assessment 10')</p>
+
+<h3 id="p1-objectives">Mục tiêu học tập (SMART)</h3>
+<p>Sau bài này, học viên có thể:</p>
+<ol>
+<li><strong>Phân biệt</strong> chính xác 4 loại decorator chính (class, method, property/accessor, parameter) và 3 loại phụ (class-extends, accessor getter/setter, parameter trên static/instance method).</li>
+<li><strong>Viết được</strong> method/class/property decorator sử dụng <code>experimentalDecorators</code> và giải thích được emit <code>__decorate(...)</code> của TypeScript.</li>
+<li><strong>Phân biệt</strong> Legacy decorator (TypeScript/Babel) với TC39 Stage-3 decorator (metadata, <code>context</code> object, thứ tự apply, <code>Symbol.metadata</code>).</li>
+<li><strong>Sử dụng</strong> <code>reflect-metadata</code> để đọc <code>design:type</code>, <code>design:paramtypes</code>, <code>design:returntype</code> — và giải thích tại sao interface bị erasure thành <code>Object</code>.</li>
+<li><strong>Thiết kế</strong> pipeline cross-cutting (validation / auth / log / rate-limit) kiểu NestJS: decorator ghi metadata → bootstrap scan → router/DI.</li>
+<li><strong>Nhận diện</strong> trade-off "magic vs explicit": khi nào decorator giảm boilerplate, khi nào nó trở thành liability cho junior, cold-start, debuggability.</li>
+</ol>
+
+<h3 id="p1-prereq">Prerequisites</h3>
+<ul>
+<li><strong>Bài 09:</strong> Advanced Types &amp; Generics (generics, conditional/mapped types, keyof, infer).</li>
+<li>Closures, Higher-Order Functions, ES2022 class fields.</li>
+<li>Hiểu sơ về Dependency Injection (DI) — không cần biết NestJS, chỉ cần biết "object được tạo bởi container chứ không phải <code>new</code>".</li>
+</ul>
+
+<h3 id="p1-link">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Bài 09</strong> cho bạn type-level tool (generics, conditional types) — bài này dùng chúng để viết <strong>type-safe decorator factory</strong> (ví dụ <code>@Validate&lt;T&gt;()</code>).</li>
+<li><strong>Bài 11</strong> (RESTful API Design) sẽ dùng <code>@Controller</code>, <code>@Get</code>, <code>@Body</code> của NestJS — tất cả đều xây trên nền decorator + metadata reflection của bài này. Hiểu bài 10 = hiểu <em>tại sao</em> NestJS viết được như vậy, thay vì chỉ copy paste.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-situation">Tình huống production: 15 route Express và chuỗi incident</h3>
+<p>Team bạn có một Express API 15 route cho module thanh toán. Mỗi route đều phải:</p>
+<ol>
+<li>Validate body (email, amount, currency).</li>
+<li>Check JWT + role <code>admin</code>.</li>
+<li>Log request/response + đo latency.</li>
+<li>Ghi audit log xuống DB.</li>
+</ol>
+<p>Code ban đầu trông như thế này:</p>
+
+<pre><code class="language-typescript">app.post("/payments/charge", async (req, res) =&gt; {
+  const start = Date.now();
+  try {
+    if (!req.user) return res.status(401).json({ error: "Unauthorized" });
+    if (req.user.role !== "admin") return res.status(403).json({ error: "Forbidden" });
+    if (!req.body.email || typeof req.body.amount !== "number") {
+      return res.status(400).json({ error: "Bad request" });
+    }
+    const result = await chargePayment(req.body);
+    await auditLog.write({ action: "payment.charge", userId: req.user.id });
+    logger.info("charge", { ms: Date.now() - start });
+    res.json(result);
+  } catch (err) {
+    logger.error("charge failed", err);
+    res.status(500).json({ error: "Internal error" });
+  }
+});</code></pre>
+
+<p><strong>Nhân 15 route</strong> — bạn có 15 khối code gần giống hệt nhau. Và rồi incident xảy ra:</p>
+<ul>
+<li><strong>Incident #1:</strong> Route <code>/payments/refund</code> quên check JWT → leak thông tin thẻ cho anonymous caller. Thời gian phát hiện: 6 giờ.</li>
+<li><strong>Incident #2:</strong> Route <code>/payments/subscribe</code> thiếu validate <code>amount</code> → crash 500 khi client gửi <code>"amount": "one hundred"</code>. 200 user bị double-charge trước khi rollback.</li>
+<li><strong>Incident #3:</strong> Audit log ghi ở 12/15 route — 3 route còn lại "quên" thêm vào. Compliance team audit phát hiện, phạt cảnh cáo.</li>
+</ul>
+
+<h3 id="p2-socratic">Câu hỏi Socratic</h3>
+<blockquote class="socratic">
+<p>"Bạn <strong>không thể sửa thư viện Express</strong>, chỉ có thể sửa code của team. Bạn <strong>bọc</strong> (wrap) handler bằng gì để <strong>không thể nào</strong> quên auth/validate/audit?"</p>
+</blockquote>
+<p>Gợi ý hướng suy nghĩ:</p>
+<ul>
+<li><strong>Wrapper function:</strong> <code>withAuth(withValidate(withAudit(handler)))</code> — hoạt động, nhưng mỗi route phải nhớ gọi đúng thứ tự, và signature wrapper phải khớp.</li>
+<li><strong>Middleware chain:</strong> <code>router.post("/x", authMw, validateMw, auditMw, handler)</code> — tốt hơn, nhưng vẫn phải nhớ gắn middleware đúng cho từng route.</li>
+<li><strong>Khai báo gắn liền với handler:</strong> <code>@RequireAuth() @ValidateBody() @Audit() handler()</code> — decorator. Metadata gắn vào chính method, không thể "quên" vì nó nằm ngay trên đầu hàm.</li>
+</ul>
+
+<h3 id="p2-conclusion">Kết luận mở bài</h3>
+<p>Decorator = <strong>"hàm nhận hàm, trả về hàm"</strong> nhưng có <strong>cú pháp riêng</strong> và <strong>được TypeScript compiler phát hiện ở mức class member</strong>. Nó cho phép bạn chuyển từ <strong>imperative</strong> (gọi wrapper tay) sang <strong>declarative</strong> (khai báo intent ngay tại chỗ).</p>
+<p>Liên hệ thực tế bạn đã thấy:</p>
+<ul>
+<li><strong>NestJS:</strong> <code>@Controller</code>, <code>@Get</code>, <code>@Body</code>, <code>@UseGuards</code>.</li>
+<li><strong>TypeORM:</strong> <code>@Entity</code>, <code>@Column</code>, <code>@PrimaryGeneratedColumn</code>.</li>
+<li><strong>class-validator:</strong> <code>@IsEmail</code>, <code>@MinLength</code>, <code>@IsOptional</code>.</li>
+<li><strong>Angular:</strong> <code>@Component</code>, <code>@Injectable</code>.</li>
+</ul>
+<p>Tất cả đều xây trên <strong>cùng một cơ chế</strong>: decorator ghi metadata → framework đọc metadata ở bootstrap → sinh ra router / DI / validator.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-env">Môi trường chạy</h3>
+<p>Tạo project nhỏ:</p>
+<pre><code class="language-bash">mkdir ts-decorators-10 &amp;&amp; cd ts-decorators-10
+npm init -y
+npm i -D typescript ts-node @types/node
+npm i reflect-metadata
+npx tsc --init</code></pre>
+
+<p><code>tsconfig.json</code> (bắt buộc cho legacy decorator):</p>
+<pre><code class="language-json">{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "esModuleInterop": true,
+    "outDir": "dist"
+  }
+}</code></pre>
+
+<div class="callout warn">
+<p><strong>Quan trọng:</strong> <code>experimentalDecorators: true</code> bật <strong>legacy</strong> decorator (TypeScript/Babel). Nếu tắt, TS sẽ dùng <strong>TC39 Stage-3</strong> decorator — semantics khác hoàn toàn, sẽ so sánh ở PART 9.</p>
+</div>
+
+<h3 id="p3-code1">Code 1 — Method decorator factory <code>@Log()</code></h3>
+<p><strong>File:</strong> <code>decorator-10-1.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+
+// Decorator FACTORY: nhận options, trả về decorator thật
+function Log(options: { prefix?: string } = {}) {
+  const prefix = options.prefix ?? "[LOG]";
+
+  // Decorator thật: nhận (target, propertyKey, descriptor)
+  return function (
+    target: Object,
+    propertyKey: string | symbol,
+    descriptor: PropertyDescriptor
+  ): PropertyDescriptor {
+    const original = descriptor.value as Function;
+    const paramTypes =
+      Reflect.getMetadata("design:paramtypes", target, propertyKey) ?? [];
+
+    descriptor.value = function (...args: unknown[]) {
+      const start = performance.now();
+      console.log(`${prefix} call ${String(propertyKey)} with`, args);
+      console.log(`${prefix} paramTypes =`, paramTypes.map((t: any) =&gt; t?.name));
+      try {
+        const result = original.apply(this, args);
+        // Nếu trả về Promise thì await để log cả latency async
+        if (result &amp;&amp; typeof (result as any).then === "function") {
+          return (result as Promise&lt;unknown&gt;).then(
+            (v) =&gt; {
+              console.log(
+                `${prefix}  -&gt; ${String(propertyKey)} ok in ${(performance.now() - start).toFixed(2)}ms`
+              );
+              return v;
+            },
+            (err) =&gt; {
+              console.log(`${prefix}  -&gt; ${String(propertyKey)} threw`, err);
+              throw err;
+            }
+          );
+        }
+        console.log(
+          `${prefix}  -&gt; ${String(propertyKey)} done in ${(performance.now() - start).toFixed(2)}ms`
+        );
+        return result;
+      } catch (err) {
+        console.log(`${prefix}  -&gt; ${String(propertyKey)} threw`, err);
+        throw err;
+      }
+    };
+    return descriptor;
+  };
+}
+
+class PaymentService {
+  @Log({ prefix: "[PAYMENT]" })
+  charge(email: string, amount: number): { ok: boolean } {
+    return { ok: amount &gt; 0 };
+  }
+}
+
+const svc = new PaymentService();
+console.log("--- sync ---");
+console.log(svc.charge("a@b.com", 100));
+console.log("--- negative ---");
+console.log(svc.charge("a@b.com", -5));</code></pre>
+
+<p><strong>Chạy:</strong></p>
+<pre><code class="language-bash">npx ts-node decorator-10-1.ts</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>--- sync ---
+[PAYMENT] call charge with [ 'a@b.com', 100 ]
+[PAYMENT] paramTypes = [ 'String', 'Number' ]
+[PAYMENT]  -&gt; charge done in 0.15ms
+{ ok: true }
+--- negative ---
+[PAYMENT] call charge with [ 'a@b.com', -5 ]
+[PAYMENT] paramTypes = [ 'String', 'Number' ]
+[PAYMENT]  -&gt; charge done in 0.05ms
+{ ok: false }</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>@Log({prefix: "[PAYMENT]"})</code> gọi <strong>factory</strong> → factory trả về decorator function.</li>
+<li>TypeScript emit: <code>__decorate([Log({prefix: "[PAYMENT]"})], PaymentService.prototype, "charge", null)</code>.</li>
+<li>Decorator nhận 3 tham số:
+  <ul>
+    <li><code>target</code>: <code>PaymentService.prototype</code> (vì <code>charge</code> là instance method).</li>
+    <li><code>propertyKey</code>: <code>"charge"</code>.</li>
+    <li><code>descriptor</code>: <code>PropertyDescriptor</code> của method — chứa <code>.value</code> là hàm gốc.</li>
+  </ul>
+</li>
+<li>Decorator <strong>thay</strong> <code>descriptor.value</code> bằng wrapper → khi gọi <code>svc.charge(...)</code>, thực ra đang gọi wrapper.</li>
+<li><code>Reflect.getMetadata("design:paramtypes", ...)</code> trả về <code>[String, Number]</code> nhờ <code>emitDecoratorMetadata: true</code> — TS đọc type annotation <code>email: string, amount: number</code> và ghi vào metadata lúc compile.</li>
+</ol>
+
+<p><strong>Cách kiểm tra thêm:</strong></p>
+<pre><code class="language-typescript">console.log(Reflect.getMetadataKeys(PaymentService.prototype, "charge"));
+// =&gt; [ 'design:returntype', 'design:paramtypes', 'design:type' ]
+// (thứ tự ngược với lúc ghi vì __decorate áp dụng decorator từ cuối mảng lên đầu)</code></pre>
+
+<h3 id="p3-code2">Code 2 — Class decorator <code>@Sealed</code> + Property decorator <code>@Required</code></h3>
+<p><strong>File:</strong> <code>decorator-10-2.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+
+// Class decorator: nhận constructor, có thể trả về class mới
+function Sealed&lt;T extends { new (...args: any[]): any }&gt;(ctor: T): T {
+  Object.freeze(ctor);
+  Object.freeze(ctor.prototype);
+  return ctor;
+}
+
+// Property decorator: ghi tên field cần validate vào metadata của class
+const REQUIRED_KEYS = Symbol("requiredKeys");
+
+function Required(target: Object, propertyKey: string | symbol): void {
+  const existing: (string | symbol)[] =
+    Reflect.getMetadata(REQUIRED_KEYS, target.constructor) ?? [];
+  existing.push(propertyKey);
+  Reflect.defineMetadata(REQUIRED_KEYS, existing, target.constructor);
+}
+
+// Class decorator thứ 2: gắn validator vào constructor
+function Validate&lt;T extends { new (...args: any[]): {} }&gt;(ctor: T): T {
+  return class extends ctor {
+    constructor(...args: any[]) {
+      super(...args);
+      const keys: (string | symbol)[] =
+        Reflect.getMetadata(REQUIRED_KEYS, ctor) ?? [];
+      for (const k of keys) {
+        if ((this as any)[k] === undefined || (this as any)[k] === null) {
+          throw new TypeError(`Field '${String(k)}' is required`);
+        }
+      }
+    }
+  } as T;
+}
+
+@Sealed
+@Validate
+class User {
+  @Required email!: string;
+  @Required name!: string;
+  age?: number;
+
+  constructor(data: Partial&lt;User&gt;) {
+    Object.assign(this, data);
+  }
+}
+
+console.log("--- ok ---");
+const u = new User({ email: "a@b.com", name: "An" });
+console.log(u);
+
+console.log("--- missing name ---");
+try {
+  new User({ email: "a@b.com" } as any);
+} catch (e) {
+  console.log("caught:", (e as Error).message);
+}
+
+console.log("--- sealed check ---");
+try {
+  (User as any).prototype.hack = 1;
+} catch (e) {
+  console.log("frozen:", (e as Error).message);
+}</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>--- ok ---
+User { email: 'a@b.com', name: 'An', age: undefined }
+--- missing name ---
+caught: Field 'name' is required
+--- sealed check ---
+frozen: Cannot add property hack, object is not extensible</code></pre>
+<p><em>Lưu ý:</em> với <code>useDefineForClassFields: true</code> (mặc định khi target ES2022+), field <code>age?: number</code> được emit thành <code>age;</code> → <code>console.log</code> hiện <code>age: undefined</code>. Đây là hành vi đúng, không phải bug.</p>
+
+<p><strong>Điểm quan trọng:</strong></p>
+<ul>
+<li><strong>Property decorator KHÔNG nhận giá trị instance</strong> — nó chạy lúc class definition, chưa có object nào được tạo. Nó chỉ nhận <code>target</code> (prototype) + <code>propertyKey</code>. Muốn validate giá trị, phải đợi đến khi có instance (trong class decorator <code>@Validate</code> trên).</li>
+<li><strong>Thứ tự class decorator:</strong> <code>@Sealed @Validate</code> → <code>Validate</code> chạy trước (inner), <code>Sealed</code> chạy sau (outer). Nếu <code>Sealed</code> freeze trước khi <code>Validate</code> trả về class mới thì sẽ lỗi — đây là lý do <code>Sealed</code> phải chạy <strong>cuối</strong>.</li>
+</ul>
+
+<h3 id="p3-code3">Code 3 — Method decorator <code>@Retry(times, delay)</code> cho async</h3>
+<p><strong>File:</strong> <code>decorator-10-3.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+
+function Retry(times: number, delayMs: number) {
+  return function (
+    _target: Object,
+    _propertyKey: string | symbol,
+    descriptor: PropertyDescriptor
+  ): PropertyDescriptor {
+    const original = descriptor.value as Function;
+    descriptor.value = async function (...args: unknown[]) {
+      let lastErr: unknown;
+      for (let attempt = 1; attempt &lt;= times; attempt++) {
+        try {
+          const result = await original.apply(this, args);
+          if (attempt &gt; 1) console.log(`  attempt ${attempt} ok`);
+          return result;
+        } catch (err) {
+          lastErr = err;
+          console.log(`  attempt ${attempt} failed: ${(err as Error).message}`);
+          if (attempt &lt; times) {
+            await new Promise((r) =&gt; setTimeout(r, delayMs));
+          }
+        }
+      }
+      throw lastErr;
+    };
+    return descriptor;
+  };
+}
+
+class ExternalGateway {
+  private calls = 0;
+
+  @Retry(3, 100)
+  async callRemote(payload: string): Promise&lt;string&gt; {
+    this.calls++;
+    if (this.calls &lt; 3) throw new Error(`transient failure #${this.calls}`);
+    return `ok:${payload}`;
+  }
+}
+
+(async () =&gt; {
+  const gw = new ExternalGateway();
+  const r = await gw.callRemote("hello");
+  console.log("result =", r);
+})();</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>  attempt 1 failed: transient failure #1
+  attempt 2 failed: transient failure #2
+  attempt 3 ok
+result = ok:hello</code></pre>
+
+<p><strong>Điểm quan trọng:</strong></p>
+<ul>
+<li>Wrapper là <code>async function</code> → tự động trả về Promise. Nếu method gốc đã async, <code>await original.apply(...)</code> hoạt động đúng; nếu method gốc sync, <code>await</code> vẫn OK (wrap non-Promise thành Promise).</li>
+<li><strong>Bẫy phổ biến:</strong> nếu bạn viết <code>descriptor.value = function(...)</code> (không async) và method gốc trả Promise mà bạn không <code>return</code>, caller sẽ nhận <code>undefined</code> → <strong>unhandled rejection</strong>.</li>
+</ul>
+
+<h3 id="p3-compare">So sánh nhanh: Legacy vs TC39 Stage-3</h3>
+<p><strong>Legacy (experimentalDecorators):</strong></p>
+<pre><code class="language-typescript">function Log(target: any, key: string, desc: PropertyDescriptor) {
+  const orig = desc.value;
+  desc.value = function (...args: any[]) {
+    console.log("call", key);
+    return orig.apply(this, args);
+  };
+  return desc;
+}
+class A {
+  @Log foo() {}
+}</code></pre>
+
+<p><strong>TC39 Stage-3 (TS 5.0+, không cần flag — nhưng phải tắt <code>experimentalDecorators</code> nếu đang bật):</strong></p>
+<pre><code class="language-typescript">// tsconfig: experimentalDecorators: false (hoặc bỏ qua), target ES2022+
+function Log&lt;T extends (this: any, ...args: any[]) =&gt; any&gt;(
+  original: T,
+  context: ClassMethodDecoratorContext
+) {
+  return function (this: any, ...args: any[]) {
+    console.log("call", String(context.name));
+    return original.apply(this, args);
+  } as T;
+}
+class A {
+  @Log foo() {}
+}</code></pre>
+
+<p>Khác biệt cốt lõi:</p>
+<ul>
+<li>Legacy nhận <code>(target, key, descriptor)</code> → trả về descriptor mới.</li>
+<li>TC39 nhận <code>(original, context)</code> → trả về <strong>hàm thay thế</strong> (hoặc void). <code>context</code> chứa <code>kind</code>, <code>name</code>, <code>static</code>, <code>private</code>, <code>access</code>, <code>addInitializer()</code>, <code>metadata</code>.</li>
+<li>TC39 <strong>không có parameter decorator</strong> theo kiểu legacy — phải dùng <code>context.addInitializer</code> hoặc accessor.</li>
+<li>TC39 dùng <code>Symbol.metadata</code> (đi kèm proposal decorators, chuẩn hoá riêng trong proposal "decorator metadata") thay vì <code>reflect-metadata</code> polyfill.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-nature">Bản chất: Decorator là syntactic sugar của HOF trên class member</h3>
+<p>Khi bạn viết:</p>
+<pre><code class="language-typescript">@Log()
+@Validate()
+class User { ... }</code></pre>
+
+<p>TypeScript compiler (với <code>experimentalDecorators: true</code>) emit ra:</p>
+<pre><code class="language-javascript">let User = class User {};
+User = __decorate([Log(), Validate()], User);</code></pre>
+
+<p>Helper <code>__decorate</code> (do TS sinh ra, nằm đầu mỗi file) làm đúng 1 việc: <strong>gọi từng decorator theo thứ tự</strong>, truyền vào target/property/descriptor, gom kết quả trả về.</p>
+<p>Với method có metadata:</p>
+<pre><code class="language-javascript">__decorate([
+  Log(),
+  __metadata("design:type", Function),
+  __metadata("design:paramtypes", [String, Number]),
+  __metadata("design:returntype", Object)
+], User.prototype, "charge", null);</code></pre>
+<p><code>__metadata</code> là helper gọi <code>Reflect.metadata(key, value)</code> — đây chính là cơ chế <code>emitDecoratorMetadata</code> ghi type information vào runtime.</p>
+
+<h3 id="p4-lifecycle">Lifecycle và thứ tự thực thi</h3>
+<p>Thứ tự <strong>cố định</strong> (theo spec legacy):</p>
+<ol>
+<li><strong>Member decorators theo thứ tự xuất hiện trong source</strong> (property/method/accessor xen kẽ theo vị trí khai báo, không gom theo loại).</li>
+<li>Với mỗi member: <strong>parameter decorators chạy trước</strong>, theo thứ tự <strong>phải → trái</strong> (param cuối chạy trước).</li>
+<li>Với cùng 1 member có nhiều decorator xếp chồng: áp dụng <strong>từ dưới lên</strong> (gần member nhất chạy trước — bottom-up).</li>
+<li><strong>Class decorators</strong> (cuối cùng, theo thứ tự <code>@A @B</code> → B chạy trước, A chạy sau — inner → outer).</li>
+</ol>
+<pre><code class="language-typescript">@A           // chạy SAU (outer)
+@B           // chạy TRƯỚC (inner)
+class X {
+  prop1 = 1;             // member 1 — property decorator chạy đầu
+
+  @C           // chạy SAU (outer)
+  @D           // chạy TRƯỚC (inner)
+  method(                // member 2
+    @E param1,   // parameter decorators: chạy TRƯỚC method dec, theo thứ tự PHẢI → TRÁI
+    @F param2    // → F chạy trước E
+  ) {}
+}</code></pre>
+<p>Thứ tự thực thi thực tế: <code>prop1</code> → <code>F</code>, <code>E</code> → <code>D</code>, <code>C</code> → <code>B</code>, <code>A</code>.</p>
+<div class="callout warn">
+<p><strong>Lưu ý quan trọng:</strong> nhiều tài liệu cũ ghi "parameter trái → phải" và "property → method → class" theo nhóm toàn cục — cả hai đều <strong>sai</strong> so với hành vi thực tế của <code>tsc</code>. Parameter decorators theo thứ tự <strong>phải → trái</strong>; member decorators xen kẽ theo <strong>vị trí trong source</strong>, không gom theo loại.</p>
+</div>
+
+<h3 id="p4-dataflow">Data flow của metadata</h3>
+<ul>
+<li><code>Reflect.defineMetadata(key, value, target)</code> — gắn metadata vào <code>target</code> (class constructor hoặc prototype).</li>
+<li><code>Reflect.getMetadata(key, target)</code> — đọc lại.</li>
+<li>Keys chuẩn do TS tự ghi (khi <code>emitDecoratorMetadata: true</code>):
+  <ul>
+    <li><code>design:type</code> — type của property (String/Number/Boolean/Function/custom class).</li>
+    <li><code>design:paramtypes</code> — mảng type của tham số constructor (method thì dùng key riêng trên prototype+propertyKey).</li>
+    <li><code>design:returntype</code> — type trả về của method.</li>
+  </ul>
+</li>
+<li><strong>Class-level</strong> metadata lưu trên <strong>constructor</strong> (<code>target</code> của class decorator).</li>
+<li><strong>Member-level</strong> metadata lưu trên <strong>prototype</strong> (instance method) hoặc <strong>constructor</strong> (static method).</li>
+</ul>
+
+<h3 id="p4-assumptions">Assumptions và giới hạn</h3>
+<ol>
+<li><strong>Chạy ở runtime.</strong> Metadata không tồn tại trong type system — bạn không thể <code>type T = typeof Reflect.getMetadata(...)</code>.</li>
+<li><strong>Interface / type alias bị erasure.</strong> <code>design:paramtypes</code> của <code>constructor(svc: IUser)</code> sẽ là <code>[Object]</code>, không phải <code>IUser</code>, vì interface không tồn tại sau compile.</li>
+<li><strong>Metadata không cross-realm.</strong> Nếu bạn có 2 bản sao <code>reflect-metadata</code> (do bundle duplication), metadata ghi ở bản sao A không đọc được ở B.</li>
+<li><strong>Bắt buộc <code>import "reflect-metadata"</code> MỘT LẦN ở entry.</strong> Nếu quên, <code>Reflect.getMetadata</code> là undefined → crash.</li>
+<li><strong>Reference types chỉ resolve được class.</strong> <code>Date</code>, <code>Set</code>, custom class → OK. Primitive <code>string</code> → <code>String</code>. Union <code>string | number</code> → <code>Object</code>.</li>
+</ol>
+
+<h3 id="p4-perf">Memory / performance</h3>
+<ul>
+<li>Mỗi decorator instantiation tạo 1 closure → chi phí nhỏ nhưng nhân lên.</li>
+<li>Benchmark nhanh (Node 20, M2): 1000 decorator factory call + apply ≈ <strong>2–5ms</strong>.</li>
+<li><strong>Startup cost</strong> là thật: NestJS app với 200 controller + 1500 route, bootstrap scan mất <strong>30–80ms</strong> (tuỳ độ sâu metadata scan).</li>
+<li><strong>Không dùng decorator cho hot loop.</strong> Decorator chạy 1 lần lúc class load, nhưng wrapper nó sinh ra chạy mỗi lần gọi method → overhead closure + try/catch + metadata read có thể cộng lại.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-arch">Kiến trúc register-then-process</h3>
+<p>Hầu hết framework dùng decorator theo pattern:</p>
+<ol>
+<li><strong>Register phase</strong> (lúc module load): decorator gọi <code>Reflect.defineMetadata(...)</code> hoặc push vào registry global.</li>
+<li><strong>Bootstrap phase</strong> (app khởi động): framework quét toàn bộ class đã đăng ký, đọc metadata, dựng router / DI container / validator.</li>
+</ol>
+<p>Ví dụ NestJS:</p>
+<pre><code class="language-typescript">// NestFactory.create(AppModule)
+// 1. Import AppModule → import tất controller → decorator @Controller chạy → ghi metadata routes
+// 2. MetadataScanner quét prototype, đọc PATH_METADATA, METHOD_METADATA
+// 3. RouterExplorer mount vào Express/Fastify
+// 4. DI container resolve dependencies qua constructor paramtypes</code></pre>
+
+<h3 id="p5-ds">Data structures</h3>
+<ul>
+<li>Metadata storage: thực chất là <strong>3-level</strong> <code>WeakMap&lt;target, Map&lt;propertyKey, Map&lt;metadataKey, value&gt;&gt;&gt;</code> — key level 1 là target (constructor/prototype), level 2 là propertyKey ("" nếu là class-level), level 3 là metadata key → value. <code>reflect-metadata</code> dùng chính xác cấu trúc này (xem <code>GetOrCreateMetadataMap</code> trong <code>Reflect.js</code>).</li>
+<li>TC39 Stage-3 dùng <code>context.metadata</code> — là object gắn vào class, accessible qua <code>Symbol.metadata</code> trên constructor.</li>
+<li>Composition <code>@A @B @C method</code> = <code>A(B(C(original)))</code> — inner chạy trước, outer bọc ngoài. Giống function composition.</li>
+</ul>
+
+<h3 id="p5-circular">Concurrency và circular import</h3>
+<p>Decorator chạy <strong>đồng bộ</strong> khi module load. Nhưng:</p>
+<ul>
+<li><strong>Circular import:</strong> <code>A.ts</code> import <code>B.ts</code>, <code>B.ts</code> import <code>A.ts</code>. Khi <code>A.ts</code> load, nó import <code>B.ts</code> → <code>B.ts</code> thấy <code>A</code> chưa export xong → nhận <code>undefined</code>. Nếu <code>B.ts</code> có <code>constructor(public a: A)</code> (hoặc <code>@Inject(A)</code> với <code>A</code> chưa export) thì <code>design:paramtypes</code> của <code>B</code> sẽ chứa <code>undefined</code> → DI fail. (Lưu ý: class được load <strong>thứ hai</strong> qua vòng tròn mới bị lỗi — class load trước thường vẫn nhận đúng reference vì module kia đã hoàn tất.)</li>
+<li><strong>Fix:</strong>
+  <ul>
+    <li><code>forwardRef(() =&gt; A)</code> — NestJS pattern, delay resolution.</li>
+    <li>Restructure: tách interface/token ra file riêng không circular.</li>
+    <li>Dùng string token <code>@Inject("A_TOKEN")</code> thay vì class reference.</li>
+  </ul>
+</li>
+</ul>
+
+<h3 id="p5-failure">Failure handling</h3>
+<ol>
+<li><strong>Property accessor bị instance field shadow:</strong> khi <code>useDefineForClassFields: true</code> (mặc định TS 5 với target ES2022+), mỗi class field được define thành <strong>own property trên instance</strong> (dùng <code>Object.defineProperty</code> semantics). Nếu legacy property decorator đã define getter/setter hoặc giá trị mặc định trên <strong>prototype</strong>, instance field (own property) sẽ <strong>shadow</strong> nó → setter/giá trị mặc định không còn hoạt động. (Metadata-based decorators như <code>@Required</code> ghi metadata lên <strong>constructor</strong> — KHÔNG bị ảnh hưởng bởi cơ chế này.)
+  <ul>
+    <li><strong>Fix:</strong> set <code>useDefineForClassFields: false</code>, hoặc dùng <code>accessor</code> keyword (TC39 auto-accessor), hoặc chuyển sang TC39 decorator.</li>
+  </ul>
+</li>
+<li><strong>Wrapper nuốt lỗi gốc:</strong> nếu catch mà không rethrow, stack trace mất. Luôn <code>throw err</code> hoặc wrap với <code>Error.cause</code>.</li>
+<li><strong><code>fn.name</code> bị mất:</strong> khi replace <code>descriptor.value</code> bằng arrow function, <code>fn.name</code> thành empty. Fix: gán <code>Object.defineProperty(wrapper, "name", { value: original.name })</code>.</li>
+</ol>
+
+<h3 id="p5-scale">Scalability</h3>
+<ul>
+<li>200+ route: bootstrap scan O(n), nhưng mỗi route có thể có 5–10 decorator → 1000–2000 metadata read. Vẫn &lt; 100ms.</li>
+<li><strong>Tree-shaking khó:</strong> vì decorator có side-effect lúc module load, bundler không thể biết class có được dùng hay không → toàn bộ file phải include. Giải pháp: chuyển sang "annotation-as-data" (registry JSON/codegen) hoặc dùng TC39 decorator với <code>context.addInitializer</code> để delay side-effect.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="p6-diag1">Sơ đồ 1 — Từ source TS đến router được mount</h3>
+<pre class="mermaid">
+flowchart LR
+    A[Source TS&lt;br/&gt;@Controller @Get] --&gt; B[tsc compile&lt;br/&gt;experimentalDecorators]
+    B --&gt; C[JS emit&lt;br/&gt;__decorate helpers]
+    C --&gt; D[Module load&lt;br/&gt;decorator fns chạy]
+    D --&gt; E[Reflect.defineMetadata&lt;br/&gt;ghi route/param info]
+    E --&gt; F[NestFactory.create&lt;br/&gt;scan modules]
+    F --&gt; G[MetadataScanner&lt;br/&gt;đọc PATH/METHOD]
+    G --&gt; H[RouterExplorer&lt;br/&gt;mount Express routes]
+</pre>
+<p><strong>Đọc gì từ sơ đồ này:</strong></p>
+<ul>
+<li>Decorator chỉ là <strong>phase 1</strong> (register). Framework chỉ thực sự "hiểu" metadata ở <strong>phase 2</strong> (bootstrap).</li>
+<li>Nếu bạn skip <code>import "reflect-metadata"</code>, phase 4 crash → phase 5–8 không chạy.</li>
+<li>Side-effect xảy ra ở phase 3 (module load) — đây là lý do tree-shaking khó.</li>
+</ul>
+
+<h3 id="p6-diag2">Sơ đồ 2 — Thứ tự thực thi decorator</h3>
+<pre class="mermaid">
+sequenceDiagram
+    participant TS as tsc compiler
+    participant RT as Runtime
+    participant P as Property dec
+    participant M as Method dec
+    participant C as Class dec
+    participant I as Instance
+
+    TS-&gt;&gt;RT: emit __decorate calls
+    RT-&gt;&gt;P: 1. Member decorators theo thứ tự source (property/method xen kẽ)
+    P-&gt;&gt;RT: ghi metadata REQUIRED_KEYS
+    Note over RT,M: Với method có param dec: param dec chạy trước (phải → trái), rồi mới đến method dec (bottom-up)
+    RT-&gt;&gt;M: 2. Method decorators (stacked: bottom-up, @D trước @C)
+    M-&gt;&gt;RT: wrap descriptor.value
+    RT-&gt;&gt;C: 3. Class decorators (inner→outer: @B trước @A)
+    C-&gt;&gt;RT: trả về constructor mới (hoặc mutate)
+    Note over RT,I: Sau đó, khi new User()...
+    I-&gt;&gt;RT: constructor chạy
+    RT-&gt;&gt;I: inject paramtypes (đọc design:paramtypes)
+</pre>
+<p><strong>Đọc gì từ sơ đồ này:</strong></p>
+<ul>
+<li>Property decorator chạy <strong>trước</strong> method và class — nhưng chưa có instance, nên chỉ ghi metadata, không validate giá trị.</li>
+<li>Class decorator có thể <strong>trả về class mới</strong> (thay thế constructor) — đây là cách <code>@Validate</code> gắn validation hook.</li>
+<li>DI injection xảy ra <strong>sau</strong> tất cả decorator, khi instance được tạo.</li>
+</ul>
+
+<h3 id="p6-diag3">Sơ đồ 3 — Legacy vs TC39 Stage-3</h3>
+<pre class="mermaid">
+flowchart TD
+    subgraph Legacy[Legacy - experimentalDecorators]
+        L1[TS emit __decorate] --&gt; L2[reflect-metadata polyfill]
+        L2 --&gt; L3[design:type / paramtypes / returntype]
+        L3 --&gt; L4[NestJS / TypeORM / class-validator]
+        L4 --&gt; L5[Bootstrap scan metadata]
+    end
+
+    subgraph TC39[TC39 Stage 3 - native]
+        T1[No flag needed] --&gt; T2[context object&lt;br/&gt;kind/name/static/addInitializer]
+        T2 --&gt; T3[Symbol.metadata&lt;br/&gt;proposal decorator metadata]
+        T3 --&gt; T4[Framework mới&lt;br/&gt;không cần polyfill]
+    end
+
+    Legacy -.-|khác semantics&lt;br/&gt;không tương thích| TC39
+</pre>
+<p><strong>Đọc gì từ sơ đồ này:</strong></p>
+<ul>
+<li>Legacy <strong>phụ thuộc polyfill</strong> (<code>reflect-metadata</code>) và TS-specific emit.</li>
+<li>TC39 <strong>native</strong> — không cần flag, không cần polyfill, nhưng ecosystem (NestJS, TypeORM) chưa migrate.</li>
+<li><strong>Không trộn 2 chế độ</strong> trong 1 project — semantics khác nhau, decorator cùng tên sẽ nhận tham số khác nhau.</li>
+</ul>
+
+<h3 id="p6-diag4">Sơ đồ 4 — Pipeline request với cross-cutting decorators</h3>
+<pre class="mermaid">
+flowchart TD
+    REQ[HTTP POST /payments/charge] --&gt; GW[API Gateway]
+    GW --&gt; CTRL[Controller method&lt;br/&gt;@Post @RequireAuth @ValidateBody @RateLimit @Audit]
+
+    subgraph Pipeline[Middleware chain theo thứ tự decorator]
+        direction TB
+        D1[@RequireAuth&lt;br/&gt;check JWT + role]
+        D2[@ValidateBody&lt;br/&gt;schema validation]
+        D3[@RateLimit 100/1m&lt;br/&gt;Redis counter]
+        D4[@Audit&lt;br/&gt;pre-handler log]
+        D5[Handler&lt;br/&gt;chargePayment]
+        D6[@Audit&lt;br/&gt;post-handler log]
+    end
+
+    CTRL --&gt; D1
+    D1 --&gt;|pass| D2
+    D2 --&gt;|pass| D3
+    D3 --&gt;|pass| D4
+    D4 --&gt; D5
+    D5 --&gt; D6
+    D6 --&gt; RES[HTTP 200]
+
+    D1 --&gt;|fail| E401[401]
+    D2 --&gt;|fail| E400[400]
+    D3 --&gt;|fail| E429[429]
+    D5 --&gt;|throw| E500[500]
+</pre>
+<p><strong>Đọc gì từ sơ đồ này:</strong></p>
+<ul>
+<li>Thứ tự decorator <strong>quyết định thứ tự middleware</strong> — <code>@RequireAuth</code> phải nằm ngoài (áp dụng trước) <code>@ValidateBody</code> để không validate request chưa authenticated (tránh leak info qua error message).</li>
+<li>Audit log bao quanh handler (pre + post) → ghi được cả latency và status.</li>
+<li>Mỗi decorator là 1 guard/middleware — framework đọc metadata và dựng chain tự động.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-main">Case chính: Payment service Node/TS</h3>
+<p><strong>File:</strong> <code>payments.controller.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+import { Controller, Post, Body } from "@nestjs/common";
+import { RequireAuth } from "./guards/require-auth.decorator";
+import { ValidateBody } from "./pipes/validate-body.decorator";
+import { RateLimit } from "./guards/rate-limit.decorator";
+import { AuditLog } from "./interceptors/audit-log.decorator";
+import { ChargeDto } from "./dto/charge.dto";
+
+@Controller("payments")
+export class PaymentsController {
+  @Post("charge")
+  @RequireAuth({ roles: ["admin"] })
+  @ValidateBody(ChargeDto)
+  @RateLimit({ max: 100, window: "1m" })
+  @AuditLog("payment.charge")
+  async charge(@Body() dto: ChargeDto) {
+    return this.paymentService.charge(dto);
+  }
+}</code></pre>
+
+<p><strong>Mỗi decorator ghi gì vào metadata:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Decorator</th><th>Metadata key</th><th>Value</th><th>Dùng khi nào</th></tr>
+</thead>
+<tbody>
+<tr><td><code>@Controller("payments")</code></td><td><code>PATH_METADATA</code></td><td><code>"payments"</code></td><td>Bootstrap dựng route prefix</td></tr>
+<tr><td><code>@Post("charge")</code></td><td><code>METHOD_METADATA</code> + <code>PATH_METADATA</code></td><td><code>POST</code>, <code>"charge"</code></td><td>RouterExplorer mount <code>POST /payments/charge</code></td></tr>
+<tr><td><code>@RequireAuth({roles})</code></td><td><code>GUARDS_METADATA</code></td><td><code>[RequireAuthGuard]</code></td><td>Router tạo middleware chain, guard chạy đầu</td></tr>
+<tr><td><code>@ValidateBody(ChargeDto)</code></td><td><code>PIPE_METADATA</code></td><td><code>[ValidationPipe]</code></td><td>Pipe chạy sau guard, trước handler</td></tr>
+<tr><td><code>@RateLimit</code></td><td><code>GUARDS_METADATA</code></td><td><code>[RateLimitGuard]</code></td><td>Guard đọc Redis counter</td></tr>
+<tr><td><code>@AuditLog</code></td><td><code>INTERCEPTORS_METADATA</code></td><td><code>[AuditInterceptor]</code></td><td>Interceptor bọc handler (pre + post)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Data flow 1 request</strong> (theo NestJS lifecycle: Guards → Interceptors → Pipes → Handler):</p>
+<ol>
+<li>HTTP <code>POST /payments/charge</code> → Express router → NestJS dispatcher.</li>
+<li><strong>Guards</strong> (chạy theo thứ tự trong <code>GUARDS_METADATA</code>):
+  <ol>
+    <li><strong>RequireAuthGuard</strong> đọc <code>request.headers.authorization</code>, verify JWT, check <code>role ∈ ["admin"]</code>. Fail → 401/403, không vào handler.</li>
+    <li><strong>RateLimitGuard</strong> đọc Redis <code>rate:userId:minute</code>, nếu &gt; 100 → 429.</li>
+  </ol>
+</li>
+<li><strong>Interceptor</strong> — <strong>AuditInterceptor</strong> before: ghi <code>{action: "payment.charge.start", userId, ts}</code>.</li>
+<li><strong>Pipe</strong> — <strong>ValidationPipe</strong> đọc <code>design:paramtypes</code> của method, biết param 0 là <code>ChargeDto</code>. Dùng <code>class-validator</code> validate <code>dto</code>. Fail → 400 kèm danh sách lỗi.</li>
+<li>Handler chạy → gọi payment gateway → trả kết quả.</li>
+<li><strong>Interceptor</strong> — <strong>AuditInterceptor</strong> after: ghi <code>{action: "payment.charge.done", status, latencyMs}</code>.</li>
+</ol>
+<div class="callout tip">
+<p><strong>Quan trọng về thứ tự:</strong> trong NestJS, <strong>Guards luôn chạy trước Interceptors và Pipes</strong>, bất kể thứ tự khai báo decorator trong source. Vì vậy <code>@RequireAuth</code> (guard) luôn chạy trước <code>@ValidateBody</code> (pipe) — đây là hành vi đúng mặc định, không cần dựa vào thứ tự decorator để đảm bảo auth trước validate. Diagram 4 dưới đây mô tả <strong>pipeline thiết kế lý tưởng</strong> (auth → validate → rate-limit → audit) — trong NestJS, guard/pipe/interceptor được nhóm theo <em>loại</em> metadata, không theo thứ tự source.</p>
+</div>
+
+<h3 id="p7-case1">Case phụ 1: E-commerce high-traffic</h3>
+<pre><code class="language-typescript">@Post("checkout")
+@CacheTTL(30)              // cache response 30s — chỉ an toàn nếu request idempotent
+@IdempotencyKey("x-idem-key")  // chống double-charge: check key trước khi chạy
+@ValidateBody(CheckoutDto)
+async checkout(@Body() dto: CheckoutDto) { ... }</code></pre>
+<ul>
+<li><code>@CacheTTL</code> ghi <code>CACHE_TTL_METADATA = 30</code> → interceptor check Redis cache trước, hit → trả ngay không vào handler. <em>Chỉ áp dụng cho endpoint idempotent (GET, hoặc POST có idempotency key) — cache POST response bừa bãi sẽ trả sai kết quả cho client khác.</em></li>
+<li><code>@IdempotencyKey</code> đọc header <code>x-idem-key</code>, check Redis <code>idem:&lt;key&gt;</code> → nếu có → trả kết quả cũ, không chạy lại handler. Liên hệ bài 11 (REST idempotency).</li>
+</ul>
+
+<h3 id="p7-case2">Case phụ 2: ORM mapping mini (giống TypeORM)</h3>
+<pre><code class="language-typescript">@Entity("users")
+class User {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ type: "varchar", length: 255 })
+  email!: string;
+
+  @Column({ default: 0 })
+  balance!: number;
+}</code></pre>
+<ul>
+<li><code>@Entity</code> ghi <code>ENTITY_METADATA = { tableName: "users" }</code> lên constructor.</li>
+<li><code>@Column</code> ghi <code>COLUMN_METADATA</code> lên prototype, key = propertyKey, value = options.</li>
+<li>Bootstrap: <code>RepositoryFactory</code> đọc metadata → sinh SQL <code>CREATE TABLE users (id SERIAL PRIMARY KEY, email VARCHAR(255), balance INT DEFAULT 0)</code>.</li>
+</ul>
+
+<h3 id="p7-prod">Production concerns</h3>
+<ul>
+<li><strong>Cold start serverless:</strong> scan 200 controller mất 30–80ms → với Lambda 128MB, cold start tổng có thể lên 400–800ms. Giải pháp: precompute metadata ở build time (codegen), hoặc dùng <code>@nestjs/core</code> lazy-module loading.</li>
+<li><strong>Thứ tự cross-cutting:</strong> auth trước validate trước rate-limit trước audit. Sai thứ tự → leak thông tin qua error message (validate trước auth → attacker biết field nào sai dù chưa login).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="p8-f1">1. Quên bật <code>experimentalDecorators</code></h3>
+<p><strong>Triệu chứng:</strong> TS báo lỗi type-check với decorator signature — ví dụ method decorator 3 tham số sẽ bị báo <code>TS1241: Unable to resolve signature of method decorator when called as an expression. The runtime will invoke the decorator with 2 arguments, but the decorator expects 3.</code> và <code>TS1270: Decorator function return type 'PropertyDescriptor' is not assignable to type 'void | (() => void)'</code> (hoặc <code>TS1206: Decorators are not valid here</code> cho parameter decorator trong chế độ TC39). Nếu decorator đã type-check được (dạng 2 tham số), TS sẽ emit code TC39-style mà framework legacy không đọc được.</p>
+<p><strong>Root cause:</strong> <code>tsconfig.json</code> thiếu <code>"experimentalDecorators": true</code>.</p>
+<p><strong>Phát hiện:</strong> CI nên có test <code>tsc --noEmit</code> + check flag. Hoặc đơn giản: grep tsconfig trong pre-commit hook.</p>
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-json">{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  }
+}</code></pre>
+
+<h3 id="p8-f2">2. Thiếu <code>emitDecoratorMetadata</code> → NestJS "Cannot resolve dependency"</h3>
+<p><strong>Triệu chứng:</strong> <code>NestFactory.create</code> throw <code>ERROR [ExceptionHandler] Nest can't resolve dependencies of the AuthService (?). Please make sure that the argument at index [0] is available in the current context.</code></p>
+<p><strong>Root cause:</strong> <code>design:paramtypes</code> không được ghi → NestJS đọc constructor paramtypes thấy <code>[]</code> → không biết inject gì.</p>
+<p><strong>Phát hiện:</strong> <code>console.log(Reflect.getMetadata("design:paramtypes", AuthService))</code> → <code>undefined</code>.</p>
+<p><strong>Xử lý:</strong> Bật <code>emitDecoratorMetadata: true</code>. Nếu vẫn fail, check xem class có bị bundle thành minified name không (production build đôi khi mất class name → paramtypes thành <code>Object</code>).</p>
+
+<h3 id="p8-f3">3. Inject interface → paramtypes = Object → DI fail</h3>
+<p><strong>Triệu chứng:</strong></p>
+<pre><code class="language-typescript">class AuthService {
+  constructor(private repo: IUserRepository) {}  // IUserRepository là interface
+}</code></pre>
+<p>NestJS throw: "Cannot resolve dependencies of AuthService".</p>
+<p><strong>Root cause:</strong> Interface bị erasure khi compile → <code>design:paramtypes</code> = <code>[Object]</code>. NestJS không biết inject class nào cho <code>Object</code>.</p>
+<p><strong>Phát hiện:</strong> <code>Reflect.getMetadata("design:paramtypes", AuthService)</code> → <code>[Object]</code>.</p>
+<p><strong>Xử lý (3 cách):</strong></p>
+<ul>
+<li><strong>Dùng class thay vì interface</strong> cho token: <code>class IUserRepository {}</code> (empty class) + <code>@Injectable()</code>.</li>
+<li><strong>Dùng string token:</strong> <code>@Inject("IUserRepository")</code> + <code>providers: [{ provide: "IUserRepository", useClass: SqlUserRepo }]</code>.</li>
+<li><strong>Dùng InjectionToken</strong> (NestJS): <code>const IUserRepository = Symbol("IUserRepository")</code>.</li>
+</ul>
+
+<h3 id="p8-f4">4. <code>useDefineForClassFields: true</code> + legacy property decorator → instance field shadow prototype</h3>
+<p><strong>Triệu chứng:</strong> property decorator đã define getter/setter hoặc giá trị mặc định trên <strong>prototype</strong>, nhưng khi chạy với instance, giá trị bị <code>undefined</code> hoặc setter không bao giờ được gọi (validation-on-assignment mất).</p>
+<p><strong>Root cause:</strong> TS 5 với target ES2022+ mặc định <code>useDefineForClassFields: true</code>. Class field <code>email!: string</code> được emit thành <code>email;</code> → mỗi instance có <strong>own property</strong> <code>email</code> (dùng <code>Object.defineProperty</code> semantics, Define thay vì Set) khởi tạo = <code>undefined</code>. Own property này <strong>shadow</strong> bất kỳ accessor/value nào property decorator đã đặt trên prototype → decorator chạy đúng nhưng kết quả bị instance field ghi đè.</p>
+<p><em>Lưu ý quan trọng:</em> metadata-based property decorators (như <code>@Required</code> trong Code 2 — ghi metadata lên <strong>constructor</strong>) <strong>không</strong> bị ảnh hưởng bởi cơ chế này — metadata trên constructor không bị instance field đụng tới. Code 2 chạy đúng với <code>useDefineForClassFields: true</code>. Vấn đề chỉ xảy ra khi property decorator thao tác trực tiếp trên <strong>prototype property descriptor</strong> (getter/setter/default value).</p>
+<p><strong>Phát hiện:</strong> check <code>tsconfig.json</code> (<code>useDefineForClassFields</code>), hoặc debug: log trong property decorator thấy chạy, nhưng <code>Object.getOwnPropertyDescriptor(instance, key)</code> trả về own property của instance thay vì accessor trên prototype.</p>
+<p><strong>Xử lý (3 phương án):</strong></p>
+<ul>
+<li>Set <code>"useDefineForClassFields": false</code> trong tsconfig (quick fix — field sẽ dùng assignment semantics, không tạo own property sớm).</li>
+<li>Dùng <strong>auto-accessor</strong> (<code>accessor x = ...</code>, TC39) hoặc định nghĩa getter/setter tường minh thay vì property decorator thao tác prototype.</li>
+<li>Chuyển sang <strong>TC39 Stage-3 decorator</strong> (native, semantics rõ ràng với class fields).</li>
+</ul>
+
+<h3 id="p8-f5">5. Circular import → metadata chưa ghi xong</h3>
+<p><strong>Triệu chứng:</strong> <code>design:paramtypes</code> chứa <code>undefined</code> thay vì class reference.</p>
+<p><strong>Root cause:</strong> <code>A.ts</code> import <code>B.ts</code>, <code>B.ts</code> import <code>A.ts</code>. Khi <code>A.ts</code> load trước, nó import <code>B.ts</code> → <code>B.ts</code> chạy, thấy <code>A</code> chưa export xong → nhận <code>undefined</code>. Class được load <strong>thứ hai</strong> qua vòng tròn (ở đây là <code>B</code>) sẽ có <code>design:paramtypes</code> chứa <code>undefined</code>; class load trước (<code>A</code>) thường vẫn đúng vì module kia đã hoàn tất.</p>
+<p><strong>Phát hiện:</strong> <code>console.log(Reflect.getMetadata("design:paramtypes", B))</code> → <code>[undefined]</code> (với <code>A</code> load trước). Kiểm tra cả hai class để xác định class nào bị ảnh hưởng.</p>
+<p><strong>Xử lý:</strong></p>
+<ul>
+<li><code>forwardRef(() =&gt; B)</code> trong <code>@Inject</code>.</li>
+<li>Tách interface/token ra file <code>tokens.ts</code> không circular.</li>
+<li>Restructure module dependency graph (DDD: dependency rule → inner không import outer).</li>
+</ul>
+
+<h3 id="p8-f6">6. Double-register khi HMR / module reload</h3>
+<p><strong>Triệu chứng:</strong> Route <code>/payments/charge</code> bị register 2 lần → Express warning "Cannot set headers after they are sent" hoặc duplicate audit log.</p>
+<p><strong>Root cause:</strong> HMR (hot module replacement) re-import module → decorator chạy lại → push vào registry global 1 lần nữa.</p>
+<p><strong>Phát hiện:</strong> log registry size sau mỗi reload → tăng dần.</p>
+<p><strong>Xử lý:</strong> Registry phải idempotent — dùng <code>Set</code> hoặc <code>Map.set(key, value)</code> thay vì <code>Array.push</code>. Hoặc clear registry trước khi re-scan.</p>
+
+<h3 id="p8-f7">7. Security: sai thứ tự decorator → info leak qua status code</h3>
+<p><strong>Triệu chứng:</strong> Request không có JWT nhưng nhận <code>400</code> (validation error) thay vì <code>401</code> — attacker học được schema validation mà không cần authenticate. Audit log thấy request không có userId nhưng vẫn đi qua pipe.</p>
+<p><strong>Root cause:</strong> Developer viết <code>@ValidateBody() @RequireAuth()</code> với wrapper-style decorator — <code>ValidateBody</code> (outer) chạy trước <code>RequireAuth</code> (inner). Nếu validate fail → trả 400 trước khi auth check chạy. Nếu validate pass → <code>RequireAuth</code> vẫn chạy (vì nó nằm trong chuỗi wrapper) nên handler <strong>không</strong> bị bypass — chỉ là thứ tự status code sai.</p>
+<p><em>Lưu ý quan trọng:</em> với <strong>NestJS</strong>, <code>@RequireAuth</code> là guard và <code>@ValidateBody</code> là pipe — Guards luôn chạy trước Pipes bất kể thứ tự source, nên NestJS không bị lỗi này. Vấn đề chỉ xảy ra với custom wrapper pipeline (kiểu Lab 2).</p>
+<p><strong>Phát hiện:</strong> Integration test: request không có JWT + body sai → mong đợi 401 nhưng nhận 400. Audit log thấy request không có userId nhưng vẫn đi qua validation phase.</p>
+<p><strong>Xử lý:</strong></p>
+<ul>
+<li>Quy ước team: <strong>auth LUÔN nằm ngoài cùng</strong> trong wrapper pipeline (viết trước → outer → chạy đầu tiên).</li>
+<li>Viết ESLint rule <code>no-decorator-order</code> enforce thứ tự.</li>
+<li>Integration test: request không có JWT → <strong>luôn</strong> 401, kể cả khi body sai (không bao giờ 400 trước 401 cho request chưa auth).</li>
+</ul>
+
+<h3 id="p8-f8">8. Async wrapper không await → unhandled rejection</h3>
+<p><strong>Triệu chứng:</strong> Process crash với <code>UnhandledPromiseRejection</code>, nhưng test pass.</p>
+<p><strong>Root cause:</strong> Decorator trả về wrapper sync, method gốc async, wrapper gọi <code>original.apply(this, args)</code> nhưng không <code>return</code> → Promise gốc không ai catch.</p>
+<p><strong>Phát hiện:</strong> chạy với <code>node --unhandled-rejections=strict</code>.</p>
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-typescript">descriptor.value = async function (...args: any[]) {
+  return await original.apply(this, args);  // LUÔN return + await
+};</code></pre>
+<p>Hoặc nếu muốn giữ sync khi method sync:</p>
+<pre><code class="language-typescript">descriptor.value = function (...args: any[]) {
+  const result = original.apply(this, args);
+  if (result instanceof Promise) {
+    return result.catch((err) =&gt; { /* handle */ throw err; });
+  }
+  return result;
+};</code></pre>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-t1">Bảng 1 — 5 cách xử lý cross-cutting concerns</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>(A) Decorator + reflect-metadata</strong> (NestJS-style)</td><td>Declarative, gắn liền với member, framework tự dựng pipeline</td><td>Magic, khó debug, startup cost, phụ thuộc TS flags</td><td>Medium-High</td><td>Startup +30–80ms, per-request +0.1ms</td><td>Cần docs + lint rule</td><td>App lớn, team senior, dùng NestJS/TypeORM</td></tr>
+<tr><td><strong>(B) Explicit wrapper/HOF</strong> (<code>withAuth(withValidate(handler))</code>)</td><td>Dễ debug, không magic, không phụ thuộc TS</td><td>Boilerplate, dễ quên wrapper, signature phức tạp</td><td>Low</td><td>Không startup cost, per-request tương đương</td><td>Low</td><td>App nhỏ, team junior, cần debug nhanh</td></tr>
+<tr><td><strong>(C) Config-as-data</strong> (registry JSON / codegen)</td><td>Explicit, tree-shakeable, test được</td><td>Tách biệt code và config, sync risk</td><td>Medium</td><td>Không startup cost (precomputed)</td><td>Cần codegen step</td><td>Microservice, serverless cold-start nhạy cảm</td></tr>
+<tr><td><strong>(D) TC39 Stage-3 native decorators</strong></td><td>Chuẩn ES tương lai, không cần polyfill, semantics sạch</td><td>Ecosystem chưa support (NestJS/TypeORM vẫn legacy)</td><td>Medium</td><td>Tương đương legacy</td><td>Cần TS 5+, migrate cost</td><td>Lib mới, không phụ thuộc framework legacy</td></tr>
+<tr><td><strong>(E) Compile-time codegen</strong> (babel plugin, ts-patch, tsc-alias)</td><td>Zero runtime cost, tree-shakeable</td><td>Phức tạp build, khó debug, phụ thuộc toolchain</td><td>High</td><td>Không runtime overhead</td><td>High (maintain plugin)</td><td>Extreme perf, large monorepo</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-t2">Bảng 2 — Legacy vs TC39 Stage-3 chi tiết</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Legacy (<code>experimentalDecorators</code>)</th><th>TC39 Stage-3 (native)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Metadata API</strong></td><td><code>reflect-metadata</code> polyfill, <code>Reflect.defineMetadata</code></td><td><code>context.metadata</code> (object gắn vào class, accessible qua <code>Symbol.metadata</code>)</td></tr>
+<tr><td><strong>Thứ tự apply</strong></td><td>Inner → outer (gần member nhất chạy trước)</td><td>Tương tự, nhưng với <code>addInitializer</code> có thể delay</td></tr>
+<tr><td><strong>Parameter decorator</strong></td><td>Có, nhận <code>(target, key, index)</code></td><td>❌ Không có (TC39 Stage 3 không hỗ trợ parameter decorator)</td></tr>
+<tr><td><strong>Class decorator return</strong></td><td>Có thể trả về class mới thay thế</td><td>Cũng trả về class mới thay thế trực tiếp (giống legacy) — <code>context.addInitializer</code> dùng cho việc khác (thêm initializer chạy khi instantiate)</td></tr>
+<tr><td><strong>Tương thích NestJS/TypeORM</strong></td><td>✅ Default</td><td>❌ Chưa support (2026)</td></tr>
+<tr><td><strong>Bundle size</strong></td><td>~4KB min+gzip (<code>reflect-metadata</code>)</td><td>0 (native)</td></tr>
+<tr><td><strong>TS flag</strong></td><td><code>experimentalDecorators: true</code></td><td>Không cần flag (TS 5+)</td></tr>
+<tr><td><strong>Property decorator với class fields</strong></td><td>Metadata-based OK; accessor-based bị instance field shadow khi <code>useDefineForClassFields: true</code></td><td>Hoạt động đúng (semantics rõ ràng với class fields)</td></tr>
+<tr><td><strong>Tương lai ES</strong></td><td>Không thành chuẩn</td><td>Sẽ thành ES standard</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-rec">Khuyến nghị 2026</h3>
+<ul>
+<li><strong>Production dùng NestJS/TypeORM:</strong> vẫn legacy. Không migrate sang TC39 cho đến khi framework upgrade.</li>
+<li><strong>Lib mới, không phụ thuộc framework:</strong> cân nhắc TC39 để future-proof.</li>
+<li><strong>KHÔNG trộn 2 chế độ</strong> trong 1 project — semantics khác nhau, decorator cùng tên sẽ nhận tham số khác nhau.</li>
+<li><strong>App serverless cold-start nhạy cảm:</strong> cân nhắc config-as-data (C) hoặc codegen (E) để loại startup scan.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="p10-lab1">Lab 1 (medium) — Mini Validation Framework bằng Decorator</h3>
+<p><strong>Problem:</strong> Thay vì validate thủ công <code>if (!email) throw</code>, bạn muốn viết:</p>
+<pre><code class="language-typescript">class User {
+  @IsEmail
+  email!: string;
+
+  @IsString
+  @MinLength(3)
+  name!: string;
+
+  @IsOptional
+  @IsString
+  nickname?: string;
+}
+
+const u = new User({ email: "abc" });  // throw ValidationError (class decorator @Validate đã gắn validator vào constructor)</code></pre>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Property decorator <code>@IsEmail</code>, <code>@MinLength(n)</code>, <code>@IsString</code>, <code>@IsOptional</code>.</li>
+<li>Class decorator <code>@Validate</code> gắn validator vào constructor (throw <code>ValidationError</code> với mảng errors khi <code>new</code>).</li>
+<li>Custom message optional: <code>@MinLength(3, { message: "too short" })</code>.</li>
+<li>Gom lỗi nhiều field (không fail-fast).</li>
+</ul>
+
+<p><strong>Starter code:</strong> <code>lab1-starter.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+
+const VALIDATION_RULES = Symbol("validationRules");
+
+type Rule = {
+  propertyKey: string;
+  kind: "email" | "minLength" | "string";
+  args?: any;
+  message?: string;
+};
+
+// BƯỚC 1: Viết các property decorator factories
+export function IsEmail(target: any, propertyKey: string | symbol): void {
+  // GỢI Ý: push rule { kind: "email" } vào metadata VALIDATION_RULES
+}
+
+export function MinLength(n: number, opts?: { message?: string }) {
+  return function (target: any, propertyKey: string | symbol): void {
+    // GỢI Ý: push rule { kind: "minLength", args: n, message }
+  };
+}
+
+export function IsString(target: any, propertyKey: string | symbol): void {
+  // GỢI Ý: push rule { kind: "string" }
+}
+
+export function IsOptional(target: any, propertyKey: string | symbol): void {
+  // GỢI Ý: mark propertyKey là optional trong metadata
+}
+
+// BƯỚC 2: Viết class decorator @Validate
+class ValidationError extends Error {
+  constructor(public errors: string[]) {
+    super(errors.join("; "));
+  }
+}
+
+export function Validate&lt;T extends { new (...args: any[]): {} }&gt;(ctor: T): T {
+  // YÊU CẦU: trả về class extends ctor, trong constructor:
+  // 1. Đọc VALIDATION_RULES từ metadata
+  // 2. Iterate rules, check value trên this
+  // 3. Nếu có lỗi, throw ValidationError với tất cả errors
+  return class extends ctor {
+    constructor(...args: any[]) {
+      super(...args);
+      // VIẾT CODE VALIDATION TẠI ĐÂY
+    }
+  } as T;
+}
+
+// Test cases
+@Validate
+class User {
+  @IsEmail
+  email!: string;
+
+  @IsString
+  @MinLength(3)
+  name!: string;
+
+  @IsOptional
+  @IsString
+  nickname?: string;
+
+  constructor(data: Partial&lt;User&gt;) {
+    Object.assign(this, data);
+  }
+}
+
+// Case 1: pass
+console.log(new User({ email: "a@b.com", name: "Ann" }));
+
+// Case 2: fail email
+try {
+  new User({ email: "abc", name: "Ann" } as any);
+} catch (e) {
+  console.log("case 2:", (e as ValidationError).errors);
+}
+
+// Case 3: fail type (name = 123)
+try {
+  new User({ email: "a@b.com", name: 123 } as any);
+} catch (e) {
+  console.log("case 3:", (e as ValidationError).errors);
+}
+
+// Case 4: optional missing → pass
+console.log(new User({ email: "a@b.com", name: "Ann" }));
+
+// Case 5: multiple errors
+try {
+  new User({ email: "abc", name: "A" } as any);
+} catch (e) {
+  console.log("case 5:", (e as ValidationError).errors);
+}</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code>User { email: 'a@b.com', name: 'Ann', nickname: undefined }
+case 2: [ 'email is not valid' ]
+case 3: [ 'name must be a string' ]
+User { email: 'a@b.com', name: 'Ann', nickname: undefined }
+case 5: [ 'email is not valid', 'name must be at least 3 characters' ]</code></pre>
+<p><em>Lưu ý:</em> với <code>useDefineForClassFields: true</code> (mặc định ES2022+), <code>nickname?: string</code> được emit thành field → <code>console.log</code> hiện <code>nickname: undefined</code>. Đây là hành vi đúng.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>5 test cases trên pass.</li>
+<li>Không dùng <code>any</code> trong implementation (chỉ dùng trong test data).</li>
+<li><code>ValidationError.errors</code> là mảng, không fail-fast.</li>
+<li>Extension (optional): thêm <code>@IsArray</code>, <code>@ValidateNested</code> cho property là class khác.</li>
+</ul>
+
+<hr>
+
+<h3 id="p10-lab2">Lab 2 (hard, production-like) — Route Pipeline mini-NestJS</h3>
+<p><strong>Problem:</strong> Xây dựng mini-framework:</p>
+<pre><code class="language-typescript">@Controller("/users")
+class UserController {
+  @Get("/:id")
+  @Use(AuthGuard)
+  getUser(@Param("id") id: string) {
+    return { id, name: "An" };
+  }
+
+  @Post("/")
+  @Use(AuthGuard)
+  @Use(BodyValidator)
+  createUser(@Body() body: any) {
+    return { created: true, ...body };
+  }
+}
+
+// Bootstrap
+const app = bootstrap([UserController]);
+app.listen(3000);</code></pre>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><code>@Controller(prefix)</code>, <code>@Get(path)</code>, <code>@Post(path)</code>, <code>@Use(guard)</code>, <code>@Param(key)</code>, <code>@Body()</code>.</li>
+<li><code>bootstrap(controllers)</code> scan metadata, tạo Express router thật.</li>
+<li>Thứ tự middleware: AuthGuard chạy trước BodyValidator.</li>
+<li>Error handler tập trung (401/400/500).</li>
+<li>Không double-register khi import module 2 lần.</li>
+</ul>
+
+<p><strong>Starter code:</strong> <code>lab2-starter.ts</code></p>
+<pre><code class="language-typescript">import "reflect-metadata";
+import express, { Request, Response, NextFunction } from "express";
+
+// Metadata keys
+const CTRL_PREFIX = Symbol("ctrl:prefix");
+const ROUTES = Symbol("routes");
+const GUARDS = Symbol("guards");
+
+type RouteDef = {
+  method: "get" | "post";
+  path: string;
+  propertyKey: string;
+};
+
+// TODO 1: Decorators
+export function Controller(prefix: string) {
+  return function (target: any) {
+    Reflect.defineMetadata(CTRL_PREFIX, prefix, target);
+  };
+}
+
+export function Get(path: string) {
+  return function (target: any, propertyKey: string) {
+    // TODO: push { method: "get", path, propertyKey } vào ROUTES metadata
+  };
+}
+
+export function Post(path: string) {
+  return function (target: any, propertyKey: string) {
+    // TODO: push { method: "post", path, propertyKey }
+  };
+}
+
+type Guard = (req: Request) =&gt; Promise&lt;void&gt; | void;  // throw để reject
+
+export function Use(guard: Guard) {
+  return function (target: any, propertyKey: string) {
+    // TODO: push guard vào GUARDS metadata của method
+  };
+}
+
+// TODO 2: Bootstrap
+export function bootstrap(controllers: any[]): express.Express {
+  const app = express();
+  app.use(express.json());
+
+  for (const Ctrl of controllers) {
+    const prefix: string = Reflect.getMetadata(CTRL_PREFIX, Ctrl);
+    const routes: RouteDef[] = Reflect.getMetadata(ROUTES, Ctrl.prototype) ?? [];
+    const instance = new Ctrl();
+
+    for (const route of routes) {
+      const guards: Guard[] = Reflect.getMetadata(GUARDS, Ctrl.prototype, route.propertyKey) ?? [];
+      const fullPath = prefix + route.path;
+
+      // TODO: mount route vào app[route.method](fullPath, ...)
+      // Handler: chạy guards theo thứ tự, nếu pass thì gọi instance[route.propertyKey]
+      // Catch guard throw → 401/400 tương ứng
+      // Catch handler throw → 500
+    }
+  }
+
+  return app;
+}
+
+// Test
+@Controller("/users")
+class UserController {
+  @Get("/:id")
+  @Use(async (req) =&gt; {
+    if (!req.headers.authorization) throw Object.assign(new Error("Unauthorized"), { status: 401 });
+  })
+  getUser(req: Request) {
+    return { id: req.params.id, name: "An" };
+  }
+
+  @Post("/")
+  @Use(async (req) =&gt; {
+    if (!req.headers.authorization) throw Object.assign(new Error("Unauthorized"), { status: 401 });
+  })
+  @Use(async (req) =&gt; {
+    if (!req.body.email) throw Object.assign(new Error("email required"), { status: 400 });
+  })
+  createUser(req: Request) {
+    return { created: true, ...req.body };
+  }
+}
+
+const app = bootstrap([UserController]);
+app.listen(3000, () =&gt; console.log("listening on 3000"));</code></pre>
+
+<p><strong>Test cases (dùng <code>curl</code> hoặc <code>supertest</code>):</strong></p>
+<ol>
+<li><code>GET /users/42</code> không có header → 401.</li>
+<li><code>GET /users/42</code> với <code>Authorization: Bearer x</code> → 200 <code>{"id":"42","name":"An"}</code>.</li>
+<li><code>POST /users</code> không auth → 401.</li>
+<li><code>POST /users</code> có auth, body rỗng → 400.</li>
+<li><code>POST /users</code> có auth, body <code>{"email":"a@b.com"}</code> → 200 <code>{"created":true,"email":"a@b.com"}</code>.</li>
+<li>Import <code>UserController</code> 2 lần → chỉ register 1 lần (không duplicate route).</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>6 test cases trên pass.</li>
+<li><code>npm test</code> (dùng supertest) pass.</li>
+<li>Boot &lt; 50ms cho 50 route (benchmark).</li>
+<li>Extension (optional): thêm <code>@HttpCode(201)</code>, <code>@Throttle(10, "1m")</code>.</li>
+</ul>
+
+<hr>
+
+<h3 id="p10-lab3">Lab 3 (medium) — Debug production: fix 3 decorator bug có sẵn</h3>
+<p><strong>Problem:</strong> File <code>buggy.ts</code> có 3 bug decorator. Bạn phải:</p>
+<ol>
+<li>Reproduce mỗi bug bằng test.</li>
+<li>Fix.</li>
+<li>Viết postmortem ngắn (root cause + cách phòng ngừa).</li>
+</ol>
+<p><strong>Bug 1:</strong> Thiếu <code>emitDecoratorMetadata</code> → NestJS-style DI fail.</p>
+<p><strong>Bug 2:</strong> Property accessor bị instance field shadow do <code>useDefineForClassFields: true</code> — setter/default value trên prototype không hoạt động.</p>
+<p><strong>Bug 3:</strong> Circular import → <code>design:paramtypes</code> chứa <code>undefined</code> (class load thứ hai qua vòng tròn).</p>
+
+<p><strong>Starter code:</strong> <code>lab3-buggy.ts</code> (3 file circular: <code>a.ts</code>, <code>b.ts</code>, <code>main.ts</code>)</p>
+<pre><code class="language-typescript">// a.ts
+import { B } from "./b";
+import { Injectable } from "./di";
+
+@Injectable
+export class A {
+  constructor(public b: B) {}
+}
+
+// b.ts
+import { A } from "./a";
+import { Injectable } from "./di";
+
+@Injectable
+export class B {
+  constructor(public a: A) {}
+}
+
+// main.ts
+import "reflect-metadata";
+import { A } from "./a";
+import { B } from "./b";
+
+console.log(Reflect.getMetadata("design:paramtypes", A));
+// Expected: [B]  — A load trước nên nhận đúng reference
+console.log(Reflect.getMetadata("design:paramtypes", B));
+// Expected: [A]
+// Actual: [undefined]  ← BUG 3 (B load thứ hai qua vòng tròn, A chưa export)</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Chạy <code>npx ts-node main.ts</code> → reproduce bug 3.</li>
+<li>Fix bằng <code>forwardRef</code>.</li>
+<li>Viết postmortem 3–5 câu cho mỗi bug.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>3 test pass sau fix.</li>
+<li>Postmortem cho mỗi bug: root cause (1 câu), fix (1 câu), phòng ngừa (1 câu).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="p11-senior">Senior Engineer</h3>
+<ul>
+<li>Viết đúng semantics decorator, đọc được emit của tsc (<code>__decorate</code>, <code>__metadata</code>).</li>
+<li>Fix được metadata bug (thiếu flag, circular import, interface erasure).</li>
+<li>Dùng decorator trong 1 module nhỏ (validation, logging).</li>
+<li><strong>Biết khi nào KHÔNG dùng:</strong> hot path, team junior chưa trained, app nhỏ không cần framework.</li>
+</ul>
+
+<h3 id="p11-staff">Staff Engineer</h3>
+<ul>
+<li><strong>Design pipeline có thứ tự deterministic:</strong> quy ước team về thứ tự decorator (auth → validate → rate-limit → audit), enforce bằng ESLint custom rule.</li>
+<li><strong>Chọn legacy vs TC39 cho codebase lớn:</strong> đánh giá migration cost, dual-run period, test parity. Lên kế hoạch 6–12 tháng nếu cần migrate.</li>
+<li><strong>Performance budget cold-start:</strong> đo bootstrap time, set SLA (ví dụ &lt; 200ms cho 500 route), tối ưu bằng lazy-module hoặc codegen nếu vượt.</li>
+<li><strong>Metadata-as-data:</strong> coi metadata là data có thể test được — viết unit test đọc metadata keys, không chỉ integration test.</li>
+<li><strong>Eslint-plugin cấm side-effect ngoài registry:</strong> decorator chỉ được gọi <code>Reflect.defineMetadata</code>, không được gọi DB/network.</li>
+</ul>
+
+<h3 id="p11-principal">Principal Engineer</h3>
+<ul>
+<li><strong>Decorator là framework contract:</strong> dùng NestJS nghĩa là accept NestJS way — ảnh hưởng hiring (candidate phải biết NestJS), lock-in (migrate sang Fastify khó), risk khi upgrade TS major (NestJS có thể lag sau TC39 transition).</li>
+<li><strong>Chuẩn nội bộ (naming convention):</strong> <code>@Xxx</code> cho decorator, metadata keys đặt ở đâu (trong decorator file hay central <code>metadata-keys.ts</code>), testing policy (mỗi decorator phải có unit test đọc metadata).</li>
+<li><strong>Trade-off "magic" vs "explicit":</strong> decorator giảm boilerplate nhưng tăng barrier cho junior. Onboarding docs phải giải thích "decorator X làm gì, ghi metadata nào, framework đọc ở đâu".</li>
+<li><strong>Build vs buy internal framework:</strong> nếu team có 10+ microservice cùng cần pipeline giống nhau, build internal lib (wrapper quanh NestJS hoặc custom). Nếu chỉ 1–2 service, dùng NestJS trực tiếp.</li>
+<li><strong>Ảnh hưởng đa-team:</strong> platform team cấp decorator lib, product team consume. Versioning + changelog phải rõ: breaking change trong decorator = breaking change cho 10 team.</li>
+<li><strong>Quyết định chiến lược:</strong> "Chúng ta có nên dùng decorator cho tất cả cross-cutting không?" — câu trả lời phụ thuộc vào: quy mô team, thời gian training, cold-start SLA, chiến lược upgrade TS.</li>
+</ul>
+
+<h3 id="p11-questions">Câu hỏi ra quyết định (không có checklist cứng)</h3>
+<ul>
+<li><strong>Velocity ngắn hạn vs maintainability dài hạn:</strong> decorator cho bạn ship nhanh hôm nay, nhưng nợ kỹ thuật mai sau. Team có discipline để trả nợ không?</li>
+<li><strong>Magic vượt kiểm soát:</strong> khi nào decorator trở thành "black box" mà không ai trong team hiểu? Nếu câu trả lời là "6 tháng sau khi author nghỉ việc", đó là risk.</li>
+<li><strong>Framework lock-in:</strong> NestJS decorator không dùng được ở Fastify/Hono. Bạn có chấp nhận điều này không?</li>
+</ul>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<div class="callout tip">
+<p><strong>Không hiện đáp án.</strong> Tự trả lời, sau đó đối chiếu với nguồn tham khảo hoặc thảo luận với mentor.</p>
+</div>
+
+<h3 id="p12-understand">5 câu hiểu biết</h3>
+<ol>
+<li>Vì sao property decorator không nhận giá trị instance, và cách bù (dùng <code>design:type</code> vs setter validation)?</li>
+<li>Sắp xếp đúng thứ tự thực thi: <code>@A</code> (class), <code>@B</code> (method m1), <code>@C</code> (parameter), <code>@D</code> (property). Giải thích.</li>
+<li>Phân biệt <code>reflect-metadata</code> và <code>Symbol.metadata</code> (TC39) — cái nào cần polyfill?</li>
+<li>Tại sao inject interface fail còn inject class thì không (type erasure → paramtypes = Object)?</li>
+<li><code>@Sealed</code> trả về <code>Object.freeze(constructor)</code> — ảnh hưởng subclass thế nào, kiểm chứng ra sao?</li>
+</ol>
+
+<h3 id="p12-analyze">3 câu phân tích tình huống</h3>
+<ol>
+<li><strong>Upgrade TS 5, bật <code>useDefineForClassFields</code></strong> → property accessor bị instance field shadow (setter không chạy, default value mất). Root cause + 3 phương án fix kèm rủi ro mỗi phương án. <em>Lưu ý: metadata-based decorators như <code>@Required</code> không bị ảnh hưởng — vấn đề chỉ xảy ra với decorator thao tác prototype descriptor.</em></li>
+<li><strong>Cold start 800ms</strong> sau khi thêm 30 route decorator. Bottleneck là gì? Cách đo (clinic.js / <code>--cpu-prof</code>) và tối ưu.</li>
+<li><strong>Incident payment bypass auth</strong> do <code>@RequireAuth</code> đặt sai relative <code>@Public</code>. Phân tích thứ tự guard, viết test chống regression.</li>
+</ol>
+
+<h3 id="p12-design">2 bài thiết kế hệ thống</h3>
+<ol>
+<li><strong>Library internal "audit + rate limit" cross-cutting</strong> cho 10 microservice Node/TS. Thiết kế:
+  <ul>
+    <li>API decorator (signature, options).</li>
+    <li>Registry (cấu trúc data, nơi lưu).</li>
+    <li>Config (per-service override).</li>
+    <li>Rollout gradual (feature flag).</li>
+    <li>Metrics per decorator (Prometheus).</li>
+    <li>Chống double-register khi HMR.</li>
+  </ul>
+</li>
+<li><strong>Kế hoạch migrate codebase từ legacy sang TC39</strong> (hoặc wrapper explicit):
+  <ul>
+    <li>Inventory (bao nhiêu file, bao nhiêu decorator).</li>
+    <li>Codemod (dùng jscodeshift hay ts-morph).</li>
+    <li>Dual-run period (chạy 2 hệ song song).</li>
+    <li>Test parity (integration test trước/sau).</li>
+    <li>Risk matrix (what could go wrong).</li>
+  </ul>
+</li>
+</ol>
+
+<h3 id="p12-synth">1 bài tổng hợp</h3>
+<p>Từ problem PART 2 (15 route Express với auth/validate/audit), viết đề xuất kiến trúc hoàn chỉnh:</p>
+<ul>
+<li>Danh sách decorator cần thiết (tên, signature, metadata ghi gì).</li>
+<li>Pipeline thực thi (thứ tự, error handling).</li>
+<li>Test strategy (unit test metadata, integration test pipeline, E2E test route).</li>
+<li>Monitoring (metrics gì, alert gì).</li>
+<li>Lập luận trade-off so với wrapper explicit (<code>withAuth(withValidate(handler))</code>).</li>
+</ul>
+
+<p><strong>Tiêu chí chấm:</strong></p>
+<ul>
+<li>Đúng semantics decorator (không nhầm legacy/TC39).</li>
+<li>Có test strategy cụ thể (không chỉ "viết test").</li>
+<li>Có rollout plan (không big-bang).</li>
+<li>Có failure handling (timeout, circuit breaker, fallback).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<p><strong>Q1. Decorator factory khác decorator thường?</strong><br>
+A1. Factory nhận options, trả về hàm decorator thật. Ví dụ: <code>@Log()</code> (factory) vs <code>@Sealed</code> (decorator thường).</p>
+
+<p><strong>Q2. Signature của method decorator?</strong><br>
+A2. <code>(target: Object, propertyKey: string | symbol, descriptor: PropertyDescriptor) =&gt; PropertyDescriptor | void</code>.</p>
+
+<p><strong>Q3. <code>design:paramtypes</code> chứa gì?</strong><br>
+A3. Mảng constructor tham số (class reference). Interface → <code>Object</code>. Primitive → wrapper class (<code>String</code>, <code>Number</code>).</p>
+
+<p><strong>Q4. <code>@A @B</code> cùng method, thứ tự thực thi?</strong><br>
+A4. <code>B</code> chạy trước (inner), <code>A</code> chạy sau (outer). Kết quả: <code>A(B(original))</code>.</p>
+
+<p><strong>Q5. Class decorator trả về constructor mới, điều kiện giữ DI?</strong><br>
+A5. Copy metadata (<code>Reflect.defineMetadata</code> từ class cũ sang mới) + <code>setPrototypeOf</code> để giữ inheritance chain.</p>
+
+<p><strong>Q6. <code>reflect-metadata</code> làm gì?</strong><br>
+A6. Polyfill <code>Reflect.defineMetadata/getMetadata</code> API. Import 1 lần ở entry file.</p>
+
+<p><strong>Q7. TC39 có parameter decorator?</strong><br>
+A7. <strong>Không.</strong> Proposal TC39 Stage 3 hiện tại không hỗ trợ parameter decorator (chỉ có class/method/getter/setter/field/accessor). Muốn inject theo param phải dùng <code>context.addInitializer</code> hoặc accessor. Đây là lý do NestJS chưa thể migrate sang TC39 — <code>@Inject()</code>, <code>@Body()</code> cần parameter decorator.</p>
+
+<p><strong>Q8. Vì sao không side-effect tuỳ ý khi module load?</strong><br>
+A8. Circular import, tree-shaking khó, khó test, thứ tự không deterministic. Decorator chỉ nên ghi metadata.</p>
+
+<p><strong>Q9. Khi nào chọn wrapper explicit thay vì decorator?</strong><br>
+A9. Team junior, codebase nhỏ, cần debug dễ, cần compose linh hoạt, không muốn phụ thuộc TS flags.</p>
+
+<p><strong>Q10. Failure kinh điển async decorator bọc sai?</strong><br>
+A10. Trả Promise không await → unhandled rejection / mất stack. Fix: wrapper async phải <code>return await original.apply(this, args)</code>.</p>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-core">Core concepts</h3>
+<ul>
+<li><strong>Decorator = HOF sugar</strong> trên class member, có cú pháp riêng và được TS compiler phát hiện.</li>
+<li><strong>4+3 loại:</strong> class, method, property/accessor, parameter (+ class-extends, accessor, static/instance variant).</li>
+<li><strong>Emit helpers:</strong> <code>__decorate</code>, <code>__metadata</code>, <code>__param</code> — hiểu emit = hiểu bug.</li>
+<li><strong>reflect-metadata &amp; design:* keys:</strong> <code>design:type</code>, <code>design:paramtypes</code>, <code>design:returntype</code>.</li>
+<li><strong>Lifecycle/thứ tự:</strong> member theo thứ tự source (property/method xen kẽ); với method có parameter dec thì param dec chạy trước (phải → trái); stacked decorator bottom-up; class decorator inner → outer.</li>
+<li><strong>Legacy vs TC39:</strong> khác semantics, không tương thích, không trộn.</li>
+<li><strong>Registry pattern:</strong> register (decorator) → bootstrap scan (framework) → router/DI/validator.</li>
+<li><strong>Pipeline cross-cutting:</strong> auth → validate → rate-limit → audit → handler.</li>
+</ul>
+
+<h3 id="p14-takeaways">Takeaways</h3>
+<ol>
+<li><strong>Hiểu emit = hiểu bug.</strong> Khi decorator không chạy, 90% do tsconfig flag hoặc class field define order.</li>
+<li><strong>Metadata là data, test được.</strong> Viết unit test đọc metadata keys, không chỉ integration test.</li>
+<li><strong>Interface bị erasure.</strong> Inject interface = inject <code>Object</code> → DI fail. Dùng class token hoặc string token.</li>
+<li><strong>tsconfig flags là contract.</strong> <code>experimentalDecorators</code> + <code>emitDecoratorMetadata</code> + <code>useDefineForClassFields</code> — thay đổi 1 trong 3 = break app.</li>
+<li><strong>Decorator là API surface của framework.</strong> Dùng NestJS = accept NestJS way. Hiểu điều này để đánh giá lock-in risk.</li>
+<li><strong>Magic vượt kiểm soát = liability.</strong> Nếu không ai trong team hiểu decorator làm gì, đó là bug chờ xảy ra.</li>
+<li><strong>Chuẩn bị cho TC39.</strong> Legacy vẫn default 2026, nhưng TC39 sẽ thành ES standard. Lib mới cân nhắc TC39 để future-proof — nhưng nhớ TC39 hiện chưa có parameter decorator, nên NestJS-style <code>@Inject()</code> chưa migrate được.</li>
+</ol>
+
+<h3 id="p14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Chạy được 3 code sample (PART 3) không lỗi.</li>
+<li>Hoàn thành Lab 1 &amp; Lab 2 end-to-end.</li>
+<li>Giải thích được 1 failure scenario (PART 8) bằng lỗi mình tự gặp.</li>
+<li>Chỉ ra được 2 trade-off trong bảng PART 9 cho tình huống cụ thể.</li>
+<li>Trả lời flashcard ≥ 8/10 không nhìn bài.</li>
+<li>Đọc được file emit JS và chỉ ra chỗ <code>__decorate</code>.</li>
+</ul>
+
+<h3 id="p14-link">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài 09 (Advanced Types &amp; Generics):</strong> bạn đã có type-level tool → bài này dùng generics để viết type-safe decorator factory (ví dụ <code>@Validate&lt;T&gt;()</code> với <code>T</code> là DTO class).</li>
+<li><strong>Bài 11 (RESTful API Design Principles):</strong> sẽ dùng <code>@Controller</code>, <code>@Get</code>, <code>@Body</code> của NestJS thật — tất cả xây trên nền decorator + metadata reflection của bài này. Hiểu bài 10 = hiểu <em>tại sao</em> NestJS viết được như vậy, và khi nào nên viết custom decorator thay vì dùng sẵn.</li>
+</ul>
+
+<h3 id="p14-refs">Nguồn tham khảo (official)</h3>
+<ul>
+<li>TypeScript Handbook — <a href="https://www.typescriptlang.org/docs/handbook/decorators.html" target="_blank" rel="noopener">Decorators</a></li>
+<li>TypeScript tsconfig docs — <code>experimentalDecorators</code>, <code>emitDecoratorMetadata</code>, <code>useDefineForClassFields</code></li>
+<li>TC39 <a href="https://github.com/tc39/proposal-decorators" target="_blank" rel="noopener">proposal-decorators</a> README (Stage 3)</li>
+<li>TypeScript 5.0 release notes — <a href="https://devblogs.microsoft.com/typescript/announcing-typescript-5-0/#decorators" target="_blank" rel="noopener">Native decorators</a></li>
+<li>NestJS docs — <a href="https://docs.nestjs.com/custom-decorators" target="_blank" rel="noopener">Decorators</a>, <a href="https://docs.nestjs.com/middleware" target="_blank" rel="noopener">Middleware</a>, <a href="https://docs.nestjs.com/guards" target="_blank" rel="noopener">Guards</a></li>
+<li><a href="https://github.com/rbuckton/reflect-metadata" target="_blank" rel="noopener">reflect-metadata</a> README</li>
+<li>TypeORM docs — <a href="https://typeorm.io/decorator-reference" target="_blank" rel="noopener">Decorators reference</a></li>
+<li>class-validator — <a href="https://github.com/typestack/class-validator#validation-decorators" target="_blank" rel="noopener">Decorators reference</a></li>
+</ul>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="lesson_09.html">
+    <span class="dir">← Bài trước</span>
+    TypeScript Advanced Types and Generics
+  </a>
+  <a href="../stage-03/lesson_11.html" class="next">
+    <span class="dir">Bài sau →</span>
+    RESTful API Design Principles and Best Practices
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ===== 1. Sticky TOC from h2/h3 ===== */
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var main = document.querySelector("main");
+  if (!main) return;
+
+  var headings = main.querySelectorAll("h2[id], h3[id]");
+  var tocItems = [];
+
+  headings.forEach(function (h) {
+    var lv = h.tagName === "H3" ? 3 : 2;
+    var li = document.createElement("li");
+    if (lv === 3) li.className = "lv3";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var liM = li.cloneNode(true);
+      tocListMobile.appendChild(liM);
+    }
+    tocItems.push({ el: h, link: a });
+  });
+
+  function onScroll() {
+    var current = null;
+    var offset = 90;
+    for (var i = 0; i < tocItems.length; i++) {
+      var rect = tocItems[i].el.getBoundingClientRect();
+      if (rect.top <= offset) current = tocItems[i];
+    }
+    tocItems.forEach(function (item) {
+      var links = document.querySelectorAll('.toc a[href="#' + item.el.id + '"]');
+      links.forEach(function (l) {
+        l.classList.toggle("active", item === current);
+      });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button on each pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.setAttribute("aria-label", "Copy code");
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = code ? code.innerText : pre.innerText;
+      function done() {
+        btn.textContent = "Copied!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text, done);
+        });
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-10-done ===== */
+  var KEY = "lesson-10-done";
+  var cb = document.getElementById("lesson10done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 3b. Dark mode toggle — localStorage key: lesson-10-theme ===== */
+  var THEME_KEY = "lesson-10-theme";
+  var themeBtn = document.getElementById("themeToggle");
+  function applyTheme(mode) {
+    if (mode === "light") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", "dark");
+    if (themeBtn) themeBtn.textContent = mode === "light" ? "☀️ Sáng" : "🌙 Tối";
+  }
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+  applyTheme(savedTheme || (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      var next = isDark ? "light" : "dark";
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist toggle (visual only) ===== */
+  document.querySelectorAll("ul.checklist li").forEach(function (li) {
+    li.style.cursor = "pointer";
+    li.addEventListener("click", function () {
+      li.classList.toggle("done");
+    });
+  });
+
+  /* ===== 5. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "default" : "dark",
+      securityLevel: "loose"
+    });
+  }
+
+  /* ===== 6. Prism highlight ===== */
+  if (window.Prism) {
+    Prism.highlightAll();
+  }
+})();
+</script>
+
+</body>
+</html>

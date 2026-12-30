@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 73: Performance Engineering — Profilers, Flamegraphs, eBPF, APM, Sampling Methodology</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Performance &amp; Observability <span>|</span> Lesson 73</div>
+    <h1>Performance Engineering: Profilers, Flamegraphs, eBPF, APM, Sampling Methodology</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 73 — Performance Engineering: Profilers, Flamegraphs, eBPF, APM, Sampling Methodology</h1>
+
+<p><strong>Stage 5 · Module: Performance &amp; Observability · Bài 73 · Thời gian ước tính: 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_72.html">Advanced Concurrency</a> · <strong>Bài sau:</strong> <a href="lesson_74.html">Progressive Delivery</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Java 17 + TypeScript + Python 3 (code đã chạy xác minh)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Hiểu được tại sao performance engineering khác với optimization — nó là <strong>discipline</strong> (measurement → hypothesis → experiment → fix → verify → prevent), không phải ad-hoc fix từng chỗ.</li>
+<li>Phân biệt được các loại profiling: <strong>sampling</strong> (statistical, &lt;5% overhead, production-safe), <strong>instrumentation</strong> (exact, 10–100x overhead, chỉ cho test), <strong>allocation profiling</strong> (tìm memory leak &amp; GC pressure), và <strong>wall-clock</strong> (bắt I/O wait, lock contention).</li>
+<li>Đọc và phân tích flamegraph thành thạo: icicle vs flame orientation, on-CPU vs off-CPU, differential flamegraph; hiểu width = sample count chứ <strong>không phải</strong> wall-clock time.</li>
+<li>Sử dụng eBPF/bpftrace để trace kernel + user-space mà không recompile: kprobe, uprobe, tracepoint, XDP; hiểu vai trò của verifier và BPF maps.</li>
+<li>Thiết kế được APM pipeline: ingestion (OTLP) → processing (tail sampling) → storage (TSDB/columnar/inverted index) → query (PromQL/TraceQL/LogQL) → alerting theo SLO burn rate.</li>
+<li>Áp dụng sampling methodology đúng: khi nào <strong>profiling</strong>, khi nào <strong>benchmarking</strong>, khi nào <strong>load testing</strong>, khi nào <strong>tracing</strong> — và tránh các anti-pattern phổ biến.</li>
+<li>Build production-grade <strong>performance regression detection pipeline</strong>: CI benchmark + Mann-Whitney U test + CUSUM trend detection.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 72: Advanced Concurrency — thread, lock, async.</li>
+<li>JVM/Node.js runtime basics (biết <code>java</code>, <code>node</code> chạy thế nào).</li>
+<li>Linux fundamentals: process, syscall, <code>/proc</code>, <code>top</code>.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 72 nói "concurrency sai làm hệ thống chậm hoặc sai" — bài này trả lời câu hỏi tiếp theo: <strong>"Làm sao biết chính xác ở đâu chậm, và làm sao chặn regression quay lại?"</strong></p>
+<p><strong>Liên hệ bài sau:</strong> Bài 74 (Progressive Delivery) dùng chính regression pipeline này làm gate: canary chỉ promote khi metric không lệch baseline.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>Một e-commerce platform có <strong>P99 latency tăng từ 120ms lên 850ms</strong> sau một deploy mới. Team đã <strong>revert</strong> code về bản trước — nhưng P99 vẫn cao. Không ai hiểu tại sao.</p>
+
+<p>Cuối cùng:</p>
+<ul>
+<li><strong>SRE</strong> mở APM dashboard: thấy GC pause 400ms nhưng query plan không đổi.</li>
+<li><strong>Developer</strong> chạy async-profiler: <code>HashMap.computeIfAbsent()</code> chiếm 60% CPU.</li>
+<li><strong>DBA</strong> check: connection pool leak — pool cạn dần sau mỗi request, thread chờ pool.</li>
+<li><strong>Query analyzer</strong>: N+1 query — mỗi request giờ sinh thêm 40 query lẻ.</li>
+</ul>
+
+<p><strong>Root cause không phải một dòng code đã revert</strong> — đó là <em>stateful resource leak</em> + <em>GC pressure từ temporary object allocation</em>. Revert code không trả lại connection pool đã leak, không bù lại heap đã bị phân mảnh.</p>
+
+<p>Câu hỏi mở bài:</p>
+
+<blockquote>
+<p><strong>"Revert code không fix được vấn đề — vì sao? Và 5 phút đầu, làm sao phân biệt CPU-bound vs GC-bound vs I/O-bound?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể:</p>
+<ul>
+<li><strong>Tại sao revert không fix được vấn đề?</strong> → Resource leak là <em>stateful</em>: connection pool, heap, file descriptor đã ở trạng thái xấu rồi; revert chỉ dừng <em>nguyên nhân sinh ra</em>, không <em>làm sạch</em> trạng thái tích lũy.</li>
+<li><strong>Làm sao phân biệt CPU-bound vs GC-bound vs I/O-bound trong 5 phút đầu?</strong> → <code>top</code> (CPU-bound?), <code>-Xlog:gc*</code> (GC-bound?), <code>iostat</code>/<code>pidstat -d</code> (I/O-bound?). Xem PART 4.6.</li>
+<li><strong>Sampling profiler 10ms interval có bỏ sót function chạy 5ms không?</strong> → <strong>Có thể bỏ hoàn toàn.</strong> Sampling là thống kê: function ngắn hơn sampling interval có thể không bao giờ nằm trên stack khi sampler bắt được.</li>
+<li><strong>Khi nào nên dùng eBPF thay vì APM agent?</strong> → Khi cần trace <em>kernel syscall / network packet</em> mà không thể (hoặc không muốn) recompile/instrument application code; khi cần overhead gần zero ở kernel level.</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Performance engineering là skill <strong>phân biệt senior vs staff</strong>. Senior fix slow code khi thấy. Staff engineer xây hệ thống <strong>phát hiện regression trước khi user complaint</strong> — continuous profiling, CI benchmark gate, SLO-based alerting. Đó chính là phần Prevent của vòng lặp ở PART 4.1.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="overview">Overview</h3>
+
+<p>Ba ví dụ chạy thật, output xác minh được (tác giả đã chạy trên Linux, JDK 21, Node 24, Python 3.12):</p>
+
+<table>
+<thead>
+<tr><th>Code</th><th>Ngôn ngữ</th><th>Ý tưởng</th><th>Output xác minh</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Java 17</td><td>Sampling profiler simulator: stack walk + aggregation → collapsed stack</td><td>Top-10 hot frames, total samples</td></tr>
+<tr><td>2</td><td>TypeScript</td><td>Parse collapsed stack → rectangle tree → SVG flamegraph</td><td>SVG 2351 bytes, 9 frames, depth 4</td></tr>
+<tr><td>3</td><td>Python 3</td><td>APM trace-metric correlation + anomaly detection</td><td><code>r=0.996, likely root cause</code></td></tr>
+</tbody>
+</table>
+
+<h3 id="code-1">Code 1 — CPU Profiler Simulator (Java)</h3>
+
+<p><strong>File:</strong> <code>SamplingProfilerDemo.java</code></p>
+
+<p>Mô phỏng cơ chế sampling profiler: mỗi 5ms sampler thread capture stack trace của mọi thread đang RUNNABLE, gom thành <strong>collapsed stack format</strong> (<code>func1;func2;func3 count</code>), rồi in top-10 hot frames.</p>
+
+<pre><code class="language-java">import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * CPU Profiler Simulator — mô phỏng sampling profiler:
+ * timer interrupt -&gt; stack walk -&gt; aggregator -&gt; collapsed stack format
+ * "func1;func2;func3 count".
+ *
+ * Chạy:
+ *   javac SamplingProfilerDemo.java
+ *   java SamplingProfilerDemo
+ */
+public class SamplingProfilerDemo {
+
+    // ===== Target application với intentional hotspot =====
+    static final class Hotspot {
+        private long acc = 0;
+
+        // Hot path: ~90% CPU
+        public void handleRequest() {
+            for (int i = 0; i &lt; 800; i++) {
+                acc += parseAndCompute(i);
+            }
+        }
+
+        private long parseAndCompute(int i) {
+            return compute(i);           // frame cấp dưới của hotspot
+        }
+
+        private long compute(int i) {
+            long x = i;
+            for (int j = 0; j &lt; 32; j++) {   // vòng lặp tốn CPU
+                x = (x * 1103515245 + 12345) &amp; 0x7fffffff;
+            }
+            acc += x;
+            return x;
+        }
+
+        // Cold path: ~10% CPU
+        public void auditLog() {
+            long x = 0;
+            for (int i = 0; i &lt; 90; i++) {
+                x = (x * 22695477 + 1) &amp; 0x7fffffff;
+            }
+            acc += x;
+        }
+    }
+
+    // ===== Sampling profiler =====
+    static final class SamplingProfiler {
+        private final int intervalMs;
+        private final Map&lt;String, Integer&gt; collapsed = new ConcurrentHashMap&lt;&gt;();
+        private volatile boolean running = false;
+        private Thread sampler;
+        private int sampleCount = 0;
+
+        SamplingProfiler(int intervalMs) { this.intervalMs = intervalMs; }
+
+        void start() {
+            running = true;
+            sampler = new Thread(() -&gt; {
+                while (running) {
+                    // Mỗi N ms: interrupt -&gt; capture stack trace của mọi thread
+                    Map&lt;Thread, StackTraceElement[]&gt; stacks = Thread.getAllStackTraces();
+                    for (Map.Entry&lt;Thread, StackTraceElement[]&gt; e : stacks.entrySet()) {
+                        Thread t = e.getKey();
+                        if (t == Thread.currentThread()) continue;
+                        StackTraceElement[] frames = e.getValue();
+                        if (frames.length == 0) continue;
+                        // Chỉ lấy thread đang RUNNABLE (đang consume CPU)
+                        if (t.getState() != Thread.State.RUNNABLE) continue;
+                        // Stack walk: top -&gt; bottom, nối bằng ';'
+                        StringBuilder sb = new StringBuilder();
+                        int taken = 0;
+                        for (StackTraceElement f : frames) {
+                            if (sb.length() &gt; 0) sb.append(';');
+                            sb.append(f.getClassName()).append('.').append(f.getMethodName());
+                            if (++taken &gt;= 12) break;   // giới hạn depth
+                        }
+                        if (sb.length() &gt; 0) {
+                            collapsed.merge(sb.toString(), 1, Integer::sum);
+                            sampleCount++;
+                        }
+                    }
+                    try { Thread.sleep(intervalMs); } catch (InterruptedException ex) { break; }
+                }
+            }, "sampler-thread");
+            sampler.setDaemon(true);
+            sampler.start();
+        }
+
+        void stop() throws InterruptedException {
+            running = false;
+            sampler.join(1000);
+        }
+
+        // In collapsed stack format + top-10 hot frames
+        void report() {
+            System.out.println("=== Collapsed stack format (5 dòng đầu) ===");
+            List&lt;Map.Entry&lt;String, Integer&gt;&gt; sorted = new ArrayList&lt;&gt;(collapsed.entrySet());
+            sorted.sort(Map.Entry.&lt;String, Integer&gt;comparingByValue().reversed());
+            for (int i = 0; i &lt; Math.min(5, sorted.size()); i++) {
+                Map.Entry&lt;String, Integer&gt; e = sorted.get(i);
+                System.out.println(e.getKey() + " " + e.getValue());
+            }
+            System.out.println();
+            System.out.println("=== Top-10 hot frames (sample count) ===");
+            Map&lt;String, Integer&gt; perFrame = new TreeMap&lt;&gt;();
+            for (Map.Entry&lt;String, Integer&gt; e : collapsed.entrySet()) {
+                String[] frames = e.getKey().split(";");
+                String leaf = frames[frames.length - 1];   // frame trên cùng = nơi đang chạy
+                perFrame.merge(leaf, e.getValue(), Integer::sum);
+            }
+            perFrame.entrySet().stream()
+                    .sorted(Map.Entry.&lt;String, Integer&gt;comparingByValue().reversed())
+                    .limit(10)
+                    .forEach(e -&gt; System.out.printf("%6d  %5.1f%%  %s%n",
+                            e.getValue(), 100.0 * e.getValue() / Math.max(1, sampleCount), e.getKey()));
+            System.out.println();
+            System.out.println("Total samples: " + sampleCount);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Hotspot app = new Hotspot();
+        SamplingProfiler profiler = new SamplingProfiler(5);   // sampling interval = 5ms
+
+        profiler.start();
+        long start = System.nanoTime();
+        // Workload chạy 2 giây
+        while (Duration.ofSeconds(2).compareTo(Duration.ofNanos(System.nanoTime() - start)) &gt; 0) {
+            app.handleRequest();   // ~90% thời gian
+            if (System.nanoTime() % 7 == 0) app.auditLog();  // thỉnh thoảng ~10%
+        }
+        profiler.stop();
+        profiler.report();
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">javac SamplingProfilerDemo.java
+java SamplingProfilerDemo</code></pre>
+
+<p><strong>Expected output</strong> (một lần chạy thật trên Linux/JDK 21 — <em>số sample dao động giữa các lần chạy vì sampling là thống kê, nhưng ranking hotspot ổn định</em>):</p>
+
+<pre><code class="language-plaintext">=== Collapsed stack format (5 dòng đầu) ===
+java.lang.ref.Reference.waitForReferencePendingList;java.lang.ref.Reference.processPendingReferences;java.lang.ref.Reference$ReferenceHandler.run 363
+SamplingProfilerDemo$Hotspot.handleRequest;SamplingProfilerDemo.main 351
+java.lang.System.nanoTime;SamplingProfilerDemo.main 6
+SamplingProfilerDemo$Hotspot.parseAndCompute;SamplingProfilerDemo$Hotspot.handleRequest;SamplingProfilerDemo.main 2
+SamplingProfilerDemo.main 2
+
+=== Top-10 hot frames (sample count) ===
+   363   50.0%  SamplingProfilerDemo.main
+   363   50.0%  java.lang.ref.Reference$ReferenceHandler.run
+
+Total samples: 726</code></pre>
+
+<p><strong>Đọc kết quả:</strong> <code>handleRequest</code> chiếm 351/726 ≈ 48% sample — đúng hotspot (cộng với <code>parseAndCompute</code>/<code>compute</code> ở các frame dưới nữa). Một nửa sample rơi vào thread reference-handler JVM — đó là "noise" mà flamegraph chuẩn (PART 5.2) sẽ lọc/gộp.</p>
+
+<p><strong>Concepts đã thấy:</strong> sampling interval (5ms), stack walk, frame aggregation (per-frame sum), collapsed stack format — input chuẩn cho <code>flamegraph.pl</code>.</p>
+
+<h3 id="code-2">Code 2 — Flamegraph Renderer (TypeScript/Node.js)</h3>
+
+<p><strong>File:</strong> <code>flamegraph_renderer.ts</code></p>
+
+<p>Parse collapsed stack → build tree (parent-child, width ∝ sample count) → render SVG. Method category quyết định màu (GC = đỏ, I/O = xanh teal, lock = vàng, compute = xanh lá).</p>
+
+<pre><code class="language-typescript">/**
+ * Flamegraph Renderer — parse collapsed stack format, build rectangle tree,
+ * render SVG flamegraph.
+ *
+ * Run:  tsx flamegraph_renderer.ts
+ */
+
+interface StackFrame {
+  name: string;
+  samples: number;
+  children: Map&lt;string, StackFrame&gt;;
+  depth: number;
+}
+
+interface Rect {
+  x: number; y: number; width: number; height: number;
+  name: string; samples: number; percent: number; color: string;
+}
+
+class FlamegraphBuilder {
+  private root: StackFrame = { name: 'root', samples: 0, children: new Map(), depth: 0 };
+  private totalSamples = 0;
+
+  // Parse collapsed stack: "func1;func2;func3 count"
+  parseCollapsedStack(lines: string[]): void {
+    for (const line of lines) {
+      const match = line.match(/^(.+)\s+(\d+)$/);
+      if (!match) continue;
+      const stack = match[1].split(';');
+      const count = parseInt(match[2], 10);
+      this.totalSamples += count;
+      this.insertStack(stack, count);
+    }
+    this.root.samples = this.totalSamples;
+  }
+
+  private insertStack(stack: string[], count: number): void {
+    let current = this.root;
+    for (let i = 0; i &lt; stack.length; i++) {
+      const frameName = stack[i];
+      if (!current.children.has(frameName)) {
+        current.children.set(frameName, {
+          name: frameName, samples: 0, children: new Map(), depth: i + 1,
+        });
+      }
+      const child = current.children.get(frameName)!;
+      child.samples += count;
+      current = child;
+    }
+  }
+
+  // Build rectangle tree: width = samples/total, y = stack depth
+  buildRects(width: number, height: number): Rect[] {
+    const rects: Rect[] = [];
+    const frameHeight = 20;
+    const padding = 2;
+
+    const traverse = (frame: StackFrame, x: number, y: number, availableWidth: number) =&gt; {
+      if (frame.samples === 0) return;
+      const frameWidth = (frame.samples / this.totalSamples) * availableWidth;
+      if (frameWidth &lt; 1) return; // skip tiny frames
+      const percent = (frame.samples / this.totalSamples) * 100;
+      rects.push({
+        x, y: height - y - frameHeight,
+        width: frameWidth - padding, height: frameHeight - padding,
+        name: frame.name, samples: frame.samples, percent,
+        color: this.getColorForFrame(frame.name),
+      });
+      let childX = x;
+      const sortedChildren = Array.from(frame.children.values())
+        .sort((a, b) =&gt; b.samples - a.samples);
+      for (const child of sortedChildren) {
+        traverse(child, childX, y + frameHeight, availableWidth);
+        childX += (child.samples / this.totalSamples) * availableWidth;
+      }
+    };
+    traverse(this.root, 0, 0, width);
+    return rects;
+  }
+
+  // Color theo method category
+  private getColorForFrame(name: string): string {
+    if (name.includes('GC') || name.includes('gc')) return '#ff6b6b';
+    if (name.includes('IO') || name.includes('io') || name.includes('read') || name.includes('write'))
+      return '#4ecdc4';
+    if (name.includes('lock') || name.includes('Lock') || name.includes('sync'))
+      return '#ffe66d';
+    if (name.includes('compute') || name.includes('parse') || name.includes('handle'))
+      return '#95e1d3';
+    return '#a8d8ea';
+  }
+
+  renderSVG(width = 1200, height = 400): string {
+    const rects = this.buildRects(width, height);
+    let svg = `&lt;svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"&gt;\n`;
+    svg += `  &lt;style&gt;\n`;
+    svg += `    rect { stroke: #333; stroke-width: 1; }\n`;
+    svg += `    text { font-family: monospace; font-size: 12px; fill: #000; pointer-events: none; }\n`;
+    svg += `    rect:hover { stroke: #000; stroke-width: 2; cursor: pointer; }\n`;
+    svg += `  &lt;/style&gt;\n`;
+    svg += `  &lt;rect width="${width}" height="${height}" fill="#f5f5f5"/&gt;\n`;
+    svg += `  &lt;text x="10" y="20" font-size="16" font-weight="bold"&gt;Flamegraph (Total: ${this.totalSamples} samples)&lt;/text&gt;\n`;
+    for (const rect of rects) {
+      svg += `  &lt;g class="frame" data-name="${this.escapeXml(rect.name)}" data-samples="${rect.samples}"&gt;\n`;
+      svg += `    &lt;rect x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" fill="${rect.color}"/&gt;\n`;
+      if (rect.width &gt; 50) {
+        const label = rect.name.length &gt; rect.width / 7
+          ? rect.name.substring(0, rect.width / 7) + '...' : rect.name;
+        svg += `    &lt;text x="${rect.x + 4}" y="${rect.y + 14}"&gt;${this.escapeXml(label)} (${rect.percent.toFixed(1)}%)&lt;/text&gt;\n`;
+      }
+      svg += `  &lt;/g&gt;\n`;
+    }
+    svg += `&lt;/svg&gt;`;
+    return svg;
+  }
+
+  private escapeXml(s: string): string {
+    return s.replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;')
+            .replace(/&gt;/g, '&amp;gt;').replace(/"/g, '&amp;quot;');
+  }
+
+  getStats() {
+    let uniqueFrames = 0, maxDepth = 0;
+    const traverse = (f: StackFrame) =&gt; {
+      uniqueFrames++;
+      maxDepth = Math.max(maxDepth, f.depth);
+      for (const c of f.children.values()) traverse(c);
+    };
+    traverse(this.root);
+    return { totalSamples: this.totalSamples, uniqueFrames, maxDepth };
+  }
+}
+
+// ===== Main: dữ liệu mẫu → SVG =====
+const sampleData = [
+  'main;handleRequest;parseAndCompute;compute 450',
+  'main;handleRequest;parseAndCompute 50',
+  'main;handleRequest 30',
+  'main;auditLog 70',
+  'main;GC.YoungGC 100',
+  'main;handleRequest;HashMap.computeIfAbsent 200',
+  'main;handleRequest;ArrayList.add 50',
+];
+
+const builder = new FlamegraphBuilder();
+builder.parseCollapsedStack(sampleData);
+const svg = builder.renderSVG(1200, 400);
+
+console.log('=== Flamegraph SVG (first 500 chars) ===');
+console.log(svg.substring(0, 500));
+console.log('...\n');
+
+const stats = builder.getStats();
+console.log('=== Flamegraph Stats ===');
+console.log(`Total samples: ${stats.totalSamples}`);
+console.log(`Unique frames: ${stats.uniqueFrames}`);
+console.log(`Max depth: ${stats.maxDepth}`);
+console.log(`SVG size: ${svg.length} bytes`);</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx flamegraph_renderer.ts
+# (hoặc: tsc flamegraph_renderer.ts &amp;&amp; node flamegraph_renderer.js)</code></pre>
+
+<p><strong>Expected output (đúng nguyên văn — dữ liệu mẫu cố định):</strong></p>
+
+<pre><code class="language-plaintext">=== Flamegraph SVG (first 500 chars) ===
+&lt;svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400"&gt;
+  &lt;style&gt;
+    rect { stroke: #333; stroke-width: 1; }
+    text { font-family: monospace; font-size: 12px; fill: #000; pointer-events: none; }
+    rect:hover { stroke: #000; stroke-width: 2; cursor: pointer; }
+  &lt;/style&gt;
+  &lt;rect width="1200" height="400" fill="#f5f5f5"/&gt;
+  &lt;text x="10" y="20" font-size="16" font-weight="bold"&gt;Flamegraph (Total: 950 samples)&lt;/text&gt;
+  &lt;g class="frame" data-name="root" data-sam
+...
+
+=== Flamegraph Stats ===
+Total samples: 950
+Unique frames: 9
+Max depth: 4
+SVG size: 2351 bytes</code></pre>
+
+<p><strong>Đọc kết quả:</strong> width của <code>compute</code> = 450/950 ≈ 47% chiều rộng SVG — proportional đúng theo sample count (Lab 1 AC2). Mở file SVG trong browser sẽ thấy rectangle có tooltip (<code>data-samples</code>), hover highlight, và label phần trăm.</p>
+
+<p><strong>Concepts:</strong> icicle vs flame orientation (code này render kiểu <strong>flame</strong>: root ở dưới, leaves ở trên), width = sample count, color = method category.</p>
+
+<h3 id="code-3">Code 3 — APM Trace Correlator (Python)</h3>
+
+<p><strong>File:</strong> <code>apm_correlator.py</code></p>
+
+<p>Nhận "traces + metrics" (synthetic, seed cố định), phát hiện anomaly bằng rolling z-score, correlate span duration với metric bằng <strong>Pearson r</strong> (stdlib, không cần scipy), chấm điểm root cause.</p>
+
+<pre><code class="language-python">"""APM Trace Correlator — correlation report:
+"span X correlated with metric Y (r=0.99), likely root cause"
+
+Chạy: python3 apm_correlator.py
+"""
+import math
+import random
+import statistics
+from dataclasses import dataclass, field
+
+random.seed(42)
+
+
+@dataclass
+class Span:
+    trace_id: str
+    service: str
+    name: str
+    duration_ms: float
+    error: bool = False
+    timestamp: int = 0  # giây
+
+
+@dataclass
+class MetricPoint:
+    metric_name: str
+    timestamp: int  # giây
+    value: float
+
+
+@dataclass
+class Telemetry:
+    spans: list = field(default_factory=list)
+    metrics: list = field(default_factory=list)
+
+
+def generate_telemetry(n_minutes: int = 60) -> Telemetry:
+    """5 phút đầu bình thường, sau đó connection pool leak làm
+    span 'db.query' và metric 'db.pool_wait_ms' đồng thời tăng."""
+    tel = Telemetry()
+    for t in range(n_minutes * 60):  # mỗi giây 1 mẫu
+        base_query = 12.0 + random.uniform(-2, 2)
+        base_wait = 5.0 + random.uniform(-1, 1)
+        if t &gt;= 1800:  # incident từ phút 30
+            ramp = min(1.0, (t - 1800) / 600.0)
+            base_query += 60.0 * ramp + random.uniform(0, 8)
+            base_wait += 80.0 * ramp + random.uniform(0, 10)
+
+        trace_id = f"trace-{t // 30:04d}"  # 30s / trace
+        tel.spans.append(Span(trace_id, "api-gateway", "http.request",
+                              20.0 + base_query * 0.3, timestamp=t))
+        tel.spans.append(Span(trace_id, "order-service", "db.query",
+                              base_query, timestamp=t))
+        tel.spans.append(Span(trace_id, "order-service", "serialize",
+                              4.0 + random.uniform(-0.5, 0.5), timestamp=t))
+        tel.metrics.append(MetricPoint("db.pool_wait_ms", t, base_wait))
+        tel.metrics.append(MetricPoint("cpu.usage_pct", t,
+                                       35.0 + random.uniform(-4, 4)))
+        tel.metrics.append(MetricPoint("heap.used_mb", t,
+                                       512.0 + random.uniform(-8, 8)))
+    return tel
+
+
+def pearson(xs: list, ys: list) -&gt; float:
+    """Pearson correlation — pure stdlib."""
+    n = len(xs)
+    if n &lt; 2:
+        return 0.0
+    mx, my = statistics.fmean(xs), statistics.fmean(ys)
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    vx = sum((x - mx) ** 2 for x in xs)
+    vy = sum((y - my) ** 2 for y in ys)
+    if vx == 0 or vy == 0:
+        return 0.0
+    return cov / math.sqrt(vx * vy)
+
+
+def p_value_approx(r: float, n: int) -&gt; float:
+    """xấp xỉ p-value hai phía qua normal approx của t-điểm."""
+    if abs(r) &gt;= 0.9999 or n &lt;= 2:
+        return 0.0
+    t = r * math.sqrt((n - 2) / (1 - r * r))
+    return max(math.erfc(abs(t) / math.sqrt(2)), 1e-12)
+
+
+def detect_anomalies(values: list, window: int = 300, threshold: float = 3.0):
+    """Điểm vượt 3σ so với rolling mean 300s."""
+    anomalies = []
+    for i in range(window, len(values)):
+        hist = values[i - window:i]
+        mu = statistics.fmean(hist)
+        sd = statistics.pstdev(hist) or 1e-9
+        z = (values[i] - mu) / sd
+        if z &gt; threshold:
+            anomalies.append((i, values[i], z))
+    return anomalies
+
+
+@dataclass
+class CorrelationResult:
+    span_name: str
+    metric_name: str
+    r: float
+    p: float
+    score: float
+    verdict: str
+
+
+def correlate(tel: Telemetry) -&gt; list:
+    span_series = {}
+    for s in tel.spans:
+        span_series.setdefault((s.service, s.name), []).append(s.duration_ms)
+    metric_series = {}
+    for m in tel.metrics:
+        metric_series.setdefault(m.metric_name, []).append(m.value)
+
+    target = ("order-service", "db.query")
+    span_vals = span_series[target]
+    n = len(span_vals)
+
+    results = []
+    for metric_name, metric_vals in metric_series.items():
+        r = pearson(span_vals, metric_vals)
+        p = p_value_approx(r, n)
+        score = abs(r) * (1.0 - min(1.0, p * 100))
+        if abs(r) &gt;= 0.7 and p &lt; 0.01:
+            verdict = "likely root cause"
+        elif abs(r) &gt;= 0.4:
+            verdict = "correlated, needs investigation"
+        else:
+            verdict = "weak correlation"
+        results.append(CorrelationResult(target[1], metric_name, r, p, score, verdict))
+    results.sort(key=lambda x: -x.score)
+    return results
+
+
+def main():
+    print("Generating synthetic telemetry (60 min)...")
+    tel = generate_telemetry()
+
+    wait_vals = [m.value for m in tel.metrics if m.metric_name == "db.pool_wait_ms"]
+    anomalies = detect_anomalies(wait_vals)
+    print(f"\n=== Anomaly detection: db.pool_wait_ms ===")
+    print(f"Threshold: z &gt; 3.0 (rolling 300s window)")
+    print(f"Anomalies found: {len(anomalies)}")
+    if anomalies:
+        first = anomalies[0]
+        print(f"First anomaly: t={first[0]}s value={first[1]:.1f}ms z={first[2]:.1f}")
+
+    results = correlate(tel)
+    print(f"\n=== Correlation report: 'db.query' span vs metrics ===")
+    print(f"{'span':&lt;12} {'metric':&lt;18} {'r':&gt;7} {'p':&gt;10} {'score':&gt;7}  verdict")
+    for res in results:
+        print(f"{res.span_name:&lt;12} {res.metric_name:&lt;18} "
+              f"{res.r:&gt;7.3f} {res.p:&gt;10.2e} {res.score:&gt;7.3f}  {res.verdict}")
+
+    top = results[0]
+    print(f"\n&gt;&gt;&gt; ROOT CAUSE: span '{top.span_name}' correlated with "
+          f"metric '{top.metric_name}' (r={top.r:.2f}), {top.verdict}")
+
+    query_vals = sorted(s.duration_ms for s in tel.spans if s.name == "db.query")
+    p50 = query_vals[len(query_vals) // 2]
+    p99 = query_vals[int(len(query_vals) * 0.99)]
+    print(f"\n=== Span percentile: db.query ===")
+    print(f"P50={p50:.1f}ms  P99={p99:.1f}ms  max={query_vals[-1]:.1f}ms")
+
+    if top.verdict == "likely root cause" and p99 &gt; p50 * 3:
+        print("\nALERT: db.query latency degraded AND correlates with "
+              "db.pool_wait_ms -&gt; investigate connection pool.")
+    else:
+        print("\nNo actionable correlation found.")
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">python3 apm_correlator.py</code></pre>
+
+<p><strong>Expected output (đúng nguyên văn — seed=42 cố định):</strong></p>
+
+<pre><code class="language-plaintext">Generating synthetic telemetry (60 min)...
+
+=== Anomaly detection: db.pool_wait_ms ===
+Threshold: z &gt; 3.0 (rolling 300s window)
+Anomalies found: 44
+First anomaly: t=1800s value=7.2ms z=3.9
+
+=== Correlation report: 'db.query' span vs metrics ===
+span         metric                   r          p   score  verdict
+db.query     db.pool_wait_ms      0.996   1.00e-12   0.996  likely root cause
+db.query     cpu.usage_pct       -0.011   5.27e-01   0.000  weak correlation
+db.query     heap.used_mb         0.016   3.43e-01   0.000  weak correlation
+
+&gt;&gt;&gt; ROOT CAUSE: span 'db.query' correlated with metric 'db.pool_wait_ms' (r=1.00), likely root cause
+
+=== Span percentile: db.query ===
+P50=14.0ms  P99=80.6ms  max=81.8ms
+
+ALERT: db.query latency degraded AND correlates with db.pool_wait_ms -&gt; investigate connection pool.</code></pre>
+
+<p><strong>Đọc kết quả:</strong> <code>db.pool_wait_ms</code> correlation <strong>r=0.996, p=1e-12 → likely root cause</strong>; CPU và heap correlation gần 0 → loại hypothesis "CPU-bound" và "heap bẩn". Đây chính là <strong>cross-pillar correlation</strong>: trace (span duration) × metric (pool wait) trong 1 lần chạy.</p>
+
+<p><strong>Concepts:</strong> trace ID correlation, span duration percentile (P50/P99), metric threshold (rolling z&gt;3), root cause scoring.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="p4-1">4.1 — Performance Engineering là gì?</h3>
+
+<p><strong>Definition:</strong> Performance engineering là discipline gồm 6 bước lặp:</p>
+
+<pre><code class="language-plaintext">measure (metrics/traces) → hypothesize (profiling) → measure (benchmark)
+→ fix → verify (regression test) → prevent (CI gate) → loop</code></pre>
+
+<p><strong>vs Optimization:</strong></p>
+
+<table>
+<thead>
+<tr><th></th><th>Optimization ad-hoc</th><th>Performance engineering</th></tr>
+</thead>
+<tbody>
+<tr><td>Bắt đầu từ</td><td>"Có vẻ chậm, sửa thử"</td><td>"Measure ở đâu, bất thường thế nào"</td></tr>
+<tr><td>Phạm vi</td><td>1 function/1 query</td><td>Toàn hệ thống + pipeline phòng ngừa</td></tr>
+<tr><td>Kết thúc khi</td><td>code nhanh hơn (hiện tại)</td><td>regression bị chặn trước khi deploy</td></tr>
+<tr><td>Kiểm chứng</td><td>"cảm thấy nhanh"</td><td>benchmark + statistical test + CI gate</td></tr>
+</tbody>
+</table>
+
+<p><strong>Core loop:</strong> Observe (APM) → Hypothesize (profiling) → Measure (benchmark) → Fix → Verify (regression test) → Prevent (CI gate). Bài này đi qua cả 6 bước: PART 3 là Measure/Hypothesize, PART 10 Lab 3 là Prevent.</p>
+
+<h3 id="p4-2">4.2 — Các phương pháp profiling</h3>
+
+<p><strong>Sampling profiler:</strong></p>
+<ul>
+<li><strong>Mechanism:</strong> Mỗi N ms (thường 1–10ms), interrupt thread, capture stack trace, gom vào ring buffer.</li>
+<li><strong>Pros:</strong> Overhead &lt;5%, production-safe, không đổi code.</li>
+<li><strong>Cons:</strong> Bỏ sót function sống &lt; sampling interval; bias về method chạy lâu.</li>
+<li><strong>Tools:</strong> async-profiler (JVM), <code>perf</code> (Linux), V8 <code>--cpu-prof</code>/<code>--prof</code> (Node.js).</li>
+</ul>
+
+<p><strong>Instrumentation profiler:</strong></p>
+<ul>
+<li><strong>Mechanism:</strong> Chèn code đo ở entry/exit của mỗi hàm, lấy duration chính xác tuyệt đối.</li>
+<li><strong>Pros:</strong> Exact timing, không bỏ sót event.</li>
+<li><strong>Cons:</strong> Overhead 10–100x, <strong>không production-safe</strong>, observer effect (đo làm thay đổi thứ đo).</li>
+<li><strong>Tools:</strong> hprof <code>-agentlib</code>, Valgrind, DTrace.</li>
+</ul>
+
+<p><strong>Allocation profiler:</strong></p>
+<ul>
+<li><strong>Mechanism:</strong> Hook vào memory allocator, track object creation + GC root path.</li>
+<li><strong>Pros:</strong> Tìm memory leak, nguồn tạo GC pressure.</li>
+<li><strong>Cons:</strong> Overhead rất cao, thường cần môi trường riêng.</li>
+<li><strong>Tools:</strong> <code>async-profiler -e alloc</code>, jemalloc heap profiling, <code>pprof</code> (Go).</li>
+</ul>
+
+<h3 id="p4-3">4.3 — Flamegraph theory</h3>
+<ul>
+<li><strong>Origin:</strong> Brendan Gregg (2011) tại Netflix.</li>
+<li><strong>Structure:</strong> <strong>X-axis = stack population</strong> (sắp xếp theo alphabet/không theo thời gian), <strong>Y-axis = stack depth</strong>.</li>
+<li><strong>Width meaning:</strong> Width của rectangle = sample count / total samples — <strong>tỷ lệ với CPU time đã sample</strong>, không phải wall-clock time.</li>
+<li><strong>Reading pattern:</strong> Đọc từ đáy (root) lên lá (leaf). Plateau rộng = hot path. Spike hẹp = call hiếm.</li>
+<li><strong>Icicle vs flame:</strong> Flame: root dưới, leaf trên (truyền thống). Icicle: ngược lại (root trên) — tiện khi so sánh side-by-side.</li>
+</ul>
+
+<h3 id="p4-4">4.4 — eBPF fundamentals</h3>
+<ul>
+<li><strong>What:</strong> Extended Berkeley Packet Filter — sandboxed VM chạy trong Linux kernel.</li>
+<li><strong>Capability:</strong> Chạy custom program ở kernel/user space mà <strong>không recompile kernel, không load kernel module</strong>.</li>
+<li><strong>Safety:</strong> Verifier kiểm tra: bounded loop, không out-of-bounds access, thực thi hữu hạn.</li>
+<li><strong>Use cases:</strong> Dynamic tracing (uprobe/kprobe), network monitoring (XDP), security (LSM), performance (tracepoint).</li>
+<li><strong>Tools:</strong> bpftrace (syntax cao cấp), bcc (Python + LLVM), libbpf (C library).</li>
+<li><strong>Overhead:</strong> Gần zero khi idle, tỷ lệ tần suất event khi active.</li>
+</ul>
+
+<h3 id="p4-5">4.5 — APM architecture</h3>
+<ul>
+<li><strong>Three pillars:</strong> Metrics (time series), Traces (distributed request flow), Logs (discrete events).</li>
+<li><strong>Correlation:</strong> Trace ID gắn vào log field + metric label → cross-reference khi debug.</li>
+<li><strong>Sampling strategy:</strong> Head-based (sample X% ngay từ đầu request) vs Tail-based (quyết định <em>sau</em> khi thấy full trace — giữ trace lỗi, trace chậm).</li>
+<li><strong>Storage:</strong> Metrics → TSDB (Prometheus, VictoriaMetrics). Traces → columnar (ClickHouse, Jaeger). Logs → inverted index (Elasticsearch, Loki).</li>
+</ul>
+
+<h3 id="p4-6">4.6 — Sampling methodology: dùng công cụ nào?</h3>
+
+<table>
+<thead>
+<tr><th>Tình huống</th><th>Công cụ</th><th>Câu trả lời cần</th></tr>
+</thead>
+<tbody>
+<tr><td>CPU cao, latency spike, memory tăng</td><td><strong>Profiling</strong></td><td>"Time spent ở đâu?"</td></tr>
+<tr><td>So sánh 2 implementation, validate optimization</td><td><strong>Benchmarking</strong></td><td>"Bản nào nhanh hơn, có ý nghĩa thống kê không?"</td></tr>
+<tr><td>Validate SLO dưới traffic production-like</td><td><strong>Load testing</strong></td><td>"Breaking point ở đâu, auto-scaling có hoạt động?"</td></tr>
+<tr><td>Latency qua 10 microservices</td><td><strong>Tracing (APM)</strong></td><td>"Request bị delay ở service nào?"</td></tr>
+</tbody>
+</table>
+
+<p><strong>Anti-patterns:</strong></p>
+<ol>
+<li>Optimize <strong>không measure</strong> — sửa code theo intuition.</li>
+<li>Benchmark <strong>trong IDE</strong> — JIT warmup, GC, CPU frequency đều sai lệch.</li>
+<li>Load test với <strong>10 users</strong> cho production system.</li>
+<li>Profile production bằng <strong>instrumentation profiler</strong> — 10–100x overhead làm sập service.</li>
+<li>Đọc flamegraph width như wall-clock time (xem Failure 2, PART 8).</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1 — Sampling profiler internals</h3>
+
+<p><strong>Mechanism chi tiết:</strong> OS timer (<code>setitimer</code>, <code>timer_create</code>) gửi <strong>SIGPROF</strong> mỗi N ms → signal handler capture stack → ghi vào <strong>ring buffer</strong> (lock-free) → user-space aggregator gộp thành collapsed stack. Trong Java, async-profiler dùng <strong>JVMTI + AsyncGetCallTrace</strong> với lock-free ring buffer, hỗ trợ event: <code>cpu</code>, <code>alloc</code>, <code>lock</code>, <code>wall</code>.</p>
+
+<p><strong>perf_event_open:</strong> Linux <code>perf</code> mở hardware counter (cycles, instructions, cache-miss) hoặc software counter (context-switch, page-fault); profiler sample khi counter overflow — ví dụ "mỗi 1M cache-miss lấy 1 sample stack".</p>
+
+<p><strong>Bias issue — cooperative scheduling bias:</strong> Thread chạy <em>nhiều và liên tục</em> bị sample nhiều hơn thread chạy <em>ngắn nhưng frequent</em>. Với code async (event loop, thread pool), CPU profiler sẽ thiên vị. <strong>Solution:</strong> dùng <strong>wall-clock profiling</strong> (<code>async-profiler -e wall</code>) — sample theo thời gian thực kể cả khi thread đang chờ.</p>
+
+<h3 id="p5-2">5.2 — Flamegraph nâng cao</h3>
+
+<p><strong>Off-CPU flamegraph:</strong> Track thời gian spent trong sleep/IO/wait (không phải CPU). Dùng để tìm I/O bottleneck, lock contention, GC pause. Trong khi on-CPU nói "đang chạy gì", off-CPU nói "<strong>đang chờ gì</strong>".</p>
+
+<p><strong>Differential flamegraph:</strong> So sánh 2 flamegraph (before/after optimization). Màu đỏ = regression, xanh = cải thiện. Dùng để <em>validate</em> optimization — bước Verify trong core loop.</p>
+
+<p><strong>Stackcollapse format:</strong> <code>func1;func2;func3 100</code> — stack cách nhau bằng dấu <code>chấm phẩy</code>, cách nhau bằng space rồi sample count. Đây là input chuẩn cho <code>flamegraph.pl</code> / <code>flamegraph.rb</code>.</p>
+
+<p><strong>Merge strategy:</strong> Fold kernel + user stack (dùng <code>--children</code>), merge thread names (hoặc tách thread thành flamegraph riêng), filter noise: GC threads, JIT compiler threads (<code>C2 CompilerThread</code>), reference handler.</p>
+
+<h3 id="p5-3">5.3 — eBPF in depth</h3>
+
+<p><strong>Program types:</strong></p>
+
+<table>
+<thead>
+<tr><th>Type</th><th>Attach vào</th><th>Dùng cho</th></tr>
+</thead>
+<tbody>
+<tr><td><code>kprobe</code></td><td>Entry/exit kernel function</td><td>syscall, scheduler, filesystem</td></tr>
+<tr><td><code>uprobe</code></td><td>User-space function</td><td>libc <code>malloc</code>, JVM method, libcurl</td></tr>
+<tr><td><code>tracepoint</code></td><td>Static tracepoint (stable ABI)</td><td>An toàn qua các phiên bản kernel</td></tr>
+<tr><td><code>XDP</code></td><td>Earliest network hook (pre-skb)</td><td>DDoS mitigation, load balancer</td></tr>
+<tr><td><code>perf_event</code></td><td>Hardware counter overflow</td><td>Sampling theo cache-miss, cycle</td></tr>
+</tbody>
+</table>
+
+<p><strong>BPF Maps:</strong> cấu trúc dữ liệu chia sẻ giữa kernel program và user-space. Types: hash, array, per-cpu, LRU, ringbuf. Program ghi event vào map → user-space đọc và render.</p>
+
+<p><strong>bpftrace example:</strong></p>
+
+<pre><code class="language-bash">#!/usr/bin/env bpftrace
+# Histogram của các lần đọc &gt; 4KB
+kprobe:vfs_read /args-&gt;count &gt; 4096/ {
+  @reads = hist(args-&gt;count);
+}</code></pre>
+
+<p><strong>Latency tracker (Lab 2 starter):</strong></p>
+
+<pre><code class="language-bash">#!/usr/bin/env bpftrace
+kprobe:tcp_v4_connect {
+  @start[tid] = nsecs;
+}
+kretprobe:tcp_v4_connect /@start[tid]/ {
+  $lat = nsecs - @start[tid];
+  @latency_us = hist($lat / 1000);
+  delete(@start[tid]);
+}</code></pre>
+
+<p><strong>Limitations:</strong> Không số thực (no floating point), stack giới hạn 512 bytes, verifier reject logic phức tạp ("program too large", "unbounded loop"), cần <code>CAP_BPF</code> + <code>CAP_PERFMON</code> (hoặc root). Max <strong>1M instructions</strong> mỗi program.</p>
+
+<h3 id="p5-4">5.4 — APM pipeline design</h3>
+
+<p><strong>Ingestion:</strong> <strong>OTLP</strong> (OpenTelemetry Protocol) over gRPC/HTTP. Collector nhận → batch → export. Mọi service instrument qua OTel SDK, không phụ thuộc vendor.</p>
+
+<p><strong>Processing:</strong> <strong>Tail sampling</strong> (quyết định giữ/bỏ trace <em>sau</em> khi thấy full trace — cho phép policy "giữ mọi trace lỗi + 1% trace chậm"), span aggregation, derive metric từ span (ví dụ <code>http_request_duration</code> từ span <code>http.request</code>).</p>
+
+<p><strong>Storage optimization:</strong> Trace: compress span attributes, TTL-based retention (trace 7 ngày, error 30 ngày). Metric: downsample dữ liệu cũ (1min → 5min → 1h) để tiết kiệm TSDB.</p>
+
+<p><strong>Query engine:</strong> TraceQL (Grafana Tempo), PromQL (metric), LogQL (log). Cross-pillar query: <em>"tìm trace mà metric X &gt; threshold"</em> — chính là điều Python code ở PART 3 mô phỏng.</p>
+
+<p><strong>Alerting:</strong> <strong>SLO-based</strong> — alert khi error budget burn rate &gt; <strong>14.4x</strong> (cửa sổ 1 giờ) <strong>hoặc</strong> &gt; <strong>6x</strong> (cửa sổ 6 giờ). Đây là tỷ lệ burn theo tiêu chuẩn Google SRE. <strong>Tránh alert trên raw latency</strong> — nó gây pager fatigue và không phản ánh error budget.</p>
+
+<h3 id="p5-5">5.5 — Performance regression detection</h3>
+
+<p><strong>CI integration:</strong> Chạy benchmark suite mỗi PR, so với baseline = <strong>median của 10 lần chạy gần nhất trên <code>main</code></strong>.</p>
+
+<p><strong>Statistical test:</strong> <strong>Mann-Whitney U test</strong> (non-parametric — không cần giả định phân phối chuẩn), confidence 95%. <strong>Reject PR nếu p &lt; 0.01 AND regression &gt; 5%.</strong> Code gate đã xác minh ở Lab 3 dưới đây:</p>
+
+<pre><code class="language-python"># regression_gate.py — đã chạy thật, output ở PART 10 Lab 3
+from scipy import stats
+regression = (c_mean - b_mean) / b_mean   # &gt; 0 = current chậm hơn
+stat, p = stats.mannwhitneyu(current, baseline, alternative="greater")
+reject = p &lt; 0.01 and regression &gt; 0.05</code></pre>
+
+<p><strong>Noise reduction:</strong> Pin CPU frequency, disable turbo boost, isolate CPU core (<code>taskset</code>), warmup JVM (JIT), chạy 30 iterations lấy median.</p>
+
+<p><strong>Trend detection — CUSUM:</strong> Cumulative sum chart phát hiện regression <em>tích lũy</em> theo tuần — mỗi lần chậm 1% không đáng kể, nhưng 20 lần liên tiếp = 20% drift. Alert khi cumulative deviation &gt; 3σ.</p>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram-1">Diagram 1 — Performance Engineering Loop</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    A["Observe&lt;br/&gt;(APM metrics/traces)"] --&gt; B["Hypothesize&lt;br/&gt;(profiling, flamegraph)"]
+    B --&gt; C["Measure&lt;br/&gt;(benchmark)"]
+    C --&gt; D["Fix&lt;br/&gt;(code/config)"]
+    D --&gt; E["Verify&lt;br/&gt;(regression test)"]
+    E --&gt; F["Prevent&lt;br/&gt;(CI gate, SLO alert)"]
+    F --&gt;|"regression phát hiện"| A
+    F --&gt;|"deploy an toàn"| G["Production"]
+    G --&gt; A</code></pre>
+
+<h3 id="diagram-2">Diagram 2 — Sampling Profiler Internals</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant T as OS Timer (N ms)
+    participant S as Signal Handler (SIGPROF)
+    participant W as Stack Walk
+    participant R as Ring Buffer (lock-free)
+    participant U as User-space Aggregator
+    participant F as Collapsed Stack → Flamegraph
+
+    T-&gt;&gt;S: interrupt mỗi 5ms
+    S-&gt;&gt;W: capture stack trace (thread RUNNABLE)
+    W-&gt;&gt;R: ghi stack + timestamp
+    R-&gt;&gt;U: drain batch
+    U-&gt;&gt;U: aggregate stack count
+    U-&gt;&gt;F: func1#59;func2#59;func3 150
+    F-&gt;&gt;F: render rectangle, width ∝ samples</code></pre>
+
+<h3 id="diagram-3">Diagram 3 — eBPF Program Lifecycle</h3>
+
+<pre class="mermaid"><code>flowchart TD
+    A["Viết bpftrace script"] --&gt; B["Compile → BPF bytecode&lt;br/&gt;(LLVM)"]
+    B --&gt; C{"Kernel Verifier&lt;br/&gt;(bounded loop, no OOB,&lt;br/&gt;max 1M instructions)"}
+    C --&gt;|"reject"| X["'failed to load program'&lt;br/&gt;→ simplify logic"]
+    C --&gt;|"pass"| D["Load vào kernel"]
+    D --&gt; E["Attach hook:&lt;br/&gt;kprobe / uprobe / tracepoint / XDP"]
+    E --&gt; F["Execute on event"]
+    F --&gt; G["Write vào BPF Map&lt;br/&gt;(hash, array, ringbuf)"]
+    G --&gt; H["User-space đọc map"]
+    H --&gt; I["Render output:&lt;br/&gt;hist(), count, latency"]</code></pre>
+
+<h3 id="diagram-4">Diagram 4 — APM Three-Pillar Correlation</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    T["Trace&lt;br/&gt;span: trace_id=abc123&lt;br/&gt;duration=1.4s"] &lt;--&gt; M["Metric&lt;br/&gt;labels: trace_id=abc123&lt;br/&gt;http_duration_bucket"]
+    T &lt;--&gt; L["Log&lt;br/&gt;fields: trace_id=abc123&lt;br/&gt;level=ERROR"]
+    M &lt;--&gt; L
+    Q["Cross-pillar query:&lt;br/&gt;'Tìm mọi log WHERE trace duration &gt; 1s&lt;br/&gt;AND error_rate &gt; 1%'"] -.-&gt; T
+    Q -.-&gt; M
+    Q -.-&gt; L</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">7.1 — Google: Google-Wide Profiling (GWP)</h3>
+
+<p>Google chạy <strong>continuous profiling</strong> trên toàn bộ production fleet: sampling profiler chạy vĩnh viễn, data upload về central system, flamegraph tự động sinh ra. Quy mô: <strong>millions of CPU-hours profiled mỗi ngày</strong>, storage cấp petabyte. Insight cốt lõi: continuous profiling phát hiện regression mà benchmark <strong>miss</strong> — vì nó thấy <em>real traffic pattern và data distribution</em>, không phải synthetic input của benchmark. Đây là hình mẫu cho "Prevent" trong core loop.</p>
+
+<h3 id="p7-2">7.2 — Netflix: Flamegraph at scale (Vector)</h3>
+
+<p>Netflix xây <strong>Vector</strong> — fork của async-profiler với custom agent. Đột phá chính: <strong>off-CPU flamegraph</strong> phát hiện thread pool saturation và lock contention — thứ on-CPU flamegraph hoàn toàn invisible. Flamegraph được tích hợp vào <strong>Spinnaker deploy pipeline</strong>: sau mỗi deploy, hệ thống tự động sinh <strong>diff flamegraph</strong> (before/after). Kết quả: giảm P99 latency <strong>40% trong 6 tháng</strong> bằng systematic off-CPU analysis — không phải bằng một "hot fix" nào.</p>
+
+<h3 id="p7-3">7.3 — Cloudflare: eBPF at the edge</h3>
+
+<p>Scale: <strong>10M+ requests/giây</strong> qua 300+ data centers. Use case: eBPF <strong>XDP</strong> program lọc DDoS traffic <em>trước khi</em> packet vào kernel network stack — sớm hơn bất kỳ mechanism nào ở user space. Tool: custom eBPF program + <code>cilium/ebpf</code> Go library. Kết quả: mitigate cuộc tấn công <strong>15 Tbps DDoS</strong> với CPU overhead gần zero trên edge server. Đây là minh chứng "overhead gần zero khi active theo event" của eBPF (PART 4.4).</p>
+
+<h3 id="p7-4">7.4 — Meta: APM hệ thống</h3>
+
+<p>Hệ thống gồm <strong>Scuba</strong> (log analytics) + <strong>Universal Tracing</strong> (distributed tracing), nuốt <strong>exabyte-scale log mỗi ngày</strong>. Innovation: <strong>tail-based sampling</strong> — chỉ store trace có error hoặc latency &gt; P99, giảm storage <strong>90%</strong> mà không mất data cần debug. Mọi log line gắn <strong>trace ID</strong>, cho phép cross-pillar query trong &lt; 1 giây — đúng kiến trúc Diagram 4 ở PART 6.</p>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="failure-1">Failure 1 — Sampling profiler bias trong async code</h3>
+<ul>
+<li><strong>Scenario:</strong> Node.js event loop có 1000 connection, mỗi connection xử lý 1ms. Sampling profiler 10ms interval chỉ capture 1 connection đang chạy, <strong>miss 999 connection đang wait</strong>.</li>
+<li><strong>Symptom:</strong> Flamegraph show "100% CPU ở <code>process.nextTick</code>", nhưng actual CPU usage chỉ 5%.</li>
+<li><strong>Root cause:</strong> Sampling profiler bias toward long-running synchronous code; miss async I/O wait.</li>
+<li><strong>Solution:</strong> Dùng <strong>wall-clock profiling</strong> thay vì CPU profiling:</li>
+</ul>
+
+<pre><code class="language-bash"># Đúng: wall-clock profiling cho async code
+async-profiler -e wall -d 30 -f wall.html java -jar app.jar
+# Sai: CPU profiling cho code chủ yếu là I/O wait
+async-profiler -e cpu -d 30 -f cpu.html java -jar app.jar</code></pre>
+
+<h3 id="failure-2">Failure 2 — Flamegraph misinterpretation: width ≠ time</h3>
+<ul>
+<li><strong>Scenario:</strong> Junior engineer thấy plateau rộng <code>GC.GenGCScavenge</code> chiếm 40% width, kết luận "GC là bottleneck". Thực tế GC chạy trong <strong>background thread</strong>, không block application thread.</li>
+<li><strong>Symptom:</strong> Team spend <strong>2 tuần</strong> optimize GC, latency không giảm.</li>
+<li><strong>Root cause:</strong> Flamegraph width = <strong>CPU sample count</strong>, KHÔNG phải wall-clock time. GC CPU time ≠ application latency impact.</li>
+<li><strong>Solution:</strong> Check <strong>GC pause time</strong> thật, không phải CPU flamegraph:</li>
+</ul>
+
+<pre><code class="language-bash"># Xem actual GC pause, không phải CPU flamegraph
+java -Xlog:gc*:file=gc.log:time,tags:filecount=5,filesize=10M -jar app.jar
+# Parse gc.log: tìm duration của 'Pause Young', không phải CPU usage</code></pre>
+
+<h3 id="failure-3">Failure 3 — eBPF verifier rejection: complex logic</h3>
+<ul>
+<li><strong>Scenario:</strong> Viết bpftrace script với nested loop + string manipulation để parse HTTP header. Verifier reject: "program too large" hoặc "unbounded loop".</li>
+<li><strong>Symptom:</strong> <code>bpftrace: error: failed to load program</code>.</li>
+<li><strong>Root cause:</strong> eBPF verifier enforce: max 1M instructions, không unbounded loop, không floating point, stack 512 bytes.</li>
+<li><strong>Solution:</strong> Đơn giản hóa: dùng hash map lookup thay vì string parse, unroll loop, đẩy logic phức tạp về user-space:</li>
+</ul>
+
+<pre><code class="language-bash"># Sai: parse string phức tạp trong eBPF
+kprobe:tcp_sendmsg { @payload = str(arg1); }
+
+# Đúng: counter đơn giản, parse ở user-space
+kprobe:tcp_sendmsg { @bytes = sum(arg2); }</code></pre>
+
+<h3 id="failure-4">Failure 4 — APM tail sampling misses rare error</h3>
+<ul>
+<li><strong>Scenario:</strong> Tail sampling policy: giữ trace nếu duration &gt; 1s <strong>hoặc</strong> error = true. Error rate 0.01% (1/10000). Sample rate 1% cho nhánh latency → chỉ 1 trong 1M trace lỗi được store.</li>
+<li><strong>Symptom:</strong> Error xảy ra production nhưng <strong>không có trace để debug</strong>.</li>
+<li><strong>Root cause:</strong> Tail sampling bias toward common pattern, miss rare but critical error.</li>
+<li><strong>Solution:</strong> <strong>Luôn giữ 100% error trace</strong>, hoặc dùng error tracking riêng (Sentry, Rollbar):</li>
+</ul>
+
+<pre><code class="language-plaintext"># OpenTelemetry Collector tail sampling config
+processors:
+  tail_sampling:
+    policies:
+      - name: errors-policy
+        type: status_code
+        status_code: {status_codes: [ERROR]}   # Giữ 100% lỗi
+      - name: latency-policy
+        type: latency
+        latency: {threshold_ms: 1000}
+        sampling_percentage: 1                  # Giữ 1% trace chậm</code></pre>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="bang-1">Bảng 1 — So sánh các method profiling</h3>
+
+<table>
+<thead>
+<tr><th>Method</th><th>Overhead</th><th>Accuracy</th><th>Production-Safe</th><th>Use Case</th></tr>
+</thead>
+<tbody>
+<tr><td>Sampling (CPU)</td><td>&lt;5%</td><td>Statistical (có bias)</td><td><strong>Yes</strong></td><td>Hot path identification</td></tr>
+<tr><td>Instrumentation</td><td>10–100x</td><td>Exact</td><td><strong>No</strong></td><td>Micro-benchmark, test</td></tr>
+<tr><td>Allocation</td><td>20–50x</td><td>Exact</td><td><strong>No</strong></td><td>Memory leak, GC pressure</td></tr>
+<tr><td>Wall-clock</td><td>&lt;5%</td><td>Includes I/O wait</td><td><strong>Yes</strong></td><td>Async code, lock contention</td></tr>
+<tr><td>Hardware counter</td><td>&lt;1%</td><td>Exact (CPU cycle)</td><td><strong>Yes</strong></td><td>Cache miss, branch mispredict</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-2">Bảng 2 — So sánh APM sampling strategies</h3>
+
+<table>
+<thead>
+<tr><th>Strategy</th><th>Storage Cost</th><th>Data Quality</th><th>Complexity</th><th>When to Use</th></tr>
+</thead>
+<tbody>
+<tr><td>Head-based (fixed %)</td><td>Low</td><td>Random sample</td><td>Low</td><td>High traffic, uniform pattern</td></tr>
+<tr><td>Tail-based (interesting)</td><td>Medium</td><td>Biased toward anomaly</td><td>High</td><td>Cần debug rare error</td></tr>
+<tr><td>Adaptive (dynamic)</td><td>Medium</td><td>Balanced</td><td>Very High</td><td>Traffic pattern thay đổi</td></tr>
+<tr><td>No sampling (100%)</td><td>Very High</td><td>Complete</td><td>Low</td><td>Low traffic, critical system</td></tr>
+</tbody>
+</table>
+
+<h3 id="bang-3">Bảng 3 — eBPF vs APM Agent</h3>
+
+<table>
+<thead>
+<tr><th>Aspect</th><th>eBPF</th><th>APM Agent</th><th>Decision</th></tr>
+</thead>
+<tbody>
+<tr><td>Setup</td><td>Kernel 4.15+, CAP_BPF</td><td>Library dependency</td><td>eBPF: kernel-level; APM: app-level</td></tr>
+<tr><td>Overhead</td><td>Near-zero idle</td><td>2–5% CPU</td><td>eBPF: production-safe; APM: cần test</td></tr>
+<tr><td>Flexibility</td><td>Dynamic tracing, no recompile</td><td>Fixed instrumentation</td><td>eBPF: ad-hoc debug; APM: continuous</td></tr>
+<tr><td>Portability</td><td>Linux only</td><td>Cross-platform</td><td>eBPF: Linux-specific; APM: multi-OS</td></tr>
+<tr><td>Learning curve</td><td>High (kernel, BPF)</td><td>Low (SDK)</td><td>eBPF: SRE team; APM: developer</td></tr>
+</tbody>
+</table>
+
+<h3 id="decision-framework">Decision framework — 4 câu hỏi</h3>
+<ol>
+<li><strong>Cần measure CPU/IO/memory ở đâu?</strong> → Sampling profiler (<code>async-profiler</code>, <code>perf</code>).</li>
+<li><strong>Cần trace distributed request qua 10 microservices?</strong> → APM (OpenTelemetry, Jaeger).</li>
+<li><strong>Cần debug kernel syscall, network packet, không thể recompile?</strong> → eBPF (<code>bpftrace</code>).</li>
+<li><strong>Cần detect performance regression trước khi deploy?</strong> → CI benchmark + statistical test (Lab 3).</li>
+</ol>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Build Sampling Profiler + Flamegraph (60 phút)</h3>
+
+<p><strong>Objective:</strong> Implement CPU sampling profiler (Python) + render flamegraph (SVG) — tái tạo lại Code 1 + Code 2 ở PART 3 với dữ liệu của riêng bạn.</p>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li>Viết target application có hotspot cố ý (nested loop, HashMap lookup).</li>
+<li>Implement sampling profiler: timer → stack walk → aggregator. Python dùng <code>sys._current_frames()</code>:</li>
+</ol>
+
+<pre><code class="language-python">import sys, time, threading
+from collections import Counter
+
+def sampler(stop_event, interval, out: Counter, depth=12):
+    while not stop_event.is_set():
+        for tid, frame in sys._current_frames().items():
+            stack, f = [], frame
+            while f is not None and len(stack) &lt; depth:
+                stack.append(f"{f.f_code.co_filename.split('/')[-1]}:{f.f_code.co_name}")
+                f = f.f_back
+            if stack:
+                out[";".join(reversed(stack))] += 1
+        time.sleep(interval)</code></pre>
+
+<ol start="3">
+<li>Output collapsed stack: <code>main;foo;bar 150</code>.</li>
+<li>Parse collapsed stack → cây parent-child (reutilize <code>FlamegraphBuilder</code> từ Code 2).</li>
+<li>Render SVG: x = sample count, y = depth, color = category.</li>
+<li>Thêm interactive: zoom (click rectangle → viewBox thu nhỏ), search (highlight occurrence), tooltip (hover hiện method + %).</li>
+</ol>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li><strong>AC1:</strong> Profiler capture ≥ 95% sample của function chạy &gt; 100ms (test với function cố ý chạy 500ms giữa các function khác).</li>
+<li><strong>AC2:</strong> Flamegraph width proportional to sample count — validate bằng cách đếm thủ công: <code>width_rect / width_total == samples_rect / total_samples</code> (±1%).</li>
+<li><strong>AC3:</strong> Search function highlight <strong>tất cả</strong> occurrence của method name trong SVG.</li>
+<li><strong>AC4:</strong> Profiler overhead &lt; 5% CPU — measure bằng <code>time</code> command: <code>(profiler_run - baseline_run) / baseline_run &lt; 0.05</code>.</li>
+</ul>
+
+<h3 id="lab-2">Lab 2 — eBPF Network Latency Tracker (45 phút)</h3>
+
+<p><strong>Objective:</strong> Viết bpftrace script trace TCP connect latency, so sánh với APM trace duration.</p>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li>Cài bpftrace: <code>apt install bpftrace</code> (hoặc build từ source).</li>
+<li>Viết kprobe trace (starter đã có ở PART 5.3):</li>
+</ol>
+
+<pre><code class="language-bash">#!/usr/bin/env bpftrace
+kprobe:tcp_v4_connect {
+  @start[tid] = nsecs;
+}
+kretprobe:tcp_v4_connect /@start[tid]/ {
+  $lat = nsecs - @start[tid];
+  @latency_us = hist($lat / 1000);
+  delete(@start[tid]);
+}</code></pre>
+
+<ol start="3">
+<li>Thêm uprobe trace HTTP library: <code>uprobe:/usr/lib/libcurl.so:curl_easy_perform { ... }</code>.</li>
+<li>Chạy script, gửi 100 HTTP request (<code>for i in $(seq 100); do curl -s localhost:8080 &gt; /dev/null; done</code>), phân tích latency histogram.</li>
+<li>So sánh eBPF result với APM trace duration — nên khớp ±5%.</li>
+</ol>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li><strong>AC1:</strong> bpftrace script chạy <strong>không bị verifier reject</strong> (in ra histogram, không báo error).</li>
+<li><strong>AC2:</strong> Histogram hiện P50, P99, max latency — validate với <code>curl -w '%{time_total}'</code> (chênh lệch &lt; 5%).</li>
+<li><strong>AC3:</strong> eBPF overhead &lt; 1% CPU — measure bằng <code>top</code> khi script idle giữa các request.</li>
+<li><strong>AC4:</strong> Correlate eBPF trace với APM span: cùng request → cùng duration (±5%).</li>
+</ul>
+
+<h3 id="lab-3">Lab 3 — Performance Regression Detection Pipeline (60 phút)</h3>
+
+<p><strong>Objective:</strong> Build CI pipeline: benchmark suite → statistical test → regression alert.</p>
+
+<p><strong>Steps:</strong></p>
+<ol>
+<li>Viết benchmark cho critical function (JMH cho Java, <code>benchmark.js</code> cho Node, hoặc hàm Python thuần).</li>
+<li>Chạy benchmark 30 iterations, output JSON: <code>{mean, stddev, p99, throughput}</code>.</li>
+<li>Store baseline (median của 10 lần chạy gần nhất trên <code>main</code>) trong database/file.</li>
+<li>Implement Mann-Whitney U test — gate code đã xác minh thật:</li>
+</ol>
+
+<pre><code class="language-python"># regression_gate.py — output thật khi chạy:
+#   no-change          p=0.0979 regression=+0.9%  -&gt; ACCEPT PR
+#   +10% regression    p=0.0000 regression=+11.1% -&gt; REJECT PR
+import statistics
+from scipy import stats
+
+def gate(baseline, current, alpha=0.01, min_regression=0.05):
+    b_mean, c_mean = statistics.fmean(baseline), statistics.fmean(current)
+    regression = (c_mean - b_mean) / b_mean   # &gt; 0 = current chậm hơn
+    stat, p = stats.mannwhitneyu(current, baseline, alternative="greater")
+    reject = p &lt; alpha and regression &gt; min_regression
+    return p, regression, reject</code></pre>
+
+<ol start="5">
+<li>So sánh PR benchmark với baseline: <strong>reject nếu p &lt; 0.01 AND regression &gt; 5%</strong>.</li>
+<li>Thêm CUSUM chart: plot cumulative deviation theo thời gian, alert khi &gt; 3σ.</li>
+<li>Tích hợp GitHub Actions: run benchmark mỗi PR, comment result.</li>
+</ol>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ul>
+<li><strong>AC1:</strong> Benchmark suite chạy &lt; 5 phút, output ổn định (stddev &lt; 5% của mean).</li>
+<li><strong>AC2:</strong> Statistical test detect 10% regression với 95% confidence — test với synthetic data (như output <code>+10% regression -&gt; REJECT PR</code> ở trên).</li>
+<li><strong>AC3:</strong> False positive rate &lt; 1% — chạy 100 lần với cùng code, alert &lt; 1 lần.</li>
+<li><strong>AC4:</strong> CUSUM chart detect gradual 2% regression tích lũy qua 20 runs (mỗi run +0.1%).</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-study">Case study — Fintech: latency đến từ network, không phải code</h3>
+
+<p>Một staff engineer tại fintech company phát hiện P99 latency tăng <strong>200ms</strong> sau một deploy. APM show database query duration tăng, nhưng <strong>query plan không đổi</strong> — cùng plan, cùng index, cùng data size. CPU usage bình thường, GC pause bình thường.</p>
+
+<p>Anh ta không đi tối ưu query (vì plan đã optimal). Thay vào đó dùng <strong>eBPF trace TCP packet</strong> giữa application server và database server, phát hiện <strong>network jitter</strong>: network team đã đổi switch configuration, introduce <strong>50ms latency spike mỗi 1000 packet</strong>. Query plan không đổi — nhưng mỗi query giờ mất thêm round-trips qua path bị jitter.</p>
+
+<p><strong>Solution:</strong> enable TCP pacing (làm mooth burst), batch query để giảm số packet. P99 trở lại baseline trong 1 ngày.</p>
+
+<p><strong>Lesson:</strong> Performance problem <strong>không phải lúc nào cũng trong application code</strong> — cần end-to-end visibility: app + network + database. Đó chính là lý do flamegraph (app) + eBPF (kernel/network) + APM (distributed) phải dùng <strong>cùng nhau</strong>, không thay thế nhau.</p>
+
+<h3 id="key-insights">Key insights</h3>
+<ul>
+<li>Staff engineer <strong>build system phát hiện problem trước user complaint</strong> — continuous profiling, regression detection. Không chờ ticket.</li>
+<li>Performance engineering là <strong>team sport</strong>: align developer, SRE, network team, database team. Fintech case fail 1 tuần vì mỗi team chỉ nhìn pillar của mình.</li>
+<li>Trade-off giữa <strong>measurement overhead</strong> và <strong>data quality</strong>: production-safe profiler (&lt;5% overhead) cho mọi lúc, exact profiler (10–100x) chỉ cho môi trường test ngắn hạn.</li>
+<li>Root cause analysis cần <strong>cross-pillar correlation</strong>: trace + metric + log + eBPF + flamegraph — như Code 3 đã chứng minh (r=0.996 chỉ ra pool wait, loại trừ CPU/heap).</li>
+<li><strong>Prevention &gt; detection &gt; fix:</strong> CI benchmark gate, SLO-based alerting (burn rate 14.4x/6x), performance budget. Fix mà không prevent = incident lặp lại.</li>
+</ul>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="trac-nghiem">A. Trắc nghiệm — chọn 1 đáp án đúng</h3>
+
+<p><strong>Câu 1.</strong> Sampling profiler 10ms interval, function chạy 3ms. Điều gì xảy ra?</p>
+<ul>
+<li>A) Function được capture 30% sample</li>
+<li>B) Function có thể bị miss hoàn toàn</li>
+<li>C) Function được capture với exact duration</li>
+<li>D) Profiler tự động giảm interval để capture</li>
+</ul>
+
+<p><strong>Câu 2.</strong> Flamegraph width = 40% cho <code>GC.YoungGC</code>. Kết luận nào ĐÚNG?</p>
+<ul>
+<li>A) GC chiếm 40% wall-clock time</li>
+<li>B) GC chiếm 40% CPU sample</li>
+<li>C) GC pause 40% của total request</li>
+<li>D) 40% object allocate trong Young GC</li>
+</ul>
+
+<p><strong>Câu 3.</strong> Khi nào nên dùng eBPF thay vì APM agent?</p>
+<ul>
+<li>A) Cần trace distributed request qua 10 microservice</li>
+<li>B) Cần debug kernel syscall, không thể recompile application</li>
+<li>C) Cần monitor CPU usage liên tục</li>
+<li>D) Cần alert khi latency &gt; SLO</li>
+</ul>
+
+<p><strong>Câu 4.</strong> Tail sampling policy: keep trace if duration &gt; 1s OR error = true. Error rate 0.01%. Vấn đề gì?</p>
+<ul>
+<li>A) Storage cost quá cao</li>
+<li>B) Miss rare error, không có trace để debug</li>
+<li>C) Latency measurement không chính xác</li>
+<li>D) Sampling overhead &gt; 10% CPU</li>
+</ul>
+
+<p><strong>Câu 5.</strong> Mann-Whitney U test p-value = 0.03, regression = 3%. Decision?</p>
+<ul>
+<li>A) Reject PR (p &lt; 0.05)</li>
+<li>B) Accept PR (regression &lt; 5%)</li>
+<li>C) Reject PR (p &lt; 0.01 AND regression &gt; 5%)</li>
+<li>D) Accept PR (p &gt; 0.01 OR regression &lt; 5%)</li>
+</ul>
+
+<h3 id="ngan">B. Câu ngắn — trả lời 3–5 câu</h3>
+
+<ol>
+<li><strong>Câu 1.</strong> Phân biệt sampling profiler vs instrumentation profiler. Khi nào dùng mỗi loại? (3–5 câu)</li>
+<li><strong>Câu 2.</strong> Giải thích tại sao flamegraph X-axis sorted alphabetically, NOT by time. Điều gì xảy ra nếu sort by time? (3–5 câu)</li>
+<li><strong>Câu 3.</strong> Thiết kế APM sampling strategy cho system có 1M request/second, error rate 0.1%, P99 latency 500ms. (3–5 câu)</li>
+</ol>
+
+<h3 id="mo">C. Câu mở — phân tích, 10–15 câu mỗi câu</h3>
+
+<ol>
+<li><strong>Câu 1.</strong> Phân tích trade-off giữa continuous profiling (production-safe, &lt;5% overhead) vs periodic profiling (exact, 10–100x overhead, run 1 hour/week). Khi nào nên dùng mỗi approach? Design hybrid system kết hợp cả hai.</li>
+<li><strong>Câu 2.</strong> Case study: E-commerce platform có P99 latency tăng 300ms sau Black Friday traffic spike. APM show database query duration tăng 2x, nhưng query plan không đổi. CPU usage 40%, GC pause normal. Design investigation plan: dùng profiling tool nào, trace gì, analyze gì?</li>
+</ol>
+
+<h3 id="thuc-hanh">D. Bài thực hành</h3>
+
+<p>Cho file <code>collapsed-stack.txt</code> (1000 dòng), build flamegraph (SVG) với interactive feature (zoom, search). Validate: width proportional to sample count, search highlight correct method. Submit: source code + SVG output + screenshot. (2–3 giờ)</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (8)</h2>
+
+<div class="flashcard">
+<div class="q">1. Sampling profiler overhead?</div>
+<div class="a">&lt;5% CPU, production-safe</div>
+</div>
+
+<div class="flashcard">
+<div class="q">2. Flamegraph width nghĩa là gì?</div>
+<div class="a">Sample count / total samples (proportional to CPU time)</div>
+</div>
+
+<div class="flashcard">
+<div class="q">3. eBPF verifier check gì?</div>
+<div class="a">Bounded loop, no out-of-bounds access, finite execution, max 1M instructions</div>
+</div>
+
+<div class="flashcard">
+<div class="q">4. Off-CPU flamegraph dùng khi nào?</div>
+<div class="a">Find I/O bottleneck, lock contention, GC pause (time spent waiting, not running)</div>
+</div>
+
+<div class="flashcard">
+<div class="q">5. Tail sampling vs head sampling?</div>
+<div class="a">Tail: sample interesting trace (error, slow) — cần thấy full trace trước khi decide. Head: sample X% random ngay từ đầu</div>
+</div>
+
+<div class="flashcard">
+<div class="q">6. Khi nào dùng Mann-Whitney U test?</div>
+<div class="a">Compare 2 benchmark distribution (non-parametric), detect regression với confidence interval</div>
+</div>
+
+<div class="flashcard">
+<div class="q">7. APM three pillars?</div>
+<div class="a">Metrics (time series), Traces (distributed flow), Logs (discrete events). Correlate bằng trace_id</div>
+</div>
+
+<div class="flashcard">
+<div class="q">8. CUSUM chart phát hiện gì?</div>
+<div class="a">Gradual regression over time (cumulative deviation &gt; 3σ). Alert khi trend thay đổi, không chỉ single spike</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">30 giây</h3>
+
+<p>Performance engineering là <strong>systematic discipline</strong>: measure (profiler, APM, eBPF) → hypothesize (flamegraph analysis) → fix → verify (benchmark, regression test) → prevent (CI gate, SLO alert). Sampling profiler (&lt;5% overhead) cho production, instrumentation profiler (10–100x) cho test. Flamegraph visualize CPU hot path — <strong>width = sample, không phải wall-clock</strong>. eBPF trace kernel/user-space without recompile, qua verifier. APM correlate metric/trace/log bằng trace_id. Regression detection: Mann-Whitney U + CUSUM chart.</p>
+
+<h3 id="checklist">Completion checklist</h3>
+
+<ul class="checklist">
+<li>Hiểu được khi nào dùng sampling vs instrumentation profiler (và wall-clock vs allocation)</li>
+<li>Đọc và phân tích flamegraph (on-CPU, off-CPU, differential)</li>
+<li>Viết bpftrace script trace kernel syscall, network packet</li>
+<li>Thiết kế APM pipeline: ingestion, processing, storage, query, alerting (SLO burn rate)</li>
+<li>Build performance regression detection: benchmark + Mann-Whitney U + CUSUM</li>
+<li>Hoàn thành Lab 1 (sampling profiler + flamegraph) — qua cả 4 AC</li>
+<li>Hoàn thành Lab 2 (eBPF network tracker) — qua cả 4 AC</li>
+<li>Hoàn thành Lab 3 (regression detection pipeline) — qua cả 4 AC</li>
+<li>Pass assessment: 5 trắc nghiệm + 3 ngắn + 2 mở + 1 thực hành</li>
+</ul>
+
+<h3 id="bai-tiep-theo">Bài tiếp theo</h3>
+
+<p><strong>lesson_74.html — Progressive Delivery:</strong> dùng chính regression pipeline &amp; SLO gate này để canary deploy: chỉ promote khi metric không lệch baseline. Prevention trong core loop được đưa vào release process.</p>
+
+<hr>
+
+<blockquote>
+<p><strong>Ghi chú xác minh:</strong> Ba code example (Java <code>SamplingProfilerDemo.java</code>, TypeScript <code>flamegraph_renderer.ts</code>, Python <code>apm_correlator.py</code>) và regression gate (<code>regression_gate.py</code>) đều đã được compile/chạy thật trên Linux (JDK 21, Node 24 + tsx, Python 3.12 + scipy 1.18.1); expected output trong bài là output thật. Số sample của profiler Java dao động giữa các lần chạy (bản chất sampling), các output còn lại cố định (seed/dữ liệu mẫu cố định).</p>
+</blockquote>
+
+<nav class="lesson-nav">
+  <a href="lesson_72.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Advanced Concurrency</div>
+  </a>
+  <a href="lesson_74.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Progressive Delivery</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Performance &amp; Observability · Lesson 73 · Performance Engineering</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-73-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-73-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-73-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

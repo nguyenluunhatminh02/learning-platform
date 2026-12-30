@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 66: InnoDB Storage Internals — Tablespace, Page Structure, Buffer Pool, Adaptive Hash Index</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-hover);
+    }
+
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .toc ul { list-style: none; padding-left: 0; }
+    .toc li { margin: 0.25rem 0; }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-color);
+    }
+
+    .toc .toc-h3 {
+      padding-left: 1.25rem;
+      font-size: 0.85rem;
+    }
+
+    .lesson-content { background: var(--bg-primary); }
+
+    .lesson-content h2 {
+      font-size: 1.6rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 {
+      font-size: 1.25rem;
+      margin: 1.75rem 0 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content h4 {
+      font-size: 1.05rem;
+      margin: 1.25rem 0 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content p { margin-bottom: 1rem; color: var(--text-primary); }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 0.75rem 0 1rem 1.5rem;
+    }
+
+    .lesson-content li { margin-bottom: 0.4rem; }
+
+    .lesson-content code {
+      background: var(--bg-tertiary);
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      font-family: 'Courier New', Consolas, monospace;
+    }
+
+    .lesson-content pre {
+      background: var(--code-bg);
+      color: #f8f8f2;
+      padding: 1rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1rem 0;
+      position: relative;
+    }
+
+    .lesson-content pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: 0.875rem;
+    }
+
+    .lesson-content blockquote {
+      border-left: 4px solid var(--accent-color);
+      padding: 0.75rem 1rem;
+      margin: 1rem 0;
+      background: var(--bg-secondary);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .lesson-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.95rem;
+    }
+
+    .lesson-content th, .lesson-content td {
+      border: 1px solid var(--border-color);
+      padding: 0.6rem 0.8rem;
+      text-align: left;
+    }
+
+    .lesson-content th {
+      background: var(--bg-secondary);
+      font-weight: 600;
+    }
+
+    .lesson-content hr {
+      border: none;
+      border-top: 1px solid var(--border-color);
+      margin: 2rem 0;
+    }
+
+    .lesson-content strong { font-weight: 600; }
+
+    .callout {
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      border-left: 4px solid;
+    }
+
+    .callout-info {
+      background: var(--callout-info-bg);
+      border-color: var(--callout-info-border);
+    }
+
+    .callout-warning {
+      background: var(--callout-warning-bg);
+      border-color: var(--callout-warning-border);
+    }
+
+    .callout-danger {
+      background: var(--callout-danger-bg);
+      border-color: var(--callout-danger-border);
+    }
+
+    .callout-success {
+      background: var(--callout-success-bg);
+      border-color: var(--callout-success-border);
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 2;
+    }
+
+    pre:hover .copy-btn { opacity: 1; }
+
+    .copy-btn:hover {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    .copy-btn.copied {
+      background: var(--success-color);
+      color: white;
+    }
+
+    .progress-section {
+      background: var(--bg-secondary);
+      padding: 1rem;
+      border-radius: 8px;
+      margin: 2rem 0;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .progress-checkbox input[type="checkbox"] {
+      width: 1.2rem;
+      height: 1.2rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox label {
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .mermaid {
+      background: var(--bg-secondary);
+      padding: 1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .main-layout { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; }
+      .lesson-nav { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 66: InnoDB Storage Internals — Tablespace, Page Structure, Buffer Pool, Adaptive Hash Index</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 5</span>
+        <span>🗄️ Module: Database Internals</span>
+        <span>📖 Lesson 66</span>
+        <span>⏱️ 90 phút</span>
+        <button id="theme-toggle" data-theme-toggle aria-label="Đổi chế độ sáng/tối" style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text-primary);cursor:pointer;font-size:0.85rem;margin-left:auto;">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="lesson_65.html">PostgreSQL WAL &amp; Recovery</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_67.html">InnoDB Concurrency: MVCC, Undo/Redo, Gap Lock</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+        <blockquote>
+          <p><strong>Stage 5 — Database Internals | Bài trước: lesson_65 (redo/undo log) | Bài sau: lesson_67 (InnoDB Concurrency: MVCC, Gap Lock)</strong></p>
+          <p><em>"Index B-tree đã optimize, EXPLAIN đúng, mà query vẫn 2.3 giây — bottleneck nằm ở tầng InnoDB chưa từng nhìn thấy."</em></p>
+        </blockquote>
+
+        <h2 id="part-1-learning-objectives">PART 1 — Learning Objectives</h2>
+
+        <p><strong>Tên bài:</strong> <em>InnoDB Storage Internals — đọc hiểu cấu trúc vật lý: tablespace → page → buffer pool → adaptive hash index</em></p>
+
+        <p><strong>Estimated time:</strong> 90 phút (đọc 30' + labs 45' + assessment 15')</p>
+
+        <p><strong>Objectives (SMART):</strong></p>
+
+        <ol>
+          <li><strong>Mô tả</strong> được hierarchy InnoDB: tablespace → segment → extent → page (16KB) → row, và chỉ ra page là đơn vị I/O nhỏ nhất (mọi read/write 16KB, không phải 1 row).</li>
+          <li><strong>Đọc</strong> được 38-byte FIL header của page bằng Java parser (checksum, page number, prev/next, LSN, page type) từ file <code>.ibd</code> thật hoặc file synthetic.</li>
+          <li><strong>Giải thích</strong> Buffer Pool architecture: LRU list với midpoint insertion (37%), free list, flush list, và tính hit ratio từ <code>performance_schema.global_status</code>.</li>
+          <li><strong>Chạy</strong> được simulator LRU midpoint insertion bằng Python, chứng minh hit ratio ~0% khi working set &gt;&gt; pool và ~49%+ khi hot set fit trong pool.</li>
+          <li><strong>Phân tích</strong> Adaptive Hash Index: khi nào build, lookup flow O(1) vs B-tree O(log N), khi nào bật/tắt, trade-off write overhead.</li>
+          <li><strong>Tuning</strong> được <code>innodb_buffer_pool_size</code> (70-80% RAM), <code>innodb_io_capacity</code> (match disk IOPS), <code>innodb_adaptive_hash_index</code> theo workload pattern đọc/ghi.</li>
+          <li><strong>Staff-level:</strong> thiết kế tablespace layout cho hệ thống 10TB+ với hot/cold data separation (partition + read replica offload).</li>
+        </ol>
+
+        <p><strong>Prerequisites:</strong> Lesson 65 (redo/undo log), kiến thức B-tree index, MySQL 8.0 cài sẵn hoặc Docker.</p>
+
+        <p><strong>Liên hệ bài trước:</strong> Bài 65 nói về <em>log</em> (redo để recover, undo để rollback). Bài 66 nói về <em>data pages</em> mà log bảo vệ: page 16KB chính là đơn vị mà redo log ghi khi dirty, và buffer pool là nơi page sống trong RAM trước khi flush.</p>
+
+        <p><strong>Liên hệ bài sau:</strong> Bài 67 (MVCC, Gap Lock) hoạt động trên chính những page này — undo log được trỏ tới từ row trong leaf page, và lock được giữ ở page/record level.</p>
+
+        <hr>
+
+        <h2 id="part-2-problem-first">PART 2 — Problem First</h2>
+
+        <h3 id="tình-huống-mở-đầu">Tình huống mở đầu</h3>
+
+        <blockquote>
+          <p>Hệ thống e-commerce 50GB data, 8GB RAM. Query <code>SELECT * FROM orders WHERE user_id = 12345</code> mất <strong>2.3s</strong> thay vì &lt;10ms. EXPLAIN cho thấy index đúng (<code>idx_user</code>), nhưng InnoDB đọc <strong>14,000 pages</strong> từ disk cho mỗi query. Buffer Pool hit ratio chỉ <strong>47%</strong>. CTO hỏi: <em>"Tại sao index B-tree đã optimize mà vẫn chậm?"</em></p>
+        </blockquote>
+
+        <h3 id="số-liệu-minh-hoạ">Số liệu minh hoạ</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Giá trị</th>
+              <th>Nguồn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Data size</td>
+              <td>50GB (~3.2M pages 16KB)</td>
+              <td><code>INFORMATION_SCHEMA.TABLES</code></td>
+            </tr>
+            <tr>
+              <td>Buffer pool (default)</td>
+              <td>128MB = 8,192 pages</td>
+              <td><code>innodb_buffer_pool_size</code></td>
+            </tr>
+            <tr>
+              <td>Hit ratio</td>
+              <td>47.23%</td>
+              <td><code>performance_schema</code></td>
+            </tr>
+            <tr>
+              <td>Pages read / query</td>
+              <td>~14,000</td>
+              <td>Phân tích I/O</td>
+            </tr>
+            <tr>
+              <td>Latency query point</td>
+              <td>2.3s</td>
+              <td>Application metric</td>
+            </tr>
+            <tr>
+              <td>Target hit ratio</td>
+              <td>&gt; 99%</td>
+              <td>Best practice</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 id="câu-hỏi-socratic-dẫn-dắt">Câu hỏi Socratic dẫn dắt</h3>
+
+        <ol>
+          <li><strong>InnoDB lưu data và index trong cùng structure nào?</strong> Page size ảnh hưởng thế nào đến I/O pattern?</li>
+          <li><strong>Buffer Pool 128MB (default) có đủ cache 50GB data không?</strong> LRU eviction hoạt động ra sao khi working set &gt; buffer pool?</li>
+          <li><strong>Tại sao B-tree lookup O(log N) nhưng thực tế chậm hơn hash lookup O(1)?</strong> Adaptive Hash Index giải quyết thế nào?</li>
+          <li><strong>Tablespace fragmentation sau DELETE/UPDATE</strong> gây ra bao nhiêu wasted space? Làm sao đo và fix?</li>
+        </ol>
+
+        <p><strong>Định nghĩa vấn đề:</strong> Index quyết định <em>đọc bao nhiêu page</em>, nhưng buffer pool quyết định <em>đọc từ memory hay disk</em>. Hit ratio 47% nghĩa là &gt;50% truy vấn chạm disk — bottleneck không nằm ở index, mà ở tầng cache.</p>
+
+        <hr>
+
+        <h2 id="part-3-runnable-code-first">PART 3 — Runnable Code First</h2>
+
+        <h3 id="code-1-mysql-inspect-innodb-tablespace--page-structure">Code 1 — MySQL: Inspect InnoDB tablespace &amp; page structure</h3>
+
+        <pre><code class="language-sql">-- 1. List all tablespaces with sizes
+SELECT SPACE, NAME, FILE_SIZE, ALLOCATED_SIZE,
+       ROUND(FILE_SIZE/1024/1024, 2) AS size_mb
+FROM INFORMATION_SCHEMA.INNODB_TABLESPACES
+WHERE NAME LIKE 'ecommerce/%'
+ORDER BY FILE_SIZE DESC LIMIT 20;
+
+-- 2. Page-level inspection for a specific table
+SELECT TABLE_ID, PAGE_NUMBER, PAGE_TYPE,
+       INDEX_ID, N_RECS, DATA_SIZE
+FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
+WHERE TABLE_NAME = '`ecommerce`.`orders`'
+  AND PAGE_TYPE IN ('INDEX', 'FIL_PAGE_INDEX')
+ORDER BY N_RECS DESC LIMIT 30;
+
+-- 3. Buffer Pool hit ratio (should be &gt;99%)
+SELECT
+  (1 - (variable_value_1 / variable_value_2)) * 100 AS buffer_hit_pct
+FROM (
+  SELECT
+    MAX(CASE WHEN variable_name='Innodb_buffer_pool_reads' THEN variable_value END) AS variable_value_1,
+    MAX(CASE WHEN variable_name='Innodb_buffer_pool_read_requests' THEN variable_value END) AS variable_value_2
+  FROM performance_schema.global_status
+  WHERE variable_name IN ('Innodb_buffer_pool_reads','Innodb_buffer_pool_read_requests')
+) t;
+
+-- 4. Dirty pages pending flush
+SELECT variable_name, variable_value
+FROM performance_schema.global_status
+WHERE variable_name IN (
+  'Innodb_buffer_pool_pages_dirty',
+  'Innodb_buffer_pool_pages_flushed',
+  'Innodb_buffer_pool_pages_total',
+  'Innodb_buffer_pool_pages_free'
+);</code></pre>
+
+        <p><strong>Cách chạy:</strong></p>
+
+        <pre><code class="language-bash">mysql -u root -p &lt; inspect_innodb.sql
+# Hoặc từng câu:
+mysql -u root -p -e "SELECT SPACE, NAME, FILE_SIZE FROM INFORMATION_SCHEMA.INNODB_TABLESPACES LIMIT 5;"</code></pre>
+
+        <p><strong>Expected output (môi trường 50GB, buffer pool 128MB chưa tune):</strong></p>
+
+        <pre><code class="language-text">buffer_hit_pct: 47.23          -- problematic, target &gt;99%
+Innodb_buffer_pool_pages_dirty: 847
+Innodb_buffer_pool_pages_total: 8192    -- 128MB / 16KB = 8192
+Innodb_buffer_pool_pages_free: 0        -- pool đầy, luôn evict</code></pre>
+
+        <h3 id="code-2-java-parse-innodb-page-header">Code 2 — Java: Parse InnoDB page header (16KB binary)</h3>
+
+        <p><strong>File: <code>InnoDBPageParser.java</code></strong></p>
+
+        <pre><code class="language-java">import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+/**
+ * Parse InnoDB page header (first 38 bytes of 16KB page)
+ * Reference: MySQL source code storage/innobase/include/fil0types.h
+ */
+public class InnoDBPageParser {
+    // Page header offsets (from fil0types.h)
+    static final int FIL_PAGE_SPACE_OR_CHKSUM = 0;   // 4 bytes
+    static final int FIL_PAGE_OFFSET          = 4;   // 4 bytes (page number)
+    static final int FIL_PAGE_PREV            = 8;   // 4 bytes
+    static final int FIL_PAGE_NEXT            = 12;  // 4 bytes
+    static final int FIL_PAGE_LSN             = 16;  // 8 bytes
+    static final int FIL_PAGE_TYPE            = 24;  // 2 bytes
+    static final int FIL_PAGE_DATA            = 38;  // start of actual data
+
+    // Page types
+    static final int FIL_PAGE_INDEX        = 0x45BF; // B-tree node
+    static final int FIL_PAGE_IBUF_FREE_LIST = 0x0002;
+    static final int FIL_PAGE_TYPE_ALLOCATED = 0x0000;
+    static final int FIL_PAGE_IBUF_BITMAP  = 0x0003;
+    static final int FIL_PAGE_TYPE_BLOB    = 0x0006;
+
+    public static void parsePage(String ibdFile, int pageNumber) throws Exception {
+        try (RandomAccessFile raf = new RandomAccessFile(ibdFile, "r")) {
+            long offset = (long) pageNumber * 16384; // 16KB page
+            raf.seek(offset);
+            byte[] buf = new byte[16384];
+            raf.readFully(buf);
+
+            ByteBuffer bb = ByteBuffer.wrap(buf).order(ByteOrder.BIG_ENDIAN);
+
+            int pageOffset  = bb.getInt(FIL_PAGE_OFFSET);
+            int prevPage    = bb.getInt(FIL_PAGE_PREV);
+            int nextPage    = bb.getInt(FIL_PAGE_NEXT);
+            long lsn        = bb.getLong(FIL_PAGE_LSN);
+            int pageType    = bb.getShort(FIL_PAGE_TYPE) & 0xFFFF;
+
+            System.out.printf("Page #%d | Type: 0x%04X (%s)%n",
+                pageOffset, pageType, pageTypeName(pageType));
+            System.out.printf("  Prev: %s | Next: %s | LSN: %d%n",
+                prevPage == 0xFFFFFFFF ? "NONE" : prevPage,
+                nextPage == 0xFFFFFFFF ? "NONE" : nextPage,
+                lsn);
+            System.out.printf("  Data starts at offset: %d | Free space: %d bytes%n",
+                FIL_PAGE_DATA, 16384 - FIL_PAGE_DATA - 8); // 8 = trailer
+        }
+    }
+
+    static String pageTypeName(int type) {
+        return switch (type) {
+            case FIL_PAGE_INDEX -&gt; "B-TREE NODE";
+            case FIL_PAGE_TYPE_BLOB -&gt; "BLOB/OVERFLOW";
+            case FIL_PAGE_IBUF_BITMAP -&gt; "IBUF BITMAP";
+            default -&gt; "OTHER(0x" + Integer.toHexString(type) + ")";
+        };
+    }
+
+    public static void main(String[] args) throws Exception {
+        String path = args.length &gt; 0 ? args[0] : "synthetic.ibd";
+        if (args.length == 0) {
+            // Tạo file synthetic để demo offline (page #4 = B-tree root)
+            try (RandomAccessFile raf = new RandomAccessFile(path, "rw")) {
+                raf.setLength(16384L * 5);
+                byte[] page = new byte[16384];
+                ByteBuffer bb = ByteBuffer.wrap(page).order(ByteOrder.BIG_ENDIAN);
+                bb.putInt(0, 0xDEADBEEF);
+                bb.putInt(4, 4);
+                bb.putInt(8, 0xFFFFFFFF);
+                bb.putInt(12, 0xFFFFFFFF);
+                bb.putLong(16, 12345678901L);
+                bb.putShort(24, (short) 0x45BF);
+                raf.seek(4L * 16384);
+                raf.write(page);
+                System.out.println("Synthetic page written: " + path);
+            }
+        }
+        parsePage(path, 4);
+    }
+}</code></pre>
+
+        <p><strong>Cách chạy &amp; expected output (đã verify):</strong></p>
+
+        <pre><code class="language-bash">javac InnoDBPageParser.java
+java InnoDBPageParser
+# Expected:
+# Synthetic page written: synthetic.ibd
+# Page #4 | Type: 0x45BF (B-TREE NODE)
+#   Prev: NONE | Next: NONE | LSN: 12345678901
+#   Data starts at offset: 38 | Free space: 16338 bytes
+
+# Với .ibd thật (MySQL 8.0 file-per-table):
+# java InnoDBPageParser /var/lib/mysql/ecommerce/orders.ibd</code></pre>
+
+        <p><strong>Giải thích:</strong> page number × 16384 = byte offset trong file. Header 38 bytes, trailer 8 bytes → free space = 16384 − 38 − 8 = 16338 bytes cho index records + page directory.</p>
+
+        <h3 id="code-3-python-simulate-buffer-pool-lru-eviction">Code 3 — Python: Simulate Buffer Pool LRU eviction (đã chạy verify)</h3>
+
+        <p><strong>File: <code>bp_sim.py</code></strong></p>
+
+        <pre><code class="language-python">from collections import OrderedDict
+import random
+import time
+
+class InnoDBBufferPoolSimulator:
+    """
+    Simulate InnoDB Buffer Pool with LRU + midpoint insertion.
+    - New pages enter at midpoint (not head) to avoid one-shot reads
+      evicting hot pages.
+    - 'old' sublist: pages not accessed recently.
+    - 'new' sublist: pages accessed at least once.
+    """
+    def __init__(self, pool_size_pages=8192, midpoint_pct=37):
+        self.pool_size = pool_size_pages  # 128MB / 16KB = 8192 pages
+        self.midpoint = int(pool_size_pages * midpoint_pct / 100)
+        self.buffer = OrderedDict()
+        self.free_list = list(range(pool_size_pages))
+        self.stats = {'hits': 0, 'misses': 0, 'evictions': 0, 'disk_reads': 0}
+
+    def read_page(self, page_id):
+        if page_id in self.buffer:
+            self.stats['hits'] += 1
+            self.buffer.move_to_end(page_id)
+            self.buffer[page_id]['accessed'] = time.time()
+            return self.buffer[page_id]['data']
+        else:
+            self.stats['misses'] += 1
+            self.stats['disk_reads'] += 1
+            data = f'PAGE_{page_id}_DATA'.encode() * 100
+            self._admit_page(page_id, data)
+            return data
+
+    def _admit_page(self, page_id, data):
+        """Midpoint insertion: new pages enter at midpoint, not head."""
+        if len(self.buffer) &gt;= self.pool_size:
+            evicted_id, _ = self.buffer.popitem(last=False)
+            self.stats['evictions'] += 1
+            self.free_list.append(evicted_id)
+
+        slot = self.free_list.pop() if self.free_list else 0
+        self.buffer[page_id] = {
+            'slot': slot,
+            'data': data,
+            'dirty': False,
+            'accessed': time.time()
+        }
+        # Insert at midpoint position (approximate)
+        target_pos = len(self.buffer) - self.midpoint
+        if target_pos &gt; 0:
+            for _ in range(target_pos):
+                self.buffer.move_to_end(page_id, last=False)
+
+    def write_page(self, page_id, data):
+        if page_id in self.buffer:
+            self.buffer[page_id]['dirty'] = True
+            self.buffer[page_id]['data'] = data
+        else:
+            self._admit_page(page_id, data)
+            self.buffer[page_id]['dirty'] = True
+
+    def get_stats(self):
+        total = self.stats['hits'] + self.stats['misses']
+        hit_ratio = (self.stats['hits'] / total * 100) if total &gt; 0 else 0
+        dirty_count = sum(1 for p in self.buffer.values() if p['dirty'])
+        return {
+            'hit_ratio_pct': round(hit_ratio, 2),
+            'pool_usage': f"{len(self.buffer)}/{self.pool_size} pages",
+            'dirty_pages': dirty_count,
+            'disk_reads': self.stats['disk_reads'],
+            'evictions': self.stats['evictions']
+        }
+
+# === Scenario 1: 50GB dataset, 128MB buffer pool, random access ===
+random.seed(42)
+pool = InnoDBBufferPoolSimulator(pool_size_pages=8192)
+total_pages_in_db = 50 * 1024 * 1024 * 1024 // 16384  # ~3.2M pages
+for i in range(10000):
+    page_id = random.randint(0, total_pages_in_db - 1)
+    pool.read_page(page_id)
+
+print("=== Buffer Pool Stats (128MB pool, 50GB data) ===")
+for k, v in pool.get_stats().items():
+    print(f"  {k}: {v}")
+print("\nProblem: hit_ratio &lt; 50% means most reads go to disk!")
+print("Solution: Increase innodb_buffer_pool_size to 70% of RAM")
+
+# === Scenario 2: hot working set fit trong pool ===
+random.seed(7)
+pool2 = InnoDBBufferPoolSimulator(pool_size_pages=8192)
+hot_pages = list(range(0, 5000))  # hot set fits in pool
+for i in range(10000):
+    if random.random() &lt; 0.9:
+        page_id = random.choice(hot_pages)
+    else:
+        page_id = random.randint(0, total_pages_in_db - 1)
+    pool2.read_page(page_id)
+print("\n=== Hot working set (90% access to 5000 hot pages) ===")
+for k, v in pool2.get_stats().items():
+    print(f"  {k}: {v}")</code></pre>
+
+        <p><strong>Cách chạy &amp; expected output (đã verify bằng <code>python3 bp_sim.py</code>):</strong></p>
+
+        <pre><code class="language-text">=== Buffer Pool Stats (128MB pool, 50GB data) ===
+  hit_ratio_pct: 0.1
+  pool_usage: 8192/8192 pages
+  dirty_pages: 0
+  disk_reads: 9990
+  evictions: 1798
+
+Problem: hit_ratio &lt; 50% means most reads go to disk!
+Solution: Increase innodb_buffer_pool_size to 70% of RAM
+
+=== Hot working set (90% access to 5000 hot pages) ===
+  hit_ratio_pct: 48.71
+  pool_usage: 5129/8192 pages
+  dirty_pages: 0
+  disk_reads: 5129
+  evictions: 0</code></pre>
+
+        <p><strong>Nhận xét:</strong> Scenario 1 — truy vấn ngẫu nhiên trên 3.2M pages với pool 8K pages → hit ratio ~0.1%, gần như mọi read chạm disk. Scenario 2 — 90% access tập trung vào 5,000 hot pages (fit trong pool) → hit ratio 48.7% sau 10,000 lượt (vẫn còn cold misses, nhưng <strong>0 evictions</strong> — hot pages không bị đẩy ra). Đây chính là bài toán working set.</p>
+
+        <hr>
+
+        <h2 id="part-4-first-principles">PART 4 — First Principles</h2>
+
+        <h3 id="41-tablespace--logical-container-of-pages">4.1 Tablespace = Logical container of pages</h3>
+
+        <p>InnoDB tổ chức storage thành tablespaces. Mỗi table (file-per-table mode) có <code>.ibd</code> file riêng = 1 tablespace. System tablespace (<code>ibdata1</code>) chứa undo logs (pre-8.0), change buffer, doublewrite buffer. <strong>Page là đơn vị I/O nhỏ nhất = 16KB</strong> (mặc định). Mọi read/write đều ở page granularity, không phải row.</p>
+
+        <p><strong>First principle:</strong> Disk I/O là expensive (~100µs cho SSD random read). Group data vào 16KB pages để amortize seek cost. Khi read 1 row, InnoDB đọc cả 16KB page vào buffer pool — đây là lý do "đọc 1 dòng nhưng tốn 16KB I/O".</p>
+
+        <h3 id="42-page--16kb-unit-with-38-byte-header--8-byte-trailer">4.2 Page = 16KB unit with 38-byte header + 8-byte trailer</h3>
+
+        <p>Mỗi page có: FIL header (38 bytes: checksum, LSN, prev/next page pointers), page-specific data (index records, overflow pages), FIL trailer (8 bytes: checksum verification). Page types: INDEX (0x45BF, B-tree node), BLOB (overflow), IBUF_BITMAP (change buffer metadata).</p>
+
+        <p><strong>First principle:</strong> Checksum ở header + trailer đảm bảo crash recovery: nếu page corrupt (partial write), InnoDB detect qua checksum mismatch và refuse to load — dữ liệu hỏng không bao giờ bị serving cho application.</p>
+
+        <h3 id="43-buffer-pool--in-memory-cache-of-pages">4.3 Buffer Pool = In-memory cache of pages</h3>
+
+        <p>Buffer Pool cache pages từ disk để tránh repeated I/O. Architecture: LRU list (ordered by access time), free list (unused slots), flush list (dirty pages ordered by oldest_modification LSN). Khi read page: check buffer pool → hit: return immediately; miss: read from disk, insert into buffer pool.</p>
+
+        <p><strong>First principle:</strong> DRAM access = 100ns, SSD random read = 100µs (<strong>1000x slower</strong>). Buffer Pool bridge gap bằng cách keep hot pages in memory. Target: hit ratio &gt; 99%. Một hit ratio 99% nghĩa là giảm 100x số lần chạm disk.</p>
+
+        <h3 id="44-adaptive-hash-index--b-tree--hash-table-shortcut">4.4 Adaptive Hash Index = B-tree → hash table shortcut</h3>
+
+        <p>B-tree lookup: O(log N) = 3-4 page accesses cho 1M rows. AHI build hash table trên frequently-accessed B-tree pages: <code>hash(index_columns) → page_pointer</code>. Lookup: O(1) = 1 memory access. AHI tự động build khi detect "hot" index pattern (same index searched repeatedly).</p>
+
+        <p><strong>First principle:</strong> Hash lookup O(1) vs B-tree O(log N). Trade-off: AHI tốn memory cho hash table + overhead maintain consistency khi B-tree update. Bật cho read-heavy workloads, tắt cho write-heavy. AHI là <em>adaptive</em> — InnoDB tự quyết định dựa trên observed access pattern, không cần config trước.</p>
+
+        <hr>
+
+        <h2 id="part-5-deep-technical-exploration">PART 5 — Deep Technical Exploration</h2>
+
+        <h3 id="51-tablespace-types--file-layout">5.1 Tablespace Types &amp; File Layout</h3>
+
+        <p>InnoDB 8.0 có 4 loại tablespace:</p>
+
+        <ol>
+          <li><strong>System tablespace</strong> (<code>ibdata1</code>): chứa undo logs (pre-8.0), change buffer, doublewrite buffer, internal dictionary. Default 10MB, auto-extend.</li>
+          <li><strong>File-per-table tablespace</strong> (<code>.ibd</code>): mỗi InnoDB table có 1 <code>.ibd</code> file riêng. Enable bởi <code>innodb_file_per_table=1</code> (default ON từ MySQL 5.6). Advantage: có thể <code>OPTIMIZE TABLE</code> để reclaim space, move table sang disk khác bằng transportable tablespace.</li>
+          <li><strong>General tablespace</strong>: tạo bằng <code>CREATE TABLESPACE ts_name ADD DATAFILE 'ts.ibd'</code>. Multiple tables share 1 tablespace. Useful cho grouping related tables.</li>
+          <li><strong>Undo tablespace</strong> (MySQL 8.0+): tách undo logs ra file riêng. <code>CREATE UNDO TABLESPACE undo_ts ADD DATAFILE 'undo_001.ibd'</code>. Advantage: manage undo space độc lập, không ảnh hưởng system tablespace.</li>
+        </ol>
+
+        <p><strong>Page structure chi tiết</strong> (16KB = 16,384 bytes):</p>
+
+        <pre><code class="language-text">Offset  Size  Field
+0       4     FIL_PAGE_SPACE_OR_CHKSUM (checksum)
+4       4     FIL_PAGE_OFFSET (page number)
+8       4     FIL_PAGE_PREV (previous page in linked list)
+12      4     FIL_PAGE_NEXT (next page in linked list)
+16      8     FIL_PAGE_LSN (log sequence number)
+24      2     FIL_PAGE_TYPE (page type: 0x45BF = INDEX)
+26      4     FIL_PAGE_FILE_FLUSH_LSN (only page 0)
+34      4     FIL_PAGE_ARCH_LOG_NO_OR_SPACE_ID
+38      ...   Page-specific data (index records, etc.)
+16376   8     FIL_PAGE trailer (checksum verification)</code></pre>
+
+        <p><strong>Index page internal structure</strong> (cho <code>FIL_PAGE_TYPE = INDEX</code>):</p>
+        <ul>
+          <li>Page header (56 bytes): n_recs, heap_top, garbage bytes, etc.</li>
+          <li>Index records: compact row format (7 bytes overhead per row: null flags + variable-length offsets).</li>
+          <li>Page directory: array of offsets to 'slot' records (mỗi 8th record), giúp binary search trong page O(log 8) = 3 comparisons thay vì linear scan.</li>
+        </ul>
+
+        <h3 id="52-buffer-pool-architecture">5.2 Buffer Pool Architecture</h3>
+
+        <p>Buffer Pool quản lý bởi <code>buf_pool_t</code> struct. Kích thước: <code>innodb_buffer_pool_size</code> (default 128MB, recommend 70-80% RAM cho dedicated DB server).</p>
+
+        <p><strong>Lists trong Buffer Pool:</strong></p>
+
+        <ol>
+          <li><strong>Free list</strong>: unused page frames. Khi cần load page từ disk mà buffer full → evict từ LRU tail.</li>
+          <li><strong>LRU list</strong> (Least Recently Used): ordered doubly-linked list. Head = most recently used, tail = least recently used.
+            <ul>
+              <li><strong>Midpoint insertion strategy</strong>: new pages insert at 37% position (<code>innodb_old_blocks_pct=37</code>), không phải head. Reason: tránh 'one-shot read' (full table scan) đẩy hot pages ra khỏi buffer.</li>
+              <li><strong>Old sublist</strong>: pages chưa được re-access. Sau <code>innodb_old_blocks_time</code> (default 1000ms), nếu được access → promote to 'new' sublist.</li>
+              <li><strong>New sublist</strong>: hot pages. Evict từ old sublist trước.</li>
+            </ul>
+          </li>
+          <li><strong>Flush list</strong>: dirty pages ordered by <code>oldest_modification</code> LSN. Background threads (<code>innodb_page_cleaners</code> = 4 default) flush dirty pages to disk. Checkpoint LSN = oldest LSN in flush list → crash recovery chỉ cần redo logs từ checkpoint.</li>
+          <li><strong>Partitioned buffer pool</strong> (<code>innodb_buffer_pool_instances</code>): chia buffer pool thành N instances (default 8 nếu pool &gt;= 1GB). Mỗi instance có riêng LRU list, free list, flush list. Reduce mutex contention cho concurrent access.</li>
+        </ol>
+
+        <p><strong>Page access flow:</strong></p>
+
+        <pre><code class="language-text">SELECT query → parse → optimizer → execution plan
+  → access index page:
+    1. buf_page_get(page_id): check buffer pool hash table
+    2. Hit: return page frame, update LRU position
+    3. Miss: allocate page frame (from free list or LRU eviction)
+       → read 16KB from disk (1 I/O operation)
+       → insert into buffer pool at midpoint
+       → return page frame</code></pre>
+
+        <p><strong>Key metrics:</strong></p>
+        <ul>
+          <li><code>Innodb_buffer_pool_read_requests</code>: logical reads (from memory)</li>
+          <li><code>Innodb_buffer_pool_reads</code>: physical reads (from disk)</li>
+          <li>Hit ratio = (1 − physical/logical) × 100. Target: &gt; 99%.</li>
+          <li><code>Innodb_buffer_pool_pages_dirty</code>: số dirty pages. Nếu &gt; 75% total → tăng <code>innodb_io_capacity</code>.</li>
+        </ul>
+
+        <h3 id="53-adaptive-hash-index-ahi">5.3 Adaptive Hash Index (AHI)</h3>
+
+        <p>AHI là in-memory hash table build trên B-tree index pages. Mục tiêu: convert frequent B-tree lookups (O(log N)) thành hash lookups (O(1)).</p>
+
+        <p><strong>Khi nào InnoDB build AHI:</strong></p>
+        <ul>
+          <li>Index page được access theo same pattern nhiều lần (same search columns, same values).</li>
+          <li>InnoDB track 'hot' pages: nếu 1 index page được search 100+ lần với same pattern → build hash entry.</li>
+          <li>Hash key = concatenation of index fields. Hash value = pointer to page + record offset.</li>
+        </ul>
+
+        <p><strong>Lookup flow với AHI:</strong></p>
+
+        <pre><code class="language-text">SELECT * FROM orders WHERE user_id = 12345
+  → AHI enabled? YES
+  → hash(user_id=12345) → bucket #4521
+  → bucket chain: found (user_id=12345, page_id=452, record_offset=128)
+  → access buffer pool page #452 directly
+  → return record at offset 128
+  → Total: 1 hash lookup + 1 memory access (no B-tree traversal)</code></pre>
+
+        <p><strong>Trade-offs:</strong></p>
+        <ul>
+          <li><strong>Pros</strong>: Point queries (<code>WHERE col = value</code>) nhanh hơn 20-30%. Range queries (<code>WHERE col BETWEEN x AND y</code>) không dùng AHI.</li>
+          <li><strong>Cons</strong>: Write-heavy workloads (INSERT/UPDATE/DELETE) phải update AHI → overhead. AHI tốn memory (default 1/64 of buffer pool).</li>
+          <li><strong>When to disable</strong>: <code>SET GLOBAL innodb_adaptive_hash_index = 0</code> cho OLTP với nhiều writes, hoặc khi AHI contention cao (check <code>SHOW ENGINE INNODB STATUS</code> → 'Adaptive Hash Index' section).</li>
+        </ul>
+
+        <p><strong>AHI partitioning</strong> (MySQL 8.0): <code>innodb_adaptive_hash_index_parts = 8</code> (default). Chia AHI thành 8 partitions, mỗi partition có riêng latch. Reduce contention cho multi-core systems.</p>
+
+        <h3 id="54-row-formats--storage">5.4 Row Formats &amp; Storage</h3>
+
+        <p>InnoDB lưu rows trong index pages (clustered index = PRIMARY KEY). Row format:</p>
+
+        <p><strong>COMPACT format:</strong></p>
+        <pre><code class="language-text">| var_len_offsets (2 bytes * N_var_cols) | null_flags (1 bit per nullable col) |
+| hidden_cols (6 bytes trx_id + 7 bytes roll_ptr + 6 bytes row_id if no PK) |
+| col1_data | col2_data | ... |</code></pre>
+        <ul>
+          <li>Variable-length columns (VARCHAR, TEXT): offset array ở đầu row.</li>
+          <li>NULL columns: 1 bit trong null_flags, không tốn space cho data.</li>
+          <li>Trailing spaces trimmed cho CHAR columns.</li>
+        </ul>
+
+        <p><strong>DYNAMIC format</strong> (default từ MySQL 5.7):</p>
+        <ul>
+          <li>Same as COMPACT nhưng tối ưu storage cho VARCHAR/TEXT/BLOB.</li>
+          <li>Nếu row &lt; 40 bytes → store inline.</li>
+          <li>Nếu row &gt;= 40 bytes → store 20 bytes inline + rest trong overflow pages.</li>
+          <li>Avoids fragmentation khi UPDATE tăng kích thước row.</li>
+        </ul>
+
+        <p><strong>Overflow pages</strong> (cho TEXT/BLOB &gt; 40 bytes inline):</p>
+        <ul>
+          <li>BLOB pointer (20 bytes) trong row → trỏ đến overflow page chain.</li>
+          <li>Overflow page: 16KB, chứa BLOB data + next_page pointer.</li>
+          <li>Read BLOB: follow chain (linked list) → sequential I/O.</li>
+        </ul>
+
+        <p><strong>Row size limit</strong>: max 16KB (page size) − ~200 bytes (page header) ≈ 16KB per row. Nếu row &gt; limit → overflow pages.</p>
+
+        <hr>
+
+        <h2 id="part-6-visual-explanation-mermaid">PART 6 — Visual Explanation (Mermaid)</h2>
+
+        <h3 id="diagram-1--innodb-storage-hierarchy">Diagram 1 — InnoDB Storage Hierarchy</h3>
+
+        <div class="mermaid">
+graph TD
+    A[Database] --> B[Tablespace<br/>ibdata1 / .ibd files]
+    B --> C[Segment<br/>B-tree / rollback / overflow]
+    C --> D[Extent<br/>64 contiguous pages = 1MB]
+    D --> E[Page<br/>16KB unit of I/O]
+    E --> F[Row<br/>compact/dynamic format]
+
+    style A fill:#e1f5ff
+    style E fill:#fff4e1,stroke:#f90,stroke-width:3px
+    style F fill:#f0f0f0
+        </div>
+
+        <h3 id="diagram-2--buffer-pool-lru-with-midpoint-insertion">Diagram 2 — Buffer Pool LRU with Midpoint Insertion</h3>
+
+        <div class="mermaid">
+graph LR
+    subgraph BufferPool[Buffer Pool 128MB]
+        direction LR
+        A[Head<br/>MRU] --> B[New Sublist<br/>hot pages] --> C[Midpoint<br/>37%] --> D[Old Sublist<br/>cold pages] --> E[Tail<br/>LRU]
+    end
+
+    F[New Page Read] -->|insert at midpoint| C
+    G[Page Accessed] -->|promote to head| A
+    H[Buffer Full] -->|evict from tail| E
+    I[Background Flush] -->|write dirty pages| J[Disk]
+
+    style C fill:#ffeb3b,stroke:#f90,stroke-width:3px
+    style E fill:#ffcdd2
+        </div>
+
+        <h3 id="diagram-3--adaptive-hash-index-lookup">Diagram 3 — Adaptive Hash Index Lookup</h3>
+
+        <div class="mermaid">
+sequenceDiagram
+    participant Q as Query
+    participant AHI as Adaptive Hash Index
+    participant BP as Buffer Pool
+    participant BT as B-tree Index
+    participant D as Disk
+
+    Q-&gt;&gt;AHI: hash(user_id=12345)
+    alt AHI Hit
+        AHI--&gt;&gt;Q: page_id=452, offset=128
+        Q-&gt;&gt;BP: get page #452
+        BP--&gt;&gt;Q: record at offset 128
+        Note over Q,D: 1 hash + 1 memory access = O(1)
+    else AHI Miss
+        AHI--&gt;&gt;Q: not found
+        Q-&gt;&gt;BT: B-tree lookup
+        BT-&gt;&gt;BP: get root page
+        BP--&gt;&gt;BT: page #4
+        BT-&gt;&gt;BP: get level-1 page
+        BP--&gt;&gt;BT: page #45
+        BT-&gt;&gt;BP: get leaf page
+        BP--&gt;&gt;BT: page #452
+        BT--&gt;&gt;Q: record
+        Note over Q,D: 3-4 page accesses = O(log N)
+    end
+        </div>
+
+        <hr>
+
+        <h2 id="part-7-real-world-engineering">PART 7 — Real-World Engineering</h2>
+
+        <h3 id="scenario-1--e-commerce-50gb-8gb-ram-hit-ratio-47">Scenario 1 — E-commerce 50GB, 8GB RAM, hit ratio 47%</h3>
+
+        <p><strong>Problem:</strong> Query chậm vì buffer pool quá nhỏ (128MB default) so với 50GB data. Working set &gt; buffer pool → constant evictions.</p>
+
+        <p><strong>Solution:</strong> Tăng <code>innodb_buffer_pool_size = 5G</code> (70% RAM). MySQL 8.0+ hỗ trợ online resize. Monitor hit ratio: target &gt; 99%.</p>
+
+        <pre><code class="language-sql">-- Check current buffer pool size
+SELECT variable_name, variable_value/1024/1024 AS size_mb
+FROM performance_schema.global_variables
+WHERE variable_name = 'innodb_buffer_pool_size';
+
+-- Resize online (MySQL 8.0+)
+SET GLOBAL innodb_buffer_pool_size = 5368709120;  -- 5GB
+
+-- Monitor resize progress
+SELECT * FROM INFORMATION_SCHEMA.INNODB_BUFFER_POOL_STATS;</code></pre>
+
+        <h3 id="scenario-2--high-write-workload-dirty-pages-backlog">Scenario 2 — High write workload: dirty pages backlog</h3>
+
+        <p><strong>Problem:</strong> Dirty pages accumulate faster than flush threads can write. Checkpoint age tăng → crash recovery time tăng. <code>Innodb_buffer_pool_pages_dirty</code> &gt; 75% total.</p>
+
+        <p><strong>Solution:</strong> Tăng <code>innodb_io_capacity</code> (default 200 IOPS) lên 2000-4000 cho SSD. Tăng <code>innodb_page_cleaners</code> (default 4) lên 8. Consider <code>innodb_flush_method = O_DIRECT</code> để avoid double buffering với OS cache.</p>
+
+        <pre><code class="language-sql">-- Check I/O capacity
+SELECT variable_name, variable_value
+FROM performance_schema.global_variables
+WHERE variable_name IN (
+  'innodb_io_capacity',
+  'innodb_io_capacity_max',
+  'innodb_page_cleaners',
+  'innodb_flush_method'
+);
+
+-- Optimize for SSD
+SET GLOBAL innodb_io_capacity = 2000;
+SET GLOBAL innodb_io_capacity_max = 4000;
+SET GLOBAL innodb_page_cleaners = 8;</code></pre>
+
+        <h3 id="scenario-3--point-query-latency-5ms-thay-vì--1ms">Scenario 3 — Point query latency: 5ms thay vì &lt;1ms</h3>
+
+        <p><strong>Problem:</strong> B-tree lookup cho PRIMARY KEY mất 3-4 page accesses. Với buffer pool miss → disk read 100µs × 3 + overhead = 5ms.</p>
+
+        <p><strong>Solution:</strong> Enable AHI: <code>SET GLOBAL innodb_adaptive_hash_index = 1</code>. Monitor AHI effectiveness qua <code>SHOW ENGINE INNODB STATUS</code>. Nếu hash hit rate &gt; 50% → AHI helping. Nếu &lt; 10% → workload không suitable (range queries dominate).</p>
+
+        <pre><code class="language-sql">-- Check AHI status
+SHOW ENGINE INNODB STATUS\G
+-- Look for:
+-- Adaptive Hash Index
+--   Hash table size: 2676479
+--   Hash searches: 1234567 (fast) + 89012 (slow)
+--   Hit rate: 1234567 / (1234567 + 89012) = 93%</code></pre>
+
+        <hr>
+
+        <h2 id="part-8-failure-scenarios">PART 8 — Failure Scenarios</h2>
+
+        <h3 id="1-buffer-pool-too-small--constant-evictions">1. Buffer pool too small → constant evictions</h3>
+
+        <p><strong>Triệu chứng:</strong> Hit ratio &lt; 90%, <code>Innodb_buffer_pool_pages_free</code> = 0, query latency spike mỗi vài giây.</p>
+
+        <p><strong>Root cause:</strong> Working set (hot data) &gt; buffer pool size. LRU eviction không kịp → read từ disk liên tục.</p>
+
+        <p><strong>Fix:</strong></p>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_buffer_pool_size = 8589934592;  -- 8GB = 70% RAM 12GB</code></pre>
+
+        <p>Nếu RAM không đủ → consider read replicas, partitioning, hoặc application-level caching (Redis).</p>
+
+        <p><strong>Prevention:</strong> Monitor hit ratio với Prometheus + Grafana. Alert nếu hit ratio &lt; 95% trong 5 phút.</p>
+
+        <h3 id="2-tablespace-fragmentation-sau-deleteupdate">2. Tablespace fragmentation sau DELETE/UPDATE</h3>
+
+        <p><strong>Triệu chứng:</strong> <code>.ibd</code> file size không giảm sau DELETE 1M rows. <code>DATA_FREE</code> trong <code>INFORMATION_SCHEMA.TABLES</code> cao.</p>
+
+        <p><strong>Root cause:</strong> InnoDB không reclaim space tự động. Deleted rows để lại 'holes' trong pages. UPDATE tăng row size → row moved to new page, old space wasted.</p>
+
+        <p><strong>Fix:</strong></p>
+
+        <pre><code class="language-sql">ALTER TABLE orders ENGINE=InnoDB;  -- online từ MySQL 8.0.12
+-- Hoặc:
+OPTIMIZE TABLE orders;</code></pre>
+
+        <p>Rebuild table, reclaim space. Downtime: proportional to table size (10GB ~ 5-10 phút).</p>
+
+        <p><strong>Prevention:</strong> Dùng <code>innodb_file_per_table=1</code> (default). Schedule OPTIMIZE TABLE hàng tháng cho tables có nhiều DELETE/UPDATE.</p>
+
+        <h3 id="3-ahi-contention-trên-multi-core-system">3. AHI contention trên multi-core system</h3>
+
+        <p><strong>Triệu chứng:</strong> CPU high nhưng throughput thấp. <code>SHOW ENGINE INNODB STATUS</code> → 'Adaptive Hash Index' section shows high 'mutex waits'.</p>
+
+        <p><strong>Root cause:</strong> AHI dùng single mutex (pre-8.0) hoặc 8 partitions (8.0+). High concurrent point queries → lock contention.</p>
+
+        <p><strong>Fix:</strong></p>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_adaptive_hash_index_parts = 32;  -- max 64
+-- Hoặc disable nếu workload không benefit:
+SET GLOBAL innodb_adaptive_hash_index = 0;</code></pre>
+
+        <p><strong>Prevention:</strong> Benchmark với AHI on/off trước production. Monitor AHI hit rate: nếu &lt; 20% → disable.</p>
+
+        <h3 id="4-dirty-pages-backlog--crash-recovery-time-tăng">4. Dirty pages backlog → crash recovery time tăng</h3>
+
+        <p><strong>Triệu chứng:</strong> <code>Innodb_buffer_pool_pages_dirty</code> &gt; 50% total. Checkpoint age &gt; 1GB.</p>
+
+        <p><strong>Root cause:</strong> Write rate &gt; flush rate. <code>innodb_io_capacity</code> quá thấp cho disk speed. Background page cleaners không kịp flush.</p>
+
+        <p><strong>Fix:</strong></p>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_io_capacity = 20000;      -- NVMe
+SET GLOBAL innodb_io_capacity_max = 40000;
+SET GLOBAL innodb_page_cleaners = 16;</code></pre>
+
+        <p>Check <code>innodb_flush_method = O_DIRECT</code> để avoid OS cache double buffering.</p>
+
+        <p><strong>Prevention:</strong> Monitor checkpoint age. Alert nếu &gt; 1GB. Tune <code>innodb_io_capacity</code> dựa trên disk benchmark (fio).</p>
+
+        <hr>
+
+        <h2 id="part-9-engineering-trade-offs-bảng">PART 9 — Engineering Trade-offs (Bảng)</h2>
+
+        <h3 id="buffer-pool-size">Buffer Pool Size</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí</th>
+              <th>Small (128MB default)</th>
+              <th>Large (70-80% RAM)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Memory usage</td>
+              <td>Thấp, leave RAM for OS/app</td>
+              <td>Cao, chiếm phần lớn RAM</td>
+            </tr>
+            <tr>
+              <td>Hit ratio</td>
+              <td>&lt; 50% cho large datasets</td>
+              <td>&gt; 99%</td>
+            </tr>
+            <tr>
+              <td>Disk I/O</td>
+              <td>Constant, wear cao</td>
+              <td>Giảm mạnh</td>
+            </tr>
+            <tr>
+              <td>Risk</td>
+              <td>Constant evictions</td>
+              <td>OOM killer nếu misconfig</td>
+            </tr>
+            <tr>
+              <td>Dùng cho</td>
+              <td>Dev/local, tiny dataset</td>
+              <td>Dedicated DB server</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p><strong>Recommendation:</strong> Dedicated DB server: 70-80% RAM. Shared server: 50% RAM + monitor.</p>
+
+        <h3 id="adaptive-hash-index">Adaptive Hash Index</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí</th>
+              <th>Enabled (default)</th>
+              <th>Disabled</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Point queries</td>
+              <td>20-30% nhanh hơn (O(1))</td>
+              <td>Chậm hơn 20-30%</td>
+            </tr>
+            <tr>
+              <td>Write overhead</td>
+              <td>Có (maintain hash table)</td>
+              <td>Không</td>
+            </tr>
+            <tr>
+              <td>Memory</td>
+              <td>1/64 buffer pool</td>
+              <td>Không tốn</td>
+            </tr>
+            <tr>
+              <td>Contention</td>
+              <td>Có thể cao trên multi-core</td>
+              <td>Không</td>
+            </tr>
+            <tr>
+              <td>Dùng cho</td>
+              <td>Read-heavy OLTP (80% SELECT)</td>
+              <td>Write-heavy (50%+ writes)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p><strong>Recommendation:</strong> Read-heavy OLTP: enable. Write-heavy: disable. Hybrid: benchmark A/B test.</p>
+
+        <h3 id="tablespace-strategy">Tablespace Strategy</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí</th>
+              <th>File-per-table (default)</th>
+              <th>General tablespace</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Management</td>
+              <td>Independent per table</td>
+              <td>Group related tables</td>
+            </tr>
+            <tr>
+              <td>OPTIMIZE TABLE</td>
+              <td>Có, reclaim space riêng</td>
+              <td>Không individual</td>
+            </tr>
+            <tr>
+              <td>Transportable</td>
+              <td>Dễ move table</td>
+              <td>Khó move từng table</td>
+            </tr>
+            <tr>
+              <td>Filesystem overhead</td>
+              <td>Nhiều .ibd (10k+ files OK)</td>
+              <td>Fewer files</td>
+            </tr>
+            <tr>
+              <td>Dùng cho</td>
+              <td>Default, &lt; 10k tables</td>
+              <td>10k+ tables, grouping</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 id="flush-method">Flush Method</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí</th>
+              <th>O_DIRECT (Linux default)</th>
+              <th>fsync (macOS/Windows)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>OS page cache</td>
+              <td>Bypass, avoid double buffering</td>
+              <td>Dùng, read có thể nhanh hơn</td>
+            </tr>
+            <tr>
+              <td>RAM usage</td>
+              <td>Không waste RAM cho cache</td>
+              <td>Double buffering waste RAM</td>
+            </tr>
+            <tr>
+              <td>I/O predictability</td>
+              <td>Cao</td>
+              <td>Thấp hơn</td>
+            </tr>
+            <tr>
+              <td>Alignment</td>
+              <td>Requires aligned I/O</td>
+              <td>Đơn giản hơn</td>
+            </tr>
+            <tr>
+              <td>Dùng cho</td>
+              <td>Linux production</td>
+              <td>Dev macOS/Windows</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <hr>
+
+        <h2 id="part-10-hands-on-labs">PART 10 — Hands-on Labs</h2>
+
+        <h3 id="lab-661--buffer-pool-tuning--hit-ratio-optimization-45-phút">Lab 66.1 — Buffer Pool Tuning &amp; Hit Ratio Optimization (45 phút)</h3>
+
+        <p><strong>Mục tiêu:</strong> Tối ưu buffer pool size để đạt hit ratio &gt; 99% cho 50GB dataset.</p>
+
+        <p><strong>Setup:</strong></p>
+
+        <pre><code class="language-bash"># MySQL 8.0 với 50GB data (sysbench oltp_large), 8GB RAM
+mysql -u root -p -e "CREATE DATABASE ecommerce;"
+
+# Check initial buffer pool size
+mysql -u root -p -e "SHOW VARIABLES LIKE 'innodb_buffer_pool_size';"
+# Output: 134217728 (128MB default)</code></pre>
+
+        <p><strong>Steps:</strong></p>
+
+        <ol>
+          <li><strong>Baseline measurement</strong> — chạy benchmark với default buffer pool (128MB):</li>
+        </ol>
+
+        <pre><code class="language-sql">SELECT
+  (1 - (
+    (SELECT variable_value FROM performance_schema.global_status WHERE variable_name='Innodb_buffer_pool_reads')
+    /
+    (SELECT variable_value FROM performance_schema.global_status WHERE variable_name='Innodb_buffer_pool_read_requests')
+  )) * 100 AS hit_ratio_pct;
+-- Expected: ~45-55% (problematic)</code></pre>
+
+        <ol start="2">
+          <li><strong>Increase buffer pool to 5GB</strong> (70% RAM):</li>
+        </ol>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_buffer_pool_size = 5368709120;
+SELECT * FROM INFORMATION_SCHEMA.INNODB_BUFFER_POOL_STATS;
+-- Wait until POOL_SIZE matches target</code></pre>
+
+        <ol start="3">
+          <li><strong>Re-run benchmark</strong> và verify hit ratio mới.</li>
+          <li><strong>Analyze buffer pool usage:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">SELECT PAGE_TYPE, COUNT(*) AS page_count
+FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
+GROUP BY PAGE_TYPE
+ORDER BY page_count DESC;
+
+SELECT TABLE_NAME, COUNT(*) AS pages,
+  SUM(DATA_SIZE)/1024/1024 AS data_mb
+FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
+WHERE TABLE_NAME IS NOT NULL
+GROUP BY TABLE_NAME
+ORDER BY pages DESC LIMIT 10;</code></pre>
+
+        <p><strong>Acceptance criteria:</strong></p>
+        <ol>
+          <li>Hit ratio tăng từ &lt; 60% lên &gt; 99% sau khi tăng buffer pool.</li>
+          <li>Avg query latency giảm &gt; 5x (từ 50ms xuống &lt; 10ms).</li>
+          <li>TPS tăng &gt; 3x (từ 500 lên &gt; 1500).</li>
+          <li>Buffer pool usage shows hot tables cached (top 3 tables = 80% buffer pool).</li>
+        </ol>
+
+        <h3 id="lab-662--adaptive-hash-index-benchmark-on-vs-off-40-phút">Lab 66.2 — Adaptive Hash Index Benchmark: On vs Off (40 phút)</h3>
+
+        <p><strong>Mục tiêu:</strong> Đo impact của AHI cho point queries vs range queries.</p>
+
+        <p><strong>Setup:</strong></p>
+
+        <pre><code class="language-sql">CREATE TABLE orders (
+  id BIGINT PRIMARY KEY,
+  user_id INT NOT NULL,
+  amount DECIMAL(10,2),
+  created_at DATETIME,
+  INDEX idx_user (user_id),
+  INDEX idx_date (created_at)
+) ENGINE=InnoDB;
+
+-- Insert 10M rows (dùng sequence table hoặc stored procedure)</code></pre>
+
+        <p><strong>Steps:</strong></p>
+
+        <ol>
+          <li><strong>Benchmark point queries với AHI ON:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_adaptive_hash_index = 1;</code></pre>
+
+        <pre><code class="language-python">import mysql.connector, time, random
+
+conn = mysql.connector.connect(host='localhost', user='root',
+                               password='your_password', database='ecommerce')
+cursor = conn.cursor()
+start = time.time()
+for i in range(100000):
+    user_id = random.randint(1, 100000)
+    cursor.execute("SELECT * FROM orders WHERE user_id = %s LIMIT 1", (user_id,))
+    cursor.fetchall()
+elapsed = time.time() - start
+print(f"AHI ON: 100k queries in {elapsed:.2f}s = {100000/elapsed:.0f} QPS")
+# Expected: ~8000-12000 QPS</code></pre>
+
+        <ol start="2">
+          <li><strong>Disable AHI và re-run:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_adaptive_hash_index = 0;
+-- Wait 10s for AHI to clear</code></pre>
+
+        <p>Re-run Python benchmark. Expected: ~6000-9000 QPS (20-30% slower).</p>
+
+        <ol start="3">
+          <li><strong>Benchmark range queries</strong> (AHI không help):</li>
+        </ol>
+
+        <pre><code class="language-python">start = time.time()
+for i in range(10000):
+    cursor.execute(
+        "SELECT * FROM orders WHERE created_at BETWEEN %s AND %s",
+        ('2025-01-01', '2025-01-31'))
+    cursor.fetchall()
+elapsed = time.time() - start
+print(f"Range queries: 10k in {elapsed:.2f}s = {10000/elapsed:.0f} QPS")
+# Expected: AHI ON vs OFF similar (no significant difference)</code></pre>
+
+        <ol start="4">
+          <li><strong>Check AHI statistics:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">SHOW ENGINE INNODB STATUS\G
+-- Look for:
+-- Adaptive Hash Index
+--   Hash table size: 2676479
+--   Hash searches: 98765 (fast path)
+--   Hash searches: 1234 (slow path - B-tree fallback)
+--   Hit rate: 98765 / (98765 + 1234) = 98.8%</code></pre>
+
+        <p><strong>Acceptance criteria:</strong></p>
+        <ol>
+          <li>Point queries: AHI ON nhanh hơn 20-30% so với OFF.</li>
+          <li>Range queries: AHI ON vs OFF similar performance (no significant difference).</li>
+          <li>AHI hit rate &gt; 90% cho workload với nhiều point queries.</li>
+          <li>Giải thích được khi nào enable/disable AHI dựa trên workload pattern.</li>
+        </ol>
+
+        <h3 id="lab-663--tablespace-fragmentation-analysis--recovery-30-phút">Lab 66.3 — Tablespace Fragmentation Analysis &amp; Recovery (30 phút)</h3>
+
+        <p><strong>Mục tiêu:</strong> Đo fragmentation sau DELETE/UPDATE và reclaim space bằng OPTIMIZE TABLE.</p>
+
+        <p><strong>Setup:</strong></p>
+
+        <pre><code class="language-sql">CREATE TABLE logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  message TEXT,
+  created_at DATETIME DEFAULT NOW()
+) ENGINE=InnoDB;
+
+-- Insert 1M rows
+INSERT INTO logs (message)
+SELECT REPEAT('x', 500)
+FROM seq_1_to_1000000;  -- seq_1_to_1000000: sequence engine hoặc loop
+
+SELECT TABLE_NAME,
+  ROUND(DATA_LENGTH/1024/1024, 2) AS data_mb,
+  ROUND(INDEX_LENGTH/1024/1024, 2) AS index_mb,
+  ROUND(DATA_FREE/1024/1024, 2) AS free_mb
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'ecommerce' AND TABLE_NAME = 'logs';
+-- Expected: data_mb ~ 500, free_mb ~ 0</code></pre>
+
+        <p><strong>Steps:</strong></p>
+
+        <ol>
+          <li><strong>DELETE 50% rows:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">DELETE FROM logs WHERE id % 2 = 0;
+-- Delete 500,000 rows
+
+SELECT TABLE_NAME,
+  ROUND(DATA_LENGTH/1024/1024, 2) AS data_mb,
+  ROUND(DATA_FREE/1024/1024, 2) AS free_mb
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'ecommerce' AND TABLE_NAME = 'logs';
+-- Expected: data_mb ~ 500 (unchanged!), free_mb ~ 250</code></pre>
+
+        <p>Note: <code>.ibd</code> file size không giảm. <code>DATA_FREE</code> shows wasted space.</p>
+
+        <ol start="2">
+          <li><strong>Check physical file size:</strong></li>
+        </ol>
+
+        <pre><code class="language-bash">ls -lh /var/lib/mysql/ecommerce/logs.ibd
+# Expected: ~500MB (same as before DELETE)</code></pre>
+
+        <ol start="3">
+          <li><strong>OPTIMIZE TABLE để reclaim space:</strong></li>
+        </ol>
+
+        <pre><code class="language-sql">OPTIMIZE TABLE logs;
+-- Hoặc: ALTER TABLE logs ENGINE=InnoDB;
+
+SELECT TABLE_NAME,
+  ROUND(DATA_LENGTH/1024/1024, 2) AS data_mb,
+  ROUND(DATA_FREE/1024/1024, 2) AS free_mb
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'ecommerce' AND TABLE_NAME = 'logs';
+-- Expected: data_mb ~ 250, free_mb ~ 0</code></pre>
+
+        <pre><code class="language-bash">ls -lh /var/lib/mysql/ecommerce/logs.ibd
+# Expected: ~250MB (reduced by 50%)</code></pre>
+
+        <ol start="4">
+          <li><strong>Estimate OPTIMIZE TABLE time:</strong> 500MB table ~ 5-10s; 10GB table ~ 5-10 phút. Plan maintenance window accordingly.</li>
+        </ol>
+
+        <p><strong>Acceptance criteria:</strong></p>
+        <ol>
+          <li>Giải thích được tại sao DELETE không giảm <code>.ibd</code> file size.</li>
+          <li><code>DATA_FREE</code> metric accurately reflect fragmentation.</li>
+          <li>OPTIMIZE TABLE reclaim space thành công (file size giảm).</li>
+          <li>Estimate được OPTIMIZE TABLE time dựa trên table size.</li>
+        </ol>
+
+        <hr>
+
+        <h2 id="part-11-staff-engineer-perspective-case-study">PART 11 — Staff Engineer Perspective: Case Study</h2>
+
+        <h3 id="scaling-innodb-storage-cho-fintech-platform-10tb">Scaling InnoDB Storage cho Fintech Platform 10TB+</h3>
+
+        <p><strong>Context:</strong> Fintech company với 10TB transaction data, 500M transactions/day. MySQL cluster 3 nodes (1 primary + 2 replicas). Primary server: 64GB RAM, NVMe SSD 4TB. Problem: query latency P99 tăng từ 50ms lên 500ms sau 6 tháng. Buffer pool hit ratio drop từ 99% xuống 72%.</p>
+
+        <p><strong>Week 1 — Data collection:</strong></p>
+
+        <p>Monitor buffer pool stats cho thấy hit ratio 72%, dirty pages 80% of total, checkpoint age 5GB. Phân tích workload: 70% reads (point queries trên user_id), 30% writes (INSERT transactions). Table sizes: <code>transactions</code> = 8TB, <code>users</code> = 200GB, <code>accounts</code> = 50GB. Buffer pool: 45GB (70% RAM). Working set estimate: <code>users</code> + <code>accounts</code> + hot <code>transactions</code> (last 30 days) = 12TB.</p>
+
+        <p>Root cause identified:</p>
+        <ol>
+          <li>Working set (12TB) &gt;&gt; buffer pool (45GB). Hot data không fit trong memory.</li>
+          <li><code>transactions</code> table không partitioned → range query last 7 days phải touch nhiều partitions.</li>
+          <li>AHI disabled → point queries dùng B-tree (3-4 page accesses).</li>
+          <li>Dirty pages backlog: <code>innodb_io_capacity</code> = 200 (default) quá thấp cho NVMe (50,000 IOPS).</li>
+        </ol>
+
+        <p><strong>Week 2 — Phase 1: Buffer pool &amp; I/O tuning:</strong></p>
+
+        <pre><code class="language-sql">SET GLOBAL innodb_io_capacity = 20000;
+SET GLOBAL innodb_io_capacity_max = 40000;
+SET GLOBAL innodb_page_cleaners = 16;
+SET GLOBAL innodb_adaptive_hash_index = 1;
+SET GLOBAL innodb_adaptive_hash_index_parts = 32;</code></pre>
+
+        <p>Result: dirty pages giảm từ 80% xuống 15%, checkpoint age &lt; 500MB. Hit ratio tăng lên 78% (still not enough).</p>
+
+        <p><strong>Week 3-4 — Phase 2: Tablespace partitioning:</strong></p>
+
+        <pre><code class="language-sql">ALTER TABLE transactions PARTITION BY RANGE (TO_DAYS(created_at)) (
+  PARTITION p202501 VALUES LESS THAN (TO_DAYS('2025-02-01')),
+  PARTITION p202502 VALUES LESS THAN (TO_DAYS('2025-03-01')),
+  PARTITION pmax VALUES LESS THAN MAXVALUE
+);
+
+-- Cold partitions (older than 1 year) → separate tablespace trên HDD
+CREATE TABLESPACE cold_ts ADD DATAFILE '/mnt/hdd/cold_ts.ibd';</code></pre>
+
+        <p>Result: hot data (last 30 days) = 1TB, fit trong buffer pool. Hit ratio tăng lên 95%.</p>
+
+        <p><strong>Week 5 — Phase 3: Read replica offload:</strong></p>
+
+        <p>Route 80% reads (reporting, analytics) đến 2 replicas. Primary chỉ handle 20% reads (point queries cho user dashboard) + 100% writes.</p>
+
+        <p>Result: primary buffer pool hit ratio 99.2%, P99 latency 45ms.</p>
+
+        <p><strong>Metrics after 3 months:</strong></p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Trước</th>
+              <th>Sau</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Buffer pool hit ratio</td>
+              <td>72%</td>
+              <td>99.2%</td>
+            </tr>
+            <tr>
+              <td>P99 query latency</td>
+              <td>500ms</td>
+              <td>45ms</td>
+            </tr>
+            <tr>
+              <td>TPS</td>
+              <td>15,000</td>
+              <td>45,000</td>
+            </tr>
+            <tr>
+              <td>Disk I/O</td>
+              <td>30,000 IOPS</td>
+              <td>8,000 IOPS</td>
+            </tr>
+            <tr>
+              <td>Crash recovery time</td>
+              <td>15 phút</td>
+              <td>30 giây</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p><strong>Key lessons:</strong></p>
+        <ol>
+          <li>Buffer pool size phải match <strong>working set</strong>, không phải total data size. Partitioning giúp isolate hot data.</li>
+          <li>AHI effective cho point queries (70% workload), nhưng phải tune <code>innodb_adaptive_hash_index_parts</code> cho multi-core.</li>
+          <li>I/O capacity phải match disk capability. Default 200 IOPS OK cho HDD, nhưng wasteful cho NVMe (50,000 IOPS).</li>
+          <li>Read replicas không chỉ cho scalability mà còn cho buffer pool isolation: primary cache hot writes, replicas cache hot reads.</li>
+        </ol>
+
+        <p><strong>Staff-level insight:</strong> InnoDB storage internals không chỉ là 'set and forget' config. Phải continuous monitoring + tuning dựa trên workload evolution. Working set thay đổi theo thời gian (data growth, user behavior) → buffer pool strategy phải adapt. Partitioning + tablespace management là critical skills cho 10TB+ systems.</p>
+
+        <hr>
+
+        <h2 id="part-12-knowledge-assessment-5321-không-đáp-án">PART 12 — Knowledge Assessment (5+3+2+1, KHÔNG đáp án)</h2>
+
+        <h3 id="5-câu-trắc-nghiệm">5 câu trắc nghiệm</h3>
+
+        <ol>
+          <li><strong>InnoDB page size mặc định là bao nhiêu?</strong>
+            <ul>
+              <li>A. 4KB</li>
+              <li>B. 8KB</li>
+              <li>C. 16KB</li>
+              <li>D. 32KB</li>
+            </ul>
+          </li>
+          <li><strong>Buffer Pool LRU list dùng strategy nào để tránh one-shot reads evict hot pages?</strong>
+            <ul>
+              <li>A. FIFO (First In First Out)</li>
+              <li>B. Midpoint insertion (new pages enter at 37% position)</li>
+              <li>C. Random eviction</li>
+              <li>D. MRU (Most Recently Used) eviction</li>
+            </ul>
+          </li>
+          <li><strong>Adaptive Hash Index convert B-tree lookup từ O(log N) thành gì?</strong>
+            <ul>
+              <li>A. O(1) hash lookup</li>
+              <li>B. O(N) linear scan</li>
+              <li>C. O(log log N) double logarithmic</li>
+              <li>D. O(sqrt(N)) square root</li>
+            </ul>
+          </li>
+          <li><strong>File-per-table tablespace (.ibd) có advantage gì so với system tablespace (ibdata1)?</strong>
+            <ul>
+              <li>A. Faster queries</li>
+              <li>B. Có thể OPTIMIZE TABLE để reclaim space</li>
+              <li>C. Smaller file size</li>
+              <li>D. Better compression</li>
+            </ul>
+          </li>
+          <li><strong>Dirty pages trong buffer pool được flush bởi thành phần nào?</strong>
+            <ul>
+              <li>A. User threads (mỗi query flush 1 page)</li>
+              <li>B. Background page cleaner threads</li>
+              <li>C. OS flush daemon</li>
+              <li>D. Redo log writer</li>
+            </ul>
+          </li>
+        </ol>
+
+        <h3 id="3-câu-ngắn">3 câu ngắn</h3>
+
+        <ol>
+          <li><strong>DELETE rows trong InnoDB giảm <code>.ibd</code> file size ngay lập tức.</strong> Đúng hay sai? Giải thích.</li>
+          <li><strong>Buffer pool hit ratio 99%</strong> nghĩa là gì? Công thức tính?</li>
+          <li><strong>Adaptive Hash Index help cho range queries</strong> (<code>WHERE col BETWEEN x AND y</code>)? Tại sao?</li>
+        </ol>
+
+        <h3 id="2-câu-scenario">2 câu scenario</h3>
+
+        <ol>
+          <li><strong>E-commerce 10TB data, 8GB RAM, workload 70% point queries (user_id), 20% range queries (date), 10% writes.</strong> Thiết kế tablespace strategy, partitioning, buffer pool tuning, AHI configuration để hit ratio &gt; 99%.</li>
+          <li><strong>Server NVMe, dirty pages 80% total, checkpoint age 5GB, crash recovery 15 phút.</strong> Chẩn đoán root cause và đề xuất fix cụ thể với tham số.</li>
+        </ol>
+
+        <h3 id="1-câu-mở-staff">1 câu mở (Staff)</h3>
+
+        <p><strong>Design tablespace strategy cho fintech 10TB+, 64GB RAM, 500M transactions/day:</strong></p>
+        <ul>
+          <li>Working set estimate thế nào?</li>
+          <li>Partitioning strategy (hot/warm/cold)?</li>
+          <li>Buffer pool sizing và instances?</li>
+          <li>AHI on/off, partition count?</li>
+          <li>I/O capacity, page cleaners, flush method?</li>
+          <li>Read replica role?</li>
+          <li>Monitoring metrics và alert thresholds?</li>
+          <li>Nêu trade-off từng quyết định.</li>
+        </ul>
+
+        <hr>
+
+        <h2 id="part-13-flashcards-5">PART 13 — Flashcards (≥5)</h2>
+
+        <ol>
+          <li><strong>Front:</strong> InnoDB page size?<br>
+              <strong>Back:</strong> 16KB (mặc định). Đơn vị I/O nhỏ nhất. Mọi read/write ở page granularity.</li>
+          <li><strong>Front:</strong> Buffer Pool hit ratio target?<br>
+              <strong>Back:</strong> &gt; 99%. Nếu &lt; 95% → tăng <code>innodb_buffer_pool_size</code> hoặc optimize queries.</li>
+          <li><strong>Front:</strong> Midpoint insertion strategy?<br>
+              <strong>Back:</strong> New pages enter buffer pool at 37% position (not head). Prevents one-shot reads (full table scan) từ evicting hot pages.</li>
+          <li><strong>Front:</strong> Adaptive Hash Index benefit?<br>
+              <strong>Back:</strong> Convert B-tree lookup O(log N) thành hash lookup O(1). 20-30% faster cho point queries. Không help cho range queries.</li>
+          <li><strong>Front:</strong> File-per-table advantage?<br>
+              <strong>Back:</strong> Mỗi table có riêng <code>.ibd</code> file. Có thể OPTIMIZE TABLE để reclaim space, transportable tablespace.</li>
+          <li><strong>Front:</strong> Dirty pages flush mechanism?<br>
+              <strong>Back:</strong> Background page cleaner threads (default 4). Flush dirty pages to disk, ordered by <code>oldest_modification</code> LSN.</li>
+          <li><strong>Front:</strong> Checkpoint age impact?<br>
+              <strong>Back:</strong> Checkpoint age cao → crash recovery time lâu. Target: &lt; 1GB. Tune <code>innodb_io_capacity</code> để minimize.</li>
+          <li><strong>Front:</strong> When to disable AHI?<br>
+              <strong>Back:</strong> Write-heavy workload (50%+ writes), range queries dominate, AHI contention cao (mutex waits), hoặc AHI hit rate &lt; 20%.</li>
+        </ol>
+
+        <hr>
+
+        <h2 id="part-14-summary--completion-criteria">PART 14 — Summary &amp; Completion Criteria</h2>
+
+        <h3 id="tóm-tắt-luận-chính">Tóm tắt luận điểm chính</h3>
+
+        <ol>
+          <li><strong>InnoDB storage hierarchy:</strong> tablespace → segment → extent → page (16KB) → row. Page là đơn vị I/O nhỏ nhất — read 1 row vẫn tốn 16KB I/O.</li>
+          <li><strong>Buffer Pool cache pages trong memory.</strong> Architecture: LRU list (midpoint insertion 37%), free list, flush list (dirty pages theo LSN). Target: hit ratio &gt; 99%.</li>
+          <li><strong>Adaptive Hash Index</strong> build hash table trên hot B-tree pages. Point queries O(1) thay vì O(log N). Enable cho read-heavy, disable cho write-heavy.</li>
+          <li><strong>Tablespace types:</strong> system (ibdata1), file-per-table (.ibd), general, undo. File-per-table default, allow OPTIMIZE TABLE reclaim space.</li>
+          <li><strong>Tuning parameters:</strong> <code>innodb_buffer_pool_size</code> (70-80% RAM), <code>innodb_io_capacity</code> (match disk IOPS), <code>innodb_adaptive_hash_index</code> (benchmark on/off), <code>innodb_adaptive_hash_index_parts</code> (8-32 cho multi-core).</li>
+          <li><strong>Failure scenarios:</strong> buffer pool too small → constant evictions; tablespace fragmentation → OPTIMIZE TABLE; AHI contention → increase parts or disable; dirty pages backlog → increase io_capacity + page_cleaners.</li>
+          <li><strong>Staff-level:</strong> design tablespace layout cho 10TB+ systems. Partition by time (hot/warm/cold), isolate hot data, read replicas cho workload separation.</li>
+        </ol>
+
+        <h3 id="completion-checklist">Completion Checklist</h3>
+
+        <ul>
+          <li>[ ] Chạy được Lab 66.1–66.3 với mọi acceptance criterion.</li>
+          <li>[ ] Parse được page header bằng Java parser (synthetic hoặc <code>.ibd</code> thật).</li>
+          <li>[ ] Chạy được Python buffer pool simulator, giải thích được 2 scenario hit ratio.</li>
+          <li>[ ] Tự giải thích được 8 flashcards cho người khác.</li>
+          <li>[ ] Thiết kế được buffer pool + AHI + partitioning cho workload cụ thể.</li>
+        </ul>
+
+        <h3 id="đến-lesson-67">Đến Lesson 67</h3>
+
+        <p>Storage internals (page, buffer pool, AHI) đã ổn → concurrency: MVCC, undo/redo interplay, gap lock. Bài 67 sẽ dùng chính những page đã cache trong buffer pool làm battleground cho transaction isolation.</p>
+
+        <hr>
+
+        <p><strong>Metadata</strong></p>
+        <ul>
+          <li>Tags: innodb, buffer-pool, tablespace, page-structure, adaptive-hash-index, storage-internals, mysql-internals</li>
+          <li>Prerequisites: lesson_65</li>
+          <li>Estimated time: 90 phút</li>
+          <li>Difficulty: Senior → Staff</li>
+        </ul>
+
+        <hr>
+        <p><em>Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Stage 5 | Database Internals | Lesson 66.</em></p>
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="lesson_65.html">PostgreSQL WAL &amp; Recovery</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_67.html">InnoDB Concurrency: MVCC, Undo/Redo, Gap Lock</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MWKdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-66-done';
+
+      // Load state
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      // Save state
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    // Dark mode toggle (persist to localStorage)
+    function initTheme() {
+      const btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      let saved = null;
+      try { saved = localStorage.getItem('lesson-66-theme'); } catch (e) {}
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+      const sync = () => {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        btn.textContent = dark ? '☀️' : '🌙';
+      };
+      sync();
+      btn.addEventListener('click', function() {
+        const cur = document.documentElement.getAttribute('data-theme');
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('lesson-66-theme', next); } catch (e) {}
+        sync();
+      });
+    }
+
+    // Initialize everything
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+      initTheme();
+    });
+  </script>
+</body>
+</html>

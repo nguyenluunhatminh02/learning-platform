@@ -1,0 +1,1569 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 01 – Data Structures Nền Tảng: Arrays, Linked Lists, Stacks & Queues</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ---------- Fallback / base styles ---------- */
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #555;
+  --accent: #2563eb;
+  --accent-soft: #dbeafe;
+  --border: #e5e7eb;
+  --code-bg: #1e1e1e;
+  --callout-bg: #f0f9ff;
+  --callout-border: #0ea5e9;
+  --warn-bg: #fffbeb;
+  --warn-border: #f59e0b;
+  --success-bg: #ecfdf5;
+  --success-border: #10b981;
+  --toc-bg: #f9fafb;
+  --header-bg: #1e293b;
+  --header-fg: #f8fafc;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --fg: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #60a5fa;
+    --accent-soft: #1e3a8a;
+    --border: #334155;
+    --code-bg: #0b1020;
+    --callout-bg: #0c1e36;
+    --callout-border: #38bdf8;
+    --warn-bg: #2a1f0a;
+    --warn-border: #fbbf24;
+    --success-bg: #052e1f;
+    --success-border: #34d399;
+    --toc-bg: #111827;
+    --header-bg: #0b1220;
+    --header-fg: #f1f5f9;
+    --shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---------- Header ---------- */
+.site-header {
+  background: var(--header-bg);
+  color: var(--header-fg);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow);
+}
+.site-header .crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  font-size: 14px;
+}
+.site-header .crumbs .tag {
+  background: rgba(255,255,255,0.12);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.site-header .crumbs a { color: var(--header-fg); opacity: 0.85; }
+.site-header .crumbs a:hover { opacity: 1; }
+.site-header .crumbs .sep { opacity: 0.5; }
+
+/* ---------- Layout ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 32px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 20px 80px;
+}
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .toc-aside { position: static !important; }
+}
+
+/* ---------- TOC ---------- */
+.toc-aside {
+  position: sticky;
+  top: 80px;
+  align-self: start;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  background: var(--toc-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  font-size: 14px;
+}
+.toc-aside h4 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.toc-aside ul { list-style: none; padding: 0; margin: 0; }
+.toc-aside li { margin: 4px 0; }
+.toc-aside a { color: var(--fg); display: block; padding: 3px 6px; border-radius: 4px; }
+.toc-aside a:hover { background: var(--accent-soft); text-decoration: none; }
+.toc-aside .toc-h3 { padding-left: 14px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Main content ---------- */
+main { min-width: 0; }
+h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 8px; }
+h2 { font-size: 1.5rem; margin: 48px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.2rem; margin: 32px 0 12px; }
+h4 { font-size: 1.05rem; margin: 20px 0 8px; }
+p { margin: 12px 0; }
+ul, ol { padding-left: 24px; margin: 10px 0; }
+li { margin: 4px 0; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 32px 0; }
+strong { font-weight: 600; }
+em { font-style: italic; }
+
+/* ---------- Callouts (blockquotes) ---------- */
+blockquote {
+  margin: 16px 0;
+  padding: 12px 18px;
+  border-left: 4px solid var(--callout-border);
+  background: var(--callout-bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+blockquote.warn { border-color: var(--warn-border); background: var(--warn-bg); }
+blockquote.success { border-color: var(--success-border); background: var(--success-bg); }
+blockquote p { margin: 6px 0; }
+
+/* ---------- Tables ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 14.5px;
+  overflow-x: auto;
+  display: block;
+}
+thead { background: var(--toc-bg); }
+th, td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+th { font-weight: 600; }
+tbody tr:nth-child(even) { background: rgba(0,0,0,0.02); }
+@media (prefers-color-scheme: dark) {
+  tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+}
+
+/* ---------- Code ---------- */
+code {
+  font-family: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+  background: rgba(0,0,0,0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  code { background: rgba(255,255,255,0.08); }
+}
+pre {
+  position: relative;
+  background: var(--code-bg);
+  color: #f5f5f5;
+  padding: 16px 18px 16px 18px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  margin: 14px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+}
+pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(255,255,255,0.1);
+  color: #e2e8f0;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { background: rgba(255,255,255,0.2); }
+
+/* ---------- Mermaid ---------- */
+pre.mermaid, .mermaid {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  text-align: center;
+  padding: 16px;
+}
+
+/* ---------- Progress ---------- */
+.progress-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius);
+  margin: 20px 0;
+  font-size: 14.5px;
+}
+.progress-box input[type="checkbox"] {
+  width: 18px; height: 18px; cursor: pointer;
+  accent-color: var(--success-border);
+}
+.progress-box a { margin-left: auto; font-size: 13px; }
+
+/* ---------- Nav prev/next ---------- */
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  flex: 1 1 260px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--toc-bg);
+  color: var(--fg);
+  font-size: 14.5px;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.lesson-nav a:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.lesson-nav .label {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.lesson-nav .next { text-align: right; }
+
+/* ---------- ASCII art blocks ---------- */
+pre.ascii {
+  background: var(--toc-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  white-space: pre;
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="crumbs">
+    <a href="../../index.html">AIBook</a>
+    <span class="sep">/</span>
+    <span class="tag">Stage 1</span>
+    <span>Computer Science Fundamentals</span>
+    <span class="sep">/</span>
+    <strong>Lesson 1</strong>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc-aside" aria-label="Mục lục">
+    <h4>Mục lục</h4>
+    <nav id="toc"></nav>
+  </aside>
+
+  <main>
+    <h1 id="top">Lesson 01 – Data Structures Nền Tảng: Arrays, Linked Lists, Stacks & Queues – Từ Bộ Nhớ Đến Kiến Trúc Hệ Thống</h1>
+
+    <p><strong>Stage 01 | Computer Science Fundamentals | Lesson 01</strong><br>
+    Ngôn ngữ: Tiếng Việt · Code: Java 17 (chính) + TypeScript/Node.js (đối chiếu)<br>
+    Estimated time: 90–120 phút (đọc 40' · lab 50' · assessment 30')<br>
+    Bài trước: không có (đầu chương) · Bài sau: <a href="lesson_02.html">lesson_02 – Trees and Graphs: Traversal Algorithms</a></p>
+
+    <div class="progress-box">
+      <input type="checkbox" id="done-check">
+      <label for="done-check"><strong>Đã hoàn thành bài này</strong></label>
+      <a href="../../index.html">Về trang chính →</a>
+    </div>
+
+    <hr>
+
+    <h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+
+    <p><strong>Tên bài:</strong> Data Structures Nền Tảng: Arrays, Linked Lists, Stacks & Queues – Từ Bộ Nhớ Đến Kiến Trúc Hệ Thống</p>
+
+    <p><strong>Module:</strong> Computer Science Fundamentals (Stage 1, Lesson 1 – bài mở đầu toàn chương)</p>
+
+    <p><strong>Objectives – sau bài này bạn có thể:</strong></p>
+    <ol>
+      <li>Giải thích được <strong>big-O và cost model</strong> của 4 cấu trúc (array, linked list, stack, queue) – không chỉ nhớ công thức mà hiểu <em>vì sao</em>.</li>
+      <li>Chạy được code Java 17 chứng minh <strong>O(1) vs O(n) trong thực tế</strong> bằng benchmark micro (số mẫu đã được chạy thật trên máy của agent).</li>
+      <li>Chọn đúng cấu trúc cho problem cụ thể: <strong>LIFO / FIFO / random access / insert-middle</strong>.</li>
+      <li>Nhận diện failure modes: <strong>array resize thrashing, linked-list cache miss, stack overflow, queue starvation</strong>.</li>
+      <li>Vận dụng vào production: <strong>rate limiter (queue), undo/redo (stack), session store (array), task pipeline</strong>.</li>
+    </ol>
+
+    <p><strong>Prerequisites:</strong> biến/loop/function, khái niệm bộ nhớ cơ bản (stack vs heap – nhắc nhẹ), biết chạy <code>java</code> / <code>node</code>.</p>
+
+    <p><strong>Estimated time:</strong> 90–120 phút (đọc 40' + lab 50' + assessment 30').</p>
+
+    <p><strong>Liên hệ bài trước/sau:</strong></p>
+    <ul>
+      <li><strong>Bài trước:</strong> không có – đây là bài mở đầu. Lý do data structures là bài đầu tiên: mọi hệ thống (database, message queue, cache, compiler, kernel) cuối cùng đều là 4 cấu trúc + biến thể của chúng. Không có cost model, bạn không thể đọc log latency, không thể review code chuyên nghiệp, không thể design API.</li>
+      <li><strong>Bài sau – Trees and Graphs: Traversal Algorithms:</strong> node + pointer chính là building blocks bạn học hôm nay. Linked list = tree thoái hoá (mỗi node chỉ có 1 con). Stack và queue chính là <strong>traversal engines</strong> của DFS/BFS ở lesson 02.</li>
+    </ul>
+
+    <hr>
+
+    <h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+
+    <h3 id="van-de-mo-dau">Vấn đề mở đầu (production story)</h3>
+
+    <p>Một API thanh toán xử lý <strong>10.000 giao dịch/giây</strong> bị chậm. Triệu chứng:</p>
+    <ul>
+      <li>p99 latency tăng từ ~12ms lên <strong>~850ms</strong>.</li>
+      <li>CPU service gần như luôn <strong>100%</strong> trên một core.</li>
+      <li>GC bình thường, network bình thường, DB bình thường.</li>
+    </ul>
+
+    <p><strong>Root cause:</strong> team dùng <code>ArrayList.remove(0)</code> để lấy giao dịch <strong>cũ nhất</strong> (mô hình FIFO – xử lý job theo thứ tự đến):</p>
+
+    <pre><code class="language-java">// Anti-pattern trong payment worker
+List&lt;Transaction&gt; pending = new ArrayList&lt;&gt;();
+// producer: pending.add(tx);
+Transaction oldest = pending.remove(0); // O(n) – shift toàn bộ mảng mỗi lần!</code></pre>
+
+    <p>Mỗi <code>remove(0)</code> phải dịch chuyển toàn bộ n phần tử về trái bằng <code>System.arraycopy</code> – <strong>O(n)</strong>. Với n ~ vài chục nghìn, mỗi poll tốn hàng chục micro đến hàng nghìn micro; nhân với 10k QPS – CPU chết.</p>
+
+    <p><strong>Fix:</strong> đổi sang <code>ArrayDeque</code> (queue đích thực, dequeue đầu = O(1) amortized):</p>
+
+    <pre><code class="language-java">ArrayDeque&lt;Transaction&gt; pending = new ArrayDeque&lt;&gt;();
+pending.add(tx);
+Transaction oldest = pending.poll(); // O(1)</code></pre>
+
+    <p>Sau fix: <strong>p99 từ 850ms → 12ms</strong> (số liệu minh hoạ của case study; số thực tế phụ thuộc workload – đo lại trên máy bạn).</p>
+
+    <h3 id="cau-hoi-socratic">Câu hỏi Socratic mở bài</h3>
+
+    <blockquote>
+      <p><strong>"Bạn sẽ lưu 1 triệu sessionId, cần lấy ngẫu nhiên theo index, và cần chèn/xoá giữa – dùng cấu trúc gì? Tại sao?"</strong></p>
+    </blockquote>
+
+    <p>Dừng 60 giây tự trả lời trước khi đọc tiếp. Gợi ý: hai yêu cầu đó <strong>xung đột nhau</strong> – random access → array; insert-middle nhanh → linked list. Không có "cấu trúc tốt nhất", chỉ có <strong>cấu trúc đúng với pattern truy cập</strong>.</p>
+
+    <h3 id="big-question-cost-model">Big question của bài: cost model</h3>
+
+    <p>Big-O nói <em>tương đối</em> (O(1) vs O(n)), nhưng production hỏi thêm: <strong>mỗi thao tác tốn bao nhiêu CPU cycle / cache line / byte copy?</strong> – đó là <strong>cost model</strong>: tập thao tác hợp lệ + giá tiền của từng thao tác trên phần cứng thật.</p>
+
+    <hr>
+
+    <h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+
+    <p>Ba file code dưới đây <strong>đã được chạy thật</strong> trên máy viết bài (OpenJDK 21, chạy được cả trên Java 17+; Node v24). Số benchmark là <strong>số mẫu – chạy lại trên máy bạn sẽ khác</strong>.</p>
+
+    <h3 id="code-a-fifobenchmark">Code A (Java 17) – chứng minh problem: <code>FifoBenchmark.java</code></h3>
+
+    <p><strong>Cách chạy:</strong></p>
+    <pre><code class="language-bash">java FifoBenchmark.java 200000</code></pre>
+    <p>(single-file source launcher – JEP 330, Java 11+; không cần Maven/compile tay)</p>
+
+    <p><strong>Source:</strong></p>
+    <pre><code class="language-java">// FifoBenchmark.java – Java 17, zero dependencies
+import java.util.*;
+
+public class FifoBenchmark {
+
+    static long drainWithArrayList(int n) {
+        List&lt;Integer&gt; list = new ArrayList&lt;&gt;(n);
+        for (int i = 0; i &lt; n; i++) list.add(i);
+        long sum = 0;
+        long t0 = System.nanoTime();
+        while (!list.isEmpty()) {
+            sum += list.remove(0); // O(n) shift mỗi lần
+        }
+        long t1 = System.nanoTime();
+        if (sum &lt; 0) throw new IllegalStateException(); // chống dead-code elimination
+        return (t1 - t0) / 1_000_000; // ms
+    }
+
+    static long drainWithArrayDeque(int n) {
+        ArrayDeque&lt;Integer&gt; q = new ArrayDeque&lt;&gt;(n);
+        for (int i = 0; i &lt; n; i++) q.add(i);
+        long sum = 0;
+        long t0 = System.nanoTime();
+        while (!q.isEmpty()) {
+            sum += q.poll(); // O(1) amortized
+        }
+        long t1 = System.nanoTime();
+        if (sum &lt; 0) throw new IllegalStateException();
+        return (t1 - t0) / 1_000_000;
+    }
+
+    public static void main(String[] args) {
+        int n = args.length &gt; 0 ? Integer.parseInt(args[0]) : 200_000;
+
+        // Warmup JIT (chạy trước, lấy kết quả lần đo chính)
+        drainWithArrayList(Math.min(n, 50_000));
+        drainWithArrayDeque(Math.min(n, 50_000));
+
+        long msArrayList = drainWithArrayList(n);
+        long msArrayDeque = drainWithArrayDeque(n);
+
+        System.out.println("N = " + n + " phần tử");
+        System.out.println("ArrayList.remove(0) : " + msArrayList + " ms");
+        System.out.println("ArrayDeque.poll()   : " + msArrayDeque + " ms");
+        System.out.println("Tỷ lệ              : "
+            + (msArrayList / Math.max(msArrayDeque, 1)) + "x (ArrayDeque nhanh hơn)");
+        System.out.println("Kết luận: dequeue đầu trên ArrayList là O(n) shift – đổi sang ArrayDeque để có O(1).");
+    }
+}</code></pre>
+
+    <p><strong>Expected output (số mẫu trên máy agent, N=200000 – máy bạn sẽ khác):</strong></p>
+    <pre class="ascii"><code>N = 200000 phần tử
+ArrayList.remove(0) : 1603 ms
+ArrayDeque.poll()   : 1 ms
+Tỷ lệ              : 1603x (ArrayDeque nhanh hơn)
+Kết luận: dequeue đầu trên ArrayList là O(n) shift – đổi sang ArrayDeque để có O(1).</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ol>
+      <li><strong>Data:</strong> tạo 200k phần tử trong <code>ArrayList</code> vs <code>ArrayDeque</code> – cùng dữ liệu, cùng số lượng.</li>
+      <li><strong>Operation:</strong> <code>remove(0)</code> vs <code>poll()</code> – cả hai đều "lấy phần tử đầu và xoá", nhưng khác cost model: cái đầu shift O(n), cái sau đổi reference head O(1).</li>
+      <li><strong>Đo:</strong> <code>System.nanoTime()</code> bọc quanh vòng drain toàn bộ – đo tổng thời gian drain, không đo từng phần tử (tránh overhead timer chi phối).</li>
+      <li><strong>Kết luận:</strong> chênh lệch ~3 số nhân chứng minh big-O trên giấy đúng với thực nghiệm.</li>
+    </ol>
+
+    <p><strong>Cách kiểm tra:</strong> đổi N (100k, 400k, 800k) – thời gian <code>ArrayList</code> tăng ~quadratic (tổng Θ(n²) phần tử bị shift), <code>ArrayDeque</code> tăng linear. Tự verify: <code>t(2n)/t(n)</code> ≈ 4 cho ArrayList drain, ≈ 2 cho ArrayDeque.</p>
+
+    <p><strong>Chống chết code:</strong> JIT có thể eliminate toàn bộ computation nếu kết quả không dùng → <code>if (sum &lt; 0) throw</code> buộc JIT giữ phép tính. Đây là lý do benchmark "ngây thơ" hay sai.</p>
+
+    <h3 id="code-b-arrayresizedemo">Code B (Java 17) – array internals: <code>ArrayResizeDemo.java</code></h3>
+
+    <p><strong>Cách chạy:</strong></p>
+    <pre><code class="language-bash">java ArrayResizeDemo.java 16</code></pre>
+
+    <p><strong>Source:</strong></p>
+    <pre><code class="language-java">// ArrayResizeDemo.java – Java 17, zero dependencies
+import java.util.Arrays;
+
+public class ArrayResizeDemo {
+
+    static class DynamicArray {
+        int[] data;
+        int size;
+        int resizeCount;
+        long totalCopied; // tổng số phần tử đã copy
+
+        DynamicArray() {
+            data = new int[2];
+            size = 0;
+        }
+
+        void add(int value) {
+            if (size == data.length) {
+                int newCap = data.length * 2; // doubling
+                System.out.printf("  resize: capacity %d -&gt; %d (copy %d phần tử)%n",
+                        data.length, newCap, size);
+                data = Arrays.copyOf(data, newCap);
+                resizeCount++;
+                totalCopied += size;
+            }
+            data[size++] = value;
+        }
+
+        int get(int i) {
+            if (i &lt; 0 || i &gt;= size) throw new IndexOutOfBoundsException();
+            return data[i];
+        }
+    }
+
+    public static void main(String[] args) {
+        int n = args.length &gt; 0 ? Integer.parseInt(args[0]) : 16;
+        System.out.println("=== Dynamic array growth (doubling), n = " + n + " ===");
+        DynamicArray a = new DynamicArray();
+        for (int i = 0; i &lt; n; i++) a.add(i);
+
+        System.out.println("Số lần resize   : " + a.resizeCount);
+        System.out.println("Tổng phần tử copy: " + a.totalCopied);
+        System.out.println("2n (đường trên) : " + (2L * n));
+        System.out.println("Amortized cost   : total copy / n = "
+                + String.format("%.2f", (double) a.totalCopied / n) + " (≈ O(1))");
+        System.out.println("get(" + (n - 1) + ") = " + a.get(n - 1) + " (O(1) random access)");
+        System.out.println("Kết luận: tổng copy &lt; 2n → chi phí trung bình mỗi add là hằng số.");
+    }
+}</code></pre>
+
+    <p><strong>Expected output (đã chạy thật):</strong></p>
+    <pre class="ascii"><code>=== Dynamic array growth (doubling), n = 16 ===
+  resize: capacity 2 -&gt; 4 (copy 2 phần tử)
+  resize: capacity 4 -&gt; 8 (copy 4 phần tử)
+  resize: capacity 8 -&gt; 16 (copy 8 phần tử)
+Số lần resize   : 3
+Tổng phần tử copy: 14
+2n (đường trên) : 32
+Amortized cost   : total copy / n = 0.88 (≈ O(1))
+get(15) = 15 (O(1) random access)
+Kết luận: tổng copy &lt; 2n → chi phí trung bình mỗi add là hằng số.</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ol>
+      <li>Capacity bắt đầu = 2, doubles khi đầy: 2→4→8→16…</li>
+      <li>Mỗi lần resize copy đúng <code>size</code> phần tử cũ (<code>Arrays.copyOf</code>).</li>
+      <li>Tổng copy = 2+4+8 = 14 &lt; 2n = 32 – bất biến <code>tổng copy &lt; 2n</code> với doubling.</li>
+      <li><code>totalCopied / n</code> hội tụ về hằng số (~1) → <strong>amortized O(1)</strong> mỗi <code>add</code>.</li>
+    </ol>
+
+    <p><strong>Cách kiểm tra:</strong> chạy với n=100000 – số lần resize ≈ log₂(n), tổng copy vẫn &lt; 2n. Thử growth 1.5× (Lab 2) để so sánh.</p>
+
+    <h3 id="code-c-stackqueue">Code C (TypeScript) – đối chiếu: <code>stackQueue.ts</code></h3>
+
+    <p><strong>Cách chạy:</strong></p>
+    <pre><code class="language-bash">node --experimental-strip-types stackQueue.ts   # Node 22.6+
+# hoặc: npx tsx stackQueue.ts</code></pre>
+
+    <p><strong>Source:</strong></p>
+    <pre><code class="language-typescript">// stackQueue.ts – Stack &amp; Queue bằng linked list nodes
+class Node&lt;T&gt; {
+  value: T;
+  next: Node&lt;T&gt; | null;
+  constructor(value: T, next: Node&lt;T&gt; | null = null) {
+    this.value = value;
+    this.next = next;
+  }
+}
+
+class Stack&lt;T&gt; {
+  private top: Node&lt;T&gt; | null = null;
+  private _size = 0;
+  push(value: T): void { this.top = new Node(value, this.top); this._size++; }
+  pop(): T | undefined {
+    if (!this.top) return undefined;
+    const v = this.top.value; this.top = this.top.next; this._size--; return v;
+  }
+  peek(): T | undefined { return this.top ? this.top.value : undefined; }
+  get size(): number { return this._size; }
+  isEmpty(): boolean { return this._size === 0; }
+}
+
+class Queue&lt;T&gt; {
+  private head: Node&lt;T&gt; | null = null;
+  private tail: Node&lt;T&gt; | null = null;
+  private _size = 0;
+  enqueue(value: T): void {
+    const n = new Node(value);
+    if (this.tail) this.tail.next = n; else this.head = n;
+    this.tail = n; this._size++;
+  }
+  dequeue(): T | undefined {
+    if (!this.head) return undefined;
+    const v = this.head.value; this.head = this.head.next;
+    if (!this.head) this.tail = null;
+    this._size--; return v;
+  }
+  get size(): number { return this._size; }
+  isEmpty(): boolean { return this._size === 0; }
+}
+
+class UndoRedoManager {
+  private undoStack = new Stack&lt;string&gt;();
+  private redoStack = new Stack&lt;string&gt;();
+  private current = "";
+  edit(newText: string): void {
+    this.undoStack.push(this.current);
+    this.redoStack = new Stack&lt;string&gt;(); // edit mới → clear redo
+    this.current = newText;
+  }
+  undo(): boolean {
+    const prev = this.undoStack.pop();
+    if (prev === undefined) return false;
+    this.redoStack.push(this.current); this.current = prev; return true;
+  }
+  redo(): boolean {
+    const next = this.redoStack.pop();
+    if (next === undefined) return false;
+    this.undoStack.push(this.current); this.current = next; return true;
+  }
+  getText(): string { return this.current; }
+}
+
+function bfs(start: string, graph: Map&lt;string, string[]&gt;): string[] {
+  const visited = new Set&lt;string&gt;([start]);
+  const q = new Queue&lt;string&gt;();
+  q.enqueue(start);
+  const order: string[] = [];
+  while (!q.isEmpty()) {
+    const node = q.dequeue()!;
+    order.push(node);
+    for (const nei of graph.get(node) ?? []) {
+      if (!visited.has(nei)) { visited.add(nei); q.enqueue(nei); }
+    }
+  }
+  return order;
+}
+
+const ur = new UndoRedoManager();
+ur.edit("hello"); ur.edit("hello world"); ur.edit("hello world!");
+console.log("After 3 edits :", ur.getText());
+ur.undo();
+console.log("After undo    :", ur.getText());
+ur.redo();
+console.log("After redo    :", ur.getText());
+ur.undo();
+ur.edit("hi");
+console.log("Edit after undo:", ur.getText());
+console.log("Redo attempt   :", ur.redo() ? "should not happen" : "redo cleared (expected)");
+
+const g = new Map&lt;string, string[]&gt;([
+  ["A", ["B", "C"]], ["B", ["A", "D"]], ["C", ["A", "E"]],
+  ["D", ["B"]], ["E", ["C"]],
+]);
+console.log("BFS from A    :", bfs("A", g).join(" -&gt; "));
+console.log("Stack/Queue demo OK");</code></pre>
+
+    <p><strong>Expected output (đã chạy thật):</strong></p>
+    <pre class="ascii"><code>After 3 edits : hello world!
+After undo    : hello world
+After redo    : hello world!
+Edit after undo: hi
+Redo attempt   : redo cleared (expected)
+BFS from A    : A -&gt; B -&gt; C -&gt; D -&gt; E
+Stack/Queue demo OK</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ol>
+      <li><code>Stack</code> LIFO: <code>push</code> thêm head, <code>pop</code> lấy head – undo/redo dùng đúng semantics "hành động gần nhất trước".</li>
+      <li><code>Queue</code> FIFO head/tail: <code>enqueue</code> ở tail, <code>dequeue</code> ở head – BFS thăm đúng thứ tự tầng.</li>
+      <li>Edit mới <strong>clear redo stack</strong> – hành vi chuẩn của mọi text editor.</li>
+      <li>BFS in <code>A -&gt; B -&gt; C -&gt; D -&gt; E</code> – queue đảm bảo FIFO theo thời điểm phát hiện node.</li>
+    </ol>
+
+    <hr>
+
+    <h2 id="part-4-first-principles">PART 4 – First Principles Explanation</h2>
+
+    <h3 id="ban-chat">Bản chất</h3>
+
+    <p><strong>Data structure = cách tổ chức dữ liệu trong memory + tập thao tác hợp lệ + cost model của từng thao tác.</strong></p>
+
+    <p>Ba thành phần luôn đi cùng nhau. Thiếu cost model, bạn chỉ có "tên gọi"; thiếu tập thao tác, bạn chỉ có "cách xếp bytes".</p>
+
+    <h3 id="array">Array – địa chỉ tính bằng phép nhân</h3>
+
+    <ul>
+      <li><strong>Contiguous memory block:</strong> một dải byte liền nhau.</li>
+      <li><strong>Random access:</strong> <code>address(i) = base + i × elementSize</code> – chỉ một phép nhân + cộng → <strong>O(1)</strong>.</li>
+      <li>Fixed size ở mức hardware; <strong>dynamic array</strong> (<code>ArrayList</code>, JS <code>Array</code>) là wrapper: <code>capacity</code> (dải đã cấp phát), <code>size</code> (số phần tử đang dùng), growth policy (doubling).</li>
+      <li><strong>JVM <code>int[]</code> layout:</strong> header 16 bytes (mark word 8B + klass 4B + length 4B – theo mặc định compressed Oops trên 64-bit HotSpot), elements bắt đầu ở offset 16, alignment 8 bytes. Boxing <code>Integer[]</code> thì mỗi phần tử là một object <code>Integer</code> riêng (~16B mỗi object: header + giá trị) → <strong>rất đắt</strong> về memory và cache so với <code>int[]</code>.</li>
+      <li><strong>TypeScript/V8:</strong> <code>Array</code> không phải linked list – là mảng (hoặc dictionary) trong heap. Elements kind (<code>PACKED_SMI_ELEMENTS</code> → <code>HOLEY_ELEMENTS</code> khi sparse/<code>delete arr[i]</code>) khiến V8 chuyển sang slower path / deopt. Đây là lý do <code>delete arr[i]</code> tạo "hole" và làm chậm mảng.</li>
+    </ul>
+
+    <h3 id="linked-list">Linked list – mua O(1) insert bằng O(n) lookup</h3>
+
+    <ul>
+      <li>Nodes rời rạc: <code>data + next</code> (đôi khi <code>prev</code>), mỗi node một allocation.</li>
+      <li><strong>Insert/delete O(1)</strong> <em>khi đã có reference node</em> – chỉ đổi pointer.</li>
+      <li><strong>Lookup theo index/value O(n)</strong> – phải đi qua từng node (<strong>pointer chasing</strong>).</li>
+      <li>Không random access: <code>address</code> không tính được từ index.</li>
+    </ul>
+
+    <h3 id="stack-queue-adt">Stack (LIFO) & Queue (FIFO) – ADT tách khỏi implementation</h3>
+
+    <ul>
+      <li><strong>ADT (Abstract Data Type):</strong> mô tả <em>tập thao tác</em> (push/pop; enqueue/dequeue) + <em>thiết lập truy cập</em> (LIFO/FIFO), không nói cách cài.</li>
+      <li>Cả hai cài được bằng <strong>array</strong> (circular buffer cho queue) hoặc <strong>linked list</strong>.</li>
+      <li>Đây là <strong>bài học abstraction đầu tiên:</strong> interface ≠ implementation. Đổi implementation không đổi caller – miễn cost model không tệ đi quá nhiều.</li>
+    </ul>
+
+    <h3 id="internals-lifecycle">Internals & lifecycle (memory)</h3>
+
+    <table>
+      <thead>
+        <tr><th>Khía cạnh</th><th>Array</th><th>Linked list</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Allocation</td><td>1 block lớn (dynamic array: có thể copy khi resize)</td><td>N node nhỏ, phân mảnh</td></tr>
+        <tr><td>Layout</td><td>contiguous → prefetch được</td><td>rời rạc → cache miss mỗi node</td></tr>
+        <tr><td>Stack frame vs heap</td><td><code>int[]</code> trên heap (reference trên frame)</td><td>node trên heap</td></tr>
+        <tr><td>GC pressure</td><td>1 object lớn</td><td>N object → nhiều pointer bắt, G1/ZGC theo dõi nhiều</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="benchmark-methodology">Performance & benchmark methodology</h3>
+
+    <ul>
+      <li><strong>Cache line 64B (typical x86):</strong> duyệt array 100 phần tử <code>int</code> = 400B ≈ 7 cache lines; duyệt linked list 100 node = 100+ cache miss (mỗi node ~24–32B nhưng nằm rải rác).</li>
+      <li><strong>Spatial locality:</strong> array traversal <strong>prefetch được</strong> hardware; list thì không.</li>
+      <li><strong>Benchmark đúng:</strong> warmup JIT (several vòng trước khi đo), tránh dead-code elimination, dùng <code>System.nanoTime</code> quanh bulk operation, chạy lại nhiều lần. Production serious → <strong>JMH</strong> (microbenchmark framework của OpenJDK) – nhắc nhẹ, không dùng trong lab.</li>
+      <li><strong>Giả định của phần này:</strong> CPU little-endian, memory không phân mảnh quá mức, <strong>single-thread</strong> (concurrency sang PART 5).</li>
+    </ul>
+
+    <hr>
+
+    <h2 id="part-5-deep-technical">PART 5 – Deep Technical Exploration</h2>
+
+    <h3 id="architecture-adt">Architecture: ADT layer vs implementation layer</h3>
+
+    <pre class="ascii"><code>  Ứng dụng (caller)
+        │  chỉ biết: push/pop, enqueue/dequeue
+        ▼
+  ┌─────────────┐     ┌──────────────────────────┐
+  │  Stack ADT  │     │      Queue ADT           │
+  └──────┬──────┘     └────────────┬─────────────┘
+         │                         │
+    ┌────┴────┐              ┌─────┴─────┐
+    ▼         ▼              ▼           ▼
+ array-based  list-based   circular    linked
+   stack       stack       array q     queue q</code></pre>
+
+    <p><strong>Interface segregation:</strong> caller không nên biết "queue của bạn là array hay list" – nhưng caller <em>nên</em> biết cost (bounded? lock-free? allocation per op?) để đặt SLO và backpressure.</p>
+
+    <h3 id="algorithms">Algorithms</h3>
+
+    <ol>
+      <li><strong>Dynamic array growth – doubling vs 1.5×:</strong>
+        <ul>
+          <li>Doubling: copy <code>n + n/2 + n/4 + … &lt; 2n</code> → tổng copy &lt; 2n → amortized O(1).</li>
+          <li>1.5×: tổng copy &lt; 3n (xấp xỉ), memory waste nhỏ hơn, resize frequent hơn một chút.</li>
+          <li>Growth <strong>hình học</strong> (≥1+ε) là điều kiện để amortized O(1); growth cộng (n+k) sẽ thành O(n²).</li>
+        </ul>
+      </li>
+      <li><strong>Circular buffer cho queue:</strong> mảng <code>capacity</code>, hai index <code>head</code>, <code>tail</code>; <code>next = (i + 1) % capacity</code>. Full vs empty phân biệt bằng <strong><code>size</code> field</strong> hoặc <strong>hy sinh 1 slot</strong> (tail==head+1 khi full, tail==head khi empty).</li>
+      <li><strong>Two-pointer / sliding window trên array:</strong> kỹ thuật O(n) cho cặp sum, container water… – nhờ random access + locality. Liên hệ mạnh ở bài sau và interview.</li>
+    </ol>
+
+    <h3 id="data-structures-nang-cao">Data structures nâng cao (nhắc nhẹ)</h3>
+
+    <ul>
+      <li><strong>Singly vs doubly linked list:</strong> thêm <code>prev</code> → xóa node O(1) khi <em>chỉ có</em> node đó (không cần node trước), đổi cost: +8B/node, tăng viết pointer (cache dirtier), duyệt ngược được.</li>
+      <li><strong>Sentinel/dummy node:</strong> node giả đầu → xoá "node đầu" cũng chỉ <code>next = next.next</code> – bỏ nhánh null-check, ít bug hơn.</li>
+      <li><strong>Unrolled linked list:</strong> mỗi node chứa nhiều phần tử (mảng nhỏ) – giảm pointer chasing, tăng locality – dùng trong một số kernel/buffer.</li>
+    </ul>
+
+    <h3 id="concurrency">Concurrency</h3>
+
+    <ul>
+      <li><strong>Array + resize + nhiều thread:</strong> race – thread A đọc <code>elementData</code> trong lúc thread B <code>copyOf</code> → mất update / thấy null. <code>ArrayList</code> <strong>không thread-safe</strong>.</li>
+      <li><strong><code>ArrayBlockingQueue</code>:</strong> bounded, dùng <code>ReentrantLock</code> – đặt <strong>backpressure</strong> tự nhiên cho producer (offer đầy → false / block).</li>
+      <li><strong><code>ConcurrentLinkedQueue</code>:</strong> lock-free, thuật toán <strong>Michael–Scott queue</strong> (Michael &amp; Scott, 1996) – CAS trên head/tail; throughput cao nhiều producer nhưng <strong>unbounded</strong> và mỗi node một allocation.</li>
+      <li><strong>Treiber stack:</strong> lock-free stack bằng CAS – nhắc nhẹ cho PART 11.</li>
+    </ul>
+
+    <h3 id="failure-handling">Failure handling (exceptions & leaks)</h3>
+
+    <table>
+      <thead>
+        <tr><th>Failure</th><th>Nguồn</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>IndexOutOfBoundsException</code></td><td>get/set/remove index sai</td></tr>
+        <tr><td><code>EmptyStackException</code> / <code>NoSuchElementException</code></td><td>pop/dequeue rỗng (<code>Stack.pop</code> ném; <code>ArrayDeque.poll</code> trả null – chọn API!)</td></tr>
+        <tr><td>Memory leak</td><td>giữ <code>head</code>/<code>tail</code> không clear → node rác sống mãi (hoặc reference vòng)</td></tr>
+        <tr><td>OOM khi resize</td><td>capacity × elementSize vượt heap; <code>ArrayList</code> grow dần vẫn có thể OOM lúc spike</td></tr>
+        <tr><td>ConcurrentModificationException</td><td>iterator fail-fast thấy modCount đổi giữa chừng</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="scalability">Scalability</h3>
+
+    <ul>
+      <li><strong>Queue là đơn vị cơ bản</strong> của message buffer, rate limiting, producer–consumer, ingest pipeline.</li>
+      <li>Array <strong>cache-friendly</strong> hơn khi data lớn nhưng duyệt sequential; list tốt khi thao tác point-update chen giữa liên tục (ít gặp trong backend hot path hơn bạn tưởng).</li>
+    </ul>
+
+    <hr>
+
+    <h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+
+    <h3 id="so-do-1">Sơ đồ 1 – Quyết định chọn cấu trúc</h3>
+
+    <pre class="mermaid">
+flowchart TD
+    A[Bắt đầu: cần lưu N phần tử] --> B{Cần random access theo index?}
+    B -->|Có, get(i) thường xuyên| C{Cần chèn/xoá giữa khi đã có node?}
+    B -->|Không, chủ yếu duyệt/đi theo thứ tự| D{Thiết lập truy cập?}
+    C -->|Không, append/get đầu-cuối| E[Array / Dynamic array<br/>ArrayList, JS Array]
+    C -->|Có| F[Linked List<br/>O(1) insert-middle nếu có ref]
+    D -->|LIFO: hành động gần nhất trước| G[Stack<br/>undo, DFS, parser]
+    D -->|FIFO: đến trước xử lý trước| H[Queue<br/>BFS, job queue, rate limiter]
+    </pre>
+
+    <p><strong>Đọc sơ đồ thế nào:</strong> đi từ câu hỏi <em>pattern truy cập</em> (không phải từ "tên cấu trúc quen thuộc"). Mọi nhánh cuối đều là implementation cụ thể; nếu sau đó đổi yêu cầu (thêm concurrency, thêm bounded) → quay lại root.</p>
+
+    <h3 id="so-do-2">Sơ đồ 2 – Memory layout: contiguous vs pointer chasing</h3>
+
+    <pre class="mermaid">
+graph LR
+    subgraph Array["Array: contiguous"]
+        A0["base+0"] --> A1["base+4"] --> A2["base+8"] --> A3["base+12"]
+    end
+    subgraph List["Linked list: scattered"]
+        N0["node@0x1000<br/>data=1<br/>next→"] -.-> N1["node@0x2A40<br/>data=2<br/>next→"]
+        N1 -.-> N2["node@0x0F80<br/>data=3<br/>next→null"]
+    end
+    </pre>
+
+    <p><strong>Đọc:</strong> arrow đặc trong array = thứ tự địa chỉ tăng đều (prefetch dễ). Arrow nét đứt trong list = nhảy địa chỉ ngẫu nhiên → mỗi bước một <strong>cache miss</strong> tiềm tàng. Đây là "hidden cost" mà big-O không thấy.</p>
+
+    <h3 id="so-do-3">Sơ đồ 3 – Dynamic array append khi hết capacity (amortized)</h3>
+
+    <pre class="mermaid">
+sequenceDiagram
+    participant C as Caller
+    participant DA as DynamicArray
+    participant M as Heap
+    C->>DA: add(x)  [size == capacity]
+    DA->>M: Arrays.copyOf(old, capacity*2)
+    Note over DA,M: copy n phần tử – O(n) THẾ NHƯNG chỉ xảy ra khi size=2^k
+    DA->>DA: capacity *= 2
+    DA->>M: data[size++] = x
+    Note over C,DA: Các add còn lại: O(1). Tổng copy &lt; 2n → amortized O(1)
+    </pre>
+
+    <p><strong>Đọc:</strong> "đau" không xảy ra mỗi lần add – chỉ log n lần. Amortized = <strong>trung bình theo chuỗi thao tác</strong>, không phải mỗi thao tác.</p>
+
+    <h3 id="so-do-4">Sơ đồ 4 – Circular queue: EMPTY → FULL → wrap-around</h3>
+
+    <pre class="mermaid">
+stateDiagram-v2
+    [*] --> EMPTY
+    EMPTY --> ONE: enqueue
+    ONE --> MORE: enqueue
+    MORE --> FULL: enqueue (đến capacity-1 nếu hy sinh 1 slot)
+    FULL --> FULL: offer → false (bounded / reject)
+    FULL --> MORE: dequeue
+    MORE --> EMPTY: dequeue (head == tail + size=0)
+    EMPTY --> MORE: enqueue
+    MORE --> ONE: dequeue
+    ONE --> EMPTY: dequeue
+    note right of FULL
+        head/tail dùng modulo capacity
+        wrap-around: tail quay về index 0
+        phân biệt FULL/EMPTY bằng size field
+        hoặc hy sinh 1 slot
+    end note
+    </pre>
+
+    <h3 id="so-do-5">Sơ đồ 5 – Stack undo/redo & Queue producer–consumer với backpressure</h3>
+
+    <pre class="mermaid">
+flowchart LR
+    subgraph UndoRedo["Stack: Undo/Redo"]
+        E[User edit] --> US[undo stack]
+        E --> RS[redo stack<br/>cleared on new edit]
+        U[Undo] --> US
+        R[Redo] --> RS
+    end
+    subgraph PQ["Queue: Producer → Buffer → Consumer"]
+        P[Producer<br/>giao dịch] --> Q[Bounded queue<br/>capacity N]
+        Q --> C[Consumer<br/>worker]
+        Q -->|full| B[Backpressure<br/>reject / block / drop]
+    end
+    </pre>
+
+    <p><strong>Đọc:</strong> trái – LIFO đúng cho "hoàn tác theo thứ tự ngược". Phải – bounded queue biến "không đủ chỗ" thành <strong>policy có chủ đích</strong> (reject sớm, block, drop) thay vì OOM âm thầm.</p>
+
+    <h3 id="bo-sung-cache-line">Bổ sung HTML/CSS – cache-line layout &amp; stack frame vs heap</h3>
+
+    <p><em>(Sơ đồ minh hoạ; khi dựng lesson HTML có thể render bằng div CSS.)</em></p>
+
+    <pre class="ascii"><code>Array int[8] trong 1–2 cache line:
+┌──────────────────────────────────────────┐
+│ 1 │ 2 │ 3 │ 4 │ 5 │ 6 │ 7 │ 8           │  ← sequential, prefetch OK
+└──────────────────────────────────────────┘
+
+Linked list nodes phân mảnh:
+node@0x1000 ──► node@0x7F30 ──► node@0x2100
+   [miss]           [miss]          [miss]
+
+Stack frame (thread stack)          Heap
+┌────────────────────┐      ┌─────────────────────┐
+│ locals, return addr│      │ array / nodes / obj │
+│ grows ↓            │      │ GC quản lý          │
+└────────────────────┘      └─────────────────────┘</code></pre>
+
+    <hr>
+
+    <h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+
+    <h3 id="tinh-huong-1">Tình huống 1 – Payment gateway: bounded retry queue (high-traffic)</h3>
+
+    <p><strong>Context:</strong> worker retry giao dịch thất bại (timeout bank). Nếu dùng unbounded list → traffic spike → heap đầy → <strong>OOM giết container</strong> → mất toàn bộ in-flight.</p>
+
+    <p><strong>Pattern:</strong> <code>ArrayDeque</code> <strong>bounded</strong> + fail-fast:</p>
+
+    <pre><code class="language-java">// Java 17 – bounded retry queue cho payment worker
+import java.util.*;
+
+public class PaymentRetryQueue {
+    private final ArrayDeque&lt;String&gt; queue;
+    private final int capacity;
+    private long rejected = 0;
+
+    public PaymentRetryQueue(int capacity) {
+        this.capacity = capacity;
+        this.queue = new ArrayDeque&lt;&gt;(capacity);
+    }
+
+    /** Trả về false khi queue đầy → reject sớm (fail-fast), KHÔNG OOM. */
+    public boolean offer(String txId) {
+        if (queue.size() &gt;= capacity) {
+            rejected++;
+            return false;
+        }
+        queue.add(txId);
+        return true;
+    }
+
+    public String poll() {
+        return queue.poll(); // null nếu rỗng – caller phân biệt
+    }
+
+    public int size() { return queue.size(); }
+    public long rejectedCount() { return rejected; }
+
+    public static void main(String[] args) {
+        PaymentRetryQueue q = new PaymentRetryQueue(3);
+        System.out.println(q.offer("tx1")); // true
+        System.out.println(q.offer("tx2")); // true
+        System.out.println(q.offer("tx3")); // true
+        System.out.println(q.offer("tx4")); // false – bounded reject
+        System.out.println("size=" + q.size() + " rejected=" + q.rejectedCount());
+        System.out.println("poll=" + q.poll());
+    }
+}</code></pre>
+
+    <p><strong>Expected (đã cân logic; chạy <code>java PaymentRetryQueue.java</code>):</strong></p>
+    <pre class="ascii"><code>true
+true
+true
+false
+size=3 rejected=1
+poll=tx1</code></pre>
+
+    <p><strong>Trade-off nghiệp vụ:</strong> reject sớm = khách thấy lỗi ngay (dễ retry sau) vs block producer = giữ đúng thứ tự nhưng có thể kéo sập upstream. Đa số payment chọn <strong>reject + metric alert</strong>.</p>
+
+    <h3 id="tinh-huong-2">Tình huống 2 – Undo/redo &amp; transaction log (distributed/editor)</h3>
+
+    <ul>
+      <li><strong>Editor / IDE / spreadsheet:</strong> 2 stack undo/redo – giống Code C. History limit = cap stack size (memory bound).</li>
+      <li><strong>Kafka-like log:</strong> <strong>segment file</strong> append-only – đọc tuần tự từ đầu đến cuối (theo triết lý log của Apache Kafka: log là dãy record được nối tiếp vào nhau; consumer offset nghĩa là chỉ đọc theo thứ tự, không nhảy cóc). Queue và streaming đều được xây trên ý tưởng "điều hướng theo thứ tự" – chính là FIFO bạn đang học.</li>
+      <li><strong>DB transaction / WAL:</strong> ghi append trước, replay khi crash – không random-edit file giữa chừng (giữ contiguous sequential I/O).</li>
+    </ul>
+
+    <h3 id="tinh-huong-3">Tình huống 3 – E-commerce: sliding-window rate limiter (queue timestamp)</h3>
+
+    <pre><code class="language-typescript">// rateLimiter.ts – sliding window log bằng queue timestamp
+// Chạy: node --experimental-strip-types rateLimiter.ts
+class SlidingWindowRateLimiter {
+  private timestamps: number[] = []; // có thể cài bằng queue thực sự
+  constructor(private maxReq: number, private windowMs: number) {}
+
+  allow(now: number = Date.now()): boolean {
+    // bỏ request cũ trôi khỏi cửa sổ
+    while (this.timestamps.length &gt; 0 &amp;&amp; now - this.timestamps[0] &gt;= this.windowMs) {
+      this.timestamps.shift(); // ở Java: poll() trên ArrayDeque – O(1)
+    }
+    if (this.timestamps.length &gt;= this.maxReq) return false;
+    this.timestamps.push(now);
+    return true;
+  }
+}
+
+const rl = new SlidingWindowRateLimiter(3, 1000);
+console.log(rl.allow(0)); // true
+console.log(rl.allow(100)); // true
+console.log(rl.allow(200)); // true
+console.log(rl.allow(300)); // false – vượt 3 req/1000ms
+console.log("demo rate limiter OK");</code></pre>
+
+    <p><strong>Java tương đương:</strong> <code>ArrayDeque&lt;Long&gt;</code> + vòng <code>while</code> với <code>peekFirst()</code> / <code>poll()</code> để loại phần tử trôi khỏi window – chính là pattern <code>ArrayList.remove(0)</code> bị giết ở PART 2, nhưng với <code>ArrayDeque</code> thì <code>poll()</code> O(1).</p>
+
+    <p><strong>Lưu ý:</strong> JS <code>Array.shift()</code> cũng O(n) – production high-rate nên dùng ring buffer hoặc library; minh hoạ teaching.</p>
+
+    <hr>
+
+    <h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>Lỗi</th><th>Triệu chứng</th><th>Root cause</th><th>Fix</th><th>Test chống tái diễn</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><code>remove(0)</code> thrashing</td><td>p99 spike, CPU 100%</td><td>O(n) shift mỗi dequeue</td><td><code>ArrayDeque.poll()</code></td><td>Benchmark n=200k phải ≥20× nhanh hơn</td></tr>
+        <tr><td>2</td><td>Stack overflow</td><td><code>StackOverflowError</code></td><td>Recursion sâu + stack ADT thủ công</td><td>BFS/đổi sang heap (explicit stack), tăng bound có kiểm soát</td><td>Test depth 10k+ không crash</td></tr>
+        <tr><td>3</td><td>Unbounded queue OOM</td><td>Heap spike giờ cao điểm</td><td>Không bounded, producer nhanh consumer</td><td>Bounded + backpressure</td><td>Test: offer vượt capacity → reject/block theo policy</td></tr>
+        <tr><td>4</td><td>Xoá node cuối linked list</td><td>tail dangling, enqueue mất data</td><td>Không set <code>tail = null</code> khi last node bị xoá</td><td>Sentinel hoặc cập nhật tail đúng</td><td>Test remove last rồi enqueue</td></tr>
+        <tr><td>5</td><td>Circular buffer off-by-one</td><td>Ghi đè dữ liệu khi full/empty</td><td>nhầm full == empty</td><td><code>size</code> field hoặc hy sinh 1 slot</td><td>Test fill 0→capacity-1→capacity</td></tr>
+        <tr><td>6</td><td>V8 array holey deopt</td><td>Mảng JS chậm bất thường sau <code>delete</code></td><td><code>delete arr[i]</code> tạo hole → <code>HOLEY_ELEMENTS</code></td><td><code>splice</code> / swap-pop / typed array</td><td>Perf test so sánh delete vs splice</td></tr>
+        <tr><td>7</td><td>Concurrent resize race</td><td>NPE / mất phần tử</td><td><code>ArrayList</code> nhiều thread</td><td><code>CopyOnWriteArrayList</code> / concurrent queue / lock</td><td>Stress test multi-thread</td></tr>
+        <tr><td>8</td><td><code>java.util.Stack</code> chậm hơn cần</td><td>Không crash nhưng throughput kém</td><td>Legacy thread-safe (synchronized thừa)</td><td><code>ArrayDeque</code> (Oracle docs khuyên dùng)</td><td>Benchmark push/pop hot path</td></tr>
+        <tr><td>9</td><td>Iterator fail-fast</td><td><code>ConcurrentModificationException</code></td><td>modCount đổi khi duyệt</td><td>Copy-on-iterate / concurrent collection</td><td>Test iterate + mutate</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Cách phát hiện chung:</strong></p>
+    <ul>
+      <li>Profiling: async-profiler / JFR (Java), Chrome DevTools / <code>--cpu-prof</code> (Node).</li>
+      <li>Metric: <code>queue.size</code>, <code>queue.reject_total</code>, p99 per endpoint, allocation rate.</li>
+      <li>Code review checklist: unbounded container? <code>remove(0)</code>/<code>shift</code> trong loop? thread-shared mutable list?</li>
+      <li>Unit test edge: empty, single element, wrap-around, capacity exact.</li>
+    </ul>
+
+    <hr>
+
+    <h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+
+    <h3 id="bang-1">Bảng 1 – So sánh tổng thể</h3>
+
+    <table>
+      <thead>
+        <tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Static array (<code>int[]</code>)</td><td>Rất nhanh, cache-friendly, ít overhead</td><td>Fixed size, không grow</td><td>O(1) get/set; space = n</td><td>Tốt nhất (prefetch)</td><td>Thấp</td><td>Biết chắc size (buffer, matrix)</td></tr>
+        <tr><td>Dynamic array / <code>ArrayList</code></td><td>Random access + grow linh hoạt</td><td>Insert-middle/head O(n); resize copy</td><td>amortized O(1) append; O(n) insert-middle</td><td>Tốt khi duyệt</td><td>Phân mảnh khi hay remove(0)</td><td>Default list đa số backend</td></tr>
+        <tr><td>Singly linked list</td><td>Insert/delete đầu O(1) nếu có ref</td><td>Lookup O(n), pointer chasing, nhiều allocation</td><td>O(n) search</td><td>Kém (cache miss)</td><td>GC pressure</td><td>Stack list-based, pool free-list</td></tr>
+        <tr><td>Doubly linked list</td><td>Xoá node O(1) khi có ref; duyệt ngược</td><td>+1 pointer, nặng hơn</td><td>O(n) search</td><td>Kém hơn singly</td><td>Cao hơn</td><td>LRU (cùng list + map)</td></tr>
+        <tr><td>Array-based stack</td><td>push/pop O(1), 1 allocation, cache tốt</td><td>Resize khi đầy</td><td>amortized O(1)</td><td>Rất tốt</td><td>Thấp</td><td>Stack mặc định</td></tr>
+        <tr><td>Linked stack</td><td>Push không resize</td><td>Mỗi push 1 node alloc</td><td>O(1) push/pop</td><td>Kém hơn array stack</td><td>GC nhiều hơn</td><td>Khi size không đoán được</td></tr>
+        <tr><td>Circular-queue array</td><td>FIFO O(1), locality tốt</td><td>Cần capacity / mod</td><td>O(1) enqueue/dequeue</td><td>Tốt</td><td>Thấp</td><td>Bounded buffer, ring, rate limiter</td></tr>
+        <tr><td>Linked queue (head/tail)</td><td>Unbounded tự nhiên, O(1) cả hai đầu</td><td>Alloc/node, miss cache</td><td>O(1)</td><td>Kém hơn ring</td><td>GC</td><td>Đơn giản, không hard-bound</td></tr>
+        <tr><td><code>ArrayDeque</code> (JDK)</td><td>Stack+Queue, không sync thừa, nhanh nhất</td><td>Không thread-safe</td><td>amortized O(1)</td><td>Rất tốt</td><td>Thấp</td><td><strong>Default stack/queue Java</strong></td></tr>
+        <tr><td><code>java.util.Stack</code> / <code>LinkedList</code> as Queue</td><td>API cũ quen</td><td>Stack: sync thừa; LinkedList: alloc từng node</td><td>O(1) lý thuyết</td><td>Kém / overhead</td><td>Không nên</td><td>Tránh trong code mới</td></tr>
+        <tr><td><code>ConcurrentLinkedQueue</code></td><td>Lock-free nhiều producer</td><td>Unbounded, node alloc, không blocking</td><td>O(1) amortized</td><td>Trung bình</td><td>Ít lock contention</td><td>Đọc-ghi song song cao</td></tr>
+        <tr><td><code>ArrayBlockingQueue</code></td><td>Bounded → backpressure; dễ reason</td><td>1 lock, capacity cố định</td><td>O(1)</td><td>Tốt</td><td>Có thể bottleneck nếu contention cao</td><td>Worker pool, ingest</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="bang-2">Bảng 2 – Chi phí thao tác</h3>
+
+    <table>
+      <thead>
+        <tr><th>Thao tác</th><th>Array (static)</th><th>Dynamic array</th><th>Singly list</th><th>Doubly list</th><th>Array stack</th><th>Circular queue</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>get/set theo index</td><td>O(1)</td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>— (chỉ đầu)</td><td>O(1) nếu index thật sự (hiếm)</td></tr>
+        <tr><td>insert đầu</td><td>O(n) shift</td><td>O(n)</td><td>O(1)</td><td>O(1)</td><td>O(1) push</td><td>O(1) enqueue (tail)</td></tr>
+        <tr><td>insert giữa (có ref)</td><td>O(n)</td><td>O(n)</td><td>O(1)*</td><td>O(1)*</td><td>—</td><td>—</td></tr>
+        <tr><td>insert cuối</td><td>O(1) nếu có chỗ</td><td>amortized O(1)</td><td>O(1) với tail ptr; O(n) nếu chỉ có head</td><td>O(1)</td><td>O(1)</td><td>O(1) nếu chưa full</td></tr>
+        <tr><td>delete đầu</td><td>O(n)</td><td>O(n)</td><td>O(1)</td><td>O(1)</td><td>O(1) pop</td><td>O(1) dequeue</td></tr>
+        <tr><td>delete giữa (có ref)</td><td>O(n)</td><td>O(n)</td><td>O(1) cần prev</td><td>O(1)</td><td>—</td><td>—</td></tr>
+        <tr><td>search</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <p>*O(1) khi <strong>đã có reference</strong> node; tìm reference vẫn O(n).</p>
+
+    <p><strong>Kết luận:</strong> <em>Không có cấu trúc tốt nhất – chỉ có cấu trúc đúng với pattern truy cập.</em> Pattern = (random access? | insert-middle? | LIFO? | FIFO? | bounded? | concurrent?).</p>
+
+    <hr>
+
+    <h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+
+    <h3 id="lab-1">Lab 1 – "Cứu hệ thống FIFO khỏi O(n)" (gần production)</h3>
+
+    <p><strong>Problem:</strong> service xử lý job bằng <code>ArrayList.remove(0)</code>, p99 vượt SLO.</p>
+
+    <p><strong>Requirements:</strong> viết lại bằng <code>ArrayDeque</code>, giữ interface <code>JobQueue</code> (offer/poll/size), thêm bounded capacity + reject policy.</p>
+
+    <p><strong>Starter code (sai – để bạn fix):</strong></p>
+
+    <pre><code class="language-java">import java.util.*;
+
+interface JobQueue {
+    boolean offer(String job); // false nếu full
+    String poll();             // null nếu rỗng
+    int size();
+}
+
+// BẢN SAI – không dùng
+class BrokenJobQueue implements JobQueue {
+    private final List&lt;String&gt; list = new ArrayList&lt;&gt;();
+    private final int capacity;
+    BrokenJobQueue(int capacity) { this.capacity = capacity; }
+    public boolean offer(String job) {
+        if (list.size() &gt;= capacity) return false;
+        list.add(job);
+        return true;
+    }
+    public String poll() {
+        if (list.isEmpty()) return null;
+        return list.remove(0); // O(n)!!!
+    }
+    public int size() { return list.size(); }
+}
+
+// HARNESS benchmark
+public class Lab1 {
+    static long drain(JobQueue q) {
+        long t0 = System.nanoTime();
+        long sink = 0;
+        String s;
+        while ((s = q.poll()) != null) sink += s.length();
+        return (System.nanoTime() - t0) / 1_000_000;
+    }
+    public static void main(String[] args) {
+        int n = 200_000;
+        JobQueue broken = new BrokenJobQueue(n + 1);
+        for (int i = 0; i &lt; n; i++) broken.offer("job" + i);
+        long tBroken = drain(broken);
+        System.out.println("Broken (ArrayList.remove(0)): " + tBroken + " ms");
+
+        JobQueue fixed = new FixedJobQueue(n + 1); // bạn implement
+        for (int i = 0; i &lt; n; i++) fixed.offer("job" + i);
+        long tFixed = drain(fixed);
+        System.out.println("Fixed (ArrayDeque.poll)    : " + tFixed + " ms");
+        System.out.println("Speedup: " + tBroken + " / " + Math.max(tFixed, 1));
+    }
+}</code></pre>
+
+    <p><strong>Tasks:</strong></p>
+    <ul>
+      <li>(a) Implement <code>FixedJobQueue</code> bằng <code>ArrayDeque</code>.</li>
+      <li>(b) Chạy benchmark trước/sau.</li>
+      <li>(c) Test edge: <code>poll</code> khi rỗng → null; <code>offer</code> khi đầy → false; size đúng sau mix offer/poll.</li>
+      <li>(d) Giải thích tại sao <code>poll</code> O(1) – trỏ đến cost model.</li>
+    </ul>
+
+    <p><strong>Expected behavior:</strong> fixed ≥20× nhanh hơn với n=200k (trên máy agent là ~1600× – số mẫu).</p>
+
+    <p><strong>Test cases (assert):</strong></p>
+    <pre><code class="language-java">JobQueue q = new FixedJobQueue(2);
+assert q.poll() == null;
+assert q.offer("a") &amp;&amp; q.offer("b");
+assert !q.offer("c"); // full
+assert "a".equals(q.poll()) &amp;&amp; q.size() == 1;</code></pre>
+
+    <p><strong>Hints:</strong> <code>ArrayDeque</code> không capacity cứng mặc định – kiểm <code>size() &gt;= capacity</code> trước <code>add</code>. <code>poll()</code> trả <code>null</code> khi rỗng.</p>
+
+    <p><strong>Acceptance criteria:</strong> all assert green + benchmark ≥20× với n=200k + viết 3 dòng giải thích amortized/O(1).</p>
+
+    <p><strong>Extension:</strong> thêm metric <code>rejected_total</code> (long counter) và log sample mỗi 1000 reject.</p>
+
+    <h3 id="lab-2">Lab 2 – Dynamic Array tự xây (hiểu amortized)</h3>
+
+    <p><strong>Problem:</strong> viết <code>MyArrayList&lt;E&gt;</code> – hiểu bằng tay tại sao amortized O(1).</p>
+
+    <p><strong>Starter skeleton:</strong></p>
+
+    <pre><code class="language-java">import java.util.Iterator;
+import java.util.ConcurrentModificationException;
+
+public class MyArrayList&lt;E&gt; implements Iterable&lt;E&gt; {
+    private Object[] elementData;
+    private int size;
+    private int copyOps;      // đếm số phần tử bị copy
+    private int resizeOps;    // đếm số lần resize
+
+    public MyArrayList() {
+        elementData = new Object[4];
+        size = 0;
+    }
+
+    public void add(E e) { /* TODO: grow 2x hoặc 1.5x */ }
+    public E get(int i) { /* TODO: bounds check */ }
+    public E set(int i, E e) { /* TODO */ }
+    public E remove(int i) { /* TODO: shift */ }
+    public int size() { return size; }
+    public int copyOps() { return copyOps; }
+    public int resizeOps() { return resizeOps; }
+    public int capacity() { return elementData.length; }
+
+    @Override
+    public Iterator&lt;E&gt; iterator() {
+        // fail-fast: capture modCount – làm nhánh chính, modCount++ ở mọi mutate
+        // throw new ConcurrentModificationException() nếu lệch
+        ...
+    }
+}</code></pre>
+
+    <p><strong>Tasks:</strong></p>
+    <ul>
+      <li>Implement <code>add</code> với growth 2× và (biến thể) 1.5× – đếm <code>copyOps</code>.</li>
+      <li>Test 100k <code>add</code> – in <code>resizeOps</code>, <code>copyOps</code>, <code>copyOps/n</code>.</li>
+      <li>So sánh 1.5× vs 2×: bảng copy count.</li>
+      <li><code>get/set/remove</code> + <code>IndexOutOfBoundsException</code>.</li>
+      <li>Iterator fail-fast: mutate giữa chừng → CME.</li>
+    </ul>
+
+    <p><strong>Test cases:</strong></p>
+    <pre><code class="language-java">MyArrayList&lt;Integer&gt; a = new MyArrayList&lt;&gt;();
+for (int i = 0; i &lt; 100_000; i++) a.add(i);
+assert a.size() == 100_000;
+assert a.get(99_999) == 99_999;
+assert a.copyOps() &lt; 2 * 100_000; // bất biến amortized
+try { a.get(100_000); assert false; } catch (IndexOutOfBoundsException ok) {}</code></pre>
+
+    <p><strong>Acceptance:</strong> all green + bảng:</p>
+
+    <table>
+      <thead>
+        <tr><th>Growth</th><th>resizeOps (n=100k)</th><th>copyOps</th><th>copyOps/n</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>2.0×</td><td>~15</td><td>&lt; 2n</td><td>&lt; 2</td></tr>
+        <tr><td>1.5×</td><td>~26</td><td>&lt; 3n</td><td>&lt; 3</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Extension:</strong> shrink khi size &lt; capacity/4 (như <code>ArrayList</code> trimToSize – cân nhắc lại khi nào worth it).</p>
+
+    <h3 id="lab-3">Lab 3 – Stack &amp; Queue cho hệ thống thực (gần production)</h3>
+
+    <p><strong>Problem:</strong> <code>UndoRedoManager</code> (2 stack) + <code>SlidingWindowRateLimiter</code> (queue timestamp).</p>
+
+    <p><strong>Starter code</strong> (mở rộng từ mẫu chạy được ở PART 3 – TODO trong lab là hợp lệ):</p>
+
+    <pre><code class="language-typescript">// lab3.ts – Starter: hoàn thiện các TODO rồi chạy test ở dưới
+// 1) UndoRedoManager: cap history (ví dụ 100) – khi undo stack &gt; cap, drop action CŨ NHẤT
+// 2) SlidingWindowRateLimiter: windowMs=10_000, max=100 → allow()=false khi vượt
+// 3) Test: undo khi rỗng → false; redo cleared sau edit; window trượt đúng
+
+class UndoRedoManager {
+  private undoStack: string[] = [];
+  private redoStack: string[] = [];
+  private current = "";
+  private readonly cap: number;
+  constructor(cap = 100) { this.cap = cap; }
+
+  edit(newText: string): void {
+    this.undoStack.push(this.current);
+    // TODO: khi undoStack.length &gt; cap, drop action CŨ NHẤT (shift) thay vì giữ vô hạn
+    this.redoStack = []; // edit mới → clear redo
+    this.current = newText;
+  }
+  undo(): boolean {
+    // TODO: pop từ undoStack; rỗng → false; nếu ok thì push current vào redoStack
+    return false; // placeholder
+  }
+  redo(): boolean {
+    // TODO: pop từ redoStack; rỗng → false; nếu ok thì push current vào undoStack
+    return false; // placeholder
+  }
+  getText(): string { return this.current; }
+}
+
+class SlidingWindowRateLimiter {
+  private timestamps: number[] = [];
+  constructor(private maxReq: number, private windowMs: number) {}
+  allow(now: number = Date.now()): boolean {
+    // TODO: bỏ request trôi khỏi cửa sổ (shift khi now - timestamps[0] &gt;= windowMs)
+    // TODO: nếu timestamps.length &gt;= maxReq → false; ngược lại push(now) và true
+    return true; // placeholder
+  }
+}</code></pre>
+
+    <p><strong>Java tương đương:</strong> <code>Deque&lt;String&gt;</code> × 2 cho undo/redo; <code>ArrayDeque&lt;Long&gt;</code> cho rate limiter.</p>
+
+    <p><strong>Test cases:</strong></p>
+    <pre><code class="language-typescript">const ur = new UndoRedoManager(100);
+assert(ur.undo() === false);          // rỗng
+ur.edit("a"); ur.edit("b");
+assert(ur.undo() === true);
+assert(ur.redo() === true);
+ur.edit("c");
+assert(ur.redo() === false);          // cleared
+
+const rl = new SlidingWindowRateLimiter(3, 1000);
+assert(rl.allow(0) &amp;&amp; rl.allow(100) &amp;&amp; rl.allow(200));
+assert(!rl.allow(300));
+assert(rl.allow(1001));               // window 0 đã trôi</code></pre>
+
+    <p><strong>Acceptance:</strong> all green + giải thích vì sao <code>redo</code> phải clear khi edit mới (thiết kế tree lịch sử vs linear history).</p>
+
+    <p><strong>Extension:</strong> persist history ra file JSON; expose metric text kiểu Prometheus (<code>rate_limiter_rejected_total</code>).</p>
+
+    <hr>
+
+    <h2 id="part-11-staff-engineer">PART 11 – Staff Engineer Perspective</h2>
+
+    <h3 id="senior">Senior cần gì</h3>
+
+    <ul>
+      <li>Dùng đúng cấu trúc từ <strong>stdlib</strong> trước khi tự viết: <code>ArrayDeque</code>, <code>ArrayList</code>, <code>ArrayBlockingQueue</code>.</li>
+      <li>Biết <strong>benchmark</strong> đúng (warmup, anti DCE) – không tuyên bố "nó chậm" theo cảm tính.</li>
+      <li>Tránh anti-pattern: <code>Stack</code> class legacy, <code>remove(0)</code> trong loop, <code>LinkedList</code> as queue, unbounded queue trong hot path.</li>
+    </ul>
+
+    <h3 id="staff">Staff cần sâu hơn gì</h3>
+
+    <ul>
+      <li>Chọn implementation theo <strong>workload thật:</strong> cache locality, allocation rate, GC pressure (TLAB, escape analysis – object có thể scalar-replace không?).</li>
+      <li>Thiết kế <strong>bounded queue làm backpressure</strong> xuyên service mesh: queue đầy không phải bug – là <em>tín hiệu</em> để loại bớt tải (shed load) có kiểm soát, thay vì để OOM âm thầm.</li>
+      <li><strong>Amortized analysis khi review code:</strong> hỏi "tổng copy/alloc theo chuỗi n thao tác là bao nhiêu?" thay vì chỉ nhìn 1 call.</li>
+      <li>Quyết định <strong>tự viết vs dùng thư viện:</strong> tự viết ring buffer có thể OK (nhỏ, hiểu được); tự viết lock-free queue gần như luôn sai (hãy để JDK/<code>ConcurrentLinkedQueue</code>/Disruptor).</li>
+    </ul>
+
+    <h3 id="principal">Principal quan tâm chiến lược gì</h3>
+
+    <ul>
+      <li>Data structure là <strong>ngôn ngữ chung</strong> giữa team: một từ "queue" trong design doc phải nghĩa giống nhau (bounded? durable? priority?).</li>
+      <li><strong>Chuẩn hoá primitives:</strong> quy định <code>BoundedJobQueue</code> dùng chung cho payment/retry/ingest thay vì mỗi team tự chọn cấu trúc riêng – giảm bus factor (một người nắm hết là mất kiến thức) và giảm bất ngờ trong incident.</li>
+      <li><strong>Ảnh hưởng đa-team</strong> khi đổi queue library: operational cost (dependency, oncall runbook), migration risk (rolling deploy, dual-write), training.</li>
+      <li><strong>Build vs buy</strong> cho infra primitives; <strong>capacity planning</strong> dựa trên cost model (mỗi job bao nhiêu byte, queue giữ 1 giờ = bao nhiêu RAM → quyết định capacity limit).</li>
+    </ul>
+
+    <blockquote>
+      <p><strong>Câu chuyện quyết định (không phải checklist):</strong> <em>"Chúng tôi chuẩn hoá <code>BoundedJobQueue</code> (interface nhỏ: offer/poll/size/metrics) cho 5 service thay vì mỗi team tự chọn ArrayList, LinkedList, hay custom ring. Khi incident payment năm ngoái root cause là <code>remove(0)</code>, một interface chung cho phép fix một lần và code review pattern nhận ra ngay."</em></p>
+    </blockquote>
+
+    <hr>
+
+    <h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+
+    <blockquote class="warn">
+      <p><strong>KHÔNG có đáp án trong bài.</strong> Tự chấm bằng cách viết đáp án của riêng bạn rồi đối chiếu với tài liệu/đo lại code.</p>
+    </blockquote>
+
+    <h3 id="cau-hoi-hieu-biet">A. Câu hỏi hiểu biết (5)</h3>
+
+    <ol>
+      <li>Tại sao array random access O(1) còn linked list search O(n)? Giải thích bằng cả address arithmetic lẫn cache.</li>
+      <li>Amortized O(1) của dynamic array hoạt động thế nào? (Miêu tả bằng số cụ thể cho n=16 với doubling.)</li>
+      <li>Stack và Queue khác nhau ở đâu về mặt ADT – cùng implementation (array) được không?</li>
+      <li>Vì sao <code>java.util.Stack</code> bị khuyến nghị thay bằng <code>ArrayDeque</code>?</li>
+      <li>Circular buffer xử lý full vs empty ra sao? (Hai cách.)</li>
+    </ol>
+
+    <h3 id="phan-tinh-tinh-huong">B. Phân tích tình huống (3)</h3>
+
+    <ol>
+      <li>p99 spike do <code>remove(0)</code> – phân tích root cause &amp; đề xuất cách đo lường chứng minh (benchmark design).</li>
+      <li>Queue không giới hạn bị OOM lúc traffic spike – đề xuất bounded + backpressure; so sánh reject vs block vs drop.</li>
+      <li>Linked list chậm hơn array dù cùng O(n) tìm kiếm – giải thích bằng cache locality, prefetch, cache line.</li>
+    </ol>
+
+    <h3 id="thiet-he-he-thong">C. Thiết kế hệ thống (2)</h3>
+
+    <ol>
+      <li>Thiết kế <strong>job retry queue</strong> cho payment service: bounded? idempotent? priority? Chọn cấu trúc &amp; giải thích trade-off (ArrayDeque vs PriorityQueue vs external broker).</li>
+      <li>Thiết kế <strong>undo/redo + history limit</strong> cho collaborative editor: stack nào, memory cap, concurrency giữa 2 user edit cùng lúc?</li>
+    </ol>
+
+    <h3 id="bai-tong-hop">D. Bài tổng hợp (1)</h3>
+
+    <p>So sánh toàn diện 4 cấu trúc và lập <strong>decision guide</strong> cho team: khi nào chuyển từ array sang queue, từ list sang array, từ unbounded sang bounded – tối đa 1 trang, có ví dụ code thay thế.</p>
+
+    <hr>
+
+    <h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>Q</th><th>A (tự lật khi nhớ chưa chắc)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>ADT vs implementation?</td><td>ADT = tập thao tác + thiết lập (Stack = LIFO push/pop); implementation = array/list/circular… cùng ADT.</td></tr>
+        <tr><td>2</td><td>Amortized O(1) bằng ngôn ngữ dân dã?</td><td>"Thỉnh thoảng trả đắt (copy khi resize), nhưng chia đều theo chuỗi thao tác thì mỗi lần chỉ tốn ~hằng số – như quỹ dự phòng."</td></tr>
+        <tr><td>3</td><td>Array vs Linked List: 3 khác biệt cốt lõi?</td><td>(1) Memory contiguous vs rời rạc; (2) get(i) O(1) vs O(n); (3) insert-middle O(n) shift vs O(1) khi có ref.</td></tr>
+        <tr><td>4</td><td>Vì sao dequeue đầu ArrayList là O(n)?</td><td><code>remove(0)</code> phải <code>arraycopy</code> dịch chuyển n-1 phần tử về trái.</td></tr>
+        <tr><td>5</td><td>Circular queue wrap-around thế nào?</td><td><code>next = (i+1) % capacity</code>; phân biệt full/EMPTY bằng size hoặc hy sinh 1 slot.</td></tr>
+        <tr><td>6</td><td>LIFO vs FIFO ứng dụng?</td><td>LIFO: undo, DFS, parse. FIFO: rate limiter, job queue, BFS, ingest.</td></tr>
+        <tr><td>7</td><td>Trade-off singly vs doubly list?</td><td>Doubly: xóa O(1) có ref + duyệt ngược, nhưng +8B/node và ghi nhiều pointer hơn.</td></tr>
+        <tr><td>8</td><td>Bounded queue đầy → gì?</td><td>Policy: backpressure (block), reject (fail-fast), drop (metrics) – hoặc OOM nếu unbounded (sai).</td></tr>
+      </tbody>
+    </table>
+
+    <hr>
+
+    <h2 id="part-14-summary">PART 14 – Summary &amp; Completion Criteria</h2>
+
+    <h3 id="core-concepts">Core concepts</h3>
+
+    <ul>
+      <li><strong>Cost model:</strong> giá tiền từng thao tác trên phần cứng – không chỉ big-O.</li>
+      <li><strong>Contiguous vs pointer-chasing:</strong> cache locality quyết định "nhanh chậm thật" khi cùng big-O.</li>
+      <li><strong>ADT / implementation:</strong> tách interface khỏi cách cài.</li>
+      <li><strong>Amortized analysis:</strong> tổng chi phí theo chuỗi &lt; 2n (doubling).</li>
+      <li><strong>FIFO / LIFO:</strong> hai thiết lập truy cập của queue/stack.</li>
+      <li><strong>Bounded queue / backpressure:</strong> biến sự cố memory thành chính sách hệ thống.</li>
+    </ul>
+
+    <h3 id="takeaways">Takeaways</h3>
+
+    <ol>
+      <li><strong>Chọn cấu trúc theo pattern truy cập</strong> – không theo thói quen gõ <code>new ArrayList&lt;&gt;()</code>.</li>
+      <li><strong>Stdlib thường đủ</strong> – hiểu cost để dùng đúng (<code>ArrayDeque</code> &gt; <code>Stack</code>, <code>poll</code> &gt; <code>remove(0)</code>).</li>
+      <li><strong>Queue là backbone</strong> của hệ thống phân phối (retry, ingest, rate limit, BFS).</li>
+      <li><strong>Đo lường trước khi tối ưu</strong> – benchmark đúng (warmup, anti-DCE), số trên máy này chỉ là số mẫu.</li>
+    </ol>
+
+    <h3 id="checklist-tu-danh-gia">Checklist tự đánh giá</h3>
+
+    <ul class="checklist">
+      <li>Giải thích được O(1) amortized (kể cả khi copy O(n) thỉnh thoảng xảy ra).</li>
+      <li>Chạy được 3 code sample (<code>FifoBenchmark</code>, <code>ArrayResizeDemo</code>, <code>stackQueue</code>) và tự verify output.</li>
+      <li>Hoàn thành Lab 1–3 đạt acceptance criteria.</li>
+      <li>Trả lời được 11 câu assessment (tự chấm, đáp án do bạn viết – không có trong bài).</li>
+      <li>Vẽ được sơ đồ quyết định chọn cấu trúc từ memory.</li>
+      <li>Liên hệ được với bài 02: stack/queue làm công cụ traversal tree/graph (DFS/BFS); linked list = cây thoái hoá 1 nhánh.</li>
+    </ul>
+
+    <h3 id="nguon-tham-khao">Nguồn tham khảo (dẫn nguồn thật)</h3>
+
+    <ul>
+      <li>Oracle Java SE Docs – <code>java.util.ArrayDeque</code>, <code>java.util.ArrayList</code>, <code>java.util.Stack</code> (javadoc khuyến nghị dùng <code>ArrayDeque</code> thay <code>Stack</code>).</li>
+      <li>CLRS – <em>Introduction to Algorithms</em>, chương về amortized analysis (phân tích tổng chi phí copy geometric series).</li>
+      <li>Oracle/OpenJDK – JEP 330 (single-file source launcher); JMH (microbenchmark) khi cần đo nghiêm túc.</li>
+      <li>Michael &amp; Scott – <em>Simple, Fast, and Practical Non-Blocking and Blocking Concurrent Queue Algorithms</em> (1996) – cơ sở <code>ConcurrentLinkedQueue</code>.</li>
+      <li>Apache Kafka Documentation – log append-only như nền tảng streaming (liên hệ PART 7).</li>
+      <li>V8 Blog / tài liệu V8 – Elements kinds khi mảng chuyển sang holey (PART 4).</li>
+    </ul>
+
+    <p><strong>Bài tiếp theo:</strong> <a href="lesson_02.html">lesson_02 – Trees and Graphs: Traversal Algorithms</a> – biến node+pointer hôm nay thành cây, và dùng stack/queue làm engine cho DFS/BFS.</p>
+
+    <nav class="lesson-nav" aria-label="Điều hướng bài">
+      <a href="#top"><span class="label">Bài trước</span>Đầu chương</a>
+      <a class="next" href="lesson_02.html"><span class="label">Bài sau</span>Trees and Graphs: Traversal Algorithms</a>
+    </nav>
+
+    <div class="progress-box">
+      <input type="checkbox" id="done-check-bottom">
+      <label for="done-check-bottom"><strong>Đã hoàn thành bài này</strong></label>
+      <a href="../../index.html">Về trang chính →</a>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+// ---------- Sticky TOC from h2/h3 ----------
+(function () {
+  var toc = document.getElementById('toc');
+  if (!toc) return;
+  var headings = document.querySelectorAll('main h2[id], main h3[id]');
+  var ul = document.createElement('ul');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'toc-h3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    ul.appendChild(li);
+  });
+  toc.appendChild(ul);
+})();
+
+// ---------- Copy button on each pre ----------
+(function () {
+  document.querySelectorAll('main pre').forEach(function (pre) {
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text); done();
+        });
+      } else {
+        fallbackCopy(text); done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+})();
+
+// ---------- Progress checkbox (localStorage: lesson-1-done) ----------
+(function () {
+  var KEY = 'lesson-1-done';
+  var boxes = [
+    document.getElementById('done-check'),
+    document.getElementById('done-check-bottom')
+  ].filter(Boolean);
+  function sync(val) {
+    boxes.forEach(function (b) { b.checked = val; });
+    try {
+      if (val) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+  var saved = false;
+  try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  boxes.forEach(function (b) {
+    b.checked = saved;
+    b.addEventListener('change', function () { sync(b.checked); });
+  });
+})();
+
+// ---------- Mermaid ----------
+if (window.mermaid) {
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+    securityLevel: 'loose'
+  });
+}
+</script>
+</body>
+</html>

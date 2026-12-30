@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 13: API Versioning Strategies and Migration — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 3</span>
+      <span class="badge module">Module: API Design</span>
+      <span class="badge">Lesson 13</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson13done">
+        <input type="checkbox" id="lesson13done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 13 — API Versioning Strategies and Migration: Thay Đổi API Không Làm Client Vỡ</h1>
+
+<blockquote>
+<p><strong>Stage 03 | API Design | Bài 13</strong><br>
+Bài trước: <code>stage-03/lesson_12.html</code> — GraphQL vs REST: Architecture Trade-offs<br>
+Bài sau: <code>stage-03/lesson_14.html</code> — Relational Database Design and Normalization<br>
+Ngôn ngữ code: <strong>Java 17 (Spring Boot)</strong> và <strong>TypeScript (Node.js/Express)</strong></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> "API Versioning Strategies &amp; Migration: Thay Đổi API Không Làm Client Vỡ"</p>
+<p><strong>Module:</strong> API Design (Stage 3 – Backend Engineering Foundations → Intermediate)</p>
+
+<p><strong>Objectives</strong> — sau bài này bạn có thể:</p>
+<ol>
+<li>Phân biệt chính xác <strong>breaking vs non-breaking change</strong> trên contract.</li>
+<li>So sánh <strong>5 chiến lược versioning</strong> (URI path, query param, header <code>X-API-Version</code>, media type qua <code>Accept</code>, date-based/epoch) kèm trade-off cụ thể.</li>
+<li>Thiết kế quy trình <strong>sunset/deprecation</strong> có timeline, telemetry và client communication.</li>
+<li>Implement <strong>version router + adapter layer</strong> trong Spring Boot và Express.</li>
+<li>Thực hiện <strong>expand-contract (parallel run)</strong> migration cho breaking change.</li>
+<li>Đánh giá versioning bằng <strong>phân tích chi phí tổ chức</strong> (N-version maintenance cost).</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 12 (GraphQL vs REST trade-offs), kiến thức REST basics, HTTP status/headers, OpenAPI, semantic versioning. Đọc thêm: Stripe API versioning docs, Microsoft Graph versioning guidance, RFC 8594 (Sunsetting with HTTP), RFC 9745 (Deprecation header), RFC 7807/9457 (<code>application/problem+json</code>), Heroku/Shopify/Slack API deprecation policies, Google API design guide (AIP-181/182).</p>
+
+<p><strong>Estimated time:</strong> 120–150 phút.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong> Bài 12 giúp bạn chọn được REST hay GraphQL — giờ xử lý câu hỏi <em>"khi contract đổi thì làm sao không break client"</em>. Bài 14 chuyển sang data layer — migration API song song với database schema migration (expand-contract nối tiếp tự nhiên: API adapter expand trước, DB schema expand theo sau).</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="p2-1">Tình huống production</h3>
+
+<p>Payment Service (Java/Spring Boot) có endpoint:</p>
+
+<pre><code class="language-bash">POST /api/v1/payments
+{ "amount": 150000 }        // long, VNĐ, đơn vị "đồng"</code></pre>
+
+<p>Đội thanh toán quốc tế cần hỗ trợ đa tiền tệ → contract phải đổi thành:</p>
+
+<pre><code class="language-json">{ "amount": { "value": "1500.00", "currency": "VND" } }</code></pre>
+
+<p>Nhưng <strong>47 client</strong> đang tích hợp: web frontend, mobile iOS/Android, <strong>3 partner ngân hàng</strong> (webhook + REST), internal admin tool. "Big bang" đổi field → trong tuần đầu tiên:</p>
+
+<ul>
+<li>3 partnerBank webhook fail (signature hợp lệ nhưng deserialize lỗi).</li>
+<li>Mobile app 2.14 lỗi checkout (iOS gửi <code>amount</code> number, server trả object → crash parser).</li>
+<li>Chargeback tăng 18% so với baseline.</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi mở (Socratic)</h3>
+
+<blockquote class="socratic">
+<ul>
+<li>Breaking change được định nghĩa <strong>chính xác</strong> như thế nào?</li>
+<li>Nếu đổi field <code>amount</code> từ <code>int</code> sang object <code>{value, currency}</code> thì có breaking không? Với <strong>additive field</strong> (<code>currency</code> mới) thì sao?</li>
+<li>Ai quyết định "đủ an toàn" để không cần version mới?</li>
+<li>Làm sao biết client nào đang dùng contract cũ nếu <strong>không có telemetry</strong>?</li>
+</ul>
+</blockquote>
+
+<p><strong>Kết quả học được:</strong> bạn sẽ tự nêu ra được <em>"cần một chiến lược versioning + quy trình deprecation có đo lường"</em> — dẫn vào PART 3.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="p3-1">Code A — Version Router (TypeScript / Express)</h3>
+
+<p>Một file <code>src/index.ts</code>: middleware đọc header <code>X-API-Version</code>, mount router v1/v2 riêng, cả hai dùng <strong>cùng một domain service</strong>, chỉ khác presenter (serializer). Nhánh dự phòng: media-type negotiation qua <code>Accept: application/vnd.acme.payment.v2+json</code>.</p>
+
+<pre><code class="language-typescript">// src/index.ts
+import express, { Request, Response, NextFunction } from "express";
+
+type Version = "1" | "2";
+
+// ---------- Domain service DUY NHẤT (business logic không copy) ----------
+type Payment = { id: string; amountMinor: number; currency: string; createdAt: Date };
+
+const payments = new Map&lt;string, Payment&gt;([
+  ["p_1", { id: "p_1", amountMinor: 150000, currency: "VND", createdAt: new Date("2026-12-21T10:00:00.000Z") }],
+]);
+
+const paymentService = {
+  getById(id: string): Payment | undefined {
+    return payments.get(id);
+  },
+};
+
+// ---------- Serializer per version ----------
+function serializeV1(p: Payment) {
+  // v1: amount là number (đơn vị đồng) — GIỮ NGUYÊN byte-for-byte
+  return { id: p.id, amount: p.amountMinor, created_at: p.createdAt.toISOString() };
+}
+
+function serializeV2(p: Payment) {
+  // v2: amount là object {value, currency}
+  return {
+    id: p.id,
+    amount: { value: (p.amountMinor / 100).toFixed(2), currency: p.currency },
+    created_at: p.createdAt.toISOString(),
+  };
+}
+
+// ---------- Negotiation middleware ----------
+function resolveVersion(req: Request, res: Response, next: NextFunction) {
+  const header = req.header("X-API-Version");
+  const accept = req.header("Accept") ?? "";
+
+  let version: Version | null = null;
+  if (header === "1" || header === "2") version = header;
+  else if (accept.includes("vnd.acme.payment.v2")) version = "2";
+  else if (accept.includes("vnd.acme.payment.v1")) version = "1";
+
+  if (!version) {
+    res.status(400).type("application/problem+json").json({
+      type: "https://api.acme.dev/problems/missing-version",
+      title: "API version required",
+      status: 400,
+      detail: "Send X-API-Version: 1|2 or Accept: application/vnd.acme.payment.vN+json",
+    });
+    return;
+  }
+  res.locals.version = version;
+  next();
+}
+
+// ---------- Deprecation header cho v1 ----------
+function deprecationForV1(req: Request, res: Response, next: NextFunction) {
+  if (res.locals.version === "1") {
+    res.setHeader("Deprecation", "true");
+    res.setHeader("Sunset", "Sat, 01 Mar 2026 23:59:59 GMT");
+    res.setHeader("Link", '&lt;/api/v2' + req.path + '&gt;; rel="successor-version"');
+  }
+  next();
+}
+
+const app = express();
+app.use(express.json());
+app.use(resolveVersion);
+app.use(deprecationForV1);
+
+app.get("/payments/:id", (req, res) => {
+  const payment = paymentService.getById(req.params.id);
+  if (!payment) {
+    res.status(404).json({ error: "payment_not_found", id: req.params.id });
+    return;
+  }
+  const body = res.locals.version === "2" ? serializeV2(payment) : serializeV1(payment);
+  res.json(body);
+});
+
+export { serializeV1, serializeV2 };
+
+// Start server CHỈ khi chạy trực tiếp (`npx tsx src/index.ts`);
+// contract test import module này mà không cần start server.
+if (process.argv[1]?.endsWith("index.ts")) {
+  app.listen(3000, () => console.log("payment-api listening on :3000"));
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">mkdir payment-api &amp;&amp; cd payment-api
+npm init -y &amp;&amp; npm i express &amp;&amp; npm i -D typescript tsx @types/express
+npx tsx src/index.ts</code></pre>
+
+<p><strong>Gọi thử (2 terminal hoặc <code>&amp;</code>):</strong></p>
+
+<pre><code class="language-bash">curl -s -H 'X-API-Version: 1' localhost:3000/payments/p_1 | jq
+curl -s -H 'X-API-Version: 2' localhost:3000/payments/p_1 | jq
+curl -s -i -H 'X-API-Version: 1' localhost:3000/payments/p_1 | head -6
+curl -s localhost:3000/payments/p_1 | jq   # không version → 400 problem+json</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-json">// v1
+{ "id": "p_1", "amount": 150000, "created_at": "2026-12-21T10:00:00.000Z" }
+
+// v2
+{ "id": "p_1", "amount": { "value": "1500.00", "currency": "VND" }, "created_at": "2026-12-21T10:00:00.000Z" }
+
+// missing version → 400
+{ "type": "https://api.acme.dev/problems/missing-version", "title": "API version required", "status": 400, "detail": "Send X-API-Version: 1|2 or Accept: application/vnd.acme.payment.vN+json" }</code></pre>
+
+<p>Header của v1 (dòng <code>Deprecation</code>/<code>Sunset</code>):</p>
+
+<pre><code class="language-http">HTTP/1.1 200 OK
+Deprecation: true
+Sunset: Sat, 01 Mar 2026 23:59:59 GMT
+Link: &lt;/api/v2/payments/p_1&gt;; rel="successor-version"</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>resolveVersion</code> chạy trước route: đọc <code>X-API-Version</code>, fallback sang <code>Accept</code> media-type. Không có version → 400 theo RFC 9457 (<code>problem+json</code>) — <strong>từ chối rõ ràng an toàn hơn là âm thầm đoán version</strong>.</li>
+<li>Route dispatch theo <code>res.locals.version</code> — cùng 1 URL, 2 presenter.</li>
+<li><code>serializeV1</code>/<code>serializeV2</code> là 2 <strong>presenter</strong> — domain service <code>paymentService</code> chỉ có 1 bản (business logic không copy).</li>
+<li><code>deprecationForV1</code> gắn header RFC 8594 cho v1: cảnh báo sớm (<code>Deprecation</code>), mốc cắt (<code>Sunset</code>), bản thay thế (<code>Link rel="successor-version"</code>).</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong> <code>curl -s -H 'X-API-Version: 2' localhost:3000/payments/p_1 | jq</code> khớp expected ở trên; chạy <code>contract.test.ts</code> (vitest/node:test) để assert snapshot v1 không đổi khi thêm v2:</p>
+
+<pre><code class="language-typescript">// contract.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { serializeV1 } from "./src/index"; // import không start server (xem guard trong index.ts)
+
+// Serializer export từ src/index.ts — test không cần start server
+const V1_SNAPSHOT = { id: "p_1", amount: 150000, created_at: "2026-12-21T10:00:00.000Z" };
+
+test("v1 contract không đổi sau khi thêm v2", () => {
+  const p = { id: "p_1", amountMinor: 150000, currency: "VND", createdAt: new Date("2026-12-21T10:00:00.000Z") };
+  assert.deepEqual(
+    { ...serializeV1(p), created_at: "2026-12-21T10:00:00.000Z" },
+    V1_SNAPSHOT
+  );
+});</code></pre>
+
+<h3 id="p3-2">Code B — Adapter + Expand-Contract (Java 17 / Spring Boot)</h3>
+
+<pre><code class="language-java">// PaymentRequestV1.java — contract cũ: amount long (đồng)
+public record PaymentRequestV1(long amount) {}
+
+// PaymentRequestV2.java — contract mới: amount object
+public record PaymentRequestV2(AmountV2 amount) {
+    public record AmountV2(String value, String currency) {}
+}
+
+// PaymentCommand.java — domain duy nhất
+public record PaymentCommand(long amountMinor, String currency) {}
+
+// PaymentMapper.java — adapter per version → cùng domain
+public final class PaymentMapper {
+    public static PaymentCommand toDomain(PaymentRequestV1 v1) {
+        return new PaymentCommand(v1.amount(), "VND"); // default VND
+    }
+    public static PaymentCommand toDomain(PaymentRequestV2 v2) {
+        long minor = Math.round(Double.parseDouble(v2.amount().value()) * 100);
+        return new PaymentCommand(minor, v2.amount().currency());
+    }
+    private PaymentMapper() {}
+}
+
+// PaymentController.java
+@RestController
+@RequestMapping("/api/{version}")
+public class PaymentController {
+
+    private final PaymentService service;
+    public PaymentController(PaymentService service) { this.service = service; }
+
+    @PostMapping("/payments")
+    public ResponseEntity&lt;?&gt; create(@PathVariable String version,
+                                    @RequestBody String rawBody) {
+        PaymentCommand cmd = switch (version) {
+            case "v1" -&gt; PaymentMapper.toDomain(
+                    JsonUtil.parse(rawBody, PaymentRequestV1.class));
+            case "v2" -&gt; PaymentMapper.toDomain(
+                    JsonUtil.parse(rawBody, PaymentRequestV2.class));
+            default -&gt; throw new UnknownVersionException(version);
+        };
+        var saved = service.charge(cmd);
+        return ResponseEntity.status(201)
+                .header("X-Echo-Version", version)
+                .body(VersionedPresenter.present(saved, version));
+    }
+}</code></pre>
+
+<p><strong>DeprecationFilter</strong> (Spring Boot, Jakarta Servlet):</p>
+
+<pre><code class="language-java">@Component
+public class DeprecationFilter extends OncePerRequestFilter {
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
+                                    FilterChain chain) throws IOException, ServletException {
+        String path = req.getRequestURI();
+        if (path.startsWith("/api/v1/")) {
+            res.setHeader("Deprecation", "true");
+            res.setHeader("Sunset", "Sat, 01 Mar 2026 23:59:59 GMT");
+            res.setHeader("Link", "&lt;/api/v2" + path.substring(7) + "&gt;; rel=\"successor-version\"");
+        }
+        chain.doFilter(req, res);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong> (Spring Boot thật, có <code>pom.xml</code> với <code>spring-boot-starter-web</code>):</p>
+
+<pre><code class="language-bash">./mvnw spring-boot:run
+# hoặc demo single-file, không cần Maven (JDK 17):
+java PaymentDemo.java</code></pre>
+
+<p><strong>PaymentDemo.java</strong> (single-file — tái hiện logic Code B, chỉ cần JDK):</p>
+
+<pre><code class="language-java">// PaymentDemo.java — JDK 17+: java PaymentDemo.java
+public class PaymentDemo {
+    record PaymentRequestV1(long amount) {}
+    record PaymentRequestV2(AmountV2 amount) { record AmountV2(String value, String currency) {} }
+    record PaymentCommand(long amountMinor, String currency) {}
+
+    static final class PaymentMapper {
+        static PaymentCommand toDomain(PaymentRequestV1 v1) {
+            return new PaymentCommand(v1.amount(), "VND"); // default VND
+        }
+        static PaymentCommand toDomain(PaymentRequestV2 v2) {
+            long minor = Math.round(Double.parseDouble(v2.amount().value()) * 100);
+            return new PaymentCommand(minor, v2.amount().currency());
+        }
+    }
+
+    static final class PaymentService {
+        void charge(PaymentCommand cmd, String version) {
+            System.out.println("[main] INFO  PaymentService  : charged minor=" + cmd.amountMinor()
+                    + " currency=" + cmd.currency() + " version=" + version);
+        }
+    }
+
+    public static void main(String[] args) {
+        var service = new PaymentService();
+        // request 1 (v1): {amount: 150000}
+        service.charge(PaymentMapper.toDomain(new PaymentRequestV1(150000)), "v1");
+        // request 2 (v2): {amount:{value:"1500.00",currency:"USD"}}
+        service.charge(PaymentMapper.toDomain(
+                new PaymentRequestV2(new PaymentRequestV2.AmountV2("1500.00", "USD"))), "v2");
+        // request 3: logic DeprecationFilter (không cần Servlet API)
+        String path = "/api/v1/payments";
+        String sunset = "Sat, 01 Mar 2026 23:59:59 GMT";
+        if (path.startsWith("/api/v1/")) {
+            System.out.println("[main] INFO  DeprecationFilter: path=" + path
+                    + " -> Deprecation: true, Sunset: " + sunset);
+        }
+    }
+}
+</code></pre>
+
+<p><strong>Expected output</strong> (log chạy 3 request: v1, v2, v1 deprecated):</p>
+
+<pre><code class="language-bash">[main] INFO  PaymentService  : charged minor=150000 currency=VND version=v1
+[main] INFO  PaymentService  : charged minor=150000 currency=USD version=v2
+[main] INFO  DeprecationFilter: path=/api/v1/payments -&gt; Deprecation: true, Sunset: Sat, 01 Mar 2026 23:59:59 GMT</code></pre>
+
+<h3 id="p3-3">Code C — "What breaks": silent breakage (10 dòng Node)</h3>
+
+<pre><code class="language-javascript">// break-demo.js — client cũ parse JSON nhưng logic sai âm thầm
+const oldResponse = { id: "p_1", amount: 150000 };        // contract v1
+const newResponse = { id: "p_1", amount: { value: "1500.00", currency: "USD" } };
+
+function feeMinor(res) { return res.amount * 100; }         // dòng client cũ tin tưởng
+
+console.log("v1 fee:", feeMinor(oldResponse));              // 15000000 — đúng
+console.log("v2 fee:", feeMinor(newResponse));              // NaN — KHÔNG throw!
+console.log("typeof newResponse.amount:", typeof newResponse.amount); // "object" — JSON.parse vẫn OK</code></pre>
+
+<pre><code class="language-bash">node break-demo.js</code></pre>
+
+<p>Expected:</p>
+
+<pre><code class="language-bash">v1 fee: 15000000
+v2 fee: NaN
+typeof newResponse.amount: object</code></pre>
+
+<p><strong><code>JSON.parse</code> không fail khi field đổi kiểu</strong> — lỗi chỉ nổ (hoặc tệ hơn: sai âm thầm) ở business logic <code>amount * 100</code>. Đây là hook cho PART 8 (silent breakage).</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+
+<p>API versioning = quản lý <strong>contract evolution</strong> dưới ràng buộc cốt lõi của distributed systems: <strong>không đồng bộ hóa được deploy</strong>. Client và server là 2 tiến trình độc lập, nằm sau 2 nhịp release khác nhau; app store review mất 3–7 ngày, partner ngân hàng có chu kỳ release quý. Version là identifier của <strong>contract</strong>, không phải của codebase — cùng một repo có thể phục vụ 2 contract cùng lúc.</p>
+
+<h3 id="p4-2">Internals &amp; lifecycle</h3>
+
+<pre><code class="language-text">change classification → version bump → dual-run → deprecation window → removal</code></pre>
+
+<p><strong>Phân loại thay đổi:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Loại</th><th>Ví dụ</th><th>Version bump?</th></tr>
+</thead>
+<tbody>
+<tr><td>Additive-safe</td><td>thêm optional field, thêm endpoint mới</td><td>Không</td></tr>
+<tr><td>Questionable</td><td>đổi tên field, đổi semantics enum, đổi default</td><td>Có (cẩn thận)</td></tr>
+<tr><td>Breaking</td><td>đổi kiểu, đổi required-ness, đổi status code, đổi meaning</td><td>Bắt buộc</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Data flow của 1 request:</strong> client → version negotiation (URL / header / media-type) → version-specific adapter → shared domain → response serializer theo version.</p>
+
+<h3 id="p4-3">Memory / Performance</h3>
+
+<ul>
+<li>Mỗi version = 1 bộ DTO + 1 serializer; <strong>N version → test matrix O(N × endpoint)</strong>.</li>
+<li>Negotiation theo <strong>header</strong> cho phép cache per-resource chính xác hơn query string (CDN key thường bỏ query tùy biến, giữ header qua <code>Vary</code>).</li>
+<li>URL versioning: cache key tự nhiên chuẩn nhất — mỗi version 1 URL.</li>
+</ul>
+
+<h3 id="p4-4">Giả định (và tại sao chúng sai nếu bạn quên)</h3>
+
+<ol>
+<li><strong>"Clients là phần mềm, upgrade được"</strong> — đúng, nhưng có <strong>độ trễ phân bố</strong>: app store, CI pin SDK, partner thứ ba không kiểm soát được.</li>
+<li><strong>"Tất cả client upgrade cùng lúc"</strong> — sai. Luôn có đuôi phân phối (long tail); telemetry là thứ biến giả định thành dữ liệu.</li>
+<li><strong>"Version mới = code mới"</strong> — sai: 1 codebase, N contract sống song song.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture</h3>
+
+<pre><code class="language-text">Router/Facade per version → Adapter (mỗi version 1 DTO set) → shared Domain Service → Repository</code></pre>
+
+<p>Pattern <strong>expand-contract</strong> (Fowler, "Parallel Change") — 4 phase:</p>
+<ol>
+<li><strong>Expand schema</strong>: thêm column/field mới, chấp nhận cả 2 dạng input.</li>
+<li><strong>Migrate data + dual-write</strong>: ghi cả 2 format, có reconciliation job.</li>
+<li><strong>Switch reads</strong>: đọc từ format mới (đằng sau feature flag).</li>
+<li><strong>Contract</strong>: xóa code/field cũ sau khi traffic ≈ 0% trên bản cũ.</li>
+</ol>
+
+<p>→ Nối tiếp database migration ở bài 14.</p>
+
+<h3 id="p5-2">Algorithms / Data Structures</h3>
+
+<ul>
+<li>Version parsing = <strong>routing table map</strong> — O(1) dispatch (<code>{v1: routerV1, v2: routerV2}</code>).</li>
+<li>Media type parsing <code>application/vnd.{vendor}.{resource}.v{n}+json</code> theo <strong>RFC 6838</strong> (media type suffixes) / <strong>RFC 2046</strong>.</li>
+<li>Partial update versioning: <strong>JSON Merge Patch (RFC 7396)</strong> — merge object, <code>null</code> = xóa; vs <strong>JSON Patch (RFC 6902)</strong> — danh sách thao tác (add/remove/replace), mạnh hơn nhưng client phải tự build array ops. Versioning đổi từ Merge Patch sang JSON Patch = breaking (kiểu body đổi).</li>
+</ul>
+
+<h3 id="p5-3">Concurrency</h3>
+
+<ul>
+<li><strong>Dual-write</strong> khi migrate dữ liệu: 2 format phải đồng bộ → dùng <strong>outbox pattern</strong> (ghi event 1 lần, consumer ghi format 2) thay vì ghi thẳng 2 bảng trong cùng transaction phân tán.</li>
+<li><strong>Version mismatch giữa header và body</strong> → cần policy rõ: <em>header thắng</em> (URL/header là intent routing) hay <em>reject 409</em> (an toàn nhất). Không policy = bug tiềm ẩn.</li>
+<li>Contract test chạy <strong>song song 2 version trên cùng codebase</strong> — mỗi PR phải chứng minh cả 2 contract còn xanh.</li>
+</ul>
+
+<h3 id="p5-4">Failure Handling</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tình huống</th><th>Response</th></tr>
+</thead>
+<tbody>
+<tr><td>Version không tồn tại</td><td><code>400</code> hoặc <code>404</code> + problem+json (RFC 9457)</td></tr>
+<tr><td>Đã qua sunset</td><td><code>410 Gone</code> + <code>Link: rel="successor-version"</code></td></tr>
+<tr><td>Unknown version (header lạ)</td><td>Từ chối — <strong>an toàn hơn âm thầm đoán version</strong></td></tr>
+<tr><td>Header/body mismatch</td><td>409 theo policy hoặc header thắng + log</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p5-5">Scalability — chi phí N version</h3>
+
+<p>Khi 5+ version sống song song: tổ hợp chi phí = test matrix + docs + SDK sinh tự động từ OpenAPI per version + cognitive load on-call. Quy tắc thực tế (Slack, Stripe style): <strong>chỉ giữ N version gần nhất</strong> (thường N=2), version cũ bị sunset theo lịch — không versioning vô hạn.</p>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="p6-1">6.1. Flowchart: Version negotiation</h3>
+
+<pre class="mermaid">
+flowchart LR
+    A[Client request] --&gt; B{Negotiation Middleware}
+    B --&gt;|URL /api/v2/...| R[Router]
+    B --&gt;|Header X-API-Version| R
+    B --&gt;|Accept: vnd...v2+json| R
+    R --&gt;|v1| AD1[V1 Adapter<br/>DTO v1 + serializer]
+    R --&gt;|v2| AD2[V2 Adapter<br/>DTO v2 + serializer]
+    AD1 --&gt; DS[Shared Domain Service<br/>1 bản business logic]
+    AD2 --&gt; DS
+    DS --&gt; DB[(Database)]
+
+    %% Ghi chú trade-off từng nhánh
+    note1["URL versioning:<br/>visible &amp; cache-friendly nhất<br/>nhưng URL chứa business version"]
+    note2["Header:<br/>URL sạch, negotiation tập trung<br/>nhưng khó test bằng browser,<br/>dễ bị proxy strip"]
+    note3["Media-type:<br/>RESTful đúng chuẩn RFC<br/>nhưng tooling kém, verbose"]
+    B -.-> note1
+    B -.-> note2
+    B -.-> note3
+</pre>
+
+<p><strong>Giải thích:</strong> mỗi request đi qua đúng <strong>1</strong> middleware negotiation → dispatch O(1) tới adapter của version đó. Điểm mấu chốt: <strong>domain service là duy nhất</strong> — nếu business logic bị copy theo version, bug sẽ xuất hiện ở v1 mà v2 không có (hoặc ngược lại) và chi phí fix nhân đôi.</p>
+
+<h3 id="p6-2">6.2. Timeline sunset 90 ngày</h3>
+
+<pre class="mermaid">
+timeline
+    title Deprecation timeline 90 ngày (Payment API đa tiền tệ)
+    M0 Ngày 0 : Phát hiện breaking change : Phân loại contract : Chọn chiến lược versioning
+    M1 Ngày 1-7 : EXPAND — deploy code nhận cả 2 format input : Telemetry dashboard bật
+    M2 Ngày 7-30 : DUAL-WRITE + reconciliation : Email partner lần 1 (90 ngày còn lại)
+    M3 Ngày 30-60 : 70% traffic đã chuyển sang v2 : Email lần 2 (30 ngày) : Warning header bật
+    M4 Ngày 60-85 : Cảnh báo Sunset header : Liên hệ trực tiếp 3 partnerBank : Dashboard còn &lt;2% v1
+    M5 Ngày 90 : Bật 410 Gone cho v1 : Link rel=successor-version
+    M6 Ngày 90+ : CONTRACT — xóa code v1 : Đóng contract test v1
+</pre>
+
+<h3 id="p6-3">6.3. StateDiagram: Contract lifecycle</h3>
+
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; Draft: design review
+    Draft --&gt; Active: deploy, traffic ~100%
+    Active --&gt; Deprecated: quyết định sunset<br/>(telemetry: bản cũ &lt;30% traffic<br/>hoặc business yêu cầu)
+    Deprecated --&gt; Active: rollback quyết định<br/>(chưa qua Sunset date)
+    Deprecated --&gt; Sunset: tới Sunset date<br/>bắt đầu trả 410
+    Sunset --&gt; Removed: xóa code + contract test<br/>sau 1-2 sprint ổn định
+    Removed --&gt; [*]
+</pre>
+
+<p><strong>Điều kiện chuyển trạng thái:</strong> <code>Active → Deprecated</code> chỉ khi <strong>có telemetry</strong> chứng minh % traffic bản cũ đủ thấp hoặc có timeline business rõ; <code>Deprecated → Sunset</code> chỉ sau khi thông báo 90/30/7 ngày đã gửi.</p>
+
+<h3 id="p6-4">6.4. Sequence: Expand-contract dual-write</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant C as Client cũ (amount: number)
+    participant CN as Client mới (amount object)
+    participant API as API (Phase 1: nhận cả 2)
+    participant DB as Database
+    participant REC as Reconciliation Job
+
+    C-&gt;&gt;API: POST {amount: 150000}
+    API-&gt;&gt;API: V1InputAdapter → PaymentCommand
+    API-&gt;&gt;DB: dual-write: cột amount=150000 + JSONB {value,currency}
+    DB--&gt;&gt;API: ok
+    API--&gt;&gt;C: 201 (format v1)
+
+    CN-&gt;&gt;API: POST {amount:{value:"1500.00",currency:"USD"}}
+    API-&gt;&gt;API: V2InputAdapter → PaymentCommand
+    API-&gt;&gt;DB: dual-write: cột amount=150000 + JSONB {value,currency}
+    DB--&gt;&gt;API: ok
+    API--&gt;&gt;CN: 201 (format v2)
+
+    REC-&gt;&gt;DB: so sánh 2 bản ghi 1000 rows
+    REC--&gt;&gt;REC: "0 mismatches" → an toàn switch read
+</pre>
+
+<h3 id="p6-5">6.5. Heatmap HTML-CSS: chi phí = version × endpoint × client</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>1 endpoint</th><th>10 endpoints</th><th>50 endpoints</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>1 version</strong></td><td>1×10×1 = <strong>10</strong></td><td>10×10×1 = <strong>100</strong></td><td>50×10×1 = <strong>500</strong></td></tr>
+<tr><td><strong>3 versions</strong></td><td>1×10×3 = <strong>30</strong></td><td>10×10×3 = <strong>300</strong></td><td>50×10×3 = <strong>1.500</strong></td></tr>
+<tr><td><strong>6 versions</strong></td><td>1×10×6 = <strong>60</strong></td><td>10×10×6 = <strong>600</strong></td><td>50×10×6 = <strong>3.000</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><em>Số trong ô = chi phí test/contract matrix tương ứng (số version × số endpoint × số client representative).</em> 6 version × 50 endpoint = 3.000 tổ hợp phải xanh trên CI — đó là lý do <strong>không versioning vô hạn</strong>.</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="p7-1">Tình huống chính — "Đa tiền tệ cho Payment API" (47 client)</h3>
+
+<p>Triển khai đúng problem mở đầu:</p>
+
+<ul>
+<li><strong>Phase 1 (Tuần 1, non-breaking):</strong> thêm field optional <code>currency</code> (default <code>VND</code>) bên cạnh <code>amount</code> long. Client cũ không gửi → server mặc định VND. Telemetry bắt đầu đếm: <code>requests_by_version</code>, <code>clients_by_last_seen</code>.</li>
+<li><strong>Phase 2 (Tuần 2–4):</strong> deploy v2 với <code>amount</code> object. Dual-run: v1 vẫn nhận format cũ (map sang domain <code>amountMinor + currency</code>). Dashboard traffic split:</li>
+</ul>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Ngày</th><th>v1 traffic</th><th>v2 traffic</th><th>Client đã migrate</th></tr>
+</thead>
+<tbody>
+<tr><td>D0</td><td>100%</td><td>0%</td><td>0/47</td></tr>
+<tr><td>D14</td><td>62%</td><td>38%</td><td>19/47</td></tr>
+<tr><td>D30</td><td>21%</td><td>79%</td><td>35/47</td></tr>
+<tr><td>D60</td><td>4%</td><td>96%</td><td>45/47 (2 partnerBank cần 60 ngày)</td></tr>
+<tr><td>D90</td><td>0%</td><td>100%</td><td>47/47 → 410</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Phase 3:</strong> deprecation headers + email 90/30/7 ngày → bật 410 → contract remove.</li>
+</ul>
+
+<p><strong>Webhook consideration:</strong> webhook payload <strong>cũng là contract</strong> — partnerBank nhận push, họ không kiểm soát timing nhận. Kèm header <code>X-Webhook-Version: 2</code> và cho phép merchant cấu hình version nhận (Stripe style). Sunset webhook cũ chậm hơn REST 1 chu kỳ vì partner cần đổi cả consumer nội bộ.</p>
+
+<h3 id="p7-2">Tình huống 2 — Date-based pinned version (Stripe/Shopify, high-traffic SaaS)</h3>
+
+<p>Stripe pin version theo <strong>tài khoản merchant</strong>: mỗi account có version <code>Acme-2024-11-01</code> cố định, gửi qua header <code>Stripe-Version</code>. Mọi thay đổi API <strong>không surprise</strong> merchant nào — merchant tự nâng version qua dashboard khi sẵn sàng.</p>
+
+<p><strong>Tại sao date-version phù hợp:</strong> marketplace có hàng nghìn merchant với chu kỳ release khác nhau; không thể nào gửi "breaking change" chung cho tất cả. Server phải giữ <strong>N snapshot theo date</strong> — chi phí storage + code path cao nhất, nhưng đổi lấy quan hệ partner (không merchant nào vỡ vì update server).</p>
+
+<h3 id="p7-3">Tình huống 3 — GraphQL side (liên hệ Bài 12)</h3>
+
+<p>GraphQL <strong>không cần URL versioning</strong> — schema evolution là đủ, nhưng cần discipline:</p>
+
+<ul>
+<li><strong>Add field</strong> → an toàn (client chỉ đọc field mình biết).</li>
+<li><strong>Remove field / đổi kiểu</strong> → breaking → dùng directive <code>@deprecated(reason: "use X, sunset 2026-03-01")</code> thay vì <code>Deprecation</code> header.</li>
+<li>GraphQL endpoint vẫn có thể cần version <strong>toàn cục</strong> khi đổi semantics sâu (ví dụ đổi cách tính pagination) → <code>/graphql</code> vs <code>/graphql/v2</code>.</li>
+</ul>
+
+<p>→ So sánh nhanh: REST versioning negotiate qua <strong>transport</strong> (URL/header), GraphQL versioning nằm trong <strong>schema</strong>. Đây chính là trade-off bạn đã chọn ở Bài 12.</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<h3 id="p8-1">F1. Silent breakage (phổ biến nhất)</h3>
+<p>Đổi kiểu field <strong>không đổi tên</strong> → client <code>JSON.parse</code> OK, logic sai ở dòng <code>amount * 100</code> (Code C). <strong>Phát hiện:</strong> contract testing (Pact / Schemathesis), consumer-driven contracts — assert response shape trước khi deploy.</p>
+
+<h3 id="p8-2">F2. Version explosion</h3>
+<p>6 version sống 3 năm → CI chạy 6 bộ integration test, docs sai lệch, onboarding chậm. <strong>Phát hiện:</strong> metric <code>requests_by_version</code>; <strong>alert</strong> khi version cũ còn &gt;2% traffic <strong>sau sunset date</strong>.</p>
+
+<h3 id="p8-3">F3. Negotiation mismatch</h3>
+<p>Client gửi header v2 nhưng body schema v1. Policy: <strong>reject 409</strong> (an toàn) hoặc header thắng + log. Bài học lớn: <strong>proxy/CDN strip header tùy biến</strong> (<code>X-API-Version</code> không phải standard) → version trong URL sống sót qua hạ tầng network tốt hơn header tùy biến.</p>
+
+<h3 id="p8-4">F4. Cache poisoning</h3>
+<p>CDN cache response v1 cho URL không version → request v2 nhận JSON cũ. <strong>Cách xử lý:</strong> đặt version trong URL, hoặc <code>Vary: X-API-Version</code> / <code>Vary: Accept</code> bắt buộc trên mọi response.</p>
+
+<h3 id="p8-5">F5. Resource exhaustion — dual code path vĩnh viễn</h3>
+<p>Giữ v1 + v2 "tạm thời" 2 năm → codebase phân mảnh, team A sửa v1 quên v2 → bug production. <strong>Cách xử lý:</strong> sunset là <strong>nghĩa vụ bảo trì có owner</strong>, không phải "khi nào rảnh".</p>
+
+<h3 id="p8-6">F6. Security — endpoint deprecated chứa lỗ hổng cũ</h3>
+<p>Endpoint v1 deprecated nhưng vẫn vá lỗi bảo trì — không ai vá → lỗ hổng tồn tại vĩnh viễn. <strong>Sunset phải là nghĩa vụ bảo mật</strong>, không chỉ trải nghiệm người dùng.</p>
+
+<h3 id="p8-7">F7. Data consistency khi dual-write</h3>
+<p>2 format lệch nhau (ghi 1 thành công, ghi 2 fail). <strong>Cách xử lý:</strong> outbox pattern + reconciliation job (Lab 2) — đếm mismatch, alert &gt; 0.</p>
+
+<h3 id="p8-8">F8. Môi trường — partner pin SDK cũ</h3>
+<p>Partner dùng SDK version cố định, không đọc changelog. <strong>Cách xử lý:</strong> gửi email thông báo sunset 90/30/7 ngày + <code>Warning</code> header (<code>Warning: 299 - "This API version is deprecated"</code>) + liên hệ trực tiếp (partnerBank = account manager gọi).</p>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng 1 — 6 chiến lược versioning</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+  <th>Solution</th><th>Advantages</th><th>Disadvantages</th>
+  <th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>1. URI path</strong> (<code>/v2/...</code>)</td>
+  <td>Dễ thấy, cache tốt nhất (URL = cache key), docs/SDK tự nhiên, sống sót qua proxy</td>
+  <td>URL phình; code duplicate cao nếu không tách adapter</td>
+  <td>Medium</td><td>Cache tốt nhất</td>
+  <td>Cao khi N lớn (mỗi version 1 route tree)</td>
+  <td>Public API, partner ngoài</td>
+</tr>
+<tr>
+  <td><strong>2. Query param</strong> (<code>?version=2</code>)</td>
+  <td>Dễ thấy, toggle nhanh</td>
+  <td>Cache khó (query bị CDN bỏ/normalize), proxy có thể strip, mixed với pagination params</td>
+  <td>Low</td><td>Cache kém</td><td>Thấp</td>
+  <td>Internal API nhanh, prototype</td>
+</tr>
+<tr>
+  <td><strong>3. Custom header</strong> (<code>X-API-Version</code>)</td>
+  <td>URL sạch, negotiation tập trung 1 middleware</td>
+  <td>Khó test bằng trình duyệt (phải curl), dễ bị infra strip, client quên header</td>
+  <td>Medium</td><td>Trung bình (cần <code>Vary</code>)</td><td>Thấp</td>
+  <td>Service-to-service, mesh nội bộ</td>
+</tr>
+<tr>
+  <td><strong>4. Media type</strong> (<code>Accept: vnd.x.v2+json</code>)</td>
+  <td>RESTful đúng chuẩn RFC 6838/2046, negotiation theo resource</td>
+  <td>Tooling kém (mọi tool, docs, curl phải nhớ vendor type), browser address bar không test được, verbose</td>
+  <td>Medium-High</td><td>Trung bình</td><td>Trung bình</td>
+  <td>Hypermedia/REST mature team</td>
+</tr>
+<tr>
+  <td><strong>5. Date-based pinned</strong> (Stripe <code>Acme-2024-11-01</code>)</td>
+  <td>Không surprise cho từng client; merchant tự nâng cấp khi sẵn sàng</td>
+  <td>Server giữ N date snapshot — chi phí code path + test matrix <strong>cao nhất</strong></td>
+  <td>High</td><td>Phải giữ N logic path</td><td><strong>Cao nhất</strong></td>
+  <td>SaaS nhiều merchant, marketplace</td>
+</tr>
+<tr>
+  <td><strong>6. Không versioning + additive-only</strong> (Google AIP-181)</td>
+  <td>Chi phí thấp nhất, contract luôn 1</td>
+  <td>Chỉ sống được khi thay đổi được <strong>kiểm duyệt chặt</strong>; một lần breaking = incident</td>
+  <td>Low</td><td>Tốt nhất</td><td>Thấp nhất</td>
+  <td>Team kiểm soát 100% clients, internal</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng 2 — Big-bang migration vs Expand-Contract parallel run</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Big-bang</th><th>Expand-Contract (parallel run)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Risk</strong></td><td>Cao — 1 deploy đổi contract cho 47 client cùng lúc</td><td>Thấp — từng phase rollback được</td></tr>
+<tr><td><strong>Downtime</strong></td><td>Có thể 0 downtime nhưng <strong>client-side downtime</strong> (app crash)</td><td>0 downtime cả 2 phía</td></tr>
+<tr><td><strong>Data dual-write cost</strong></td><td>Không có (chỉ đổi 1 lần)</td><td>Có — lưu 2 format + reconciliation job</td></tr>
+<tr><td><strong>Rollback</strong></td><td>Phản xạ: revert deploy → nhưng data đã ghi format mới thì hỏng</td><td>Tắt flag <code>amountV2Enabled</code> → &lt;1 phút</td></tr>
+<tr><td><strong>Thời gian</strong></td><td>1 tuần (deploy + fix cháy)</td><td>60–90 ngày nhưng <strong>không incident</strong></td></tr>
+<tr><td><strong>Khi dùng</strong></td><td>Client duy nhất, internal, bạn kiểm soát 100%</td><td>47 client, partner, public API</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-3">Bảng 3 — Breaking vs Non-breaking checklist (tự test thay đổi của mình)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Thay đổi bạn định làm</th><th>Breaking?</th></tr>
+</thead>
+<tbody>
+<tr><td>Thêm field <strong>optional</strong> vào response</td><td>No</td></tr>
+<tr><td>Thêm field <strong>required</strong> vào request (client cũ không gửi)</td><td><strong>Yes</strong></td></tr>
+<tr><td>Đổi kiểu field (<code>int</code> → <code>object</code>)</td><td><strong>Yes</strong></td></tr>
+<tr><td>Đổi tên field</td><td><strong>Yes</strong></td></tr>
+<tr><td>Thêm value mới vào enum (client switch exhaustive)</td><td><strong>Yes*</strong> (questionable)</td></tr>
+<tr><td>Xóa field / endpoint</td><td><strong>Yes</strong></td></tr>
+<tr><td>Đổi status code của success (200 → 201)</td><td><strong>Yes</strong></td></tr>
+<tr><td>Đổi semantics field cùng tên (<code>amount</code> đồng → USD)</td><td><strong>Yes</strong></td></tr>
+<tr><td>Thêm endpoint mới</td><td>No</td></tr>
+<tr><td>Thêm optional query param filter</td><td>No</td></tr>
+<tr><td>Đổi default value của param</td><td><strong>Yes*</strong> (questionable)</td></tr>
+<tr><td>Nới lỏng validation (nhận thêm input)</td><td>No</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 (nền, TypeScript) — "Multi-version Payment Router"</h3>
+
+<p><strong>Problem:</strong> Dựng <code>/api/v1</code> + <code>/api/v2</code> cho payments như Code A, thêm rate-limit per version và <code>Deprecation</code> header cho v1.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>1 domain service duy nhất — <strong>cấm copy business logic</strong>.</li>
+<li>v1 response phải giữ nguyên byte-for-byte (contract snapshot test).</li>
+<li>v2 thêm field <code>currency</code>.</li>
+</ul>
+
+<p><strong>Starter code</strong> (3 test đang fail):</p>
+
+<pre><code class="language-typescript">// starter: express skeleton + PaymentService + 3 failing tests
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+test("GET /payments/p_1 v1 trả đúng snapshot", async () =&gt; {
+  const r = await fetch("http://localhost:3000/payments/p_1", {
+    headers: { "X-API-Version": "1" },
+  });
+  const body = await r.json();
+  const { created_at, ...rest } = body;
+  assert.equal(typeof created_at, "string"); // timestamp ISO — giữ chỗ cho snapshot
+  assert.deepEqual(rest, { id: "p_1", amount: 150000 });
+});
+
+test("GET không version → 400 problem+json (RFC 9457)", async () =&gt; {
+  const r = await fetch("http://localhost:3000/payments/p_1");
+  assert.equal(r.status, 400);
+  assert.match(r.headers.get("content-type") ?? "", /problem\+json/);
+});
+
+test("v1 có header Deprecation", async () =&gt; {
+  const r = await fetch("http://localhost:3000/payments/p_1", {
+    headers: { "X-API-Version": "1" },
+  });
+  assert.equal(r.headers.get("deprecation"), "true");
+});</code></pre>
+
+<p><strong>Tasks:</strong> (1) hoàn thiện negotiation middleware; (2) viết serializer v1/v2; (3) snapshot test.</p>
+
+<p><strong>Test cases:</strong> v1 → 200 snapshot; v2 → 200 có <code>currency</code>; missing version → 400 problem+json; invalid version (<code>X-API-Version: 9</code>) → 404.</p>
+
+<p><strong>Hints:</strong> dùng <code>Object.freeze</code> trên response template để bắt regression; rate-limit map <code>{v1: 100/min, v2: 300/min}</code>.</p>
+
+<p><strong>Acceptance criteria:</strong> 100% test pass, business logic chỉ có 1 bản, curl 2 version đúng output.</p>
+
+<p><strong>Extension:</strong> thêm media-type negotiation (<code>Accept: application/vnd.acme.payment.v2+json</code>) như nhánh fallback.</p>
+
+<h3 id="p10-2">Lab 2 (gần production, Java 17) — "Expand-Contract Migration cho đổi kiểu amount"</h3>
+
+<p><strong>Problem:</strong> Migrate <code>amount: long</code> → <code>amount: {value, currency}</code> với dual-read/dual-write, không downtime, rollback được.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li><strong>Phase 1:</strong> API accept cả 2 format (input adapter); dual-write DB (cột cũ <code>amount_minor</code> + JSONB <code>{value, currency}</code>); reconciliation job đếm lệch.</li>
+<li><strong>Phase 2:</strong> flag <code>amountV2Enabled</code> per tenant.</li>
+<li><strong>Phase 3:</strong> sunset v1 (<code>Deprecation</code>/<code>Sunset</code> headers + 410 sau date).</li>
+</ul>
+
+<p><strong>Starter code</strong> (Spring Boot với <code>PaymentCommand</code>, <code>PaymentRepository</code> (JDBC), <code>MigrationFlag</code> feature flag, <code>ReconciliationJob</code> skeleton — các phần dưới đang để TODO cho bạn hoàn thiện):</p>
+
+<pre><code class="language-java">// PaymentCommand.java — domain duy nhất (đã có)
+public record PaymentCommand(long amountMinor, String currency) {}
+
+// PaymentRepository.java — dual-write (đang thiếu nhánh JSONB)
+public interface PaymentRepository {
+    void insertLegacy(long amountMinor);                 // cột amount_minor
+    void insertModern(long amountMinor, String currency); // JSONB {value, currency}
+    long countMismatches();                               // TODO: so sánh 2 bản ghi
+}
+
+// MigrationFlag.java — feature flag per tenant (đã có)
+public record MigrationFlag(String tenantId, boolean amountV2Enabled) {}
+
+// PaymentService.java — TODO: gọi cả 2 nhánh ghi khi flag bật
+@Service
+public class PaymentService {
+    private final PaymentRepository repo;
+    private final MigrationFlag flags;
+    public PaymentService(PaymentRepository repo, MigrationFlag flags) {
+        this.repo = repo; this.flags = flags;
+    }
+    public void charge(PaymentCommand cmd) {
+        repo.insertLegacy(cmd.amountMinor());
+        if (flags.amountV2Enabled()) {
+            // TODO: repo.insertModern(...) — dual-write + log
+        }
+    }
+}
+
+// ReconciliationJob.java — TODO: đếm mismatch, alert nếu &gt; 0
+@Component
+public class ReconciliationJob {
+    public void run() {
+        long mismatches = /* TODO: repo.countMismatches() */ -1;
+        // in "0 mismatches" khi đạt acceptance
+    }
+}</code></pre>
+
+<p><strong>Tasks:</strong> viết <code>V1InputAdapter</code>, <code>V2InputAdapter</code>, dual-write trong service, script so sánh 2 bản ghi, contract test 2 version.</p>
+
+<p><strong>Expected behavior:</strong> log dual-write; reconciliation in ra <code>"0 mismatches"</code> sau 1000 request test.</p>
+
+<p><strong>Test cases:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Case</th><th>Input</th><th>Expected</th></tr>
+</thead>
+<tbody>
+<tr><td>input v1</td><td><code>{amount: 150000}</code></td><td>201, ghi cả 2 format</td></tr>
+<tr><td>input v2</td><td><code>{amount:{value:"1500.00",currency:"USD"}}</code></td><td>201, ghi cả 2 format</td></tr>
+<tr><td>mixed</td><td>client gửi cả 2 field</td><td><strong>409 conflict</strong></td></tr>
+<tr><td>rollback</td><td>flag tắt</td><td>chỉ ghi v1 format</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Acceptance criteria:</strong> không request nào fail trong suốt migration; rollback &lt; 1 phút (tắt flag).</p>
+
+<p><strong>Extension:</strong> thêm metrics <code>payment_dualwrite_lag</code> (offset giữa 2 bản ghi).</p>
+
+<h3 id="p10-3">Lab 3 (deprecation tooling, TypeScript) — "Sunset Dashboard &amp; Enforcement"</h3>
+
+<p><strong>Problem:</strong> Biến telemetry version thành quyết định deprecation.</p>
+
+<p><strong>Starter code</strong> (Express skeleton — TODO ở phần enforcement):</p>
+
+<pre><code class="language-typescript">// src/index.ts — starter: telemetry + stats, thiếu enforcement
+import express from "express";
+const app = express();
+
+const stats = new Map&lt;string, number&gt;(); // key: version
+const SUNSET_DATE = new Date("2026-03-01T23:59:59Z");
+
+// TODO: middleware log requests_by_version vào stats
+app.use((req, res, next) =&gt; {
+  const v = req.header("X-API-Version") ?? "unknown";
+  stats.set(v, (stats.get(v) ?? 0) + 1);
+  next();
+});
+
+app.get("/admin/version-stats", (_req, res) =&gt; {
+  res.json(Object.fromEntries(stats));
+});
+
+// TODO: enforcement — trước sunset: 200 + Deprecation/Sunset header;
+//        sau sunset: 410 + Link rel="successor-version"
+app.get("/payments/:id", (req, res) =&gt; {
+  const now = /* TODO: inject now() thay vì Date.now() */ new Date();
+  const version = req.header("X-API-Version") ?? "1";
+  if (version === "1" &amp;&amp; now &gt; SUNSET_DATE) {
+    // TODO: res.status(410)...
+  }
+  res.json({ id: req.params.id, amount: 150000 });
+});
+
+app.listen(3000);</code></pre>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Middleware log <code>requests_by_version</code> vào in-memory store.</li>
+<li>Endpoint <code>GET /admin/version-stats</code>.</li>
+<li>Enforcement middleware trả <code>Sunset</code> header và bật <strong>410</strong> theo config date.</li>
+<li>Script "deprecation notice" in ra danh sách client IP/user-agent cần liên hệ.</li>
+</ul>
+
+<p><strong>Test cases:</strong> trước sunset → 200 + <code>Deprecation</code> header; sau sunset → 410 + <code>Link: rel="successor-version"</code>.</p>
+
+<p><strong>Acceptance criteria:</strong> có thể mô phỏng <strong>full timeline 90 ngày bằng override clock</strong> (inject <code>now()</code> function thay vì <code>Date.now()</code>).</p>
+
+<p><strong>Extension:</strong> xuất CSV client list (<code>client_id, last_seen, request_count</code>).</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior tập trung:</strong> <em>đúng contract cho thay đổi hiện tại</em> — phân loại breaking/non-breaking chính xác, viết contract test, thêm field an toàn. Đây là kỹ năng lập trình viên vững.</p>
+
+<p><strong>Staff đi sâu hơn — hệ thống version qua thời gian:</strong></p>
+
+<ul>
+<li>Chi phí <strong>N-version</strong>: test matrix, docs, SDK, cognitive load on-call — mỗi version là nợ phải trả lãi.</li>
+<li>Chọn chiến lược <strong>theo hình dạng clients</strong>: bên trong kiểm soát được → header/additive-only; partner bên ngoài → URL versioning.</li>
+<li>Thiết kế telemetry để <strong>biết</strong> khi nào cắt version — không telemetry = quyết định bằng cảm tính.</li>
+<li>Điều phối <strong>cross-team</strong>: 3 team share 1 API → migration plan phải có owner, milestone, rollback. Đây là work kỹ thuật nhưng deliverable là sự đồng thuận.</li>
+<li>Cân nhắc bán <strong>sunset như một product feature</strong>: dashboard version-usage cho merchant thấy "bạn còn 30 ngày".</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+
+<ul>
+<li>API versioning là <strong>chính sách tổ chức</strong>, không chỉ kỹ thuật: khi nào đầu tư date-based versioning kiểu Stripe (cost cao nhưng giữ quan hệ partner), khi nào ép additive-only để không cần versioning.</li>
+<li><strong>Standardization:</strong> 1 RFC nội bộ về versioning cho toàn công ty, thay vì mỗi team tự chọn (5 strategies × 20 team = hỗn loạn).</li>
+<li><strong>Ảnh hưởng đa-team:</strong> quyết định "chỉ 2 version sống" gây áp lực lên team có client chậm upgrade → cần escalation path rõ (ai quyết định exception?).</li>
+<li><strong>Trade-off tổ chức:</strong> gánh nặng sunset chuyển sang đội support/partnership chứ không chỉ engineering — email 90/30/7 ngày là công việc thật, cần người thật.</li>
+<li><strong>Long-term:</strong> tránh "versioning như nợ kỹ thuật" — mỗi version là nợ phải trả lãi (maintenance hàng tuần). Additive-first (AIP-181) là cách giảm nợ gốc.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Không hiện đáp án</strong> — tự trả lời rồi mới đối chiếu với PART 4–9.</p>
+</blockquote>
+
+<h3 id="p12-1">A. Câu hiểu biết (5)</h3>
+<ol>
+<li>Phân biệt breaking vs non-breaking; cho ví dụ: enum thêm value mới — breaking với client nào, không breaking với client nào?</li>
+<li>Vì sao versioning trong URL sống sót qua CDN/proxy tốt hơn header tùy biến như <code>X-API-Version</code>?</li>
+<li>Mô tả 4 phase của expand-contract và vai trò của từng phase.</li>
+<li>Header <code>Deprecation</code>, <code>Sunset</code>, <code>Link rel="successor-version"</code> dùng để làm gì, khác nhau thế nào?</li>
+<li>Tại sao "1 domain service nhiều serializer" là bắt buộc thay vì copy code theo version?</li>
+</ol>
+
+<h3 id="p12-2">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>Client gửi <code>X-API-Version: 2</code> nhưng body theo schema v1. Bạn chọn policy nào (reject 409 / header thắng / silent fix)? Vì sao?</li>
+<li>Sau sunset date, 2% traffic vẫn gọi v1 từ IP của partner ngân hàng. Hành động tiếp theo của bạn (kỹ thuật + giao tiếp)?</li>
+<li>CDN trả JSON v1 cached cho request v2. Root cause là gì? Đưa ra 2 cách fix.</li>
+</ol>
+
+<h3 id="p12-3">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Thiết kế versioning + deprecation cho <strong>Payment API đa tiền tệ phục vụ 47 client</strong> — kèm timeline, telemetry cần thu thập, rollback plan, webhook consideration.</li>
+<li>Thiết kế scheme <strong>date-based pinned version</strong> cho marketplace nhiều merchant; giải quyết bài toán lưu N snapshot (storage, code path, test strategy).</li>
+</ol>
+
+<h3 id="p12-4">D. Bài tổng hợp (1)</h3>
+<p>So sánh chọn chiến lược versioning cho 3 API cùng công ty: <strong>internal admin API</strong>, <strong>mobile B2C API</strong>, <strong>public partner API</strong>. Lập quyết định kiến trúc kèm lý do + tiêu chí đo (metric nào chứng minh quyết định đúng?).</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">Q1. Breaking change là gì?</div>
+  <div class="a">A: Thay đổi khiến client hiện tại không đọc/ghi/gọi đúng nữa. 3 ví dụ: (a) đổi kiểu field <code>int</code>→<code>object</code>; (b) đổi required-ness (optional→required); (c) đổi semantics enum (thêm value mà client switch exhaustive sẽ throw).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q2. Sơ đồ 4 phase expand-contract?</div>
+  <div class="a">A: <strong>Expand</strong> (schema/code nhận cả 2 format) → <strong>Dual-write/migrate</strong> (ghi 2 format + reconciliation) → <strong>Switch read</strong> (đọc format mới sau flag) → <strong>Contract</strong> (xóa code/format cũ khi traffic ≈ 0%).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q3. Header <code>Sunset</code> khác <code>Deprecation</code> thế nào?</div>
+  <div class="a">A: <code>Deprecation: true</code> = <strong>cảnh báo sớm</strong> (version sẽ bị gỡ, còn đang chạy 200); <code>Sunset: &lt;HTTP-date&gt;</code> = <strong>thời điểm chính xác</strong> bắt đầu trả 410 Gone. RFC 8594.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q4. Tại sao media-type versioning tooling kém?</div>
+  <div class="a">A: Mọi tool, docs, curl đều phải nhớ vendor type <code>application/vnd.x.v2+json</code>; browser address bar không test được (chỉ GET mặc định <code>Accept: text/html</code>); một số proxy/CDN normalize <code>Accept</code>.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q5. Khi nào additive field vẫn breaking?</div>
+  <div class="a">A: (1) Field trùng tên khác semantics; (2) client strict-validate schema → reject field lạ (<code>additionalProperties: false</code>); (3) enum exhaustive switch của client throw giá trị mới; (4) client cache schema cũ và reject unknown.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q6. Vai trò của contract/consumer-driven testing trong versioning?</div>
+  <div class="a">A: Pact/Schemathesis bắt <strong>silent breakage</strong> (field đổi kiểu, logic sai) <strong>trước khi vào production</strong> — thay vì chờ chargeback tăng.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q7. Date-based pinned version (Stripe) trade-off chính?</div>
+  <div class="a">A: Không surprise cho client (mỗi merchant pin version riêng, tự nâng khi sẵn sàng) <strong>đổi lấy</strong> chi phí giữ N snapshot server-side — code path, test matrix, docs theo ngày.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q8. Làm sao đo "đến lúc cắt version"?</div>
+  <div class="a">A: Metric <strong>traffic % theo version</strong> + <strong>% client đã migrate</strong> (từ telemetry header/URL); ngưỡng nguy hiểm kiểu "&lt;0.1% traffic còn 7 ngày liên tục" → escalate liên hệ trực tiếp thay vì tự nhiên cắt.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li><strong>Contract evolution</strong>: version là identifier của contract, không phải codebase; distributed systems không đồng bộ deploy được.</li>
+<li><strong>Breaking/non-breaking taxonomy</strong>: additive-safe / questionable / breaking.</li>
+<li><strong>5 negotiation mechanisms</strong>: URI path, query param, custom header, media type, date-based pinned (+ lựa chọn "không versioning" với additive-only discipline).</li>
+<li><strong>Adapter-per-version + shared domain</strong>: N presenter, 1 business logic.</li>
+<li><strong>Expand-contract parallel run</strong>: 4 phase, dual-write + reconciliation.</li>
+<li><strong>Deprecation lifecycle</strong>: Active → Deprecated → Sunset → Removed, điều khiển bằng telemetry.</li>
+<li><strong>N-version cost</strong>: test matrix O(version × endpoint), chi phí tổ chức.</li>
+</ul>
+
+<h3 id="p14-2">Takeaways</h3>
+<ol>
+<li>Versioning là <strong>biện pháp cuối cùng</strong> cho breaking change — hãy tối đa hóa <strong>additive-first</strong> (Google AIP-181).</li>
+<li><strong>Version sống = nợ phải đo lường và trả</strong> — mỗi version là lãi phải trả hàng tuần (test, docs, support).</li>
+<li>URL/header/media-type chỉ là <strong>công cụ</strong>; còn <strong>chính sách sunset</strong> (timeline, telemetry, giao tiếp partner) mới là điều khiến migration thành công. Chiến lược sai có thể vá; chính sách deprecation thiếu là incident.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist">
+  <li>Phân loại được <strong>10/10</strong> thay đổi trong Bảng 3 là breaking hay không (kể cả 2 case questionable).</li>
+  <li>Chạy được <strong>Lab 1 &amp; 2</strong> end-to-end: curl 2 version đúng output, reconciliation <code>0 mismatches</code>.</li>
+  <li>Vẽ được <strong>timeline sunset 90 ngày</strong> cho tình huống payment (M0→M6) mà không nhìn bài.</li>
+  <li>Trả lời được <strong>11 câu assessment</strong> không cần tra cứu.</li>
+  <li>Nêu được <strong>2 lý do chọn/không chọn date-based versioning</strong> cho hệ thống của mình.</li>
+</ul>
+
+<h3 id="p14-4">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài 12 (GraphQL vs REST):</strong> bạn đã chọn kiến trúc giao tiếp — bài này giải quyết bài toán tiếp theo mà cả hai hướng đều gặp: <em>contract thay đổi giữa 2 nhịp deploy</em>. REST negotiate version qua transport, GraphQL qua schema (<code>@deprecated</code>) — hiểu cả hai để chọn đúng khi gặp lại trade-off.</li>
+<li><strong>Bài 14 (Relational Database Design and Normalization):</strong> expand-contract ở API chỉ thành công khi <strong>DB schema cũng expand cùng lúc</strong> (cột mới, dual-write) — bài 14 đi sâu vào migration data layer: ALTER TABLE an toàn, backfill, contract schema. Hai bài tạo thành 1 quy trình migration end-to-end.</li>
+</ul>
+
+<h3 id="p14-5">Nguồn tham khảo (official)</h3>
+<ul>
+<li>RFC 8594 — <em>Sunsetting with HTTP</em></li>
+<li>RFC 9457 / 7807 — <em>Problem Details for HTTP APIs</em> (<code>application/problem+json</code>)</li>
+<li>RFC 6838 / 2046 — <em>Media type suffixes &amp; identification</em></li>
+<li>RFC 7396 (JSON Merge Patch) / 6902 (JSON Patch)</li>
+<li>Google API design guide — <strong>AIP-181</strong> (versioning), <strong>AIP-182</strong> (deprecation)</li>
+<li>Stripe API versioning docs &amp; changelog; Shopify / Slack / Heroku API deprecation policies; Microsoft Graph versioning guidance</li>
+<li>Martin Fowler — <em>Parallel Change</em> (expand-contract)</li>
+</ul>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="../../lessons/stage-03/lesson_12.html">
+    <span class="dir">← Bài trước</span>
+    GraphQL vs REST: Architecture Trade-offs
+  </a>
+  <a class="next" href="../../lessons/stage-03/lesson_14.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Relational Database Design and Normalization
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-http.min.js" integrity="sha384-f+RJaEIi+0PaFi/3NTThYVmN1nTDCo/fqfLksxit7k/6hU4BrSbGy8tXgxSQ+V9q" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-13-done ===== */
+  var KEY = "lesson-13-done";
+  var cb = document.getElementById("lesson13done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li, i) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 16: NoSQL Databases: MongoDB, Cassandra, Redis — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 3</span>
+      <span class="badge module">Module: Database Engineering</span>
+      <span class="badge">Lesson 16</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson16done">
+        <input type="checkbox" id="lesson16done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>NoSQL Databases: MongoDB, Cassandra, Redis — Khi SQL Quá Chậm, Chọn CSDL Theo Hình Dạng Dữ Liệu</h1>
+
+<blockquote>
+<p><strong>Stage 3 — Database Engineering | Module: Database Engineering | Lesson 16</strong><br>
+<strong>Bài trước</strong>: <a href="../../lessons/stage-03/lesson_15.html">Lesson 15 — SQL Query Optimization and Indexing</a><br>
+<strong>Bài sau</strong>: <a href="../../lessons/stage-03/lesson_17.html">Lesson 17 — Database Transactions and ACID Properties</a><br>
+<strong>Thời lượng ước tính</strong>: 90–120 phút · Ngôn ngữ: Tiếng Việt · Code: Java 17 + TypeScript/Node.js</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<h3 id="ten-bai">Tên bài</h3>
+<p><strong>"NoSQL Databases: MongoDB, Cassandra, Redis — Khi SQL Quá Chậm, Chọn CSDL Theo Hình Dạng Dữ Liệu"</strong></p>
+
+<h3 id="muc-tieu-hoc-tap">Mục tiêu học tập</h3>
+<p>Sau bài này, bạn sẽ:</p>
+<ol>
+<li><strong>Giải thích CAP theorem và BASE</strong> là gì, tại sao NoSQL tồn tại — không phải vì "SQL chậm" mà vì <em>một số access pattern bị dữ liệu kiểu row+join bóp nghẹt</em>.</li>
+<li><strong>Phân biệt 4 family NoSQL</strong> (document, column-family, key-value, graph) bằng hai thứ: <em>data model</em> và <em>query pattern</em> — chứ không bằng marketing.</li>
+<li><strong>Viết CRUD thực tế</strong>: MongoDB bằng Java 17 driver (<code>mongodb-driver-sync</code>), Redis bằng Node.js/TypeScript (kèm Lua script atomic), và đọc/hiểu CQL của Cassandra.</li>
+<li><strong>Thiết kế partition key và replication strategy</strong> — chọn sai partition key là chọn sai kiến trúc, không phải chọn sai "cấu hình".</li>
+<li><strong>Nhận ra khi nào KHÔNG dùng NoSQL</strong> — bao gồm cả khi nên quay lại PostgreSQL.</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+<ul>
+<li><strong>Lesson 15</strong> (SQL Query Optimization and Indexing): indexing, query plan, EXPLAIN — bạn đã biết "tối ưu từ bên trong" đi tới đâu.</li>
+<li>SQL cơ bản: JOIN, WHERE, GROUP BY, transaction.</li>
+<li>Khái niệm replication, durability, WAL.</li>
+</ul>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài 15</strong> tối ưu SQL từ bên trong (index, plan, stats). <strong>Bài 16</strong> đổi câu hỏi: <em>nếu truy vấn vượt qua mọi khả năng của index thì sao?</em> — câu trả lời thường nằm ở <strong>data model</strong>, không ở thêm index.</li>
+<li><strong>Bài 17</strong> (ACID/Transactions) cho thấy <strong>cái giá</strong> của việc bỏ ACID: khi nào bạn cần multi-document transaction trong MongoDB, và tại sao nó đắt.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="scenario-production">Scenario production: Flash-sale e-commerce (Shopee-style) trong "Ngày Đôi"</h3>
+
+<p>Hãy tưởng tượng ngày 11/11 (hoặc "Ngày Đôi") của một sàn thương mại điện tử:</p>
+<ul>
+<li><strong>200.000 giao dịch/phút</strong> ghi vào bảng <code>orders</code> trên <strong>PostgreSQL</strong>.</li>
+<li>Sản phẩm flash-sale: tồn kho 1.000 cái, <strong>50.000 người bấm mua trong 3 giây</strong>.</li>
+</ul>
+
+<p><strong>Symptom thực tế (tuần tự xuất hiện):</strong></p>
+<ol>
+<li><strong>Lock contention trên inventory row</strong>: mọi giao dịch muốn <code>UPDATE inventory SET stock = stock - 1 WHERE product_id = 42</code> — cùng 1 row, mọi transaction phải xếp hàng chờ row lock. Tốc độ ghi bị <em>serialize</em> theo 1 row.</li>
+<li><strong>WAL phình</strong>: mỗi transaction ghi WAL; 200k txn/phút → WAL grow nhanh, checkpoint không kịp, replication lag.</li>
+<li><strong>Replication lag 8 giây</strong>: standby không bắt kịp primary; đọc từ replica trả về tồn kho <em>đã hết</em> → khách "mua được" nhưng không có hàng.</li>
+<li><strong>Trang "Đơn hàng của tôi" timeout</strong>: <code>SELECT * FROM orders o JOIN order_items i ON ... JOIN products p ...</code> — 3 JOIN trên bảng hàng triệu dòng, dù có index vẫn phải heap lookup (random I/O) quá nhiều.</li>
+</ol>
+
+<p><strong>DBA đề xuất: thêm index.</strong> Nhưng:</p>
+<ul>
+<li>Index trên <code>orders(customer_id, created_at)</code> giúp phần list, <strong>không cứu được lock contention trên inventory row</strong>.</li>
+<li>Index <strong>không giảm WAL</strong>, không giảm replication lag.</li>
+<li>Bài 15 đã hết "lượt tối ưu": query plan đã optimal, index đã đủ, stats đã update — <strong>vấn đề nằm ở hình dạng dữ liệu, không ở truy vấn</strong>.</li>
+</ul>
+
+<h3 id="cau-hoi-mo">Câu hỏi mở</h3>
+<blockquote class="socratic">
+<p><em>Chúng ta đang buộc dữ liệu vào một hình dạng (row + JOIN) không hợp với access pattern. Nếu thiết kế lại data model từ đầu bằng NoSQL — chọn engine nào cho từng phần?</em></p>
+</blockquote>
+
+<p><strong>3 ứng viên gợi mở:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Phần của hệ thống</th><th>Ứng viên</th><th>Vì sao</th></tr>
+</thead>
+<tbody>
+<tr><td>Đơn hàng (order + items)</td><td><strong>MongoDB</strong></td><td>Order là 1 document lồng items → đọc "đơn của tôi" = 1 document read, bỏ JOIN</td></tr>
+<tr><td>Log events (append-only, theo thời gian)</td><td><strong>Cassandra</strong></td><td>Wide-row theo thời gian, write throughput cao, TTL tự purge</td></tr>
+<tr><td>Session / flash-sale counter</td><td><strong>Redis</strong></td><td>Counter + TTL + atomic Lua, latency &lt; 5ms (số minh họa)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Bài này sẽ trả lời: <strong>chọn bằng gì, tại sao, và cái giá của mỗi lựa chọn.</strong></p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="code-a">Code A — TypeScript/Node.js + Redis: Flash-sale counter an toàn</h3>
+
+<p><strong>Vấn đề</strong>: 50.000 request mua hàng đồng thời, chỉ bán đúng 1.000. Dùng <code>DECR</code> rời rạc → race condition bán vượt tồn kho.</p>
+<p><strong>Giải pháp</strong>: Lua script — Redis thực thi Lua <strong>nguyên tử trên 1 key</strong> (single-threaded event loop), nên check-and-decrement không bị xen giữa.</p>
+
+<h4 id="chuan-bi-a">Chuẩn bị</h4>
+<pre><code class="language-bash">docker run -d -p 6379:6379 --name redis7 redis:7
+mkdir flashsale &amp;&amp; cd flashsale
+npm init -y
+npm i ioredis</code></pre>
+
+<h4 id="source-a">Source — <code>flashsale.ts</code></h4>
+<pre><code class="language-typescript">import Redis from "ioredis";
+
+const redis = new Redis({ host: "127.0.0.1", port: 6379 });
+
+const STOCK_KEY = "stock:product:42";
+const INITIAL_STOCK = 1000;
+const CONCURRENT_BUYERS = 1500; // nhiều hơn stock để chứng minh không oversell
+
+// Lua: atomic check-and-decrement.
+// KEYS[1] = stock key; ARGV[1] = quantity cần mua.
+// Trả về: stock còn lại nếu OK, -1 nếu hết hàng.
+const CHECK_AND_DECREMENT = `
+local stock = tonumber(redis.call('GET', KEYS[1]) or '0')
+local qty = tonumber(ARGV[1])
+if stock &gt;= qty then
+  redis.call('DECRBY', KEYS[1], qty)
+  return stock - qty
+else
+  return -1
+end
+`;
+
+async function buyOne(userId: number): Promise&lt;"OK" | "SOLD_OUT"&gt; {
+  // EVALSHA/EVAL: chạy script trên server — không round-trip logic về client
+  const remaining = (await redis.eval(
+    CHECK_AND_DECREMENT, 1, STOCK_KEY, "1"
+  )) as number;
+  return remaining &gt;= 0 ? "OK" : "SOLD_OUT";
+}
+
+async function main() {
+  // 1. Khởi tạo tồn kho
+  await redis.set(STOCK_KEY, INITIAL_STOCK);
+  console.log(`stock initialized = ${INITIAL_STOCK}`);
+
+  // 2. 1500 buyer đồng thời
+  const results = await Promise.all(
+    Array.from({ length: CONCURRENT_BUYERS }, (_, i) =&gt; buyOne(i))
+  );
+
+  const sold = results.filter((r) =&gt; r === "OK").length;
+  const soldOut = results.filter((r) =&gt; r === "SOLD_OUT").length;
+  const finalStock = await redis.get(STOCK_KEY);
+
+  console.log(`sold = ${sold}, sold_out = ${soldOut}, final_stock = ${finalStock}`);
+  // Expected:
+  // sold = 1000, sold_out = 500, final_stock = 0
+  // → KHÔNG BAO GIỜ oversell (sold không vượt 1000)
+
+  // 3. TTL: flash-sale hết hạn sau 60 giây → key tự xóa, không rác
+  await redis.expire(STOCK_KEY, 60);
+  const ttl = await redis.ttl(STOCK_KEY);
+  console.log(`ttl = ${ttl}s (expected &lt;= 60)`);
+
+  redis.disconnect();
+}
+
+main().catch((e) =&gt; {
+  console.error(e);
+  process.exit(1);
+});</code></pre>
+
+<h4 id="chay-a">Cách chạy</h4>
+<pre><code class="language-bash">npx tsx flashsale.ts
+# nếu chưa có tsx: npm i -D tsx</code></pre>
+
+<h4 id="expected-a">Expected output</h4>
+<pre><code class="language-bash">stock initialized = 1000
+sold = 1000, sold_out = 500, final_stock = 0
+ttl = 60s (expected &lt;= 60)</code></pre>
+
+<h4 id="giai-thich-a">Giải thích từng bước</h4>
+<ol>
+<li><strong>Connection</strong>: <code>new Redis(...)</code> mở 1 TCP connection tới Redis 7. ioredis tự reconnect, nhưng script này ngắn gọn nên disconnect ở cuối.</li>
+<li><strong>Lua <code>EVAL</code></strong>: thay vì <code>GET</code> rồi <code>DECR</code> (2 command → 2 moment, client khác có thể chen giữa), ta gửi 1 script. Redis <strong>single-threaded</strong>: script chạy không xen với command khác → check và decrement là 1 atomic unit. Đây là bản chất "atomicity theo document/command" của Redis — khác hẳn row lock của PostgreSQL (Lesson 15).</li>
+<li><strong>Pipeline không cần ở đây</strong>: mỗi buyer chỉ 1 EVAL; nhưng nếu cần SET + EXPIRE khởi tạo, dùng <code>pipeline</code> để giảm RTT.</li>
+<li><strong>TTL</strong>: <code>EXPIRE</code> đặt thời gian sống — flash-sale key tự hủy, tránh key rác tích tụ.</li>
+</ol>
+
+<h4 id="kiem-chung-a">Cách kiểm chứng</h4>
+<pre><code class="language-bash"># terminal 2: xem mọi command server nhận (MONITOR)
+redis-cli MONITOR
+
+# terminal 3: bắn 100 request nữa, thấy EVAL liên tục
+redis-cli EVAL "return redis.call('GET', KEYS[1])" 1 stock:product:42</code></pre>
+
+<div class="callout tip">
+<p><strong>Bài học</strong>: <em>atomicity ở đây đến từ single-thread + Lua, không từ transaction journal.</em> Redis không có WAL như PostgreSQL — đó là trade-off Part 9.</p>
+</div>
+
+<hr>
+
+<h3 id="code-b">Code B — Java 17 + MongoDB: Đơn hàng dạng embedded document</h3>
+
+<p><strong>Vấn đề</strong>: <code>orders</code> + <code>order_items</code> JOIN mỗi khi đọc "đơn của tôi".</p>
+<p><strong>Giải pháp</strong>: document lồng items — <strong>pre-joined read</strong>. Claim đơn hàng bằng <code>findOneAndUpdate</code> với filter <code>status: "PENDING"</code> — atomicity <strong>document-level</strong>, không cần <code>SELECT FOR UPDATE</code>.</p>
+
+<h4 id="chuan-bi-b">Chuẩn bị</h4>
+<pre><code class="language-bash">docker run -d -p 27017:27017 --name mongo7 mongo:7
+mkdir order-service &amp;&amp; cd order-service</code></pre>
+
+<p><code>pom.xml</code> (thành phần chính):</p>
+<pre><code class="language-markup">&lt;dependency&gt;
+  &lt;groupId&gt;org.mongodb&lt;/groupId&gt;
+  &lt;artifactId&gt;mongodb-driver-sync&lt;/artifactId&gt;
+  &lt;version&gt;5.1.0&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+
+<h4 id="source-b">Source — <code>OrderService.java</code> (Java 17)</h4>
+<pre><code class="language-java">import com.mongodb.client.*;
+import com.mongodb.client.model.*;
+import org.bson.Document;
+import org.bson.conversions.Bson;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class OrderService {
+
+    static final String URI = "mongodb://localhost:27017";
+    static final String DB = "ecommerce";
+    static final String COLL = "orders";
+
+    public static void main(String[] args) throws Exception {
+        try (MongoClient client = MongoClients.create(URI)) {
+            MongoDatabase db = client.getDatabase(DB);
+            MongoCollection&lt;Document&gt; orders = db.getCollection(COLL);
+            orders.drop();
+
+            // 1. Seed 10 đơn PENDING — mỗi đơn lồng items (embedded)
+            for (int i = 0; i &lt; 10; i++) {
+                Document order = new Document()
+                        .append("_id", "order-" + i)
+                        .append("customer_id", "cust-" + (i % 3))
+                        .append("status", "PENDING")
+                        .append("total", 100_000 + i)
+                        .append("items", List.of(
+                                new Document("sku", "SKU-A").append("qty", 2).append("price", 50_000),
+                                new Document("sku", "SKU-B").append("qty", 1).append("price", 25_000)
+                        ));
+                orders.insertOne(order);
+            }
+            System.out.println("seeded 10 PENDING orders");
+
+            // 2. Đọc "đơn của tôi" — KHÔNG có JOIN, 1 document read
+            Bson byCustomer = Filters.eq("customer_id", "cust-1");
+            Document one = orders.find(byCustomer).first();
+            System.out.println("read without JOIN: " + one.toJson());
+
+            // 3. 30 worker song song claim 10 đơn — mỗi đơn chỉ claim 1 lần
+            AtomicInteger claimedTotal = new AtomicInteger();
+            Map&lt;String, String&gt; winner = new ConcurrentHashMap&lt;&gt;();
+            ExecutorService pool = Executors.newFixedThreadPool(30);
+            CountDownLatch latch = new CountDownLatch(30);
+
+            for (int w = 0; w &lt; 30; w++) {
+                final int workerId = w;
+                pool.submit(() -&gt; {
+                    try {
+                        String orderId = "order-" + (workerId % 10);
+                        // Atomic: filter status=PENDING rồi update — ai update được trước thắng
+                        Bson filter = Filters.and(
+                                Filters.eq("_id", orderId),
+                                Filters.eq("status", "PENDING")
+                        );
+                        Bson update = Updates.combine(
+                                Updates.set("status", "CLAIMED"),
+                                Updates.set("claimed_by", "worker-" + workerId)
+                        );
+                        Document after = orders.findOneAndUpdate(
+                                filter, update,
+                                new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)
+                        );
+                        if (after != null &amp;&amp; "CLAIMED".equals(after.getString("status"))) {
+                            winner.putIfAbsent(orderId, "worker-" + workerId);
+                            claimedTotal.incrementAndGet();
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    } finally {
+                        latch.countDown();
+                    }
+                });
+            }
+            latch.await(30, TimeUnit.SECONDS);
+            pool.shutdown();
+
+            // 4. Kiểm chứng
+            long stillPending = orders.countDocuments(Filters.eq("status", "PENDING"));
+            long claimed = orders.countDocuments(Filters.eq("status", "CLAIMED"));
+            System.out.println("claimed=" + claimed + " (expected 10), stillPending="
+                    + stillPending + " (expected 0)");
+            System.out.println("total successful claims=" + claimedTotal.get()
+                    + " (expected 10 — không có đơn nào bị claim 2 lần)");
+            // Expected: claimed=10, total successful claims=10
+            // → findOneAndUpdate trả null cho các worker đến sau: mỗi đơn đúng 1 winner
+
+            // 5. Document quá 16MB bị MongoDB reject (xem PART 8)
+            System.out.println("done");
+        }
+    }
+}</code></pre>
+
+<h4 id="chay-b">Cách chạy</h4>
+<pre><code class="language-bash">mvn -q compile exec:java -Dexec.mainClass=OrderService
+# (kèm plugin exec-maven-plugin trong pom, hoặc biên dịch rồi chạy java -cp target/classes:... OrderService)</code></pre>
+
+<h4 id="expected-b">Expected output</h4>
+<pre><code class="language-bash">seeded 10 PENDING orders
+read without JOIN: { "_id": "order-1", "customer_id": "cust-1", "status": "PENDING", ... }
+claimed=10 (expected 10), stillPending=0 (expected 0)
+total successful claims=10 (expected 10 — không có đơn nào bị claim 2 lần)
+done</code></pre>
+
+<h4 id="giai-thich-b">Giải thích từng bước</h4>
+<ol>
+<li><strong>Embedded document</strong>: <code>items</code> là mảng con trong <code>order</code> → đọc đơn hàng = <strong>1 document read</strong>, không JOIN. Đây là "pre-joined read": bạn <em>trả giá</em> bằng cách duplicate/thiết kế lại cấu trúc, để <em>đọc nhanh</em>.</li>
+<li><strong><code>findOneAndUpdate</code> với filter <code>status: "PENDING"</code></strong>: MongoDB thực thi filter + update <strong>nguyên tử trên 1 document</strong> (trên cùng 1 document, không cần transaction đa-document — đó là Lesson 17). Worker đến sau thấy <code>status != PENDING</code> → filter không khớp → trả <code>null</code>.</li>
+<li><strong>So sánh với Lesson 15</strong>: <code>SELECT ... FOR UPDATE</code> trong PostgreSQL cũng làm được, nhưng phải giữ row lock trong transaction; ở MongoDB ta dùng <em>conditional update</em> — pattern "claim" phổ biến cho job queue.</li>
+</ol>
+
+<h4 id="kiem-chung-b">Cách kiểm chứng</h4>
+<pre><code class="language-bash">mongosh ecommerce --eval 'db.orders.find({status:"CLAIMED"}, {_id:1, claimed_by:1}).toArray()'
+# mỗi _id xuất hiện đúng 1 lần
+
+mongosh ecommerce --eval 'db.orders.find({customer_id:"cust-1"}).explain("executionStats")'
+# stage = IXSCAN hoặc COLLSCAN trên collection nhỏ — không có "JOIN" stage</code></pre>
+
+<hr>
+
+<h3 id="code-c">Code C — CQL snippet: partition clustering (Cassandra)</h3>
+
+<p>Không bắt buộc chạy (cần container Cassandra), nhưng <strong>đọc để hiểu query model</strong>:</p>
+
+<pre><code class="language-sql">-- keyspace: 1 keyspace = 1 "database" với replication strategy riêng
+CREATE KEYSPACE IF NOT EXISTS iot
+  WITH replication = {'class': 'NetworkTopologyStrategy', 'datacenter1': 3};
+
+USE iot;
+
+-- Query pattern TRƯỚC khi design schema:
+--   "Lấy 7 ngày data của 1 device, mới nhất trước"
+-- → partition key = device_id + time_bucket, clustering key = event_time DESC
+CREATE TABLE events_by_device_by_date (
+  device_id    uuid,
+  bucket       date,          -- partition key (kèm device_id)
+  event_time   timestamp,
+  metric       text,
+  value        double,
+  PRIMARY KEY ((device_id, bucket), event_time)
+) WITH CLUSTERING ORDER BY (event_time DESC)
+  AND default_time_to_live = 7776000;  -- 90 ngày, TTL tự purge
+
+-- Write: append-only, coordinator ghi tới RF node
+INSERT INTO events_by_device_by_date
+  (device_id, bucket, event_time, metric, value)
+VALUES (550e8400-e29b-41d4-a716-446655440000, '2026-12-21', toTimestamp(now()), 'temp', 36.5);
+
+-- Read: partition lookup — KHÔNG cần ALLOW FILTERING,
+-- vì WHERE chỉ chạm partition key + clustering key
+-- (dùng CÙNG uuid với INSERT; uuid() trong WHERE sẽ sinh UUID mới → không match)
+SELECT event_time, metric, value
+FROM events_by_device_by_date
+WHERE device_id = 550e8400-e29b-41d4-a716-446655440000 AND bucket = '2026-12-21'
+ORDER BY event_time DESC LIMIT 100;</code></pre>
+
+<p><strong>Chú thích từng bước:</strong></p>
+<ul>
+<li><code>PRIMARY KEY ((device_id, bucket), event_time)</code>: ngoặc kép = <strong>partition key</strong> (hash phân tán data ra ring), ngoặc đơn = <strong>clustering key</strong> (thứ tự trong 1 partition).</li>
+<li><code>default_time_to_live</code>: dữ liệu tự hết hạn — không cần <code>DELETE</code> (tránh tombstone, xem PART 8).</li>
+<li>Query có <code>WHERE</code> trên đúng partition key → Cassandra chỉ đọc <strong>1 node</strong> (và replica), không quét cluster.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="cap-theorem">CAP theorem — tại sao "P" luôn có mặt trong production</h3>
+
+<p><strong>CAP (Gilbert &amp; Lynch 2002, từ ý tưởng Brewer 2000)</strong>: trong một distributed system, khi <strong>Partition</strong> xảy ra (mạng đứt giữa các node), bạn chỉ còn 2 lựa chọn:</p>
+<ul>
+<li><strong>C (Consistency)</strong>: mọi node thấy cùng 1 dữ liệu tại cùng thời điểm (linearizable).</li>
+<li><strong>A (Availability)</strong>: mọi request nhận được response (không lỗi), dù node cũ chưa sync.</li>
+</ul>
+
+<p><strong>P không phải lựa chọn</strong> — partition là <em>mặc định</em> của distributed system (mạng luôn có thể đứt: switch chết, GC pause, cable cắt). Nên câu hỏi thực tế là: <em>khi partition xảy ra, bạn chọn C hay A?</em></p>
+<ul>
+<li><strong>CP</strong>: MongoDB với <code>writeConcern: majority</code> + <code>readConcern: majority</code> — ghi chỉ ack khi đa số replica nhận; khi partition, node không đủ majority → <strong>từ chối ghi</strong> (hy sinh availability).</li>
+<li><strong>AP</strong>: Cassandra mặc định có thể ghi vào node sống dù thiếu replica (tunable — bạn hạ <code>QUORUM</code> xuống <code>ONE</code>); Dynamo-style (DynamoDB, Riak) ưu tiên availability.</li>
+<li><strong>CA</strong>: chỉ có ý nghĩa khi <strong>không distributed</strong> (single-node PostgreSQL) — trong distributed world, "CA" gần như là overclaim.</li>
+</ul>
+
+<div class="callout warn">
+<p><strong>Oversimplification cần nói rõ</strong>: CAP mô tả <em>khi có partition</em>, nhưng phần lớn thời gian mạng <em>hoạt động tốt</em>. <strong>PACELC (Abadi 2012)</strong> bổ sung: <strong>Else</strong> (khi không partition) bạn vẫn trade <strong>Latency vs Consistency</strong> — đó là lý do Cassandra có <code>LOCAL_QUORUM</code> (consistency cao trong region, latency thấp), và vì sao bạn chọn <code>w:1</code> (nhanh, dễ mất dữ liệu) hay <code>w:majority</code> (chậm hơn, an toàn hơn).</p>
+</div>
+
+<h3 id="base-vs-acid">BASE vs ACID</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>ACID (SQL)</th><th>BASE (NoSQL phân tán)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Ý nghĩa</strong></td><td>Atomic, Consistent, Isolated, Durable</td><td><strong>B</strong>asically <strong>A</strong>vailable, <strong>S</strong>oft state, <strong>E</strong>ventually consistent</td></tr>
+<tr><td><strong>"Mềm" ở đâu</strong></td><td>Transaction commit là điểm không vênh</td><td>Replica có log/clock riêng → <strong>replication lag</strong> → đọc có thể thấy bản cũ</td></tr>
+<tr><td><strong>Khi nào cần</strong></td><td>Ledger, payment, mọi thứ phải đúng</td><td>Cache, counter, log, catalog — chấp nhận "sớm muộn cũng đúng"</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>"Soft state"</strong> = trạng thái có thể thay đổi mà không cần input mới (ví dụ: replica tự catch-up). <strong>"Eventually consistent"</strong> = <em>nếu ngừng ghi</em>, mọi replica <em>cuối cùng</em> sẽ giống nhau — câu hỏi là "cuối cùng" là bao lâu (replication lag 8s trong scenario Part 2 chính là cửa sổ đó).</p>
+
+<h3 id="data-model-la-query-model">Data model là query model</h3>
+<p>Đây là <strong>first principles cốt lõi</strong> của bài:</p>
+<ul>
+<li><strong>Document (MongoDB)</strong>: query "đơn của tôi" = <code>find({customer_id})</code> — data đã được <strong>pre-join</strong>. Đọc nhanh = <strong>ghi phức tạp hơn</strong> (denormalize, cập nhật nhiều chỗ nếu data share).</li>
+<li><strong>Column-family (Cassandra)</strong>: query pattern quyết định <strong>partition key</strong> — "wide row" theo thời gian. Ghi append cực nhanh; query <em>ngoài</em> partition key = full-cluster scan (cấm).</li>
+<li><strong>Key-value (Redis)</strong>: lookup theo key O(1) — không query, chỉ <em>get/set</em>. Bạn phải tự tổ chức key space.</li>
+<li><strong>Graph (Neo4j/JanusGraph)</strong>: quan hệ là first-class — traversal 3 độ sâu nhanh bất thường; quan hệ nhiều thì đừng dùng.</li>
+</ul>
+
+<div class="callout tip">
+<p><strong>Nguyên tắc</strong>: <em>Đọc nhanh = ghi phức tạp hơn / duplicate dữ liệu hơn.</em> Denormalization không phải "sai" — nó là <strong>trade-off có chủ đích</strong>.</p>
+</div>
+
+<h3 id="lsm-vs-btree">Internals: LSM-tree vs B-tree (vì sao Cassandra ghi nhanh)</h3>
+<ul>
+<li><strong>B-tree</strong> (PostgreSQL, MongoDB WiredTiger cũng có B-tree option): ghi = random I/O tới leaf page (read-modify-write), nhưng <strong>đọc 1 key = 1 đường xuống tree</strong> → read amplification thấp.</li>
+<li><strong>LSM-tree</strong> (Cassandra, RocksDB): ghi = <strong>append</strong> vào memtable (RAM) → flush thành <strong>SSTable</strong> (immutable) → <strong>compaction</strong> gộp các SSTable. Write sequential → ghi rất nhanh, nhưng <strong>đọc phải kiểm tra nhiều SSTable</strong> → dùng <strong>Bloom filter</strong> (probabilistic: "chắc chắn không có" / "có thể có") để bỏ qua file không liên quan.</li>
+<li><strong>Trade-off</strong>: write amplification (compaction ghi lại data) vs read amplification (kiểm tra nhiều file). <strong>WiredTiger (MongoDB)</strong>: MVCC (multi-version concurrency control — đọc không chặn ghi), compression, cache ~50% RAM mặc định.</li>
+<li><strong>Redis</strong>: không có storage engine kiểu này — data primarily <strong>in-memory</strong>; durability qua <strong>RDB</strong> (snapshot) và <strong>AOF</strong> (append-only file, <code>appendfsync always|everysec|never</code>).</li>
+</ul>
+
+<h3 id="gia-dinh-nosql">Giả định khi dùng NoSQL (bạn phải chấp nhận)</h3>
+<ol>
+<li><strong>Access pattern ổn định</strong> — bạn biết query sẽ là gì <em>trước khi</em> design schema (Cassandra: query-first design).</li>
+<li><strong>Append nhiều hơn update</strong> (log, event, counter).</li>
+<li><strong>Scale ngang</strong> quan trọng hơn strong transaction xuyên nhiều document.</li>
+<li><strong>Không cần JOIN phức tạp</strong> — hoặc bạn duplicate dữ liệu để tránh nó.</li>
+</ol>
+
+<p>Nếu 1 trong 4 giả định sai → quay lại SQL (Lesson 15/17) là quyết định đúng, không phải thất bại.</p>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="mongodb-internals">MongoDB — sharding, aggregation, change streams</h3>
+<ul>
+<li><strong>Sharding</strong>: data chia theo <strong>shard key</strong>. 3 loại:
+  <ul>
+  <li><strong>Ranged</strong>: <code>_id</code> theo thứ tự → ghi dồn vào 1 shard cuối (<strong>hotspot</strong> khi ObjectId tăng dần — thực tế ObjectId có timestamp phía trước nên vẫn hotspot ở "shard cuối").</li>
+  <li><strong>Hashed</strong>: hash(shard_key) phân tán đều → <strong>đọc theo range kém</strong> (không còn thứ tự).</li>
+  <li><strong>Zones</strong>: géo/tenant data vào shard cụ thể.</li>
+  </ul>
+</li>
+<li><strong>Architecture</strong>: <code>mongos</code> (router) → <strong>shards</strong> (replica set) + <strong>config servers</strong> (metadata). Client hỏi mongos → mongos tra config → route tới shard chứa key.</li>
+<li><strong>Aggregation pipeline</strong>: <code>$match → $group → $sort → $project</code> — như SQL GROUP BY nhưng theo stage; pipeline lớn có thể <strong>OOM</strong> (PART 8).</li>
+<li><strong>Change streams</strong>: CDC (change data capture) — <code>watch()</code> trên collection phát ra change events → dùng làm outbox thay cho poll (xem PART 7).</li>
+</ul>
+
+<h3 id="cassandra-internals">Cassandra — ring, vnodes, tunable consistency, compaction</h3>
+<ul>
+<li><strong>Ring topology</strong>: mọi node ngang hàng; client kết nối <strong>coordinator</strong> (node bất kỳ). Coordinator dùng <strong>consistent hashing</strong> để biết node nào chứa key.</li>
+<li><strong>vnodes</strong>: mỗi node nhiều virtual nodes → phân tán đều hơn, thêm/bớt node dễ hơn (không cần di chuyển toàn bộ data theo range cố định).</li>
+<li><strong>Replication Factor (RF)</strong> &amp; strategy: <code>NetworkTopologyStrategy</code> đặt RF per datacenter. Ghi đi tới <strong>replica set</strong> theo hash.</li>
+<li><strong>Tunable consistency</strong>: <code>ONE / QUORUM / ALL</code> (global) và <code>LOCAL_QUORUM / EACH_QUORUM</code> (theo DC). Công thức bất di bất dịch: <strong>W + R &gt; RF</strong> ⇒ đảm bảo đọc gặp bản ghi mới nhất (quorum overlap). Ví dụ RF=3, W=QUORUM(2), R=QUORUM(2) → 2+2 &gt; 3 ✓.</li>
+<li><strong>Compaction</strong>: STCS (Size-Tiered — gộp file cùng kích thước, write-friendly) vs LCS (Leveled — read-friendly, ít read amplification) vs TWCS (Time-Window — cho time-series, gộp theo cửa sổ giờ).</li>
+<li><strong>Tombstone</strong>: <code>DELETE</code> không xóa ngay mà ghi <em>marker</em> — đọc phải bỏ qua marker. Tombstone tích tụ → <strong>đọc chậm</strong> (đây là lý do TTL tốt hơn DELETE).</li>
+<li><strong>Secondary index (2i)</strong>: index phân tán <em>qua mọi node</em> — query vẫn phải gom data từ toàn cluster rồi filter → gần như <strong>full-scan</strong>. <strong>Materialized view</strong> cũng có cạm bẫy (write path 2 bảng, lỗi tiềm ẩn khi node chết giữa chừng).</li>
+</ul>
+
+<h3 id="redis-internals">Redis — event loop, persistence, cluster, streams</h3>
+<ul>
+<li><strong>Single-threaded event loop</strong> (core commands): mỗi command chạy 1 lần, không cần lock/mutex → <strong>bỏ hoàn toàn race condition trong core</strong>. Dùng <code>epoll</code>/<code>kqueue</code> I/O multiplexing. <em>Hy sinh</em>: 1 CPU core xử lý command → Redis 6+ có <strong>I/O threads</strong> (chỉ cho network I/O, command vẫn tuần tự).</li>
+<li><strong>RESP</strong> (REdis Serialization Protocol): protocol text/binary đơn giản, parse nhanh.</li>
+<li><strong>Persistence</strong>: <strong>RDB</strong> (snapshot nhị phân — mất dữ liệu từ lần snapshot cuối) vs <strong>AOF</strong> (ghi từng command; <code>always</code> an toàn nhất nhưng chậm nhất, <code>everysec</code> là cân bằng phổ biến — <em>cửa sổ mất dữ liệu ~1 giây</em>). Kết hợp cả hai được.</li>
+<li><strong>Redis Cluster</strong>: <strong>16384 hash slots</strong>; <code>CRC16(key) mod 16384</code> → slot → node. Thêm node = <strong>migrate slot</strong>. Failover: replica promotion (Sentinel hoặc Cluster tự).</li>
+<li><strong>Pub/Sub vs Streams</strong>: pub/sub = fire-and-forget (không lưu, subscriber offline là mất); <strong>Streams</strong> = log có lưu, <strong>consumer group</strong>, <code>XACK</code>, <strong>PEL</strong> (Pending Entries List) — cho exactly-once-ish processing, job queue.</li>
+</ul>
+
+<h3 id="concurrency-failure">Concurrency &amp; failure (cross-engine)</h3>
+<ul>
+<li><strong>Fencing token</strong> cho distributed lock: token tăng dần theo mỗi lần acquire — lock cũ khi "tái sinh" sẽ có token nhỏ hơn → bị từ chối. (Redis <code>SET NX PX</code> không tự có fencing — cần Lua + version/epoch.)</li>
+<li><strong>Retry with backoff</strong>: exponential + jitter — tránh retry storm.</li>
+<li><strong>Poison-pill</strong>: message làm worker crash lặp lại → cần DLQ (dead-letter queue).</li>
+<li><strong>Network partition</strong> từng engine: MongoDB majority write bị chặn; Cassandra ghi vào node sống (bạn chọn consistency); Redis Cluster split-brain → cần quorum/votes.</li>
+<li><strong>Resource exhaustion</strong>: Redis <code>maxmemory-policy</code> (đặc biệt <code>allkeys-lru</code> — lặng lẽ xóa key, xem PART 8), Lua script chặn event loop, MongoDB aggregation phình RAM.</li>
+</ul>
+
+<h3 id="scalability">Scalability</h3>
+<ul>
+<li><strong>MongoDB</strong>: thêm shard (horizontal), read replica cho read-heavy.</li>
+<li><strong>Cassandra</strong>: thêm node → vnodes tự phân tán lại data (no downtime, nhưng <strong>repair</strong> cần chạy).</li>
+<li><strong>Redis</strong>: vertical trước (RAM), sau đó Cluster (horizontal theo slot).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="cap-triangle">6.1 CAP triangle — 3 engine vào nhánh nào</h3>
+
+<pre class="mermaid">graph TB
+  subgraph CAP["CAP Theorem (Gilbert &amp; Lynch 2002)"]
+    C["C — Consistency&lt;br/&gt;mọi node thấy cùng 1 giá trị"]
+    A["A — Availability&lt;br/&gt;mọi request nhận response"]
+    P["P — Partition tolerance&lt;br/&gt;mạng có thể đứt (MẶC ĐỊNH)"]
+    C --- A
+    A --- P
+    P --- C
+    CP["CP (chọn consistency khi partition)&lt;br/&gt;MongoDB w:majority&lt;br/&gt;Zookeeper, etcd"]
+    AP["AP (chọn availability khi partition)&lt;br/&gt;Cassandra tunable (W=ONE)&lt;br/&gt;Dynamo-style: DynamoDB, Riak"]
+    CA["CA — gần như chỉ single-node&lt;br/&gt;PostgreSQL 1 node (không distributed)"]
+    CP -.->|"khi partition: từ chối ghi"| P
+    AP -.->|"khi partition: vẫn serve, data có thể lệch"| P
+    CA -.->|"không distributed nên không có P"| C
+  end</pre>
+
+<p><strong>Caption từng mũi tên:</strong></p>
+<ul>
+<li><code>CP → P</code>: khi partition xảy ra, node mất majority <strong>từ chối ghi</strong> (hy sinh A để giữ C). MongoDB <code>w:majority</code> hoạt động theo cách này.</li>
+<li><code>AP → P</code>: khi partition, node vẫn nhận ghi (hy sinh C — dữ liệu 2 phía lệch nhau, eventual reconcile).</li>
+<li><code>CA → C</code>: không distributed thì không gặp partition — nhưng bạn cũng không scale ngang.</li>
+</ul>
+
+<p><strong>PACELC bổ sung (không vẽ được trong tam giác)</strong>: Else (mạng tốt) → <strong>Latency vs Consistency</strong>: <code>w:1</code> nhanh hơn nhưng dễ mất ghi; <code>LOCAL_QUORUM</code> chậm hơn 1 chút nhưng nhất quán trong region.</p>
+
+<h3 id="arch-compare">6.2 Architecture so sánh: 4 engine</h3>
+
+<pre class="mermaid">graph TB
+  subgraph PG["PostgreSQL — single primary"]
+    APP1[App] --&gt; P1[(Primary&lt;br/&gt;read-write)]
+    P1 --&gt;|WAL stream| R1[(Replica&lt;br/&gt;read-only / failover)]
+  end
+
+  subgraph MONGO["MongoDB — shard cluster"]
+    APP2[App] --&gt; M[Mongos router]
+    M --&gt; CFG[(Config servers&lt;br/&gt;metadata + shard key map)]
+    M --&gt; S1[Shard 1&lt;br/&gt;Replica Set]
+    M --&gt; S2[Shard 2&lt;br/&gt;Replica Set]
+    S1 &lt;--&gt;|replSet| S1R[(secondaries)]
+    S2 &lt;--&gt;|replSet| S2R[(secondaries)]
+  end
+
+  subgraph CASS["Cassandra — ring (gossip)"]
+    APP3[App] --&gt; CO[Coordinator node&lt;br/&gt;bất kỳ]
+    CO --&gt; N1((Node 1&lt;br/&gt;vnodes))
+    CO --&gt; N2((Node 2&lt;br/&gt;vnodes))
+    CO --&gt; N3((Node 3&lt;br/&gt;vnodes))
+    N1 &lt;--&gt;|gossip + repair| N2
+    N2 &lt;--&gt;|gossip + repair| N3
+    N3 &lt;--&gt;|gossip + repair| N1
+  end
+
+  subgraph REDIS["Redis Cluster — hash slots"]
+    APP4[App] --&gt; R1S[client → node bất kỳ&lt;br/&gt;MOVED redirect]
+    R1S --&gt; SL["slot 0-5460 → Node A"]
+    R1S --&gt; SM["slot 5461-10922 → Node B"]
+    R1S --&gt; SR["slot 10923-16383 → Node C"]
+    SL --&gt; RA[(Node A + replica)]
+    SM --&gt; RB[(Node B + replica)]
+    SR --&gt; RC[(Node C + replica)]
+  end</pre>
+
+<p><strong>Caption:</strong></p>
+<ul>
+<li><strong>PostgreSQL</strong>: 1 primary ghi, replica nhận WAL — failover cần election. Đơn giản, nhưng ghi bottleneck ở 1 node.</li>
+<li><strong>MongoDB</strong>: mongos route theo shard key; config server giữ metadata. Scale ngang nhưng <strong>shard key quyết định mọi thứ</strong> (hotspot hay không).</li>
+<li><strong>Cassandra</strong>: không có "node chủ" — coordinator bất kỳ, gossip lan truyền state. Thêm node = data tự phân tán (vnodes).</li>
+<li><strong>Redis Cluster</strong>: <code>CRC16(key) mod 16384</code> → slot; sai node trả <code>MOVED</code> redirect client.</li>
+</ul>
+
+<h3 id="lsm-btree">6.3 LSM-tree write path vs B-tree</h3>
+
+<pre class="mermaid">graph LR
+  subgraph LSM["LSM-tree — Cassandra / RocksDB"]
+    W1[Write] --&gt; M[Memtable RAM&lt;br/&gt;sorted]
+    M --&gt;|full / flush| S[SSTable 1 immutable]
+    M --&gt;|flush| S2[SSTable 2]
+    S --&gt; C{{Compaction&lt;br/&gt;gộp + sort + drop tombstone}}
+    S2 --&gt; C
+    C --&gt; S3[SSTable lớn hơn]
+    R1[Read key K] --&gt; BF{Bloom filter&lt;br/&gt;key có mặt?}
+    BF --&gt;|chắc chắn KHÔNG có| SK[skip SSTable — không đọc disk]
+    BF --&gt;|có thể có| SM[seek SSTable — check key]
+  end
+
+  subgraph BT["B-tree — PostgreSQL / InnoDB"]
+    W2[Write] --&gt;|random I/O update leaf| T[(B-tree pages&lt;br/&gt;read-modify-write)]
+    T --&gt; J[(WAL trước — durability)]
+    R2[Read key K] --&gt;|O height ~ 3-4| T
+  end</pre>
+
+<p><strong>Caption:</strong></p>
+<ul>
+<li><strong>LSM</strong>: ghi = append (sequential I/O) → <strong>nhanh</strong>. Nhưng đọc phải check nhiều SSTable → <strong>Bloom filter</strong> loại file; <strong>compaction</strong> ghi lại data (write amplification).</li>
+<li><strong>B-tree</strong>: ghi = random update (chậm hơn) nhưng đọc 1 đường xuống tree (read amplification thấp) + WAL cho durability.</li>
+<li><strong>Hệ quả</strong>: Cassandra ghi 200k/s dễ (số minh họa), nhưng phải manage compaction/tombstone; PostgreSQL đọc point-query nhanh, nhưng write-heavy bị WAL + checkpoint bottleneck (scenario Part 2).</li>
+</ul>
+
+<h3 id="partition-clustering">6.4 Cassandra partition key + clustering key (wide-row)</h3>
+
+<pre class="mermaid">graph TB
+  subgraph RING["Consistent hashing ring"]
+    K["Key: device_id=U1, bucket=2026-12-21&lt;br/&gt;event_time=..."] --&gt; H["hash(partition key)&lt;br/&gt;→ partition P"]
+    H --&gt; N1B[Node A — primary&lt;br/&gt;P]
+    H --&gt; N2B[Node B — replica 1&lt;br/&gt;P]
+    H --&gt; N3B[Node C — replica 2&lt;br/&gt;P]
+  end
+  subgraph ROW["Wide-row INSIDE partition P"]
+    direction TB
+    R0["partition key: U1+2026-12-21"]
+    R1["clustering event_time DESC&lt;br/&gt;23:59:01 temp=36.5"]
+    R2["23:58:59 temp=36.4"]
+    R3["23:58:57 temp=36.4"]
+    R4["... (append, TTL 90 ngày)"]
+    R0 --&gt; R1 --&gt; R2 --&gt; R3 --&gt; R4
+  end
+  N1B --- ROW</pre>
+
+<p><strong>Caption:</strong></p>
+<ul>
+<li><strong>Partition key</strong> (hash) quyết định <em>node nào</em> chứa data → chọn sai = <strong>hotspot</strong> (mọi ghi về 1 node) hoặc query phải quét nhiều partition.</li>
+<li><strong>Clustering key</strong> quyết định <em>thứ tự &amp; vị trí</em> trong partition → <code>WHERE event_time &gt; X AND event_time &lt; Y</code> chỉ đọc 1 partition, nhanh.</li>
+<li>Wide-row: 1 partition có thể chứa <strong>hàng triệu cells</strong> — nhưng 1 partition quá lớn → hotspot + repair chậm.</li>
+</ul>
+
+<h3 id="redis-slot-failover">6.5 Redis key → slot → node, và failover</h3>
+
+<pre class="mermaid">graph LR
+  KEY["key: 'stock:product:42'"] --&gt; CRC["CRC16(key) mod 16384"]
+  CRC --&gt; SLOT["slot = e.g. 12345"]
+  SLOT --&gt; MAP["cluster slots map&lt;br/&gt;(slot → node)"]
+  MAP --&gt; NODEA[Node A&lt;br/&gt;owns slot 12345]
+  NODEA --&gt;|crash| FAILOVER["failover:&lt;br/&gt;replica promotion&lt;br/&gt;(Sentinel vote / Cluster epoch)"]
+  FAILOVER --&gt; NODEB[Node B becomes primary&lt;br/&gt;for slot 12345]
+  NODEA -.->|old client | CLIENT["client nhận MOVED/CLUSTERDOWN&lt;br/&gt;→ retry với node mới"]</pre>
+
+<p><strong>Caption:</strong></p>
+<ul>
+<li><code>CRC16 mod 16384</code> cố định — key nào cũng map vào 1 trong 16384 slot; <strong>migrate node = move slot</strong>, không rehash toàn bộ.</li>
+<li>Failover: replica thăng primary; client cũ nhận redirect/ lỗi tạm → <strong>retry với backoff</strong>.</li>
+</ul>
+
+<h3 id="flash-sale-seq">6.6 Flash-sale sequence (Redis Lua → MongoDB → outbox)</h3>
+
+<pre class="mermaid">sequenceDiagram
+  participant C as Client (50k trong 3s)
+  participant API as API Node.js
+  participant R as Redis (counter + Lua)
+  participant M as MongoDB (orders)
+  participant Q as Outbox / Change Stream
+  participant F as Fulfillment worker
+
+  C-&gt;&gt;API: POST /buy (product 42)
+  API-&gt;&gt;R: EVAL check-and-decrement (atomic)
+  alt stock &gt; 0
+    R--&gt;&gt;API: remaining = n (&gt;= 0)
+    API-&gt;&gt;M: insertOne(order, status=PENDING, outbox=PENDING) // 1 doc
+    M--&gt;&gt;API: ack (w:majority)
+    API--&gt;&gt;C: 201 Order created
+    M-&gt;&gt;Q: change stream / outbox event
+    Q-&gt;&gt;F: fulfill(orderId)
+    F-&gt;&gt;R: (async) audit counters
+  else stock == 0
+    R--&gt;&gt;API: -1
+    API--&gt;&gt;C: 409 SOLD_OUT
+  end</pre>
+
+<p><strong>Caption từng mũi tên:</strong></p>
+<ol>
+<li>Client bắn mua hàng → API.</li>
+<li>API <strong>chỉ</strong> hỏi Redis Lua (không đụng DB) → latency check thấp (số minh họa p99 &lt; 5ms).</li>
+<li>Nếu còn hàng → ghi order MongoDB (atomic document insert, <code>w:majority</code>).</li>
+<li><strong>Outbox/change stream</strong> chống mất data: Redis confirm nhưng MongoDB chưa ghi (crash giữa chừng) thì có thể "ăn" stock mà không có order → bù bằng reconciliation job (PART 7).</li>
+<li>Fulfillment worker xử lý async.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="scenario-1">Scenario 1 — Payment / flash-sale (chi tiết nhất)</h3>
+
+<p><strong>Context</strong>: Ngày Đôi, 1.000 suất flash-sale, 50k client.</p>
+
+<p><strong>Data model</strong>:</p>
+<ul>
+<li><strong>Redis</strong>: <code>stock:{productId}</code> (integer + TTL) — counter duy nhất, atomic qua Lua.</li>
+<li><strong>MongoDB</strong>: order = document embedded items (<code>PART 3 Code B</code>), <code>writeConcern: "majority"</code>.</li>
+</ul>
+
+<p><strong>Truy vấn cụ thể</strong>:</p>
+<ul>
+<li>Check: <code>EVAL lua_check_and_decrement</code> — 1 round-trip.</li>
+<li>Ghi: <code>insertOne(order)</code> với embedded items.</li>
+<li>Đọc lịch sử: <code>find({customer_id}).sort({created_at:-1})</code> — index <code>(customer_id, created_at)</code>.</li>
+</ul>
+
+<p><strong>Kết quả đo được (số minh họa)</strong>:</p>
+<ul>
+<li>Check tồn kho: <strong>p99 &lt; 5ms</strong> (in-memory, single-thread).</li>
+<li>Ghi order: p99 ~ 15–30ms với <code>w:majority</code> 3-node replica set (network + fsync).</li>
+<li>Lock contention trên inventory row: <strong>biến mất</strong> — không còn row lock, chỉ còn counter in-memory.</li>
+</ul>
+
+<div class="callout danger">
+<p><strong>Bài học &amp; rủi ro</strong>: Redis confirm nhưng app crash trước khi ghi MongoDB → <strong>mất order nhưng stock đã trừ</strong>. Giải pháp:</p>
+<ul>
+<li>Ghi MongoDB <em>trước</em> rồi trừ Redis? → oversell (Redis chưa trừ, nhiều request pass).</li>
+<li><strong>Outbox pattern</strong>: insert order + outbox trong 1 document (atomic); worker reconcile: order PENDING quá 5s mà không có Redis reservation → hoàn stock. Hoặc dùng change stream MongoDB làm CDC.</li>
+</ul>
+</div>
+
+<h3 id="scenario-2">Scenario 2 — IoT / clickstream (Cassandra)</h3>
+
+<p><strong>Context</strong>: 1 tỷ events/ngày (số minh họa), query "7 ngày gần nhất của 1 device".</p>
+
+<p><strong>Data model</strong> (query-first — PART 3 Code C):</p>
+<pre><code class="language-sql">PRIMARY KEY ((device_id, bucket), event_time DESC)
+default_time_to_live = 7776000  -- 90 ngày</code></pre>
+<ul>
+<li><code>bucket</code> = ngày (hoặc tháng nếu partition quá nhỏ) — <strong>time bucket</strong> tránh partition vô hạn.</li>
+<li>TTL tự purge → không cần job DELETE (tránh tombstone buildup).</li>
+</ul>
+
+<p><strong>Truy vấn</strong>: đúng partition key → đọc từ node chứa partition, không <code>ALLOW FILTERING</code>.</p>
+
+<p><strong>Consistency</strong>: write <code>LOCAL_QUORUM</code> (RF=3/region → 2 node ack), read đa region <code>LOCAL_QUORUM</code> (2 node trong region, không chờ region khác → latency thấp, vẫn nhất quán trong region).</p>
+
+<p><strong>Kết quả đo được (minh họa)</strong>: write throughput hàng trăm nghìn msg/s/node (append sequential LSM); read 7 ngày của 1 device = vài ms (1 partition hot).</p>
+
+<div class="callout warn">
+<p><strong>Bài học</strong>: nếu query đổi thành "tất cả device có temp &gt; 40" → secondary index hoặc ALLOW FILTERING → <strong>full-scan cluster</strong>. Khi access pattern đổi, phải <strong>tạo table mới</strong> (denormalize thêm) — Cassandra anti-pattern "query rồi mới design schema" bị trừng phạt.</p>
+</div>
+
+<h3 id="scenario-3">Scenario 3 — Session store &amp; leader election (Redis)</h3>
+
+<p><strong>Context</strong>: 5M user, session 30 phút, rate limit, job queue.</p>
+
+<p><strong>Data model &amp; truy vấn</strong>:</p>
+<ul>
+<li><strong>Session</strong>: <code>SET session:{sid} {json} EX 1800</code> — TTL tự hết, không cleanup job. Đọc session mỗi request = GET O(1).</li>
+<li><strong>Rate limiter sliding window</strong>: Lua đếm request trong cửa sổ (hoặc sorted set <code>ZREMRANGEBYSCORE</code> + <code>ZADD</code>).</li>
+<li><strong>Cache-aside + stampede prevention</strong>:
+  <ul>
+  <li>Soft-TTL: key TTL 10 phút + "stale until" field; khi stale → serve stale + <strong>1 request</strong> refresh (setnx lock <code>refresh:{key} EX 10</code>).</li>
+  <li>Hard TTL 30 phút.</li>
+  </ul>
+</li>
+<li><strong>Job queue</strong>: <strong>Redis Streams</strong> — <code>XADD order:jobs</code>, consumer group <code>XREADGROUP</code>, <code>XACK</code> sau khi xử lý; PEL giữ message chưa ack → crash-safe (không mất job).</li>
+</ul>
+
+<p><strong>Kết quả</strong>: GET session p99 &lt; 1ms (memory); rate limit atomic qua Lua.</p>
+
+<div class="callout tip">
+<p><strong>Bài học</strong>: Redis là <strong>DB, không chỉ cache</strong> — nhưng mất data (RDB-only, crash) là thật. Session mất → user logout (chấp nhận); <strong>ledger mất → không chấp nhận</strong> → ledger phải ở SQL/MongoDB với durability (PART 9).</p>
+</div>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Engine</th><th>Lỗi</th><th>Triệu chứng</th><th>Phát hiện</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>MongoDB</strong></td><td>Unbounded document (&gt;16MB)</td><td>Write fail <code>BSONObjectTooLarge</code>; doc phình → slow query</td><td>Alert size; <code>bsonSize()</code>; monitoring</td><td>Tách sang GridFS hoặc referenced doc; enforce schema validation</td></tr>
+<tr><td><strong>MongoDB</strong></td><td>Shard key sai → hotspot</td><td>1 shard 90% traffic, shard khác idle</td><td><code>sh.status()</code>, per-shard metrics</td><td>Re-shard (dữ liệu lớn = migrate đau); chọn hashed key</td></tr>
+<tr><td><strong>MongoDB</strong></td><td>Replication lag → stale read</td><td>Đọc replica thấy đơn chưa có / tồn kho cũ</td><td><code>db.printSecondaryReplicationInfo()</code></td><td>Đọc primary cho dữ liệu mới (<code>readConcern: majority</code>); monitor lag</td></tr>
+<tr><td><strong>MongoDB</strong></td><td>Index explosion / OOM aggregation</td><td>RAM phình, cache tràn</td><td>Profiler, <code>currentOp</code></td><td>Index theo truy vấn thật; <code>$limit</code> sớm trong pipeline</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>Tombstone buildup</td><td>Đọc chậm dần, timeout</td><td><code>nodetool tablestats</code>, tombstone ratio</td><td>TTL thay cho DELETE; <code>gc_grace_seconds</code> hợp lý; repair định kỳ</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>Hotspot partition</td><td>1 node I/O 100%, node khác idle</td><td><code>nodetool tablehistograms</code>, per-partition size</td><td>Thêm bucket vào partition key; tránh key kiểu "tất cả cùng 1 giá trị"</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>Repair không chạy → inconsistency</td><td>Đọc thấy dữ liệu lệch giữa replica</td><td><code>nodetool repair</code> schedule; nodetool status</td><td>Repair định kỳ (antientropy); <code>read_repair</code> cho critical data</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>Secondary index → full-scan</td><td>Query chậm bất thường dù có index</td><td>EXPLAIN (tracing)</td><td>Bỏ index → materialized view / table riêng theo query</td></tr>
+<tr><td><strong>Redis</strong></td><td>Cache stampede</td><td>Key hết hạn đúng lúc traffic cao → mọi request cùng gọi DB</td><td>Latency DB spike đúng TTL boundary</td><td>Lock/soft-TTL (PART 7), probabilistic early refresh</td></tr>
+<tr><td><strong>Redis</strong></td><td>Cache penetration</td><td>Request key không tồn tại liên tục → luôn miss DB</td><td>Hit-rate drop, DB QPS tăng</td><td>Cache negative (short TTL), bloom filter</td></tr>
+<tr><td><strong>Redis</strong></td><td>Hot key</td><td>1 key 90% traffic → 1 node quá tải</td><td><code>redis-cli --hotkeys</code>, latency</td><td>Split key (shard key thành nhiều key con), local cache</td></tr>
+<tr><td><strong>Redis</strong></td><td>MULTI chỉ atomic trong 1 node</td><td>Multi-node Cluster: MULTI không cross-slot</td><td><code>CROSSSLOT</code> error</td><td>Dùng hash tag <code>{user}:a, {user}:b</code> để cùng slot, hoặc redesign</td></tr>
+<tr><td><strong>Redis</strong></td><td>Data loss RDB-only</td><td>Crash → mất dữ liệu từ snapshot cuối</td><td>Crash test, <code>rdb_changes_since_last_save</code></td><td>Bật AOF <code>everysec</code> hoặc <code>always</code> cho dữ liệu quan trọng</td></tr>
+<tr><td><strong>Redis</strong></td><td>Lua block event loop</td><td>Script chậm → mọi command delay</td><td><code>SLOWLOG</code>, latency doctor</td><td>Script ngắn; tránh O(N) lớn; <code>redis-cli --latency</code></td></tr>
+<tr><td><strong>Redis</strong></td><td><code>allkeys-lru</code> lặng lẽ xóa</td><td>Session/DB-as-cache biến mất</td><td><code>INFO keyspace</code>, hit-rate, <code>evicted_keys</code></td><td>Phân biệt cache vs DB: dùng <code>volatile-lru</code> (chỉ xóa key có TTL) hoặc tách instance</td></tr>
+<tr><td><strong>Cross-cutting</strong></td><td>Network partition / split-brain</td><td>2 primary, ghi 2 phía</td><td>Quorum/epoch logs, fencing</td><td>Fencing token; quorum vote; reconcile</td></tr>
+<tr><td><strong>Cross-cutting</strong></td><td>Security: Redis không auth</td><td>Bị quét internet, ransomware (CVE-2022-0543 — Lua sandbox escape)</td><td>Port scan, <code>INFO</code> từ ngoài</td><td>Bind 127.0.0.1/internal net, requirepass + TLS, patch, không expose public</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout tip">
+<p><strong>Pattern chung</strong>: <strong>observability trước</strong> (metrics, slowlog, explain, replication lag) → <strong>rồi mitigation</strong>. Không monitor thì không biết đang fail.</p>
+</div>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="bang-so-sanh">Bảng so sánh bắt buộc</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>PostgreSQL</strong> (baseline — Lesson 15)</td><td>ACID, JOIN mạnh, SQL chuẩn, ecosystem trưởng thành</td><td>Scale ngang khó (cần Citus/etc), write bottleneck single-primary, WAL + lock contention dưới flash-sale</td><td>Thấp (team đã rành)</td><td>Read tốt khi index đúng; write-heavy bị bottleneck</td><td>Trung bình</td><td>Ledger, payment, mọi thứ cần strong transaction, query ad-hoc</td></tr>
+<tr><td><strong>MongoDB</strong></td><td>Document model bỏ JOIN, schema linh hoạt, scale ngang qua sharding, change streams</td><td>Transaction đa-document đắt (Lesson 17), document 16MB, shard key quyết định tất cả</td><td>Trung bình</td><td>Document read rất nhanh; write phụ thuộc writeConcern</td><td>Trung bình (managed Atlas cao hơn)</td><td>Catalog, order, content — access pattern "read theo id/nhóm"</td></tr>
+<tr><td><strong>Cassandra</strong></td><td>Write throughput cực cao (LSM append), linear scale-out, tunable consistency, TTL</td><td>Query bị khóa bởi schema (query-first), repair/compaction ops phức tạp, khó JOIN/filter linh hoạt</td><td>Cao (ops khó)</td><td>Write đồng đều nhanh; read theo partition nhanh, ngoài partition thì chậm</td><td>Cao (skill ops chuyên biệt)</td><td>Log, time-series, IoT, event — append nhiều, query theo key + thời gian</td></tr>
+<tr><td><strong>Redis (as cache)</strong></td><td>Sub-ms latency, atomic Lua, TTL built-in</td><td>Data loss khi crash (mặc định), single-node bottleneck, memory cost đắt</td><td>Thấp–Trung bình</td><td>Cao nhất cho hot path</td><td>Trung bình (RAM đắt)</td><td>Cache-aside, session, rate-limit, flash-sale counter</td></tr>
+<tr><td><strong>Redis (as DB)</strong></td><td>Đa cấu trúc (hash, stream, sorted set), pub/sub</td><td>Durability yếu hơn SQL (AOF everysec ≈ 1s window), dataset phải vừa RAM</td><td>Trung bình</td><td>Rất nhanh nhưng giới hạn RAM</td><td>Cao (RAM)</td><td>Session store, job queue (Streams), real-time leaderboard — dữ liệu <em>chấp nhận được</em> nếu mất 1 giây</td></tr>
+<tr><td><strong>Session store: Redis vs MongoDB vs PostgreSQL</strong></td><td>Redis: TTL + speed; Mongo: doc + scale; PG: transaction + team rành</td><td>Redis: data loss window; Mongo: trễ hơn Redis; PG: connection pool pressure</td><td>Redis thấp nhất</td><td>Redis &gt; Mongo &gt; PG (cho session GET)</td><td>RAM/instance</td><td>Redis nếu chấp nhận re-login khi fail; Mongo/PG nếu session = business data</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="bang-quyet-dinh">Bảng quyết định theo access pattern</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Câu hỏi</th><th>CÓ →</th><th>KHÔNG →</th></tr>
+</thead>
+<tbody>
+<tr><td>Cần JOIN phức tạp / query ad-hoc linh hoạt?</td><td><strong>PostgreSQL</strong></td><td>Cân nhắc document/KV</td></tr>
+<tr><td>Cần strong consistency xuyên nhiều record (ledger, payment)?</td><td><strong>PostgreSQL</strong> hoặc MongoDB (multi-doc txn — Lesson 17)</td><td>NoSQL AP phù hợp</td></tr>
+<tr><td>Write nhiều, đọc theo key + thời gian (log/event)?</td><td><strong>Cassandra</strong></td><td>—</td></tr>
+<tr><td>Đọc "theo id + nhóm" kiểu nested, bỏ JOIN?</td><td><strong>MongoDB</strong></td><td>—</td></tr>
+<tr><td>Latency budget &lt; 5ms cho hot path (counter/session/cache)?</td><td><strong>Redis</strong></td><td>—</td></tr>
+<tr><td>Scale ngang quan trọng hơn transaction?</td><td>NoSQL</td><td>Vertical SQL còn đủ</td></tr>
+<tr><td>Dataset &gt; RAM và phải bền vững 100%?</td><td>SQL (hoặc MongoDB <code>w:majority</code>)</td><td>Redis-as-DB</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="polyglot">Polyglot persistence — nguyên tắc then chốt</h3>
+<blockquote>
+<p><strong>Không có "NoSQL" duy nhất.</strong> Mỗi engine có failure mode riêng phải monitor. Đúng kiến trúc là <strong>polyglot persistence</strong>: <strong>SQL cho ledger</strong> (money phải đúng), <strong>Redis cho cache/session/counter</strong> (nhanh, chấp nhận TTL), <strong>MongoDB cho catalog/order</strong> (document), <strong>Cassandra cho logs</strong> (append + time). Chọn <strong>theo access pattern, không theo hype</strong>.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Flash-sale engine (gần production)</h3>
+
+<p><strong>Problem statement</strong>: Tồn kho 1.000, 5.000 client đồng thời, không oversell, không block DB, Redis fail thì không sập toàn hệ thống.</p>
+
+<p><strong>Starter</strong> (<code>starter.js</code> — Node.js + ioredis, Lua <strong>dở dang</strong>):</p>
+<pre><code class="language-javascript">import Redis from "ioredis";
+const redis = new Redis();
+
+// Task 1 (bạn hoàn thiện): Lua hiện tại DECRBY không guard → stock bị trừ xuống ÂM khi hết hàng (âm vô hạn)
+const BUGGY = `
+local stock = tonumber(redis.call('GET', KEYS[1]) or '0')
+redis.call('DECRBY', KEYS[1], 1)
+return stock - 1
+`;
+
+// Task 3 (bạn hoàn thiện): fallback khi Redis fail
+async function buy(productId) {
+  try {
+    const r = await redis.eval(BUGGY, 1, `stock:${productId}`, "1");
+    return r &gt;= 0 ? { ok: true } : { ok: false, reason: "SOLD_OUT" };
+  } catch (e) {
+    // Bạn cần: local semaphore + circuit breaker — hiện tại throw nuốt mất request
+    throw e;
+  }
+}</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li><strong>Hoàn thiện Lua</strong> check-and-decrement (guard <code>stock &gt;= qty</code> trước khi DECRBY).</li>
+<li><strong>Test race</strong>: bắn 1.000 <code>INCR</code>/EVAL đồng thời trên stock=500 → không bao giờ sold &gt; 500.</li>
+<li><strong>Fallback</strong>: Redis down → local semaphore (giới hạn concurrency theo process) + circuit breaker (open sau N lỗi, half-open probe) → request chờ thay vì lỗi 500.</li>
+<li><strong>Ghi MongoDB + outbox</strong>: sau khi Redis trừ thành công, <code>insertOne</code> order kèm <code>outbox: "PENDING"</code> trong <strong>cùng 1 document</strong> (atomic).</li>
+</ol>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>Race 1.000 concurrent trên stock=500 → <code>sold == 500</code>.</li>
+<li>TTL hết hạn giữa chừng (set TTL 2s, sleep) → key biến mất → Lua phải set lại default hoặc báo SOLD_OUT an toàn, không <code>DECRBY</code> âm vô hạn.</li>
+<li>Redis restart giữa chừng → fallback kick in, không crash process.</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>: <strong>0 oversell trong 10 lần chạy</strong>; khi Redis stop, service vẫn trả lời (fallback); order MongoDB khớp số sold.</p>
+
+<p><strong>Extension</strong>: fulfill async bằng <strong>Redis Streams</strong> (<code>XADD</code> + consumer group + <code>XACK</code>).</p>
+
+<hr>
+
+<h3 id="lab-2">Lab 2 — Cassandra schema cho IoT</h3>
+
+<p><strong>Problem statement</strong>: 500M events/ngày, query theo device + 7 ngày. Schema <strong>sai</strong> (query trước → design) đã cho sẵn:</p>
+<pre><code class="language-sql">-- SCHEMA SAI (query-first bị đảo ngược)
+CREATE TABLE events (
+  id uuid PRIMARY KEY,
+  device_id uuid,
+  event_time timestamp,
+  value double
+);
+-- Query cần: WHERE device_id = ? AND event_time &gt; ? → sẽ cần ALLOW FILTERING</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li>Thiết kế lại <code>PRIMARY KEY ((device_id, bucket), event_time)</code> + <code>CLUSTERING ORDER BY (event_time DESC)</code> (gợi ý PART 3 Code C).</li>
+<li>Chọn <code>bucket</code> = ngày hay tháng? Cân bằng: partition quá nhỏ (ngày, 1M device → quá nhiều partition nhỏ lẻ) vs partition quá lớn (tháng → hotspot 1 device).</li>
+<li>RF &amp; consistency cho <strong>3 region</strong>: <code>NetworkTopologyStrategy</code>, RF=2/region; write <code>LOCAL_QUORUM</code>, read <code>LOCAL_QUORUM</code> (multi-region latency thấp, nhất quán trong region).</li>
+<li><strong>Demo anti-pattern</strong>: tạo secondary index trên <code>value</code> rồi query <code>WHERE value &gt; 40</code> → xem tracing (full-scan) → thay bằng table <code>high_value_by_device</code> (denormalize).</li>
+</ol>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li><code>nodetool status</code>: data distribution đều giữa nodes (không node nào lệch &gt; 15% — số minh họa).</li>
+<li>Query <code>WHERE device_id=? AND bucket=? AND event_time &gt; ?</code> → <strong>không</strong> <code>ALLOW FILTERING</code>.</li>
+<li>So sánh latency: query chuẩn (ms) vs <code>ALLOW FILTERING</code> (giây, cluster-dependent).</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>: không <code>ALLOW FILTERING</code> trong query chính; <code>nodetool tablestats</code> cho thấy partition size hợp lý; TTL purge hoạt động (<code>nodetool tablestats</code> thấy expiry).</p>
+
+<hr>
+
+<h3 id="lab-3">Lab 3 — MongoDB order service (Java 17)</h3>
+
+<p><strong>Problem statement</strong>: service đơn hàng — embedded vs referenced, claim atomic, aggregation top-seller, chọn shard key.</p>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li><strong>Embedded vs referenced</strong>: order 1–100 items → embedded OK; order có thể có <strong>10.000 items</strong> (bulk B2B) → document &gt; 16MB bị reject → chuyển items sang collection riêng (referenced) cho case này. <em>Quy tắc</em>: embedded khi 1-1-N và luôn đọc cùng nhau; referenced khi N-N hoặc size không biên.</li>
+<li><strong>Claim</strong>: dùng <code>findOneAndUpdate</code> filter <code>status: "PENDING"</code> (PART 3 Code B) — test 50 thread claim 10 đơn → đúng 10 winner.</li>
+<li><strong>Aggregation top-seller</strong>:</li>
+</ol>
+<pre><code class="language-java">List&lt;Bson&gt; pipeline = List.of(
+    Aggregates.unwind("$items"),
+    Aggregates.group("$items.sku", Accumulators.sum("sold", "$items.qty")),
+    Aggregates.sort(Sorts.descending("sold")),
+    Aggregates.limit(5)
+);</code></pre>
+<ol start="4">
+<li><strong>Shard key cho <code>orders</code></strong>: hashed <code>customer_id</code> (phân tán đều, đọc theo customer OK) vs ranged <code>created_at</code> (range query thời gian OK nhưng hotspot) — giải thích trade-off.</li>
+</ol>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>Concurrent claim: <code>claimed == 10</code>, không đơn có 2 <code>claimed_by</code>.</li>
+<li>Insert doc &gt; 16MB → expect lỗi <code>BSONObjectTooLarge</code> (code 10334, server reject; driver bọc thành <code>MongoWriteException</code>/<code>MongoCommandException</code>).</li>
+<li>Aggregation trả top 5 SKU đúng với dataset seed.</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>: 3/3 test pass; viết được 1 đoạn giải thích chọn shard key cho team.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><em>Không checklist cứng — đây là câu chuyện và câu hỏi.</em></p>
+
+<h3 id="senior">Senior cần gì?</h3>
+<p>Chạy được engine, viết đúng query, tune index/config. Ở Lesson 15, Senior biết <code>EXPLAIN</code> và tạo index. Ở Lesson 16, Senior biết viết Lua không oversell, biết <code>findOneAndUpdate</code> claim, biết Cassandra không được <code>ALLOW FILTERING</code>.</p>
+
+<h3 id="staff">Staff cần sâu hơn gì?</h3>
+<ul>
+<li><strong>Chọn data model từ access pattern</strong> — <em>chưa code đã biết model sai</em>. Khi ai đó nói "tôi sẽ thêm index", Staff hỏi ngược: <em>"query pattern là gì, và table hiện tại có match không?"</em> — nếu access pattern là "read nested theo id", thêm index vào relational join là chữa triệu chứng.</li>
+<li><strong>Capacity planning thật</strong>: WAL growth (Lesson 15) vs LSM compaction CPU vs Redis RAM budget vs replication lag SLO. Staff dự đoán <em>nơi nào sẽ vỡ trước</em> khi load tăng 10x.</li>
+<li><strong>Failure modes thật (on-call)</strong>: bạn chưa từng on-call Cassandra thì chưa hiểu repair. Staff đã từng thấy partition, tombstone, stampede trong 3h sáng.</li>
+<li><strong>Migration plan NoSQL↔SQL</strong>: dual-write + backfill + cutover + rollback — không phải "đổi driver".</li>
+</ul>
+
+<h3 id="principal">Principal quan tâm chiến lược gì?</h3>
+<ul>
+<li><strong>Polyglot persistence policy</strong>: 4 engine = 4 skill set. <em>"Có nên build internal platform team quản lý tất cả, hay để mỗi team tự chọn?"</em></li>
+<li><strong>Vendor lock-in</strong>: MongoDB <strong>SSPL</strong> license (đổi cách dùng cloud), managed services (Atlas, DynamoDB) đổi tính toán giá. Buy vs build ảnh hưởng roadmap 2 năm.</li>
+<li><strong>Cost/ops skill set</strong>: một Cassandra sai tay = 3h30 tối; một PostgreSQL sai tay = fix được trong ngày. Đào tạo và on-call rotation là chi phí thật.</li>
+<li><strong>"Có nên chuẩn hóa?"</strong>: khi nào standardized (security, compliance, cost), khi nào để tự chọn (team payments cần ledger ACID, team growth cần cache tốc độ).</li>
+</ul>
+
+<h3 id="tinh-huong-2-team">Tình huống: 2 team muốn 2 engine khác nhau</h3>
+<p>Payments team muốn PostgreSQL (ledger), Growth team muốn Redis + Mongo (flash-sale, catalog). <strong>Chuẩn hóa cái gì?</strong> — Chuẩn hóa <em>platform</em>: observability, backup, security baseline, migration tooling. <strong>Để tự chọn</strong> <em>engine per use case</em> khi access pattern khác thật. Trade-off tổ chức: <strong>một engine nhiều team rành</strong> (ops đơn giản, nhưng team bị kẹt bởi use case không hợp) vs <strong>nhiều engine mỗi team một mảnh</strong> (tối ưu mỗi use case, nhưng on-call phức tạp, bus factor). Câu trả lời Principal: <em>chuẩn hóa ở tầng platform, phân quyền ở tầng data model</em> — và có committee/ADR để quyết định engine mới.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<p><strong>KHÔNG hiển thị đáp án ở đây — tự trả lời trước khi xem rubric.</strong></p>
+
+<h3 id="cau-hoi-hieu-biet">Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>CAP theorem nói gì? Vì sao <strong>P luôn có mặt</strong> trong production distributed system, và PACELC bổ sung gì so với CAP?</li>
+<li>LSM-tree ghi nhanh hơn B-tree ở <strong>đâu chính xác</strong>, và bạn đánh đổi bằng <strong>gì</strong> (đọc thế nào, cost nào)?</li>
+<li>Trong Cassandra, <strong>partition key</strong> khác <strong>clustering key</strong> thế nào? Hệ quả của việc chọn partition key sai (ví dụ: tất cả cùng 1 giá trị)?</li>
+<li>Redis single-threaded — điều gì được <strong>loại bỏ</strong> (không cần gì?), điều gì bị <strong>hy sinh</strong> (bị giới hạn bởi gì)?</li>
+<li><strong>Embedded vs referenced document</strong> trong MongoDB: khi nào dùng mỗi loại? 16MB limit ảnh hưởng quyết định ra sao?</li>
+</ol>
+
+<h3 id="phan-tinh-tinh-huong">Phân tích tình huống (3)</h3>
+<ol>
+<li><strong>Hot key</strong>: 90% traffic chạm cùng 1 partition/key. Bạn thấy gì trong monitoring? Liệt kê triệu chứng cụ thể và 3 cách fix, kèm trade-off mỗi cách.</li>
+<li><strong>Cache stampede + Redis fail</strong>: Black Friday, key hot hết hạn đúng lúc; Redis crash giữa chừng. Thiết kế <strong>degradation</strong> từng lớp: (a) ngăn stampede, (b) khi Redis down thì sao, (c) làm sao không mất data khi 2 tầng disagree?</li>
+<li><strong>Cassandra secondary index</strong>: team tạo index rồi query vẫn full-scan chậm. Sai ở đâu — ở index, ở query, hay ở cách phân tích access pattern? Giải thích vì sao secondary index trong Cassandra khác PostgreSQL.</li>
+</ol>
+
+<h3 id="thiet-he-hethong">Thiết kế hệ thống (2)</h3>
+<ol>
+<li><strong>Flash-sale + order history cho 5M user</strong>: chọn engine cho từng thành phần (counter, order, history), data model từng phần, consistency level (nếu Cassandra/Redis), vẽ sơ đồ (text/mermaid). Nêu failure mode từng thành phần và cách monitor.</li>
+<li><strong>Clickstream 10B events/tháng, retention 90 ngày, ngân sách 3 node/region</strong>: chọn engine, thiết kế partition key + bucket, RF &amp; consistency cho đa-region, giải thích vì sao TTL là giải pháp purge. Ngân sách 3 node → bạn trade cái gì?</li>
+</ol>
+
+<h3 id="bai-tong-hop">Bài tổng hợp (1)</h3>
+<p>So sánh <strong>3 engine (MongoDB, Cassandra, Redis)</strong> cho 3 use case: <strong>session, ledger, log</strong>. Lập <strong>polyglot persistence map</strong> (use case → engine → lý do → failure mode phải monitor). Vì sao ledger KHÔNG nên dùng Redis, và session KHÔNG nên dùng PostgreSQL (trừ khi...)?</p>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">Q: CAP theorem là gì? PACELC bổ sung gì?</div>
+  <div class="a">A: CAP: khi Partition xảy ra, chọn Consistency hay Availability (P là mặc định). PACELC: cả khi <em>không</em> partition, vẫn trade Latency vs Consistency (Else) — giải thích <code>w:1</code> vs <code>w:majority</code> khi mạng tốt.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: BASE khác ACID ở đâu?</div>
+  <div class="a">A: ACID: atomic/consistent/isolated/durable — commit là điểm chắc chắn. BASE: basically available, soft state, <em>eventually</em> consistent — replica có lag, dữ liệu "sớm muộn cũng đúng", không có điểm commit xuyên node (trừ khi mua transaction đắt).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: LSM-tree write path?</div>
+  <div class="a">A: Write → memtable (RAM, sorted) → flush → SSTable (immutable) → compaction gộp/drop tombstone. Đọc phải check nhiều SSTable → Bloom filter bỏ qua file không chứa key. Trade: ghi nhanh (sequential) vs read amplification + write amplification (compaction).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Cassandra RF=3, QUORUM ack mấy node? LOCAL_QUORUM dùng khi nào?</div>
+  <div class="a">A: RF=3 → QUORUM = ⌈3/2⌉ = <strong>2 node</strong> ack. W+R&gt;RF (2+2&gt;3) đảm bảo đọc thấy ghi mới nhất. LOCAL_QUORUM = 2 node <strong>trong region hiện tại</strong> → dùng đa-region: nhất quán trong region, không chờ network liên-region (giảm latency).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Redis RDB vs AOF — data loss window?</div>
+  <div class="a">A: RDB: snapshot định kỳ → mất dữ liệu từ snapshot cuối (có thể nhiều phút). AOF <code>always</code>: mất ~0 (mỗi command fsync, chậm). AOF <code>everysec</code>: mất ≤ ~1 giây. Cả hai bật cùng lúc = an toàn nhất.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Shard key hashed vs ranged: hotspot vs range query?</div>
+  <div class="a">A: <strong>Ranged</strong>: giữ thứ tự → query range theo shard key tốt, nhưng ghi dồn vào shard cuối (hotspot — đặc biệt ObjectId tăng dần). <strong>Hashed</strong>: phân tán đều, hết hotspot, nhưng <em>không</em> query range được (mất thứ tự) — phải query qua index phụ hoặc đổi pattern.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Cache penetration vs stampede vs avalanche khác nhau?</div>
+  <div class="a">A: <strong>Penetration</strong>: request key <em>không tồn tại</em> → luôn miss → tấn công DB (fix: cache negative/bloom). <strong>Stampede</strong>: key <em>hết hạn đúng lúc</em> nhiều request cùng rebuild → dồn DB (fix: lock/soft-TTL). <strong>Avalanche</strong>: <em>nhiều key cùng hết hạn một lúc</em> (set cùng TTL) → cả cache trống (fix: TTL jitter).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Document 16MB limit → hệ quả design?</div>
+  <div class="a">A: MongoDB giới hạn cứng 16MB mỗi document (không có "mặc định 1MB"). Hệ quả: không thể embed vô hạn (order 10k items) → tách referenced collection; array lớn = nguy cơ vượt; nghĩ về <em>growth rate</em> của doc trước khi embed.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts (nhớ mặt, nhớ lý do)</h3>
+<ul>
+<li><strong>CAP/BASE</strong>: P là mặc định trong distributed; chọn CP/AP là chọn <em>khi partition</em>; PACELC giải thích trade latency-consistency cả khi mạng tốt.</li>
+<li><strong>Data model là query model</strong>: document = pre-joined read; column-family = wide-row theo time; KV = O(1) theo key. Đọc nhanh = ghi phức tạp/duplicate hơn.</li>
+<li><strong>LSM vs B-tree</strong>: append vs random update; Bloom filter; compaction vs WAL.</li>
+<li><strong>Partition / replication / consistency knobs</strong>: shard key (Mongo), partition key (Cassandra), RF + QUORUM (Cassandra), hash slot (Redis), writeConcern (Mongo).</li>
+<li><strong>Cache invalidation patterns</strong>: stampede (lock/soft-TTL), penetration (negative cache), avalanche (TTL jitter).</li>
+<li><strong>Polyglot persistence</strong>: một hệ thống <em>nhiều</em> engine, mỗi engine cho phần data hợp hình dạng của nó.</li>
+</ul>
+
+<h3 id="takeaways">Takeaways</h3>
+<ol>
+<li><strong>Chọn DB theo access pattern, không theo hype</strong> — index không cứu được data model sai (Lesson 15 → 16).</li>
+<li><strong>"NoSQL" không phải một thứ</strong> — document ≠ column ≠ key-value; mỗi thứ có query model và failure mode riêng.</li>
+<li><strong>Mỗi engine có failure mode riêng phải monitor</strong>: Mongo = shard hotspot + replication lag; Cassandra = tombstone + repair + hotspot partition; Redis = data loss window + evictions + event loop blocking.</li>
+<li><strong>Cái giá của bỏ ACID</strong> → xem Lesson 17: khi nào phải trả tiền cho multi-document transaction.</li>
+</ol>
+
+<h3 id="checklist-tu-danh-gia">Checklist tự đánh giá (tick được)</h3>
+<ul class="checklist" id="self-checklist">
+<li>Giải thích CAP với ví dụ cụ thể cho 3 engine (MongoDB/Cassandra/Redis) — không chỉ thuộc lòng định nghĩa.</li>
+<li>Viết được Redis Lua flash-sale không oversell, giải thích được vì sao single-thread + Lua là atomic (và vì sao MULTI không cross-node).</li>
+<li>Thiết kế được Cassandra schema <strong>không cần ALLOW FILTERING</strong> cho query "device + 7 ngày" (biết partition/clustering key).</li>
+<li>Lập được bảng trade-off 4 engine từ memory (Performance / Ops cost / Khi nào dùng).</li>
+<li>Chỉ ra <strong>3 failure mode</strong> cho từng engine kèm cách phát hiện (metrics/log cụ thể).</li>
+<li>Hoàn thành <strong>Lab 1</strong> pass test cases: 0 oversell trong 10 lần chạy, fallback khi Redis down.</li>
+<li>Trả lời được <strong>11 câu assessment</strong> (PART 12) mà không cần đáp án — tự chấm bằng cách giải thích được <em>tại sao</em>.</li>
+<li>Giải thích được polyglot persistence map cho session/ledger/log và <em>vì sao</em> ledger không nằm trên Redis.</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài tiếp theo:</strong> <a href="../../lessons/stage-03/lesson_17.html">Lesson 17 — Database Transactions and ACID Properties</a> — khi NoSQL không đủ, cái giá của transaction xuyên document và cách MongoDB trả lại ACID (và tốn bao nhiêu).</p>
+
+<h3 id="nguon-da-trich">Nguồn gốc đã trích (không bịa benchmark)</h3>
+<ul>
+<li>Gilbert &amp; Lynch, <em>Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services</em>, SIGACT News 2002.</li>
+<li>Brewer, <em>Towards Robust Distributed Systems</em>, PODC 2000 (ý tưởng CAP).</li>
+<li>Abadi, <em>Consistency Tradeoffs in Modern Distributed Database System Design</em>, IEEE Computer 2012 (PACELC).</li>
+<li>DeCandia et al., <em>Dynamo: Amazon's Highly Available Key-value Store</em>, SOSP 2007.</li>
+<li>MongoDB Manual (document model, WiredTiger, sharding, writeConcern/readConcern).</li>
+<li>Cassandra Documentation (partitioning, consistency levels, compaction, secondary indexes).</li>
+<li>Redis Documentation (Lua scripting, persistence RDB/AOF, Cluster spec, Streams).</li>
+<li><em>Số liệu trong bài (latency, throughput) là số minh họa để hiểu order-of-magnitude, không phải benchmark công bố.</em></li>
+</ul>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="../../lessons/stage-03/lesson_15.html">
+    <span class="dir">← Bài trước</span>
+    SQL Query Optimization and Indexing
+  </a>
+  <a class="next" href="../../lessons/stage-03/lesson_17.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Database Transactions and ACID Properties
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-16-done ===== */
+  var KEY = "lesson-16-done";
+  var cb = document.getElementById("lesson16done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

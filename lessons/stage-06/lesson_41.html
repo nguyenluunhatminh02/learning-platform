@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 41: Domain-Driven Design: Bounded Contexts — Architecture</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #161b22;
+  --border: #2d3640;
+  --text: #e6edf3;
+  --text-muted: #9aa7b3;
+  --accent: #4a90d9;
+  --accent-2: #4ad990;
+  --warn-bg: #3d2e12;
+  --warn-border: #d9a44a;
+  --info-bg: #12293d;
+  --info-border: #4a90d9;
+  --danger-bg: #3d1518;
+  --danger-border: #d94a4a;
+  --success-bg: #123d24;
+  --success-border: #4ad990;
+  --code-text: #e6edf3;
+  --toc-w: 260px;
+  --max-w: 900px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f4f6f8;
+    --bg-code: #f0f2f5;
+    --border: #d8dee4;
+    --text: #1f2328;
+    --text-muted: #57606a;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --warn-bg: #fff8c5;
+    --warn-border: #d4a72c;
+    --info-bg: #ddf4ff;
+    --info-border: #0969da;
+    --danger-bg: #ffebe9;
+    --danger-border: #cf222e;
+    --success-bg: #dafbe1;
+    --success-border: #1a7f37;
+    --code-text: #1f2328;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419; --bg-soft: #1a2129; --bg-code: #161b22; --border: #2d3640;
+  --text: #e6edf3; --text-muted: #9aa7b3; --accent: #4a90d9; --accent-2: #4ad990;
+  --warn-bg: #3d2e12; --warn-border: #d9a44a; --info-bg: #12293d; --info-border: #4a90d9;
+  --danger-bg: #3d1518; --danger-border: #d94a4a; --success-bg: #123d24; --success-border: #4ad990;
+  --code-text: #e6edf3;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.7; font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.site-header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--bg-soft); border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1.5rem; display: flex; flex-wrap: wrap; gap: 0.75rem;
+  align-items: center; justify-content: space-between;
+}
+.site-header .meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--text-muted); }
+.badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--info-bg); border: 1px solid var(--info-border); color: var(--text); font-size: 0.78rem; font-weight: 600; }
+.badge.green { background: var(--success-bg); border-color: var(--success-border); }
+.site-header a.home { font-weight: 600; }
+.progress-box { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; color: var(--text); cursor: pointer; user-select: none; }
+.progress-box input { width: 18px; height: 18px; accent-color: var(--accent-2); cursor: pointer; }
+.progress-box.done label { color: var(--accent-2); font-weight: 600; }
+.layout { display: flex; max-width: 1200px; margin: 0 auto; gap: 2rem; padding: 1.5rem; align-items: flex-start; }
+.toc { position: sticky; top: 72px; width: var(--toc-w); flex-shrink: 0; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; font-size: 0.86rem; }
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); background: var(--info-bg); border-left-color: var(--accent); font-weight: 600; }
+.toc li.h3 a { padding-left: 1.25rem; font-size: 0.82rem; }
+main { flex: 1; min-width: 0; max-width: var(--max-w); }
+h1 { font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1rem; border-bottom: 2px solid var(--border); padding-bottom: 0.6rem; }
+h2 { font-size: 1.4rem; margin-top: 2.2rem; margin-bottom: 0.8rem; padding: 0.4rem 0.75rem; background: var(--bg-soft); border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; scroll-margin-top: 80px; }
+h3 { font-size: 1.12rem; margin-top: 1.6rem; margin-bottom: 0.6rem; color: var(--accent-2); scroll-margin-top: 80px; }
+h4 { font-size: 1rem; margin-top: 1.2rem; margin-bottom: 0.4rem; scroll-margin-top: 80px; }
+p { margin: 0.6rem 0; }
+ul, ol { margin: 0.5rem 0; padding-left: 1.4rem; }
+li { margin: 0.3rem 0; }
+blockquote { margin: 1rem 0; padding: 0.75rem 1rem; background: var(--info-bg); border-left: 4px solid var(--info-border); border-radius: 0 8px 8px 0; color: var(--text); }
+blockquote p { margin: 0.35rem 0; }
+blockquote strong { color: var(--accent); }
+.callout { margin: 1rem 0; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid; }
+.callout.warn { background: var(--warn-bg); border-color: var(--warn-border); }
+.callout.info { background: var(--info-bg); border-color: var(--info-border); }
+.callout.danger { background: var(--danger-bg); border-color: var(--danger-border); }
+.callout.success { background: var(--success-bg); border-color: var(--success-border); }
+.code-block { position: relative; margin: 1rem 0; background: var(--bg-code); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.code-block .lang-label { position: absolute; top: 0.4rem; left: 0.75rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); z-index: 1; pointer-events: none; }
+pre { margin: 0; padding: 2rem 1rem 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; background: var(--bg-code); color: var(--code-text); font-family: "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, monospace; }
+pre.mermaid { background: var(--bg-soft); text-align: center; padding: 1.25rem; overflow-x: auto; }
+code { font-family: "SF Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, monospace; font-size: 0.9em; }
+p code, li code, td code, th code, blockquote code { background: var(--bg-code); border: 1px solid var(--border); border-radius: 5px; padding: 0.1em 0.4em; color: var(--accent-2); }
+.copy-btn { position: absolute; top: 0.35rem; right: 0.5rem; z-index: 2; background: var(--bg-soft); color: var(--text-muted); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.55rem; font-size: 0.72rem; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+.copy-btn:hover { opacity: 1; color: var(--text); }
+.copy-btn.copied { color: var(--accent-2); border-color: var(--accent-2); }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--bg-soft); }
+th, td { border: 1px solid var(--border); padding: 0.55rem 0.75rem; text-align: left; vertical-align: top; }
+th { background: var(--bg-code); font-weight: 700; color: var(--accent); white-space: nowrap; }
+tr:nth-child(even) td { background: rgba(127, 127, 127, 0.04); }
+.prev-next { max-width: 1200px; margin: 2rem auto 3rem; padding: 0 1.5rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.prev-next a { display: block; flex: 1; min-width: 220px; padding: 0.85rem 1.1rem; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; color: var(--text); }
+.prev-next a:hover { border-color: var(--accent); text-decoration: none; }
+.prev-next .dir { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.prev-next .next { text-align: right; }
+.lesson-footer { max-width: var(--max-w); margin: 2rem auto; padding: 1rem 0; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.85rem; font-style: italic; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+strong { color: var(--text); }
+.toc-mobile-toggle { display: none; }
+@media (max-width: 960px) {
+  .layout { flex-direction: column; padding: 1rem; }
+  .toc { position: relative; top: 0; width: 100%; max-height: none; }
+  h1 { font-size: 1.45rem; }
+  .site-header { padding: 0.6rem 1rem; }
+  pre { font-size: 0.78rem; }
+}
+@media (max-width: 600px) {
+  .prev-next a { min-width: 100%; text-align: left !important; }
+  body { font-size: 15px; }
+}
+
+</style>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" crossorigin="anonymous">
+</head>
+
+<body>
+<header class="site-header">
+  <div class="meta">
+    <a class="home" href="../../index.html">AIBook</a>
+    <span class="badge">Stage 6</span>
+    <span class="badge">Module: Architecture</span>
+    <span class="badge green">Lesson 41</span>
+  </div>
+  <div class="progress-box" id="progressBox">
+    <input type="checkbox" id="lessonDone">
+    <label for="lessonDone">Hoàn thành bài này</label>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="tocList">
+      <li class="h2"><a href="#section-0">PART 1 – Learning Objectives</a></li>
+      <li class="h2"><a href="#section-1">PART 2 – Problem First</a></li>
+      <li class="h2"><a href="#section-2">PART 3 – Runnable Code First</a></li>
+      <li class="h3"><a href="#section-3">Code A — TypeScript: &quot;Customer&quot; hai nghĩa trong một process</a></li>
+      <li class="h3"><a href="#section-4">Code B — Java 17: domain event giữa SalesContext → ShippingContext</a></li>
+      <li class="h2"><a href="#section-5">PART 4 – First Principles Explanation</a></li>
+      <li class="h2"><a href="#section-6">PART 5 – Deep Technical Exploration</a></li>
+      <li class="h2"><a href="#section-7">PART 6 – Visual Explanation (Mermaid)</a></li>
+      <li class="h3"><a href="#section-8">Diagram 1 — &quot;Không có ranh giới&quot; vs &quot;Có ranh giới&quot;</a></li>
+      <li class="h3"><a href="#section-9">Diagram 2 — Context Map của e-commerce</a></li>
+      <li class="h3"><a href="#section-10">Diagram 3 — Aggregate + domain event Sales → Shipping qua outbox (nối Lesson 40)</a></li>
+      <li class="h3"><a href="#section-11">Diagram 4 — &quot;Same word, different model&quot; (bảng đối chiếu)</a></li>
+      <li class="h2"><a href="#section-12">PART 7 – Real-World Engineering</a></li>
+      <li class="h3"><a href="#section-13">Tình huống chính — Payment multi-merchant (production)</a></li>
+      <li class="h3"><a href="#section-14">Tình huống phụ — Catalog vs Inventory (e-commerce, high-traffic)</a></li>
+      <li class="h2"><a href="#section-15">PART 8 – Failure Scenarios</a></li>
+      <li class="h3"><a href="#section-16">8.1 Các lỗi thường gặp</a></li>
+      <li class="h3"><a href="#section-17">8.2 Concurrency</a></li>
+      <li class="h3"><a href="#section-18">8.3 Resource exhaustion</a></li>
+      <li class="h3"><a href="#section-19">8.4 Data consistency</a></li>
+      <li class="h3"><a href="#section-20">8.5 Security</a></li>
+      <li class="h3"><a href="#section-21">8.6 Cách phát hiện bằng automation (architectural fitness functions)</a></li>
+      <li class="h2"><a href="#section-22">PART 9 – Engineering Trade-offs</a></li>
+      <li class="h3"><a href="#section-23">Bảng 1 — Kiến trúc theo ranh giới mô hình</a></li>
+      <li class="h3"><a href="#section-24">Bảng 2 — Kiểu quan hệ giữa các contexts</a></li>
+      <li class="h2"><a href="#section-25">PART 10 – Hands-on Labs</a></li>
+      <li class="h3"><a href="#section-26">Lab 1 — Nhận diện ranh giới (warm-up, ~60–90 phút)</a></li>
+      <li class="h3"><a href="#section-27">Lab 2 — Tách &quot;God order table&quot; trong Java 17 monolith (gần production, ~2–3h)</a></li>
+      <li class="h3"><a href="#section-28">Lab 3 — TypeScript: Customer tách context + zod published language (~60–90 phút)</a></li>
+      <li class="h2"><a href="#section-29">PART 11 – Staff Engineer Perspective</a></li>
+      <li class="h2"><a href="#section-30">PART 12 – Knowledge Assessment</a></li>
+      <li class="h3"><a href="#section-31">5 câu hiểu biết</a></li>
+      <li class="h3"><a href="#section-32">3 phân tích tình huống</a></li>
+      <li class="h3"><a href="#section-33">2 bài thiết kế hệ thống</a></li>
+      <li class="h3"><a href="#section-34">1 bài tổng hợp</a></li>
+      <li class="h2"><a href="#section-35">PART 13 – Flashcards</a></li>
+      <li class="h2"><a href="#section-36">PART 14 – Summary &amp; Completion Criteria</a></li>
+      <li class="h2"><a href="#section-37">Tài liệu tham khảo (nguồn gốc, không bịa)</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <h1>Lesson 41: Domain-Driven Design: Bounded Contexts — Vẽ ranh giới mô hình hóa sao cho đội không tự bóp nghẹt nhau</h1>
+
+    <blockquote>
+      <p><strong>Stage 6 | Module: Architecture | Thời lượng ước tính: 6–8h</strong></p>
+      <p><strong>Bài trước:</strong> <a href="lesson_40.html">lesson_40.html — Event Sourcing and Temporal Modeling</a></p>
+      <p><strong>Bài sau:</strong> <a href="lesson_42.html">lesson_42.html — System Design: URL Shortener at Scale</a></p>
+      <p><strong>Ngôn ngữ:</strong> Java 17 + TypeScript/Node.js</p>
+    </blockquote>
+
+    <hr>
+
+<h2 id="section-0">PART 1 – Learning Objectives</h2>
+<p><strong>Tên bài:</strong> "Domain-Driven Design: Bounded Contexts — Vẽ ranh giới mô hình hóa sao cho đội không tự bóp nghẹt nhau"</p>
+<p><strong>Module:</strong> Architecture (Stage 6) — Lesson 41. <strong>Estimated time:</strong> 6–8h (đọc lý thuyết 2h, chạy code + lab 3–4h, assessment 1–2h).</p>
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol type="1">
+<li>Giải thích được <strong>Bounded Context</strong>, <strong>Ubiquitous Language</strong>, <strong>Subdomain (Core/Supporting/Generic)</strong> bằng thuật ngữ của Evans (<em>Domain-Driven Design</em>, 2003, Ch. 1–3, 14, 15) và Vernon (<em>Implementing DDD</em>, 2013, Ch. 1, 4, 9, 11–13).</li>
+<li>Phát hiện được <strong>"model rot"</strong> và <strong>"false consistency"</strong> khi dùng chung một model cho nhiều ngữ cảnh (ví dụ: <code>Customer</code> trong Sales vs Billing vs Shipping).</li>
+<li>Vẽ được <strong>Context Map</strong> với các relationship pattern: Shared Kernel, Customer–Supplier, Conformist, ACL (Anti-Corruption Layer), Open Host Service + Published Language, Separate Ways.</li>
+<li>Implement được bounded context bằng <strong>Java 17</strong> (package/module, aggregate root, domain event) và <strong>TypeScript</strong> (module boundary, interface per context).</li>
+<li>Đưa ra quyết định <strong>split/merge context</strong> dựa trên team ownership, change cadence, data lifecycle — không theo mặc định microservice.</li>
+</ol>
+<p><strong>Prerequisites:</strong> Lesson 40 (Event Sourcing &amp; Temporal Modeling), kiến thức OOP/SOLID, REST/microservice cơ bản, đã gặp CQRS (Lesson 39).</p>
+<p><strong>Liên hệ bài trước/sau:</strong> Bài 40 cho ta "thời gian của model" (event log, temporal modeling); bài này cho "không gian của model" — một event chỉ có nghĩa đúng trong đúng context sở hữu model đó. Bài 42 áp dụng trực tiếp: trước khi vẽ architecture cho URL Shortener, bạn phải quyết định ranh giới context nào.</p>
+<hr />
+<h2 id="section-1">PART 2 – Problem First</h2>
+<p><strong>Kịch bản production (payment/e-commerce):</strong> Một startup thương mại điện tử 40 engineer, <strong>một schema PostgreSQL dùng chung</strong> cho tất cả. Bảng <code>order</code>, <code>customer</code>, <code>product</code>, <code>invoice</code> với ~80 cột "tổng hợp" — mỗi team thêm cột của mình vào cùng bảng:</p>
+<ul>
+<li>Team <strong>Growth</strong> đổi <code>Customer.status</code> từ <code>string</code> sang <code>enum ACTIVE/SUSPENDED</code> để phục vụ loyalty program.</li>
+<li>Team <strong>Invoices</strong> đang <code>JOIN customer.status</code> để quyết định có xuất VAT hay không.</li>
+<li>Team <strong>Shipping</strong> đọc <code>customer.address</code> để in nhãn vận chuyển — nhưng team <strong>Marketing</strong> ghi đè <code>address</code> theo chiến dịch (ghi vào cùng cột).</li>
+</ul>
+<p>Một ngày nọ: đơn hàng bị ship sai địa chỉ âm thầm, hóa đơn VAT sai trạng thái. Root cause không phải bug ở bất kỳ dòng code nào — root cause là <strong>không có ranh giới mô hình</strong>. Mỗi team hiểu "Customer" theo cách của mình, nhưng tất cả ép chung một model, một bảng, một schema.</p>
+<p><strong>Câu hỏi Socratic mở:</strong></p>
+<ol type="1">
+<li>Vì sao "một database dùng chung cho tất cả" từng là best practice (monolith gọn, join free, refactor dễ) lại trở thành điểm nghẽn ở 40 người?</li>
+<li>Ranh giới nên vẽ theo <strong>kỹ thuật</strong> (service nào gọi service nào) hay theo <strong>ngôn ngữ kinh doanh</strong> (từ nào nghĩa gì với team nào)?</li>
+</ol>
+<p><strong>Mục tiêu Part:</strong> chứng minh Bounded Context là <strong>ranh giới ngôn ngữ + model</strong>, không phải ranh giới deployment. Một bounded context có thể nằm trong cùng một process, cùng một database instance — điều bắt buộc là model bên trong nhất quán và có owner.</p>
+<hr />
+<h2 id="section-2">PART 3 – Runnable Code First</h2>
+<h3 id="section-3">Code A — TypeScript: "Customer" hai nghĩa trong một process</h3>
+<p><strong>Tình huống:</strong> cùng một class <code>Customer</code> bị Sales (cần <code>lifetimeValue</code>, <code>loyaltyTier</code>) và Billing (cần <code>taxId</code>, <code>vatExempt</code>) ép dùng chung → Sales set tier xong, Billing gọi xuất hóa đơn → runtime error vì <code>taxId</code> chưa bao giờ được set.</p>
+<p><strong>File <code>bounded_context_demo.ts</code>:</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-typescript"><code>// bounded_context_demo.ts — &quot;Customer&quot; hai nghĩa trong một process
+// Chạy: node --experimental-strip-types bounded_context_demo.ts  (Node &gt;= 22.6)
+//       hoặc: npx tsx bounded_context_demo.ts
+
+// ============================================================
+// PHẦN 1 — TRƯỚC REFACTOR: một class Customer dùng chung cho
+// Sales và Billing → invariant của Billing bị vi phạm runtime.
+// ============================================================
+class MissingTaxIdError extends Error {
+  constructor(customerId: string) {
+    super(`Billing không thể xuất VAT: customer ${customerId} chưa có taxId`);
+    this.name = &quot;MissingTaxIdError&quot;;
+  }
+}
+
+/** Model &quot;tổng hợp&quot; — mọi team ép cùng một class. */
+class SharedCustomer {
+  id: string;
+  name: string;
+  lifetimeValue: number;
+  loyaltyTier: &quot;BRONZE&quot; | &quot;SILVER&quot; | &quot;GOLD&quot;;
+  taxId?: string;
+  vatExempt: boolean;
+
+  constructor(id: string, name: string, lifetimeValue = 0) {
+    this.id = id;
+    this.name = name;
+    this.lifetimeValue = lifetimeValue;
+    this.loyaltyTier = &quot;BRONZE&quot;;
+    this.vatExempt = false;
+  }
+}
+
+/** Sales: nâng hạng khách hàng (không đụng tới taxId). */
+function upgradeLoyalty(c: SharedCustomer): void {
+  if (c.lifetimeValue &gt;= 1000) c.loyaltyTier = &quot;GOLD&quot;;
+}
+
+/** Billing: bắt buộc taxId trước khi xuất hóa đơn VAT. */
+function issueVatInvoiceShared(c: SharedCustomer, amountMinor: number): string {
+  if (!c.taxId) throw new MissingTaxIdError(c.id);
+  return `INV for ${c.id}: ${amountMinor} minor-units, taxId=${c.taxId}`;
+}
+
+console.log(&quot;=== TRƯỚC REFACTOR ===&quot;);
+try {
+  const customer = new SharedCustomer(&quot;C-1&quot;, &quot;Nguyễn Văn A&quot;, 5000);
+  upgradeLoyalty(customer); // Sales vừa làm việc của mình
+  console.log(`Sales: tier=${customer.loyaltyTier}`);
+  console.log(issueVatInvoiceShared(customer, 250_000)); // Billing explode
+} catch (e) {
+  const err = e as Error;
+  console.log(`FAIL: ${err.name}: ${err.message}`);
+}
+
+// ============================================================
+// PHẦN 2 — SAU REFACTOR: hai model riêng + Anti-Corruption Layer.
+// ============================================================
+type Tier = &quot;BRONZE&quot; | &quot;SILVER&quot; | &quot;GOLD&quot;;
+
+/** sales/Customer — invariant của Sales: GOLD chỉ khi lifetimeValue &gt;= 1000. */
+export class SalesCustomer {
+  readonly id: string;
+  readonly lifetimeValue: number;
+  readonly tier: Tier;
+
+  private constructor(id: string, lifetimeValue: number, tier: Tier) {
+    this.id = id;
+    this.lifetimeValue = lifetimeValue;
+    this.tier = tier;
+  }
+
+  static register(id: string, lifetimeValue: number): SalesCustomer {
+    const tier: Tier =
+      lifetimeValue &gt;= 1000 ? &quot;GOLD&quot; : lifetimeValue &gt;= 500 ? &quot;SILVER&quot; : &quot;BRONZE&quot;;
+    return new SalesCustomer(id, lifetimeValue, tier);
+  }
+}
+
+/** billing/Customer — invariant của Billing: taxId BẮT BUỘC khi tạo. */
+export class BillingCustomer {
+  readonly id: string;
+  readonly taxId: string;
+  readonly vatExempt: boolean;
+
+  constructor(id: string, taxId: string, vatExempt = false) {
+    if (!taxId.trim()) throw new Error(&quot;billing.Customer yêu cầu taxId khác rỗng&quot;);
+    this.id = id;
+    this.taxId = taxId;
+    this.vatExempt = vatExempt;
+  }
+}
+
+function issueVatInvoice(c: BillingCustomer, amountMinor: number): string {
+  const vat = c.vatExempt ? 0 : Math.round(amountMinor * 0.1);
+  return `INV for ${c.id}: net=${amountMinor} vat=${vat} taxId=${c.taxId}`;
+}
+
+/** Anti-Corruption Layer: ánh xạ chủ động từ model Sales sang model Billing. */
+export function toBillingCustomer(s: SalesCustomer, taxId: string, vatExempt = false): BillingCustomer {
+  return new BillingCustomer(s.id, taxId, vatExempt);
+}
+
+console.log(&quot;\n=== SAU REFACTOR ===&quot;);
+const s = SalesCustomer.register(&quot;C-1&quot;, 5000); // Sales enforce invariant của mình
+const b = toBillingCustomer(s, &quot;VN-123&quot;); // ACL bắc cầu, Billing enforce invariant của mình
+console.log(issueVatInvoice(b, 250_000));
+console.log(
+  `OK: sales.Customer(tier=${s.tier}) + billing.Customer(taxId=${b.taxId}) reconciled via ACL`,
+);</code></pre></div>
+<p><strong>Cách chạy:</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-bash"><code>node --experimental-strip-types bounded_context_demo.ts
+# hoặc: npx tsx bounded_context_demo.ts</code></pre></div>
+<p><strong>Expected output:</strong></p>
+<div class="code-block"><span class="lang-label">output</span><button class="copy-btn" type="button">Copy</button><pre><code class="language-output">=== TRƯỚC REFACTOR ===
+Sales: tier=GOLD
+FAIL: MissingTaxIdError: Billing không thể xuất VAT: customer C-1 chưa có taxId
+
+=== SAU REFACTOR ===
+INV for C-1: net=250000 vat=25000 taxId=VN-123
+OK: sales.Customer(tier=GOLD) + billing.Customer(taxId=VN-123) reconciled via ACL</code></pre></div>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol type="1">
+<li><strong>Trước refactor:</strong> <code>SharedCustomer</code> có optional field <code>taxId?</code> (<code>vatExempt</code> có default) — đó chính là mùi "model rot": cột nullable "optional theo ngữ cảnh". Sales chỉ đụng <code>loyaltyTier</code>, không ai set <code>taxId</code>, nhưng Billing lại <em>giả định</em> model chung luôn đầy đủ → <code>MissingTaxIdError</code> nổ lúc runtime, không lúc compile.</li>
+<li><strong>Tách class sửa được invariant vì:</strong> mỗi class giờ sở hữu <em>toàn bộ</em> invariant của mình. <code>SalesCustomer</code> không có field <code>taxId</code> → Sales không thể quên (không có gì để quên). <code>BillingCustomer</code> yêu cầu <code>taxId</code> tại constructor → không thể tồn tại billing customer thiếu taxId — sai sót bị đẩy về <strong>thời điểm tạo object</strong>, không phải thời điểm dùng.</li>
+<li><strong>ACL (<code>toBillingCustomer</code>) đóng vai trò gì:</strong> nó là ranh giới dịch ngôn ngữ — Sales không "cho" Billing mượn object của mình; ACL <em>dịch</em> chủ động, chỉ mang theo dữ liệu Billing cần. Đây chính là pattern Anti-Corruption Layer của Evans.</li>
+</ol>
+<p><strong>Cách kiểm tra (vitest):</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-typescript"><code>import { describe, it, expect } from &quot;vitest&quot;;
+import { SalesCustomer, BillingCustomer, toBillingCustomer } from &quot;./bounded_context_demo&quot;;
+
+describe(&quot;sales invariant&quot;, () =&gt; {
+  it(&quot;GOLD chỉ khi lifetimeValue &gt;= 1000&quot;, () =&gt; {
+    expect(SalesCustomer.register(&quot;C-1&quot;, 999).tier).not.toBe(&quot;GOLD&quot;);
+    expect(SalesCustomer.register(&quot;C-2&quot;, 1000).tier).toBe(&quot;GOLD&quot;);
+  });
+});
+describe(&quot;billing invariant&quot;, () =&gt; {
+  it(&quot;không cho tạo BillingCustomer thiếu taxId&quot;, () =&gt; {
+    expect(() =&gt; new BillingCustomer(&quot;C-1&quot;, &quot;  &quot;)).toThrow();
+  });
+});
+describe(&quot;ACL&quot;, () =&gt; {
+  it(&quot;giữ nguyên id xuyên context&quot;, () =&gt; {
+    const s = SalesCustomer.register(&quot;C-9&quot;, 5000);
+    expect(toBillingCustomer(s, &quot;VN-9&quot;).id).toBe(&quot;C-9&quot;);
+  });
+});</code></pre></div>
+<h3 id="section-4">Code B — Java 17: domain event giữa SalesContext → ShippingContext</h3>
+<p><strong>Tình huống:</strong> <code>Order</code> aggregate trong SalesContext phát event <code>OrderPlaced</code> (record Java 17); ShippingContext nhận qua interface <code>DomainEventPublisher</code> (interface <em>do Shipping sở hữu</em>, implementation là in-process queue demo) → chứng minh context giao tiếp bằng event/published language, <strong>không share model class</strong>.</p>
+<p><strong>File <code>BoundedContextDemo.java</code>:</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>import java.util.ArrayDeque;
+import java.util.Queue;
+
+/**
+ * BoundedContextDemo — Order aggregate trong SalesContext phát domain event
+ * OrderPlaced; ShippingContext nhận qua interface DomainEventPublisher.
+ * Chạy (Java 17+ single-file source launcher):
+ *   java BoundedContextDemo.java
+ */
+public class BoundedContextDemo {
+
+    // ===== ShippingContext (sở hữu interface nó cần) =====
+    public interface DomainEventPublisher {
+        void publish(Object event);
+    }
+
+    /** Published language: payload chỉ chứa primitive / DTO, không chứa class của context khác. */
+    public record OrderPlaced(
+            String orderId,
+            String customerId,
+            long amountMinor,
+            String currency,
+            String shipToStreet,
+            String shipToCity) {
+    }
+
+    /** Consumer trong ShippingContext — idempotent theo orderId. */
+    public static final class ShippingHandler {
+        private final java.util.Set&lt;String&gt; processed = new java.util.HashSet&lt;&gt;();
+
+        public void onOrderPlaced(OrderPlaced e) {
+            if (!processed.add(e.orderId())) {
+                System.out.println(&quot;[shipping] duplicate ignored: &quot; + e.orderId());
+                return;
+            }
+            System.out.println(
+                    &quot;[shipping] create shipment for order=&quot; + e.orderId()
+                            + &quot; -&gt; &quot; + e.shipToStreet() + &quot;, &quot; + e.shipToCity());
+        }
+    }
+
+    // ===== SalesContext =====
+    /** Aggregate root: mọi thay đổi của Order xảy ra qua các method của nó. */
+    public static final class Order {
+        private final String id;
+        private final String customerId;
+        private final long amountMinor;
+        private final String currency;
+        private final String street;
+        private final String city;
+        private boolean placed = false;
+
+        public Order(String id, String customerId, long amountMinor,
+                     String currency, String street, String city) {
+            if (amountMinor &lt;= 0) throw new IllegalArgumentException(&quot;amountMinor phải &gt; 0&quot;);
+            this.id = id;
+            this.customerId = customerId;
+            this.amountMinor = amountMinor;
+            this.currency = currency;
+            this.street = street;
+            this.city = city;
+        }
+
+        /** Đặt hàng: 1 aggregate = 1 transaction, phát đúng 1 domain event. */
+        public OrderPlaced place() {
+            if (placed) throw new IllegalStateException(&quot;Order đã được đặt: &quot; + id);
+            placed = true;
+            // Event mang primitive + ID, KHÔNG mang entity của context khác
+            return new OrderPlaced(id, customerId, amountMinor, currency, street, city);
+        }
+    }
+
+    /** In-process queue demo (production: transactional outbox + Kafka — xem Lesson 40). */
+    public static final class InProcessEventBus implements DomainEventPublisher {
+        private final Queue&lt;Object&gt; outbox = new ArrayDeque&lt;&gt;();
+
+        @Override
+        public void publish(Object event) {
+            outbox.add(event);
+        }
+
+        public int drainTo(java.util.function.Consumer&lt;Object&gt; consumer) {
+            int n = 0;
+            Object e;
+            while ((e = outbox.poll()) != null) {
+                consumer.accept(e);
+                n++;
+            }
+            return n;
+        }
+    }
+
+    public static void main(String[] args) {
+        // Shipping KHÔNG import class Sales; chỉ biết interface + event record của mình.
+        InProcessEventBus bus = new InProcessEventBus();
+        ShippingHandler shipping = new ShippingHandler();
+        DomainEventPublisher shippingPort = bus; // interface do Shipping định nghĩa
+
+        Order order = new Order(&quot;O-1001&quot;, &quot;C-77&quot;, 250_000, &quot;VND&quot;, &quot;12 Lê Lợi&quot;, &quot;HCMC&quot;);
+        OrderPlaced event = order.place(); // transaction trong SalesContext
+
+        // Sales publish qua port, KHÔNG reference class Shipping
+        shippingPort.publish(event);
+        System.out.println(&quot;[sales] OrderPlaced published: orderId=&quot; + event.orderId()
+                + &quot; amountMinor=&quot; + event.amountMinor() + &quot; &quot; + event.currency());
+
+        // Bus dispatch — Shipping xử lý payload primitive/DTO
+        bus.drainTo(payload -&gt; {
+            if (payload instanceof OrderPlaced p) shipping.onOrderPlaced(p);
+        });
+
+        // Duplicate delivery → idempotency
+        bus.drainTo(payload -&gt; { /* empty */ });
+        shipping.onOrderPlaced(event); // gửi lại (network retry mô phỏng)
+    }
+}</code></pre></div>
+<p><strong>Cách chạy:</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-bash"><code>java BoundedContextDemo.java   # Java 17+ single-file source launcher, không cần javac</code></pre></div>
+<p><strong>Expected output:</strong></p>
+<div class="code-block"><span class="lang-label">output</span><button class="copy-btn" type="button">Copy</button><pre><code class="language-output">[sales] OrderPlaced published: orderId=O-1001 amountMinor=250000 VND
+[shipping] create shipment for order=O-1001 -&gt; 12 Lê Lợi, HCMC
+[shipping] duplicate ignored: O-1001</code></pre></div>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol type="1">
+<li><code>Order.place()</code> là <strong>aggregate root</strong>: toàn bộ thay đổi của đơn hàng đi qua nó; nó kiểm tra invariant (<code>placed</code> chỉ một lần — <code>amountMinor &gt; 0</code> được enforce ở constructor) và trả về đúng 1 event. Đây là "một aggregate = một transaction" (Vernon, <em>Implementing DDD</em>, Ch. 11).</li>
+<li>Payload <code>OrderPlaced</code> chỉ chứa <strong>primitive và ID</strong> — không chứa <code>Customer</code>, không chứa class của Sales. Khi Shipping đọc event, nó không "thừa kế" model Sales → không thể vô tình phụ thuộc vào schema Sales.</li>
+<li><code>DomainEventPublisher</code> là interface <strong>Shipping định nghĩa</strong> (dependency inversion): Shipping quyết định nó cần gì từ thế giới bên ngoài; Sales chỉ publish vào port được inject. Hai context không import class của nhau.</li>
+<li>Dòng <code>duplicate ignored</code> chứng minh <strong>idempotent consumer</strong> — bắt buộc khi delivery là at-least-once (liên hệ Lesson 40: outbox + retry ⇒ duplicate là bình thường, không phải bug).</li>
+</ol>
+<p><strong>Cách kiểm tra (JUnit 5):</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>@Test void shippingIdempotent() {
+    var handler = new BoundedContextDemo.ShippingHandler();
+    var e = new BoundedContextDemo.OrderPlaced(&quot;O-1&quot;, &quot;C-1&quot;, 100, &quot;VND&quot;, &quot;street&quot;, &quot;city&quot;);
+    handler.onOrderPlaced(e);
+    handler.onOrderPlaced(e); // second delivery must be a no-op
+    // assert via captured stdout or refactor handler to expose processed-set size == 1
+}
+
+@Test void orderEmitsExactlyOneEvent() {
+    var order = new BoundedContextDemo.Order(&quot;O-2&quot;, &quot;C-1&quot;, 500, &quot;VND&quot;, &quot;s&quot;, &quot;c&quot;);
+    assertNotNull(order.place());
+    assertThrows(IllegalStateException.class, order::place);
+}</code></pre></div>
+<hr />
+<h2 id="section-5">PART 4 – First Principles Explanation</h2>
+<p><strong>Bản chất (What):</strong> Bounded Context = <strong>phạm vi trong đó một model cụ thể nhất quán và có ý nghĩa</strong>. Đây là định nghĩa của Eric Evans, <em>Domain-Driven Design</em> (2003), Ch. 14 "Maintaining Model Integrity". Model không "đúng tuyệt đối" — nó đúng <em>trong ngữ cảnh</em>. Từ <code>Customer</code>, <code>Order</code>, <code>Status</code> không có nghĩa tuyệt đối; nghĩa của chúng được quyết định bởi ranh giới nơi chúng sinh sống.</p>
+<p><strong>Vấn đề nó giải quyết (Why/Problem):</strong> khi nhiều đội dùng chung một model, mỗi đội áp lên model một tập nghĩa khác nhau → <em>false consistency</em> (mọi thứ có vẻ nhất quán vì cùng tên/cùng bảng, nhưng thực chất đang mâu thuẫn) và <em>model rot</em> (mỗi đội "sửa" model theo hướng của mình làm model ngày càng méo mó). Đây là vấn đề giao tiếp, không phải vấn đề kỹ thuật — nên nó không thể sửa bằng tool, chỉ sửa bằng ranh giới.</p>
+<p><strong>Ubiquitous Language:</strong> ngôn ngữ dùng chung giữa devs và domain experts, được <strong>code hóa</strong> thành tên class, method, event. Điểm mấu chốt: ngôn ngữ khác nhau giữa các context là <strong>hợp lệ, không phải lỗi</strong>. "Khách hàng" của Sales (người chi tiền, có tier) và "khách hàng" của Shipping (người nhận hàng, có địa chỉ) là hai từ khác nghĩa — ép chúng thành một từ là tạo bug, không phải tạo nhất quán.</p>
+<p><strong>Subdomain (What/Why):</strong> hệ thống kinh doanh được cắt thành subdomain, và Evans/Vernon phân ba loại để quyết định <strong>đầu tư</strong>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Định nghĩa</th>
+<th>Ví dụ e-commerce</th>
+<th>Chiến lược đầu tư</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Core</strong></td>
+<td>Khác biệt hóa, là lý do khách chọn bạn</td>
+<td>Recommendation, pricing engine, checkout flow</td>
+<td>Đầu tư sâu nhất, build in-house</td>
+</tr>
+<tr>
+<td><strong>Supporting</strong></td>
+<td>Cần thiết nhưng không chiến thắng</td>
+<td>Loyalty, invoicing</td>
+<td>Đủ tốt, có thể build vừa phải</td>
+</tr>
+<tr>
+<td><strong>Generic</strong></td>
+<td>Ai cũng có, mua/thuê được</td>
+<td>Email sending, payment gateway, auth</td>
+<td>Buy/rent, không xây</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quyết định Core/Supporting/Generic <strong>trước</strong> khi quyết định split/merge — ranh giới quanh Core phải ổn định nhất vì ở đó mô hình đổi nhiều nhất và giá trị lớn nhất.</p>
+<p><strong>Internals / Lifecycle:</strong> một context có (a) model riêng, (b) module/package riêng, (c) DB schema riêng hoặc DB riêng, (d) owner riêng. Data flow giữa context chỉ qua: <strong>event, API, published language</strong> — không share table, không share ORM entity.</p>
+<p><strong>Memory / Performance:</strong> tách context → tách join. Mỗi context tối ưu query theo mô hình của nó (Billing denormalize cho báo cáo thuế; Catalog cache-friendly). Đổi schema một context không kéo migration toàn hệ thống.</p>
+<p><strong>Assumptions (giả định phải đúng):</strong> (1) team giao tiếp được bằng ngôn ngữ kinh doanh; (2) eventual consistency giữa context là chấp nhận được (không phải mọi thứ cần đồng bộ tức thì); (3) mỗi context có owner chịu trách nhiệm model của nó; (4) có kênh để thay đổi contract (versioned event/API).</p>
+<hr />
+<h2 id="section-6">PART 5 – Deep Technical Exploration</h2>
+<p><strong>Architecture — Context Map:</strong> Context Map là <em>tài liệu sống</em> mô hình hóa topology các context + kiểu quan hệ giữa chúng (Evans, Ch. 14; Evans, <em>DDD Reference</em>, 2013). Đây không phải diagram một lần rồi bỏ — nó là bản đồ quyết định: chỗ nào share, chỗ nào tách biệt, chỗ nào cần ACL. Hai cách triển khai topology:</p>
+<ul>
+<li><strong>Modular monolith:</strong> một deploy unit, nhưng mỗi context là package/module riêng (package-by-context), tách schema-per-context trong cùng DB instance. Transaction local, refactor toàn cục vẫn làm được.</li>
+<li><strong>Service per context:</strong> mỗi context một service — tách deploy, scale, team riêng. Đắt hơn vận hành.</li>
+</ul>
+<p>Nguyên tắc Evans &amp; Vernon: <strong>đừng tách vì thời trang microservice</strong> — tách khi change cadence / ownership / lifecycle khác nhau rõ rệt.</p>
+<p><strong>Algorithms / Data structures:</strong> DDD không có "algorithm của DDD", nhưng có các kỹ thuật thiết kế lặp lại:</p>
+<ul>
+<li><strong>Mapping objects (ACL):</strong> hàm thuần túy <code>toBillingCustomer(sales, taxId)</code> — ánh xạ có kiểm soát, fail-fast khi thiếu dữ liệu bắt buộc.</li>
+<li><strong>Eventual-consistency reconciliation:</strong> soi diff định kỳ giữa read model của context này với event của context kia.</li>
+<li><strong>Idempotent event consumer:</strong> set đã-xử-lý theo event ID/order ID — O(1) lookup, chống duplicate delivery.</li>
+<li><strong>Correlation ID xuyên context:</strong> mỗi request/event mang <code>correlationId</code> để truy vết một business action qua nhiều context (dấu tay của distributed transaction đã bị từ chối).</li>
+</ul>
+<p><strong>Concurrency:</strong> mỗi context có <strong>boundary transaction của riêng mình</strong> — "một aggregate = một transaction" (Vernon, Ch. 11). Cross-context <strong>không</strong> dùng 2PC distributed transaction (mất availability, kinh phí cao) mà dùng <strong>saga / compensating event + transactional outbox</strong> (liên hệ Lesson 40: outbox giải dual-write, saga là chuỗi compensating events). Lost update giữa hai context ghi cùng bảng chính là dấu hiệu hai context đang <em>giả vờ</em> là một.</p>
+<p><strong>Failure handling:</strong> event mất (at-most-once vs at-least-once → outbox + retry), duplicate event (idempotency), schema event đổi (versioning: <code>payment.captured.v1</code> → <code>.v2</code>, additive changes), consumer chậm (poison message → DLQ + backpressure từ Lesson 38), contract drift (provider đổi field mà consumer không biết → contract test).</p>
+<p><strong>Scability:</strong> context là <strong>unit of scaling</strong> và <strong>unit of team</strong>. Context Map giúp quyết định chỗ nào cần tách service (hot path, lifecycle riêng), chỗ nào giữ modular monolith (team &lt; 30, đổi cùng nhịp). Conway's Law chủ động: ranh giới team = ranh giới context (Skelton &amp; Pais, <em>Team Topologies</em>, 2019 — "cognitive load": mỗi context là unit của cognitive load một team có thể gánh).</p>
+<p><strong>Liên hệ Lesson 40:</strong> event trong bounded context <em>mang model của context đó</em>. Event log của Event Sourcing chỉ có thể đọc đúng khi bạn biết mỗi event thuộc context nào và model nào sinh ra nó. Saga/compensating event là phần tiếp nối temporal model: mỗi step là một transaction local trong một context, nối nhau bằng event.</p>
+<hr />
+<h2 id="section-7">PART 6 – Visual Explanation (Mermaid)</h2>
+<h3 id="section-8">Diagram 1 — "Không có ranh giới" vs "Có ranh giới"</h3>
+<pre class="mermaid">flowchart TB
+    subgraph NO[&quot;KHÔNG CÓ RANH GIỚI — 1 schema dùng chung&quot;]
+        direction TB
+        DB1[(&quot;PostgreSQL: customer / order / invoice&lt;br/&gt;~80 cột tổng hợp&quot;)]
+        T1[&quot;Team Growth&lt;br/&gt;đổi status → enum&quot;]
+        T2[&quot;Team Invoices&lt;br/&gt;JOIN customer.status&lt;br/&gt;quyết định VAT&quot;]
+        T3[&quot;Team Marketing&lt;br/&gt;ghi đè customer.address&lt;br/&gt;theo chiến dịch&quot;]
+        T4[&quot;Team Shipping&lt;br/&gt;đọc address in nhãn&quot;]
+        T1 --&gt; DB1
+        T2 --&gt; DB1
+        T3 --&gt; DB1
+        T4 --&gt; DB1
+        T3 -. &quot;race condition: address bị ghi đè&quot; .-&gt; T4
+        T1 -. &quot;breaking change: status đổi kiểu&quot; .-&gt; T2
+    end
+    subgraph YES[&quot;CÓ RANH GIỚI — 3 context riêng + event/API&quot;]
+        direction TB
+        SC[(&quot;SalesContext&lt;br/&gt;schema: sales&quot;)]
+        BC[(&quot;BillingContext&lt;br/&gt;schema: billing&quot;)]
+        HC[(&quot;ShippingContext&lt;br/&gt;schema: shipping&quot;)]
+        SC --&gt;|&quot;OrderPlaced (published language)&quot;| HC
+        SC --&gt;|&quot;InvoiceRequested (primitive ID)&quot;| BC
+        BC --&gt;|&quot;InvoiceIssued&quot;| SC
+    end
+    NO --&gt;|&quot;Refactor: vẽ ranh giới theo ngôn ngữ&quot;| YES</pre>
+<p><strong>Caption:</strong> Diagram trên cho thấy data flow khác nhau hoàn toàn. Bên trái: mọi team ghi/đọc chéo vào <em>cùng</em> bảng → conflict là tất yếu, không phải rủi ro. Bên phải: mỗi context sở hữu schema và model của mình; thứ được share chỉ là <strong>event schema versioned và primitive ID</strong> (<code>orderId</code>, <code>customerId</code>). Ai sở hữu model gì: Sales sở hữu <code>Order</code> và <code>Customer(sales)</code>, Billing sở hữu <code>Invoice</code>, Shipping sở hữu <code>Shipment</code>. Lưu ý arrows mang <em>tên event</em> chứ không mang <em>tên bảng</em> — đó là ngôn ngữ của context map.</p>
+<h3 id="section-9">Diagram 2 — Context Map của e-commerce</h3>
+<pre class="mermaid">flowchart LR
+    subgraph contexts[&quot;Bounded Contexts&quot;]
+        CAT[&quot;CatalogContext&lt;br/&gt;(product read model)&quot;]
+        SALES[&quot;SalesContext&lt;br/&gt;(Order, checkout)&quot;]
+        BILL[&quot;BillingContext&lt;br/&gt;(Invoice, VAT)&quot;]
+        SHIP[&quot;ShippingContext&lt;br/&gt;(Shipment)&quot;]
+        MKT[&quot;MarketingContext&lt;br/&gt;(campaign, segment)&quot;]
+        IDN[&quot;IdentityContext&lt;br/&gt;(User, auth)&quot;]
+        LEG[&quot;LegacyReports&lt;br/&gt;(50 bảng cũ)&quot;]
+    end
+    CAT --&gt;|&quot;Customer–Supplier&lt;br/&gt;Catalog là upstream, cung cấp product DTO&quot;| SALES
+    MKT --&gt;|&quot;Conformist&lt;br/&gt;Marketing chấp nhận model Sales như nó là&quot;| SALES
+    SALES --&gt;|&quot;ACL: OrderPlaced&lt;br/&gt;Shipping dịch sang Shipment&quot;| SHIP
+    IDN --&gt;|&quot;Open Host Service + Published Language&lt;br/&gt;UserRegistered v1, versioned&quot;| SALES
+    IDN --&gt;|&quot;Published Language&quot;| BILL
+    SALES -.-&gt;|&quot;Separate Ways&lt;br/&gt;không tích hợp trực tiếp&quot;| LEG
+    BILL -.-&gt;|&quot;Separate Ways&quot;| LEG</pre>
+<p><strong>Caption:</strong> Đây là <strong>Context Map</strong> — tài liệu sống của Evans (Ch. 14). Đọc từng cạnh:</p>
+<ul>
+<li><strong>Catalog → Sales (Customer–Supplier):</strong> Catalog là upstream (supplier), Sales là downstream (customer); Sales <em>đàm phán</em> contract product ID + price. Cả hai cùng agree về published language.</li>
+<li><strong>Marketing → Sales (Conformist):</strong> Marketing không có đòn bẩy thương lượng — nó chấp nhận model Sales "nguyên si" (dùng <code>orderId</code>, <code>customerId</code> của Sales), đánh đổi bằng độ phức tạp thấp nhưng phụ thuộc chặt vào upstream.</li>
+<li><strong>Sales → Shipping (ACL):</strong> Shipping <em>không</em> muốn mang đầy đủ model Sales (Order kèm <code>paymentStatus</code>, Customer kèm <code>loyaltyTier</code> — vô nghĩa với shipping); ACL dịch <code>OrderPlaced</code> sang <code>ShipmentDraft</code> với đúng 5 field nó cần.</li>
+<li><strong>Identity → Sales/Billing (Open Host Service + Published Language):</strong> Identity expose API/event ổn định, versioned, cho nhiều consumer — đây là cách scale một context thành "nền tảng" cho các context khác.</li>
+<li><strong>Sales/Billing ⇢ LegacyReports (Separate Ways):</strong> với legacy, <em>đôi khi</em> quyết định đúng là <strong>không tích hợp</strong> — dùng ETL batch riêng, chấp nhận đôi bên không nói chuyện.</li>
+</ul>
+<h3 id="section-10">Diagram 3 — Aggregate + domain event Sales → Shipping qua outbox (nối Lesson 40)</h3>
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant S as SalesContext&lt;br/&gt;(Order aggregate)
+    participant DB as sales DB&lt;br/&gt;(orders + outbox)
+    participant BUS as Event Bus&lt;br/&gt;(Kafka/CDC)
+    participant H as ShippingContext&lt;br/&gt;(consumer + ACL)
+
+    C-&gt;&gt;S: POST /orders (place order)
+    S-&gt;&gt;S: Order.place()&lt;br/&gt;invariant check (1 aggregate = 1 tx)
+    S-&gt;&gt;DB: BEGIN TX&lt;br/&gt;UPDATE orders INSERT outbox(order.placed.v1)
+    DB--&gt;&gt;S: COMMIT  // atomic: state + event cùng transaction
+    S--&gt;&gt;C: 201 Created (orderId)
+    Note over DB,BUS: relay/outbox poller (Lesson 40) đọc outbox
+    DB-&gt;&gt;BUS: publish order.placed.v1 {orderId, amountMinor, shipTo...}
+    BUS-&gt;&gt;H: deliver (at-least-once)
+    H-&gt;&gt;H: ACL: OrderPlaced → ShipmentDraft&lt;br/&gt;idempotency check (orderId)
+    H-&gt;&gt;H: CREATE shipment (tx nội bộ Shipping)
+    H--&gt;&gt;BUS: ACK</pre>
+<p><strong>Caption:</strong> Diagram này nối trực tiếp Lesson 40: <strong>transactional outbox</strong> đảm bảo state và event ghi nguyên tử (hết dual-write problem); bus giao tiếp giữa hai context bằng <strong>published language versioned</strong> (<code>order.placed.v1</code> — chỉ primitive + ID). Shipping nhận at-least-once nên bắt buộc idempotent. Không dòng nào trong sequence này truyền <em>class</em> của Sales sang Shipping — chỉ truyền <em>schema event</em>. Đó chính là nguyên tắc: share primitive ID và contract, không share model.</p>
+<h3 id="section-11">Diagram 4 — "Same word, different model" (bảng đối chiếu)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thuộc tính</th>
+<th><code>sales.Customer</code></th>
+<th><code>billing.Customer</code></th>
+<th><code>shipping.Recipient</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Định nghĩa</strong></td>
+<td>Người <em>chi tiền</em>, có giá trị vòng đời</td>
+<td>Người <em>chịu trách nhiệm thuế</em> (mã số thuế)</td>
+<td>Người <em>nhận hàng</em></td>
+</tr>
+<tr>
+<td><strong>Attributes</strong></td>
+<td><code>id</code>, <code>lifetimeValue</code>, <code>tier</code></td>
+<td><code>id</code>, <code>taxId</code>, <code>vatExempt</code></td>
+<td><code>id</code>, <code>name</code>, <code>street</code>, <code>city</code>, <code>phone</code></td>
+</tr>
+<tr>
+<td><strong>Invariant</strong></td>
+<td><code>tier=GOLD</code> ⇔ <code>lifetimeValue ≥ 1000</code></td>
+<td><code>taxId</code> bắt buộc, khác rỗng</td>
+<td>có <code>street</code> + <code>city</code> trước khi ship</td>
+</tr>
+<tr>
+<td><strong>Lifecycle</strong></td>
+<td>Tạo khi đăng ký; tier đổi theo chi tiêu</td>
+<td>Tạo khi khai thuế; gần như bất biến</td>
+<td>Tạo theo từng đơn hàng (địa chỉ có thể khác mỗi lần)</td>
+</tr>
+<tr>
+<td><strong>Transaction boundary</strong></td>
+<td>Trong SalesContext</td>
+<td>Trong BillingContext</td>
+<td>Trong ShippingContext</td>
+</tr>
+<tr>
+<td><strong>Owner</strong></td>
+<td>Team Sales</td>
+<td>Team Billing</td>
+<td>Team Shipping</td>
+</tr>
+<tr>
+<td><strong>Cùng share?</strong></td>
+<td>Chỉ <code>customerId</code> (primitive)</td>
+<td>Chỉ <code>customerId</code> (primitive)</td>
+<td>Chỉ <code>recipientId</code> + <code>orderId</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Caption (giải thích chi tiết):</strong> cùng một chữ "Customer/ người" nhưng <strong>ba model, ba invariant, ba lifecycle, ba owner</strong>. Cột <code>street</code> có trong Shipping nhưng Sales không quan tâm; <code>taxId</code> có trong Billing nhưng Shipping không bao giờ đọc. Ép ba cột vào một bảng = mỗi cột nullable "optional theo ngữ cảnh" = dấu hiệu số 1 của model rot (xem Part 8). Thứ duy nhất ba context được share là <strong>primitive ID</strong> (<code>customerId</code>) — đó là "giấy thông hành" xuyên ranh giới, không phải model.</p>
+<hr />
+<h2 id="section-12">PART 7 – Real-World Engineering</h2>
+<h3 id="section-13">Tình huống chính — Payment multi-merchant (production)</h3>
+<p>Ba context tách nhau theo <strong>ngôn ngữ nghiệp vụ</strong>, không theo công nghệ:</p>
+<ul>
+<li><strong>CheckoutContext:</strong> <code>Payment</code> với state <code>pending → authorized → captured</code>. Owner: team Checkout.</li>
+<li><strong>SettlementContext:</strong> <code>Transaction</code> với state <code>settled → reconciled</code>. Owner: team Finance/Reconciliation.</li>
+<li><strong>DisputeContext:</strong> <code>Chargeback</code> với lifecycle khiếu nại riêng. Owner: team Risk.</li>
+</ul>
+<p>Khi Checkout capture, nó phát <code>PaymentCaptured</code>. Settlement <strong>không</strong> import class <code>Payment</code> — nó dùng Published Language: JSON event versioned <code>payment.captured.v1</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-json"><code>{
+  &quot;eventType&quot;: &quot;payment.captured.v1&quot;,
+  &quot;event_id&quot;: &quot;evt_01HZX...&quot;,
+  &quot;occurredAt&quot;: &quot;2026-12-21T10:00:00Z&quot;,
+  &quot;merchantId&quot;: &quot;m_42&quot;,
+  &quot;paymentId&quot;: &quot;pay_991&quot;,
+  &quot;amountMinor&quot;: 250000,
+  &quot;currency&quot;: &quot;VND&quot;,
+  &quot;capturedAt&quot;: &quot;2026-12-21T10:00:00Z&quot;
+}</code></pre></div>
+<p><strong>Sự cố mô phỏng:</strong> team Checkout đổi tên field <code>amount</code> → <code>amountMinor</code> (chuyển sang minor units — integer để tránh lỗi float tiền tệ). Nếu Settlement đọc field trực tiếp qua model chung, prod sẽ ghi sổ sai tiền ngay lập tức. Với ranh giới đúng, <strong>contract test</strong> bắt được trước khi deploy:</p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-typescript"><code>// contract.test.ts — JSON schema validation cho published event (Pact-style)
+import { describe, it, expect } from &quot;vitest&quot;;
+import { z } from &quot;zod&quot;;
+
+const paymentCapturedV1 = z.object({
+  eventType: z.literal(&quot;payment.captured.v1&quot;),
+  event_id: z.string().min(1),
+  merchantId: z.string(),
+  paymentId: z.string(),
+  amountMinor: z.number().int().positive(), // integer bắt buộc — không nhận float
+  currency: z.string().length(3),
+});
+
+describe(&quot;contract: payment.captured.v1&quot;, () =&gt; {
+  it(&quot;accepts current payload&quot;, () =&gt; {
+    const ok = paymentCapturedV1.safeParse({
+      eventType: &quot;payment.captured.v1&quot;, event_id: &quot;evt_1&quot;,
+      merchantId: &quot;m_42&quot;, paymentId: &quot;pay_991&quot;,
+      amountMinor: 250000, currency: &quot;VND&quot;,
+    });
+    expect(ok.success).toBe(true);
+  });
+  it(&quot;REJECTS renamed field amount → amountMinor (breaking change bị chặn)&quot;, () =&gt; {
+    const bad = paymentCapturedV1.safeParse({
+      eventType: &quot;payment.captured.v1&quot;, event_id: &quot;evt_2&quot;,
+      merchantId: &quot;m_42&quot;, paymentId: &quot;pay_992&quot;,
+      amount: 250000, // tên cũ — phải fail
+      currency: &quot;VND&quot;,
+    });
+    expect(bad.success).toBe(false);
+  });
+});</code></pre></div>
+<p>Chạy: <code>npx vitest run contract.test.ts</code> → 2 tests xanh. Contract test chạy trong CI của <strong>cả hai</strong> team (provider <em>và</em> consumer) — đây là "fitness function" giữ ranh giới không trôi (xem Part 8).</p>
+<h3 id="section-14">Tình huống phụ — Catalog vs Inventory (e-commerce, high-traffic)</h3>
+<p>Cùng từ "số lượng hàng" nhưng hai model khác nhau:</p>
+<ul>
+<li><strong>CatalogContext:</strong> <code>ProductView.availableQty</code> — read model, denormalized, <strong>cache-friendly</strong> (Redis 30s TTL), phục vụ 50k RPS xem hàng.</li>
+<li><strong>InventoryContext:</strong> <code>Stock.reservedQty</code> — transactional, nguồn sự thật, ghi dưới lock/optimistic concurrency.</li>
+</ul>
+<p>Vì sao cache Catalog không ảnh hưởng tồn kho: Catalog <strong>không bao giờ ghi</strong> tồn kho — nó chỉ tiêu thụ event <code>StockChanged</code> và render. Quyết định mua hàng (reserve) luôn đi qua InventoryContext với transaction của riêng nó. Nếu hai context dùng chung một bảng, cache Catalog sẽ trả về số lượng cũ → khách đặt hàng vượt tồn kho. Tách model = tách được <em>đọc</em> khỏi <em>ghi</em> đúng nghĩa (mở rộng CQRS Lesson 39).</p>
+<hr />
+<h2 id="section-15">PART 8 – Failure Scenarios</h2>
+<h3 id="section-16">8.1 Các lỗi thường gặp</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>Nguyên nhân</th>
+<th>Detection signal</th>
+<th>Remediation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>"Golden model"</strong> — một bảng <code>customer</code> cho mọi nơi</td>
+<td>Sợ duplicate, đòi "single source of truth" sai chỗ</td>
+<td>Cột nullable "optional theo ngữ cảnh"; comment <code>// chỉ Billing dùng</code></td>
+<td>Tách context; share primitive ID</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Shared DB write cross-context</strong></td>
+<td>Team A <code>UPDATE</code> bảng team B sở hữu</td>
+<td>Dependency graph: migration của A đụng schema của B</td>
+<td>Schema-per-context; cấm write cross-schema trong CI</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Dùng chung ORM entity giữa context</strong></td>
+<td><code>import com.shop.shared.CustomerEntity</code> everywhere</td>
+<td>ArchUnit rule fail; package dependency vòng</td>
+<td>Entity riêng từng context; DTO/ACL giữa chúng</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Event mang full entity của context khác</strong></td>
+<td>"Cho tiện, gửi luôn object"</td>
+<td>Payload event &gt; ~2KB; có field consumer không dùng</td>
+<td>Published language: primitive + ID; contract test</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Naming convergence sai</strong> — hai <code>Order</code> khác nghĩa</td>
+<td>Đội mới join nhầm, sửa nhầm</td>
+<td>PR sửa <code>Order</code> nhưng diff chạm cả Shipping; onboarding Q&amp;A lặp</td>
+<td>Đặt tên có hậu tố context: <code>SalesOrder</code>, <code>ShipmentOrder</code>; Context Map trong README</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-17">8.2 Concurrency</h3>
+<ul>
+<li><strong>Hai context ghi cùng một bảng (lost update):</strong> Sales và Marketing cùng <code>UPDATE customer</code> → ghi đè nhau. <em>Detection:</em> row-version conflicts, log <code>updated_by</code> khác team. <em>Remediation:</em> mỗi bảng có đúng một owner context; bên kia ghi qua event/API.</li>
+<li><strong>Outbox chưa đẩy mà app crash:</strong> event mất giữa chừng. <em>Detection:</em> outbox rows <code>age &gt; 30s</code> metric. <em>Remediation:</em> relay restart tự resume (Lesson 40) — outbox là durable, không phải queue nhớ tạm.</li>
+<li><strong>Consumer xử lý trùng:</strong> bus at-least-once. <em>Detection:</em> metric duplicate-event counter. <em>Remediation:</em> idempotency key = <code>event_id</code>/<code>orderId</code>, set đã-xử-lý có TTL.</li>
+</ul>
+<h3 id="section-18">8.3 Resource exhaustion</h3>
+<ul>
+<li><strong>Context quá nhỏ → event storm:</strong> 12 microservice cho 3 developer; mỗi thao tác đơn giản nhảy 6 network hop, eventual consistency lag kéo dài, mỗi service một pipeline deploy. <em>Detection:</em> p99 latency tăng do hop; team họp chung mọi quyết định. <em>Remediation:</em> gộp về modular monolith (xem Lab 2 extension).</li>
+<li><strong>Context quá lớn → God-context:</strong> chính là monolith cũ ở Part 2. <em>Detection:</em> một package &gt; 50k LOC, 4 team cùng commit vào đó. <em>Remediation:</em> strangler — tách theo subdomain Core trước (xem Part 12, bài thiết kế 2).</li>
+</ul>
+<h3 id="section-19">8.4 Data consistency</h3>
+<ul>
+<li><strong>Dual-write (DB + event không nguyên tử):</strong> ghi DB thành công, publish event fail → hai nơi lệch. Đây là bài đã giải ở Lesson 40 bằng <strong>transactional outbox</strong>. <em>Detection:</em> reconciliation job so sánh DB state vs event stream. <em>Remediation:</em> outbox trong cùng transaction; không bao giờ <code>db.save(); kafka.send();</code> tay.</li>
+</ul>
+<h3 id="section-20">8.5 Security</h3>
+<p>ACL cũng là <strong>ranh giới trust</strong>: context khác không được đọc PII trực tiếp (Shipping không cần <code>taxId</code> hay <code>lifetimeValue</code>). Published Language chỉ expose dữ liệu cần thiết — ít field = ít chỗ rò rỉ. <em>Detection:</em> SAST rule cấm import PII entity cross-context; log audit truy cập PII. <em>Remediation:</em> data minimization trong event schema, mã hóa field nhạy cảm, tách field ra context riêng nếu nhiều context "muốn đọc cho tiện".</p>
+<h3 id="section-21">8.6 Cách phát hiện bằng automation (architectural fitness functions)</h3>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>// ArchUnit test (JUnit 5) — giữ ranh giới trong CI
+@AnalyzeClasses(packages = &quot;com.shop&quot;, importOptions = ImportOption.DoNotIncludeTests.class)
+public class ContextBoundariesTest {
+
+    @ArchTest
+    static final ArchRule sales_never_depends_on_shipping =
+        noClasses().that().resideInAPackage(&quot;..sales..&quot;)
+            .should().dependOnClassesThat().resideInAPackage(&quot;..shipping..&quot;);
+
+    @ArchTest
+    static final ArchRule no_cross_context_orm_entity =
+        noClasses().that().resideInAPackage(&quot;..sales..&quot;)
+            .should().dependOnClassesThat().resideInAPackage(&quot;..shared.orm..&quot;);
+}</code></pre></div>
+<p>Chạy cùng <code>mvn test</code> — rule fail = merge bị chặn. Bổ sung: contract tests cho mọi published event (Part 7), dependency-graph check trong CI, và code-review checklist ngắn: <em>"Context nào sở hữu model này? Nếu trả lời được &gt;1 tên → cần tách."</em></p>
+<hr />
+<h2 id="section-22">PART 9 – Engineering Trade-offs</h2>
+<h3 id="section-23">Bảng 1 — Kiến trúc theo ranh giới mô hình</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>Operational cost</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Modular monolith</strong> (1 deploy, module/context)</td>
+<td>Gọn, transaction local trong context, refactor toàn cục dễ, debug một tiến trình</td>
+<td>Scaling theo team/context bị giới hạn; một module crash ảnh hưởng cả app</td>
+<td>Thấp–Trung bình</td>
+<td>Cao (không network hop)</td>
+<td>Thấp (1 pipeline, 1 runtime)</td>
+<td>Team &lt; 30, chưa cần scale riêng, change cadence còn tương đồng</td>
+</tr>
+<tr>
+<td><strong>Service per bounded context</strong></td>
+<td>Team autonomy, scale riêng, fault isolation, deploy độc lập</td>
+<td>Network hop, eventual consistency, rất nhiều pipeline deploy, khó debug xuyên service</td>
+<td>Cao</td>
+<td>Trung bình (mất latency cho hop)</td>
+<td>Cao (service mesh, tracing, nhiều cluster)</td>
+<td>Context có lifecycle/change cadence/owner khác nhau rõ rệt</td>
+</tr>
+<tr>
+<td><strong>Shared DB, multiple contexts</strong> (anti-pattern có kiểm soát)</td>
+<td>Nhanh nhất khi mới bắt đầu, join free</td>
+<td>Coupling qua schema, migration khổng lồ, lost update cross-team</td>
+<td>Thấp lúc đầu → tăng dần</td>
+<td>Cao lúc đầu</td>
+<td>Thấp lúc đầu</td>
+<td><strong>Ngắn hạn</strong> với owner rõ per table + kế hoạch tách viết sẵn</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-24">Bảng 2 — Kiểu quan hệ giữa các contexts</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Ví dụ e-commerce</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Shared Kernel</strong></td>
+<td>Tránh duplicate model cho phần thật sự chung; refactor chung phần kernel</td>
+<td>2 team cùng sở hữu → thay đổi phải qua quy trình chặt (cả 2 approve); coupling cao</td>
+<td>Trung bình</td>
+<td>Sales + Billing share <code>Money</code> value object (amount + currency)</td>
+<td>Phần model <em>thực sự</em> giống nhau, cả 2 team cam kết quy trình thay đổi chung</td>
+</tr>
+<tr>
+<td><strong>Customer–Supplier</strong></td>
+<td>Upstream chủ động cung cấp, downstream đàm phán contract; rõ vai</td>
+<td>Đòi hỏi upstream coi contract là cam kết thật (không phải lời hứa xuông); nếu upstream đổi ý thì downstream gãy</td>
+<td>Thấp–Trung bình</td>
+<td>Catalog (supplier) → Sales (customer): product DTO</td>
+<td>Downstream phụ thuộc upstream, cả 2 team giao tiếp được</td>
+</tr>
+<tr>
+<td><strong>Conformist</strong></td>
+<td>Rất đơn giản: chấp nhận model upstream "nguyên si"</td>
+<td>Downstream bị upstream thay đổi đè; ít tự chủ</td>
+<td>Thấp</td>
+<td>Marketing chấp nhận <code>orderId</code> của Sales</td>
+<td>Downstream không có đòn bẩy/kinh phí để tự thiết kế lại</td>
+</tr>
+<tr>
+<td><strong>ACL (Anti-Corruption Layer)</strong></td>
+<td>Ngăn model bên ngoài xâm nhiễm; downstream giữ model sạch</td>
+<td>Viết + bảo trì lớp dịch; mất thời gian mapping</td>
+<td>Trung bình–Cao</td>
+<td>Shipping dịch <code>OrderPlaced</code> → <code>ShipmentDraft</code></td>
+<td>Model bên ngoài "ô nhiễm" (legacy, upstream mạnh, domain khác biệt)</td>
+</tr>
+<tr>
+<td><strong>Open Host Service + Published Language</strong></td>
+<td>1 API/event ổn định, versioned, phục vụ N consumer; scale tốt</td>
+<td>Phải quản lý versioning + compatibility lâu dài</td>
+<td>Trung bình</td>
+<td>Identity publish <code>UserRegistered v1</code> cho Sales, Billing, Marketing</td>
+<td>Một context muốn thành "nền tảng" cho nhiều context khác</td>
+</tr>
+<tr>
+<td><strong>Separate Ways</strong></td>
+<td>Không gánh chi phí tích hợp; tiến nhanh từng bên</td>
+<td>Dữ liệu rời rạc, có thể phải làm việc thủ công/ETL sau</td>
+<td>Thấp (tích hợp) / Cao (sau này nếu muốn nối)</td>
+<td>Không tích hợp trực tiếp với LegacyReports</td>
+<td>Tích hợp đắt hơn lợi ích; hoặc legacy sẽ bị thay thế</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Nguyên tắc chọn (không phải checklist cứng):</strong> ranh giới theo <strong>ngôn ngữ kinh doanh + ownership + change cadence</strong>, không theo số lượng microservice. Nếu hai team vẫn phải họp chung cho mọi quyết định của "hai service" → đó là distributed monolith (tách sai). Nếu một team không thể deploy độc lập vì mọi thay đổi đụng 5 package chung → đó là monolith hóa modular (gộp sai hoặc chưa tách đủ).</p>
+<hr />
+<h2 id="section-25">PART 10 – Hands-on Labs</h2>
+<h3 id="section-26">Lab 1 — Nhận diện ranh giới (warm-up, ~60–90 phút)</h3>
+<p><strong>Problem statement:</strong> Cho 1 schema SQL + 10 user story từ 3 team (Sales, Billing, Shipping). Nhiệm vụ: vẽ Context Map, chỉ ra 5 chỗ "same word different meaning", đánh dấu Core/Supporting/Generic subdomain.</p>
+<p><strong>Starter — schema rút gọn:</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-sql"><code>CREATE TABLE customer (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT,
+  status TEXT,                 -- Sales: ACTIVE/INACTIVE; Billing: GOOD_STANDING/PAST_DUE
+  lifetime_value NUMERIC,      -- chỉ Sales dùng
+  tax_id TEXT,                 -- chỉ Billing dùng (nullable!)
+  vat_exempt BOOLEAN DEFAULT false,
+  address TEXT,                -- Shipping đọc; Marketing ghi đè theo campaign
+  loyalty_tier TEXT,           -- chỉ Sales
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE &quot;order&quot; (
+  id BIGSERIAL PRIMARY KEY,
+  customer_id BIGINT REFERENCES customer(id),
+  total NUMERIC NOT NULL,
+  invoice_id BIGINT,           -- Billing ghi
+  shipment_id BIGINT,          -- Shipping ghi  &lt;-- cross-context write!
+  status TEXT                  -- mỗi team hiểu khác: placed/paid/shipped
+);</code></pre></div>
+<p><strong>User stories:</strong></p>
+<ol type="1">
+<li><em>(Sales)</em> "Làm khách hàng chi &gt;1000 thành GOLD để free ship."</li>
+<li><em>(Sales)</em> "Ẩn customer inactive khỏi trang chủ."</li>
+<li><em>(Billing)</em> "Không xuất VAT cho khách chưa có tax_id."</li>
+<li><em>(Billing)</em> "Customer PAST_DUE bị chặn checkout."</li>
+<li><em>(Shipping)</em> "In nhãn theo address mới nhất của customer."</li>
+<li><em>(Shipping)</em> "Không ship khi order chưa paid."</li>
+<li><em>(Marketing)</em> "Ghi đè address theo thành phố chiến dịch."</li>
+<li><em>(Marketing)</em> "Gửi email theo lifetime_value bracket."</li>
+<li><em>(Sales)</em> "Đặt hàng tạo record order với status=placed."</li>
+<li><em>(Billing)</em> "Invoice ghi ngược vào order.invoice_id."</li>
+</ol>
+<p><strong>Tasks:</strong></p>
+<ul>
+<li>(a) Liệt kê <strong>ubiquitous language khác biệt theo context</strong> (từ nào, nghĩa ở Sales, nghĩa ở Billing...).</li>
+<li>(b) Vẽ <strong>Mermaid context map</strong> với ít nhất 3 relationship pattern có tên.</li>
+<li>(c) Viết <strong>1 ACL interface</strong> (TypeScript hoặc Java) cho cặp context bất kỳ.</li>
+</ul>
+<p><strong>Test cases / Rubric chấm:</strong> mỗi <em>discovered conflict</em> hợp lệ +1 điểm (ví dụ: <code>status</code> 3 nghĩa; <code>address</code> 2 người ghi; <code>shipment_id</code>/<code>invoice_id</code> cross-write; <code>email</code> Marketing vs Sales; <code>created_at</code> nghĩa khác nhau...); sơ đồ có arrow đúng hướng + tên pattern +2; subdomain đánh dấu đúng +1.</p>
+<p><strong>Acceptance criteria:</strong> đủ 5 conflict + 1 sơ đồ Mermaid hợp lệ (context nodes + labeled edges) + 1 ACL interface có signature rõ.</p>
+<p><strong>Extension:</strong> đề xuất 3 chỗ nên dùng <strong>Separate Ways</strong> thay vì tích hợp (gợi ý: báo cáo Legacy, campaign tool bên thứ ba, export thuế).</p>
+<h3 id="section-27">Lab 2 — Tách "God order table" trong Java 17 monolith (gần production, ~2–3h)</h3>
+<p><strong>Problem statement:</strong> tách một monolith <code>OrderService</code> (~300 dòng) thành <code>SalesContext</code> + <code>ShippingContext</code> trong cùng repo (modular monolith), giữ nguyên API ngoài.</p>
+<p><strong>Requirements:</strong></p>
+<ol type="1">
+<li>Package <code>com.shop.sales</code> và <code>com.shop.shipping</code> — không import class cross-context.</li>
+<li><code>Order</code> aggregate chỉ sống trong <code>sales</code>.</li>
+<li>Shipping nhận <code>OrderPlaced</code> qua event publisher interface (interface do shipping sở hữu).</li>
+<li>Transaction chỉ trong sales (shipping có tx riêng khi tạo shipment).</li>
+<li>ArchUnit rule:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>noClasses().that().resideInAPackage(&quot;..sales..&quot;)
+    .should().dependOnClassesThat().resideInAPackage(&quot;..shipping..&quot;);</code></pre></div>
+<p><strong>Starter code (mô tả — trước khi tách):</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>// com.shop.GodOrderService — MÔI TRƯỜNG CŨ (1 class làm tất cả)
+@Service
+public class GodOrderService {
+    @Autowired private OrderRepository orderRepo;      // bảng &quot;order&quot; 40 cột
+    @Autowired private ShipmentRepository shipRepo;    // shipping ghi cùng DB
+    @Autowired private CustomerRepository custRepo;
+
+    @Transactional
+    public Long placeOrder(PlaceOrderRequest req) {
+        Order o = new Order();                         // entity béo: 40 field
+        o.setTotal(req.total());
+        o.setStatus(&quot;placed&quot;);
+        o.setShipAddress(custRepo.find(req.customerId()).getAddress()); // Marketing có thể vừa ghi đè!
+        o.setShipmentId(null);
+        orderRepo.save(o);
+        shipRepo.save(new Shipment(o.getId(), o.getShipAddress()));    // dual-write tay
+        return o.getId();
+    }
+
+    @Transactional
+    public void markPaid(Long orderId) {
+        Order o = orderRepo.findById(orderId).orElseThrow();
+        o.setStatus(&quot;paid&quot;);
+        orderRepo.save(o);          // shipping đọc status qua cùng bảng
+    }
+}</code></pre></div>
+<p><strong>Test failing sẵn (môi trường cũ):</strong></p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-java"><code>@Test
+void shippingAddressMustNotBeMutatedByBillingOrMarketing() {
+    // customer.address bị Marketing ghi đè SAU khi đặt hàng
+    // → GodOrderService đọc lại address lúc in nhãn → sai địa chỉ (bug production Part 2)
+    // Test này FAIL trước khi tách, PASS sau khi shipping snapshot địa chỉ vào aggregate.
+}</code></pre></div>
+<p><strong>Tasks:</strong></p>
+<ol type="1">
+<li>Tách model: <code>sales.Order</code> (aggregate, snapshot <code>shipTo</code> lúc place) + <code>shipping.Shipment</code>.</li>
+<li>Đặt event <code>OrderPlaced</code> (record, payload primitive) + interface publisher do shipping sở hữu.</li>
+<li>Viết <strong>contract test</strong> cho payload JSON/event (zod hoặc JSON schema).</li>
+<li>Viết <strong>2 invariant test</strong>: sales (<code>total &gt; 0</code>, <code>place()</code> 1 lần) và shipping (<code>shipment chỉ tạo khi có OrderPlaced</code>, idempotent theo <code>orderId</code>).</li>
+<li>Thêm ArchUnit rule ở trên + chạy <code>mvn test</code>.</li>
+</ol>
+<p><strong>Expected behavior:</strong> toàn bộ test xanh; ArchUnit pass; <code>GodOrderService</code> không còn tồn tại (hoặc chỉ còn façade delegate).</p>
+<p><strong>Test cases:</strong> đã nêu (1 failing môi trường cũ + 2 invariant + contract + ArchUnit).</p>
+<p><strong>Acceptance criteria (checklist 8 mục):</strong></p>
+<ol type="1">
+<li>[ ] Boundary: 2 package, không import cross-context.</li>
+<li>[ ] Event contract: <code>OrderPlaced</code> payload chỉ primitive/ID, có version.</li>
+<li>[ ] Invariant sales &amp; shipping có test riêng.</li>
+<li>[ ] ArchUnit rule pass trong CI.</li>
+<li>[ ] Outbox giả lập (in-process queue) trong cùng transaction với state change.</li>
+<li>[ ] Idempotent consumer (duplicate <code>orderId</code> = no-op).</li>
+<li>[ ] Context Map (Mermaid) trong README của repo.</li>
+<li>[ ] Migration script tách schema (<code>sales.orders</code>, <code>shipping.shipments</code>) + backfill.</li>
+</ol>
+<p><strong>Extension:</strong> thay in-process event bằng Kafka/CDC (Debezium); thêm versioned event <code>order.placed.v2</code> với field mới mà consumer cũ vẫn đọc được (additive change).</p>
+<h3 id="section-28">Lab 3 — TypeScript: Customer tách context + zod published language (~60–90 phút)</h3>
+<p><strong>Problem statement:</strong> tách <code>Customer</code> trong Node.js thành <code>sales/Customer</code> + <code>billing/Customer</code> với ACL <code>toBillingCustomer()</code>, dùng zod schema cho published language; thêm contract test validate event JSON.</p>
+<p><strong>Tasks:</strong></p>
+<ol type="1">
+<li>Viết lại Code A thành 2 module file (<code>sales.ts</code>, <code>billing.ts</code>, <code>acl.ts</code>) — import chéo chỉ qua ACL.</li>
+<li>Định nghĩa <code>customer.tax.updated.v1</code> bằng zod:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-typescript"><code>import { z } from &quot;zod&quot;;
+export const customerTaxUpdatedV1 = z.object({
+  eventType: z.literal(&quot;customer.tax.updated.v1&quot;),
+  customerId: z.string().min(1),
+  taxId: z.string().min(1),
+  vatExempt: z.boolean(),
+});</code></pre></div>
+<ol start="3" type="1">
+<li>Test suite 1: invariant từng context (như Code A).</li>
+<li>Test suite 2: contract test — payload hợp lệ pass; payload thiếu <code>taxId</code> hoặc rơi sang model Sales (<code>loyaltyTier</code> lọt vào event) → fail.</li>
+</ol>
+<p><strong>Expected:</strong> 2 test suites xanh; <strong>1 test failure demo</strong> khi thiếu ACL (import thẳng <code>SalesCustomer</code> vào billing → test "billing không được import sales" fail — minh họa ArchUnit tương đương ở JS bằng <code>eslint-plugin-boundaries</code> hoặc test tĩnh đơn giản: đọc file, assert không có <code>from "../sales"</code>).</p>
+<div class="code-block"><button class="copy-btn" type="button">Copy</button><pre class="language-bash"><code>npx vitest run          # 2 suites xanh
+# Chạy lại sau khi cố tình import sai: expect RED rồi revert</code></pre></div>
+<p><strong>Acceptance criteria:</strong> invariant tests pass; contract test bắt được breaking change (đổi tên field); boundary test bắt được import chéo.</p>
+<hr />
+<h2 id="section-29">PART 11 – Staff Engineer Perspective</h2>
+<h3 id="p11-senior">Senior cần gì</h3>
+<p>Tách được model theo ngữ cảnh <em>trong code mình sở hữu</em> — đặt tên class theo context, viết invariant test cho từng context, nhận ra dấu hiệu model rot (cột nullable "optional theo ngữ cảnh", enum gộp, comment "chỉ Billing dùng"). Senior không cần vẽ Context Map xuyên hệ thống, nhưng phải biết <em>khi nào code mình đang đụng ranh giới</em> và hỏi: "Context nào sở hữu model này?"</p>
+<h3 id="p11-staff">Staff cần sâu hơn gì</h3>
+<p><strong>Vẽ Context Map xuyên 5–10 service</strong> và quyết định <strong>kiểu quan hệ</strong> cho từng cặp (ACL vs Conformist vs Customer–Supplier — mỗi lựa chọn có chi phí vận hành khác nhau). Staff thiết kế <strong>event contract + versioning</strong> (additive vs breaking, strategy nâng version) và quản lý migration cross-context mà không downtime bằng expand-contract pattern.</p>
+<p>Staff quan tâm đến <strong>team topology match context topology</strong> — đây là Conway's Law <em>chủ động</em>: nếu hai context do một team sở hữu nhưng đang đi hai hướng ngôn ngữ, đó là tín hiệu để tách team (hoặc ngược lại, gộp context khi team đã thực sự nói cùng ngôn ngữ).</p>
+<p>Staff cũng là người quyết định <em>kiểu tích hợp</em>: modular monolith hay service — dựa trên change cadence và cognitive load (Team Topologies, Skelton &amp; Pais 2019), không dựa trên "microservice là hiện đại".</p>
+<h3 id="p11-principal">Principal quan tâm chiến lược</h3>
+<ul>
+<li><strong>Subdomain Core vs Generic quyết định build-vs-buy:</strong> Core (recommendation, pricing) → đầu tư đội, giữ model chặt; Generic (email, auth, payment gateway) → mua, chấp nhận model bên ngoài qua ACL/adapter. Đây là quyết định hàng triệu đô, không phải quyết định kỹ thuật.</li>
+<li><strong>Ranh giới context quyết định hiring và topology:</strong> khi mở team mới, hire theo context (team Billing cần người hiểu thuế, không phải người biết mọi thứ).</li>
+<li><strong>Governance bằng fitness function, không bằng meeting:</strong> ArchUnit rules, contract tests, dependency-graph check trong CI — ranh giới được <em>code</em> giữ, không phải ai đó nhớ.</li>
+<li><strong>Ownership RACI cho mỗi context:</strong> mỗi context có accountable owner; thay đổi model = thay đổi contract = cần negotiation theo kiểu quan hệ đã chọn.</li>
+<li><strong>Khi nào gộp context lại (merge):</strong> sau M&amp;A, hoặc khi hai team <em>thực sự</em> nói cùng ngôn ngữ và đổi cùng nhịp — ngược lại, tách sai gây <strong>distributed monolith</strong> (team vẫn phải họp chung mọi quyết định, "service" chỉ là chi phí network thêm), gộp sai gây <strong>modular monolith hóa</strong> microservice (mọi thứ đụng nhau, không ai dám đổi gì).</li>
+</ul>
+<h3 id="p11-case">Case study đa-team: tách "khách hàng chung" khỏi shared schema tại Vela Commerce</h3>
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): Vela Commerce — sàn TMĐT 1.2M MAU, 40 kỹ sư, 5 team, modular monolith Java 17 với schema chung ~68 bảng + 3 service riêng. 4 năm "tăng tốc bằng cách dùng chung": mọi team join trực tiếp bảng <code>customers</code> / <code>orders</code>. Dấu hiệu model rot đúng bằng chứng PART 3: <code>customers.is_vip</code> mang 2 nghĩa (Checkout: giảm giá; Marketing: phân khúc), <code>orders.status</code> có 11 giá trị gộp fulfillment + payment + refund, 3 cột kèm comment "chỉ Refund dùng". Quý trước: <strong>6 incident/tháng</strong> do drift. Q4 sắp tới: campaign 11.11 + team CRM mới (vừa hire 4 người) phải launch segmentation trong 6 tuần. Đây là quyết định Principal-level: đụng ≥3 team, ownership data chưa rõ, sai thì đắt cả hai hướng.</p>
+<p><strong>5 team liên quan:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Checkout</strong></td><td>12 eng</td><td>Thêm <code>customers.credit_tier</code> cho BNPL trước 11.11 (3 tuần) — Product đã cam kết</td><td>"Đừng freeze bảng orders khi đang season"</td></tr>
+<tr><td><strong>Fulfillment</strong></td><td>9 eng</td><td>Mỗi lần đổi <code>orders.status</code> phải sửa 4 service; <strong>6 incident/tháng</strong> quý trước</td><td>"Tách ngay — tôi sửa vì lỗi người khác"</td></tr>
+<tr><td><strong>CRM / Marketing</strong></td><td>7 eng</td><td>Launch segmentation trước campaign; cần <code>lifetime_value</code> + PII tối thiểu</td><td>"Cho tôi bảng riêng, nhưng cho data ngay"</td></tr>
+<tr><td><strong>Platform</strong></td><td>6 eng</td><td>Đưa ranh giới vào CI, giảm ops burden</td><td>"Đừng tách bằng meeting — tách bằng test"</td></tr>
+<tr><td><strong>Legal + PM</strong></td><td>—</td><td>PII tối thiểu (consent + audit); campaign có KPI cá nhân</td><td>"Email chỉ đi khi có consent"</td></tr>
+</tbody>
+</table></div>
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Timeline thêm cột</td><td>Checkout: thêm <code>credit_tier</code> vào bảng chung ngay, 3 tuần</td><td>Platform: cấm cột mới vào schema chung, chờ migrate</td><td>Chưa ai quantify <strong>interest thật</strong> của shared schema; "đóng băng" và "tách" bị gộp thành 1 quyết định</td></tr>
+<tr><td>Chiến lược tách</td><td>Fulfillment: big-bang 3 context trong 1 quarter</td><td>CRM: chỉ tách phần mình, không muốn đụng <code>orders</code></td><td>Khác <strong>reversibility</strong>: một bên muốn one-way door, bên kia cần two-way door</td></tr>
+<tr><td>Data / PII</td><td>CRM: join <code>customers.email</code> để gửi campaign</td><td>Legal: email chỉ qua context có consent + audit trail</td><td>Ownership data chưa rõ: ai <em>accountable</em> với PII khi bảng chung?</td></tr>
+<tr><td>Capacity</td><td>PM: campaign 11.11 là cam kết với lãnh đạo</td><td>Engineering: migration 5 eng-weeks không nằm trong roadmap</td><td>Chưa có quy tắc cắt capacity khi đụng deadline business</td></tr>
+</tbody>
+</table></div>
+<p><strong>Cách resolve — 6 bước, Staff làm decider-facilitator, Principal approve one-way door:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door (đổi ownership, drop column) + multi-team → bắt buộc RFC 5 ngày, Principal là approver duy nhất (không phải mỗi team tự chốt).</li>
+<li><strong>Tách quyết định theo reversibility</strong> — bước phá deadlock: đổi câu hỏi <em>"tách hay không tách"</em> thành 4 quyết định nhỏ:
+<ul>
+<li>(a) <strong>Fitness function chặn cột mới</strong> vào <code>customers</code>/<code>orders</code> — reversible, <strong>2 ngày</strong>, làm ngay (Platform thắng);</li>
+<li>(b) <strong>Tách CRM context trước bằng strangler</strong> (dual-read → cutover read → cutover write) — reversible, <strong>5 eng-weeks</strong>, làm trong quý (CRM thắng);</li>
+<li>(c) <code>credit_tier</code> của Checkout — mở rộng bằng bảng <code>sales_customer_profile</code> trong context Sales (expand-contract, không đụng bảng chung) — <strong>3 tuần</strong>, reversible (Checkout thắng, đúng lịch 11.11);</li>
+<li>(d) Tách Fulfillment / đổi <code>orders.status</code> — one-way door, RFC lên <strong>Q+1</strong> sau freeze 11.11.</li>
+</ul>
+Gộp 4 quyết định có reversibility khác nhau thành 1 = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Chấm evidence TRƯỚC khi họp</strong> (template CBDR ở mục dưới): model rot = 4 signals, drift incident 6/tháng → kết luận <em>"migrate, nhưng theo thứ tự strangler, không big-bang"</em> — thương lượng diễn ra trên bằng chứng đã chấm, không phải trên quyền lực.</li>
+<li><strong>Consultation bắt buộc team sẽ MẤT lợi ích:</strong> Checkout bị "không được thêm cột" — đó là devil's advocate rẻ nhất, và chính họ đề xuất expand pattern ở (c); Legal ngồi cùng CRM để thiết kế consent flow trước khi cutover.</li>
+<li><strong>Decision record 1 trang:</strong> 1 approver (Principal Architecture), RFC async 5 ngày cho 5 team — silence = consent; ghi rõ revisit date cho (d) và kill criteria.</li>
+<li><strong>Measure trước/sau 90 ngày</strong> bằng org metrics (bảng bên dưới) — số từ incident tag + git + ticket, không phải cảm nhận.</li>
+</ol>
+<p><strong>Kết quả (mô phỏng, 90 ngày):</strong></p>
+<ul>
+<li>Incident do model drift: <strong>6/tháng → 1/tháng (−83%)</strong>.</li>
+<li>Lead time thêm field Customer: <strong>11 ngày → 3 ngày (−73%)</strong> — không còn cần 3-team approval.</li>
+<li>Campaign segmentation launch <strong>đúng tuần 6, 0 trễ</strong> (CRM đạt mục tiêu); BNPL <code>credit_tier</code> ship <strong>tuần 3, 0 regression</strong> nhờ expand pattern (Checkout đạt mục tiêu).</li>
+<li>Phase 1+2 (fitness function + strangler CRM): <strong>200h = $17.0K</strong> — đúng dự toán 5 eng-weeks; RFC (d) approved với lịch Q+1 + kill criteria (Fulfillment có đường đi, không bị bỏ rơi).</li>
+<li><strong>Anti-pattern đã tránh:</strong> "big-bang tách 3 context rồi mới cho thêm cột" — phương án B trong bảng TCO dưới <em>đắt hơn cả giữ nguyên</em> vì coordination + rủi ro regression nuốt hết tiết kiệm.</li>
+</ul>
+<h3 id="p11-quant">Phân tích định lượng: TCO · ROI · org metrics</h3>
+<p>Principal không bàn "shared schema xấu hay tốt" — bàn <em>interest bao nhiêu, trả bao giờ, quyết định có robust trước sai lệch không</em>. Số liệu case Vela (mô phỏng; loaded cost <strong>$85/h</strong>; 6 tháng = 12 sprint). Lưu ý phương pháp: phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>; mọi ước lượng phải ghi giả định.</p>
+<p><strong>TCO 6 tháng — 3 phương án:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th>Thành phần (6 tháng)</th><th>A: Giữ shared schema</th><th>B: Big-bang tách 3 context</th><th>C: Strangler — tách CRM trước (đã chọn)</th></tr>
+</thead>
+<tbody>
+<tr><td>Principal migrate (giờ trả nợ)</td><td>—</td><td>480h = $40.8K</td><td>200h = $17.0K</td></tr>
+<tr><td>Incident model drift</td><td>216h (6/tháng × 6h) = $18.4K</td><td>120h (drift kéo dài trong freeze) = $10.2K</td><td>72h (giảm dần 6→2/tháng) = $6.1K</td></tr>
+<tr><td>Coordination 3-team approval</td><td>144h (24h/tháng) = $12.2K</td><td>170h (họp migrate nhiều) = $14.5K</td><td>96h (16h/tháng) = $8.2K</td></tr>
+<tr><td>Cost of delay campaign CRM</td><td><strong>$24K</strong> (trễ 6 tuần)</td><td>$12K (freeze 11.11)</td><td>$0 (CRM tách trước, đúng lịch)</td></tr>
+<tr><td>Rủi ro regression</td><td>$0</td><td><strong>$18K</strong> (big-bang rollback)</td><td>$6K (dual-read có reconciliation)</td></tr>
+<tr><td><strong>TCO 6 tháng</strong></td><td><strong>≈ $54.6K</strong></td><td><strong>≈ $95.5K</strong></td><td><strong>≈ $37.3K</strong> ✓</td></tr>
+</tbody>
+</table></div>
+<p><strong>Đọc bảng:</strong> phương án B (tách "cho đúng" big-bang) <em>đắt hơn cả giữ nguyên</em> — coordination + rủi ro regression nuốt hết lợi ích. Đây là lý do "strangler theo reversibility" chứ không phải "tách hết khi đã quyết định tách". <strong>Payback của C:</strong> lợi ích định kỳ so với A ≈ (18.4+12.2 − 6.1−8.2)/6 ≈ <strong>$2.7K/tháng</strong> → $17.0K ÷ $2.7K ≈ <strong>6 tháng hoàn vốn</strong>; ROI 12 tháng ≈ (109.2 − 51.6) / 17.0 ≈ <strong>3.4</strong> (tiết kiệm ~$58K/năm).</p>
+<p><strong>Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+</thead>
+<tbody>
+<tr><td>Incident drift ±50%</td><td>3 hoặc 9/tháng</td><td>A: $45.4K–$63.8K; C: $34.3K–$40.4K</td><td><strong>Không</strong> — C vẫn thắng mọi mức; đừng dùng "chưa chắc incident" làm cái cớ trì hoãn</td></tr>
+<tr><td>Migration overrun ×2</td><td>400h = $34K</td><td>C ≈ $54.3K ≈ A $54.6K</td><td><strong>Gần hòa (cờ vàng)</strong> — ước tính principal bằng <em>spike 2 ngày</em> trước khi commit, không ngồi bàn vô hạn</td></tr>
+<tr><td>CoD campaign = $0</td><td>CRM dời campaign vô thời hạn</td><td>A ≈ $30.6K &lt; C $37.3K</td><td><strong>Đổi</strong> — khi đó chỉ làm phase 1 (fitness function, 2 ngày), hoãn phase 2; đây mới là lúc họp đa-team lại</td></tr>
+<tr><td>Loaded cost $85 ± 30%</td><td>$60–$110/h</td><td>Thứ tự A/B/C giữ nguyên</td><td>Không — chi phí lao động scale đồng đều mọi phương án</td></tr>
+</tbody>
+</table></div>
+<div class="callout info">
+<p><strong>Quy tắc sensitivity cho Principal:</strong> nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (spike estimate, đo incident thật) rồi chốt, đừng tin điểm số. Nếu <strong>không đổi</strong> trên mọi trục hợp lý → tiến hành ngay, ghi assumptions + revisit date vào decision record. Trường hợp C ở trên: thắng trên mọi trục hợp lý ngoại lệ "CoD = 0" — ngoại lệ đó chính là điều kiện kill criteria đã ghi sẵn.</p>
+</div>
+<p><strong>Org metrics — đo ranh giới bằng số, không bằng cảm nhận</strong> (trước / sau 90 ngày, lấy từ incident tag + git + ticket):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th>Org metric</th><th>Trước</th><th>Sau 90 ngày</th><th>Cách đo</th></tr>
+</thead>
+<tbody>
+<tr><td>Incident do model drift</td><td>6/tháng</td><td>1/tháng (−83%)</td><td>incident tag <code>model-drift</code></td></tr>
+<tr><td>Lead time thêm field Customer</td><td>11 ngày</td><td>3 ngày (−73%)</td><td>ticket created → merged</td></tr>
+<tr><td>Cross-team approval meetings</td><td>4/tháng</td><td>1/tháng</td><td>lịch họp có ≥2 team cùng agenda model</td></tr>
+<tr><td>% thay đổi Customer bị revert</td><td>~30%</td><td>~5%</td><td>git revert trong 14 ngày sau merge</td></tr>
+<tr><td>Campaign segmentation launch</td><td>—</td><td>đúng tuần 6</td><td>KPI campaign của PM</td></tr>
+</tbody>
+</table></div>
+<p>Những metrics này là phần "governance bằng fitness function" ở trên ở dạng <em>đo lường</em>: không measure thì không improve, và nếu 3 metrics đầu không đổi sau 90 ngày → ranh giới trên paper chưa phải ranh giới thật, revisit decision record.</p>
+<h3 id="p11-framework">Framework: Context Boundary Decision Record (CBDR)</h3>
+<p>Mọi quyết định tách / gộp / đổi kiểu quan hệ giữa 2 context đi qua <strong>1 trang CBDR</strong> — điền được cho mọi cặp, dán vào issue tracker; chống "tách theo cảm tính" và chống re-litigation mỗi quý (mỗi quyết định chỉ bàn đúng 1 lần, còn lại tra lại record):</p>
+<pre><code class="language-none">════════════════════════════════════════════════════════
+CONTEXT BOUNDARY DECISION RECORD (CBDR)
+Điền cho MỖI quyết định tách / gộp / đổi kiểu quan hệ
+════════════════════════════════════════════════════════
+ID: CBD-____   Date: __/__   Decider: ________
+RFC window: __ ngày (silence = consent)
+
+CÂU HỎI (1 câu, KHÔNG gộp): tách [A] khỏi [B]? gộp [A]+[B]?
+Đổi kiểu quan hệ [A] ↔ [B]?
+
+1. EVIDENCE — bắt buộc ≥ 2 loại bằng chứng
+   (không nhận "theo mình là nên tách")
+   Model rot signals (đánh dấu cái có):
+     [ ] cột nullable "optional theo ngữ cảnh"
+     [ ] enum gộp nhiều nghĩa
+     [ ] comment "chỉ X dùng"
+     [ ] import / join chéo sang context khác
+   Churn &amp; incident: ____ file/feature đụng ranh giới;
+                     drift incident ____ /tháng
+   Change cadence: [A] ____ release/tuần · [B] ____ release/tuần
+
+2. REVERSIBILITY — quyết định này có undo không?
+   [ ] Two-way door (strangler, dual-read, feature flag)
+       → Staff approve
+   [ ] One-way door (drop column, merge team, đổi ownership)
+       → RFC + Principal approve
+
+3. RELATIONSHIP (nếu tách / đổi quan hệ)
+   Cặp: ____ ↔ ____
+   Chọn: [ ] Shared Kernel   [ ] Customer–Supplier
+         [ ] Conformist      [ ] ACL
+         [ ] OHS + Published Language   [ ] Separate Ways
+   Lý do bằng CHI PHÍ VẬN HÀNH (ai translate, ai version,
+   ai bị block khi đổi): ______________________________
+
+4. FINANCE — mọi số ghi kèm giả định
+   Principal (giờ): ____   Interest tránh được: ____ giờ/tháng
+   CoD nếu KHÔNG quyết định: $____ /tháng
+   TCO 6 tháng: A ____ · B ____ · C ____
+   Payback: ____ tháng
+   Sensitivity: recommendation ĐỔI khi ________________
+
+5. GUARDRAILS — ranh giới phải sống bằng code
+   Fitness function bật từ ngày: ____
+   Contract / versioning: ____
+   RACI: Accountable ____ · Consulted ____ · Informed ____
+
+6. REVISIT
+   Date: ____   Kill criteria: __________________________
+════════════════════════════════════════════════════════</code></pre>
+<p><strong>Cách dùng:</strong> bước 1–2 điền <em>trước</em> khi họp (chống reverse-engineer kết quả), bước 3–4 là nội dung thương lượng, bước 5–6 là thứ khiến quyết định "one-way door có cửa thoát có plan". Case Vela ở trên chính là CBDR đã điền — CBD-014, decider Principal Architecture, revisit sau freeze 11.11.</p>
+<p><strong>Nguyên tắc chốt (không gán checklist cứng):</strong> ranh giới theo <strong>ngôn ngữ kinh doanh và ownership</strong>, không theo số lượng microservice. Hỏi luôn: "Nếu đổi tên từ X, đội nào bị ảnh hưởng? Nếu &gt;1 đội phải họp → ranh giới đang sai."</p>
+<hr />
+<h2 id="section-30">PART 12 – Knowledge Assessment</h2>
+<blockquote>
+<p><strong>Lưu ý:</strong> không hiện đáp án — tự trả lời rồi đối chiếu với Parts 4–11.</p>
+</blockquote>
+<h3 id="section-31">5 câu hiểu biết</h3>
+<ol type="1">
+<li>Bounded Context khác gì với "microservice"? Một microservice có thể chứa nhiều bounded context không? Vì sao?</li>
+<li>Tại sao cùng tên class <code>Customer</code> ở 2 context <strong>không phải</strong> là DRY violation? DRY thực sự áp dụng vào cái gì ở đây?</li>
+<li>Định nghĩa Core / Supporting / Generic subdomain; nêu ví dụ trong một hệ thống e-commerce bạn biết.</li>
+<li>Khi nào chọn <strong>Conformist</strong> thay vì <strong>ACL</strong>? Trade-off cụ thể là gì?</li>
+<li>Một aggregate được phép thay đổi trong bao nhiêu transaction? Điều gì xảy ra khi một thao tác cần đổi 2 aggregate ở 2 context?</li>
+</ol>
+<h3 id="section-32">3 phân tích tình huống</h3>
+<p>(a) Hai team dùng chung bảng <code>product</code>, mỗi team thêm 5 cột riêng → phân tích <em>model rot</em> và <em>false consistency</em> đang diễn ra như thế nào; đề xuất cách tách (context nào, pattern quan hệ nào, migration theo bước nào).</p>
+<p>(b) Event <code>PaymentCaptured</code> chứa <strong>full <code>Customer</code> object</strong> của Sales (name, address, tier, lifetimeValue) → chỉ ra vi phạm nào (model leak qua published language), và cách sửa bằng primitive ID + event schema tối thiểu; chứng minh cách sửa vẫn đủ dữ liệu cho Settlement ghi sổ.</p>
+<p>(c) Team lãnh đạo muốn tách <strong>12 microservices cho 3 developer</strong> → nhận định về context quá nhỏ (event storm, cognitive load, distributed monolith); đề xuất modular monolith với ranh giới context giữ nguyên trong code, và nêu tín hiệu nào trong tương lai sẽ khiến bạn tách thật.</p>
+<h3 id="section-33">2 bài thiết kế hệ thống</h3>
+<p><strong>(1) Context Map cho nền tảng logistics đa dịch vụ</strong> — các context: Shipment, Warehouse, Billing, Tracking. Yêu cầu: vẽ Mermaid Context Map; chọn pattern quan hệ (ACL / Customer–Supplier / Conformist / Open Host Service...) cho <em>từng cặp</em> và giải thích; nêu eventual consistency strategy cho cặp quan trọng nhất (gợi ý: Shipment ↔︎ Warehouse qua event versioned + idempotent consumer); chỉ ra 2 chỗ nên dùng Separate Ways.</p>
+<p><strong>(2) Thiết kế lại legacy 1 DB 50 bảng thành các context theo từng bước (strangler):</strong> xác định 3 context đầu tiên theo subdomain; thứ tự migration (expand-contract, dual-write có kiểm soát, backfill, cutover read, cutover write, drop cột cũ); liệt kê ≥4 rủi ro migration (data drift, idempotency của backfill, rollback, contract consumer cũ) kèm mitigation.</p>
+<h3 id="section-34">1 bài tổng hợp</h3>
+<p>Từ mô tả sản phẩm 1 trang dưới đây, viết <strong>Context Map + 3 quyết định kiến trúc quan trọng nhất</strong> và trade-off của từng quyết định:</p>
+<blockquote>
+<p><strong>Marketplace cho freelancer:</strong> client đăng job, freelancer gửi proposal, hai bên chat, milestone-based escrow payment, review sau khi hoàn thành, admin xử lý tranh chấp. Đội 8 người, 2 backend, ra mắt trong 4 tháng, dự kiến scale 10k user/tháng đầu.</p>
+</blockquote>
+<p>(Yêu cầu: đánh dấu subdomain Core/Supporting/Generic; chọn modular monolith hay service với lý do; chọn pattern quan hệ cho cặp escrow ↔︎ job; nêu 1 quyết định bạn <em>cố ý hoãn</em> và điều kiện để quyết định.)</p>
+<hr />
+<h2 id="section-35">PART 13 – Flashcards</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Q</th>
+<th>A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Định nghĩa Bounded Context (Evans)?</td>
+<td>Phạm vi mà một model cụ thể <strong>nhất quán và có ý nghĩa</strong> (DDD 2003, Ch. 14).</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Khác biệt Model vs Bounded Context?</td>
+<td>Model là bản đồ; context là vùng đất mà bản đồ đó đúng. Bản đồ không sai — nó chỉ sai khi mang sang vùng đất khác.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Ubiquitous Language dùng ở đâu?</td>
+<td>Trong mọi giao tiếp team (mẫu, ticket, code) và được <strong>code hóa</strong> thành tên class/method/event — không phải tài liệu riêng một nơi.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Dấu hiệu 1 model dùng cho nhiều ngữ cảnh?</td>
+<td>Cột nullable "optional theo ngữ cảnh", enum gộp nhiều nghĩa, comment "chỉ Billing dùng", entity import từ context khác.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Shared Kernel cần gì?</td>
+<td>Đồng ý chung một phần model + quy trình thay đổi chặt (cả 2 team approve); thường là value object nhỏ như <code>Money</code>.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>ACL giải quyết gì?</td>
+<td>Ngăn model bên ngoài xâm nhiễm qua <strong>translation layer</strong> — downstream giữ model sạch, mapping fail-fast.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Open Host Service + Published Language?</td>
+<td>Cung cấp API/event <strong>ổn định, versioned</strong> cho nhiều consumer — cách một context thành "nền tảng".</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Tại sao không distributed transaction 2PC giữa contexts?</td>
+<td>Kinh phí &amp; availability: 2PC chặn participant khi coordinator treo. Chọn eventual consistency + saga/outbox.</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Khi nào gộp lại 2 context?</td>
+<td>Khi 2 đội nói <strong>cùng ngôn ngữ</strong> và đổi <strong>cùng nhịp</strong> — gộp giảm chi phí tích hợp không đánh đổi autonomy.</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Quan hệ giữa Bounded Context và Aggregate?</td>
+<td>Aggregate là đơn vị transaction <strong>trong</strong> một context; không aggregate nào vượt ranh giới context; cross-context = event/saga.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="section-36">PART 14 – Summary &amp; Completion Criteria</h2>
+<p><strong>Core concepts:</strong> Bounded Context, Ubiquitous Language, Subdomain (Core/Supporting/Generic), Context Map, 6 relationship pattern (Shared Kernel, Customer–Supplier, Conformist, ACL, Open Host Service + Published Language, Separate Ways), modular monolith vs service-per-context, event/published language giữa context.</p>
+<p><strong>Takeaways:</strong></p>
+<ol type="1">
+<li>Ranh giới theo <strong>ngôn ngữ kinh doanh + ownership + change cadence</strong> — không theo số lượng microservice.</li>
+<li><strong>Share primitive ID và contract, không share model</strong> (class, entity, bảng).</li>
+<li><strong>Mỗi context một transaction boundary</strong> — một aggregate = một transaction; cross-context = outbox + event + idempotent consumer (nối Lesson 40).</li>
+<li><strong>Fitness function giữ ranh giới trong CI</strong> (ArchUnit, contract test, boundary lint) — ranh giới sống bằng test, không bằng meeting.</li>
+<li>"Same word different model" là hợp lệ; ép thống nhất từ ngữ <em>trên</em> ranh giới là tạo bug, không phải tạo nhất quán.</li>
+</ol>
+<p><strong>Checklist tự đánh giá (8 mục):</strong></p>
+<ol type="1">
+<li>[ ] Vẽ được Context Map (Mermaid) cho hệ thống hiện tại của mình, có tên pattern trên từng cạnh.</li>
+<li>[ ] Chỉ ra ≥3 chỗ "same word different meaning" trong codebase hiện tại (kèm bằng chứng: cột/import/comment).</li>
+<li>[ ] Viết được 1 ACL mapper + 1 contract test cho published event.</li>
+<li>[ ] Giải thích được khi nào tách service và khi nào giữ modular monolith — kèm lý do bằng change cadence/ownership, không phải "microservice tốt hơn".</li>
+<li>[ ] Liên hệ được event trong context với Lesson 40 (outbox, at-least-once, idempotency) — giải thích được vì sao event phải mang model của context sở hữu.</li>
+<li>[ ] Hoàn thành Lab 2 với ArchUnit rule pass.</li>
+<li>[ ] Trả lời được 10 flashcards ở Part 13 (tự chấm: 9/10 đạt).</li>
+<li>[ ] Hoàn thành 1 bài thiết kế hệ thống ở Part 12 (tự chấm theo rubric: có subdomain, có pattern có tên, có trade-off, có eventual consistency strategy).</li>
+</ol>
+<hr />
+<h2 id="section-37">Tài liệu tham khảo (nguồn gốc, không bịa)</h2>
+<ol type="1">
+<li>Eric Evans, <strong>Domain-Driven Design: Tackling Complexity in the Heart of Software</strong>, Addison-Wesley, 2003 — Ch. 1–3 (Ubiquitous Language, Model-Driven Design), Ch. 14 (Maintaining Model Integrity — Bounded Context, Context Map &amp; relationship patterns), Ch. 15 (Distillation — Generic Subdomains).</li>
+<li>Vaughn Vernon, <strong>Implementing Domain-Driven Design</strong>, Addison-Wesley, 2013 — Ch. 1 (DDD Strategic vs Tactical), Ch. 4 (Architecture), Ch. 9 (Aggregates), Ch. 11–13 (Repositories, Services, Domain Events).</li>
+<li>Sam Newman, <strong>Building Microservices, 2nd ed.</strong>, O'Reilly, 2021 — chương về bounded contexts &amp; context mapping (strategic domain-driven design khi tách service).</li>
+<li>Martin Fowler, bliki: <strong>"BoundedContext"</strong> — martinfowler.com.</li>
+<li>Eric Evans, <strong>Domain-Driven Design Reference</strong>, 2013 (domainlanguage.com) — định nghĩa chính thức Bounded Context, Context Map, relationship patterns.</li>
+<li>Matthew Skelton &amp; Manuel Pais, <strong>Team Topologies</strong>, It Revolution, 2019 — Conway's Law chủ động, cognitive load, aligning teams to bounded contexts.</li>
+<li>Martin Fowler, bliki <strong>"Event Sourcing"</strong>; Martin Fowler &amp; Ian Cartwright, bliki <strong>"CQRS"</strong> — bổ trợ cho liên hệ Lesson 39–40.</li>
+</ol>
+<p><strong>Bài trước:</strong> stage-06/lesson_40.html — Event Sourcing and Temporal Modeling. <strong>Bài sau:</strong> stage-06/lesson_42.html — System Design: URL Shortener at Scale.</p>
+
+
+    <p class="lesson-footer">Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Senior to Staff to Principal Engineer. Stage 6 | Architecture | Lesson 41.</p>
+  </main>
+</div>
+
+<nav class="prev-next" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_40.html">
+    <span class="dir">← Bài trước</span>
+    Event Sourcing and Temporal Modeling
+  </a>
+  <a class="next" href="lesson_42.html">
+    <span class="dir">Bài sau →</span>
+    System Design: URL Shortener at Scale
+  </a>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/toolbar/prism-toolbar.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/copy-to-clipboard/prism-copy-to-clipboard.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  function addCopyButtons() {
+    document.querySelectorAll("pre").forEach(function (pre) {
+      if (pre.classList.contains("mermaid")) return;
+      if (pre.closest(".code-block") && pre.closest(".code-block").querySelector(".copy-btn")) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "copy-btn";
+      btn.textContent = "Copy";
+      var wrap = pre.parentElement;
+      if (wrap && wrap.classList.contains("code-block")) {
+        wrap.appendChild(btn);
+      } else {
+        var container = document.createElement("div");
+        container.className = "code-block";
+        pre.parentNode.insertBefore(container, pre);
+        container.appendChild(pre);
+        container.appendChild(btn);
+      }
+      btn.addEventListener("click", function () {
+        var text = pre.innerText;
+        function done() {
+          btn.textContent = "Đã copy!";
+          btn.classList.add("copied");
+          setTimeout(function () {
+            btn.textContent = "Copy";
+            btn.classList.remove("copied");
+          }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+        } else {
+          fallbackCopy(text, done);
+        }
+      });
+    });
+  }
+  function fallbackCopy(text, cb) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    cb();
+  }
+  addCopyButtons();
+
+  var tocList = document.getElementById("tocList");
+  tocList.innerHTML = ""; // clear static fallback so script-built TOC isn't duplicated
+  var headings = document.querySelectorAll("main h2, main h3");
+  var tocLinks = [];
+  headings.forEach(function (h) {
+    if (!h.id) h.id = "section-" + Math.random().toString(36).slice(2, 8);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "h3" : "h2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+    tocLinks.push({ el: h, link: a });
+  });
+
+  var observer = new IntersectionObserver(
+    function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          tocLinks.forEach(function (item) {
+            item.link.classList.toggle("active", item.link.getAttribute("href") === "#" + entry.target.id);
+          });
+        }
+      });
+    },
+    { rootMargin: "-80px 0px -70% 0px", threshold: 0 }
+  );
+  tocLinks.forEach(function (item) { observer.observe(item.el); });
+
+  var KEY = "lesson-41-done";
+  var box = document.getElementById("progressBox");
+  var cb = document.getElementById("lessonDone");
+  function sync() {
+    try {
+      var done = localStorage.getItem(KEY) === "1";
+      cb.checked = done;
+      box.classList.toggle("done", done);
+    } catch (e) {}
+  }
+  cb.addEventListener("change", function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, "1");
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+    sync();
+  });
+  sync();
+
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: true, theme: "dark", securityLevel: "loose" });
+  }
+})();
+
+</script>
+</body>
+</html>

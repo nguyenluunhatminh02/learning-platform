@@ -1,0 +1,2752 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 44: Ra Quyết Định Kỹ Thuật và Architecture Decision Records (ADR)</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <style>
+
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover { background: var(--bg-tertiary); color: var(--accent-hover); }
+
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--text-primary); }
+    .toc ul { list-style: none; padding-left: 0; }
+    .toc li { margin: 0.25rem 0; }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover { background: var(--bg-tertiary); color: var(--accent-color); }
+    .toc .toc-h3 { padding-left: 1rem; font-size: 0.85rem; }
+
+    .lesson-content { background: var(--bg-primary); padding: 2rem 0; }
+
+    .lesson-content h2 {
+      font-size: 1.75rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 { font-size: 1.35rem; margin: 2rem 0 0.75rem; color: var(--text-primary); }
+    .lesson-content h4 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; color: var(--text-primary); }
+    .lesson-content p { margin: 1rem 0; color: var(--text-secondary); }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content li { margin: 0.5rem 0; }
+    .lesson-content strong { color: var(--text-primary); font-weight: 600; }
+    .lesson-content em { color: var(--text-secondary); font-style: italic; }
+
+    .lesson-content pre {
+      position: relative;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      background: var(--code-bg);
+    }
+
+    .lesson-content pre code {
+      display: block;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #e9ecef;
+      background: transparent;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .copy-btn:hover { background: var(--accent-color); color: white; }
+    .copy-btn.copied { background: var(--success-color); color: white; }
+
+    .lesson-content code:not(pre code) {
+      background: var(--bg-tertiary);
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      color: var(--accent-color);
+    }
+
+    .lesson-content table {
+      width: 100%;
+      margin: 1.5rem 0;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: block;
+      overflow-x: auto;
+    }
+
+    .lesson-content th {
+      background: var(--bg-tertiary);
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .lesson-content td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .lesson-content tr:last-child td { border-bottom: none; }
+    .lesson-content tr:hover { background: var(--bg-tertiary); }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+
+    .callout-info { background: var(--callout-info-bg); border-color: var(--callout-info-border); }
+    .callout-warning { background: var(--callout-warning-bg); border-color: var(--callout-warning-border); }
+    .callout-danger { background: var(--callout-danger-bg); border-color: var(--callout-danger-border); }
+    .callout-success { background: var(--callout-success-bg); border-color: var(--callout-success-border); }
+    .callout-title { font-weight: 600; margin-bottom: 0.5rem; color: var(--text-primary); }
+
+    .lesson-content blockquote {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid var(--accent-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .lesson-content blockquote p { margin: 0.25rem 0; }
+
+    .progress-section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+    .progress-checkbox input[type="checkbox"] { width: 1.5rem; height: 1.5rem; cursor: pointer; }
+    .progress-checkbox label { font-weight: 600; color: var(--text-primary); cursor: pointer; }
+
+    .mermaid { margin: 2rem 0; text-align: center; background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); }
+
+    hr { border: none; border-top: 1px solid var(--border-color); margin: 2rem 0; }
+
+    @media (max-width: 768px) {
+      .lesson-header h1 { font-size: 1.5rem; }
+      .lesson-content h2 { font-size: 1.5rem; }
+      .lesson-content h3 { font-size: 1.25rem; }
+      .toc { position: static; max-height: none; }
+      .lesson-nav { flex-direction: column; }
+    }
+
+    .main-layout { display: grid; grid-template-columns: 1fr 280px; gap: 2rem; }
+
+    @media (max-width: 1024px) {
+      .main-layout { grid-template-columns: 1fr; }
+    }
+
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 44: Ra Quyết Định Kỹ Thuật và Architecture Decision Records (ADR)</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🏗️ Module: Technical Decision Making</span>
+        <span>📖 Lesson 44</span>
+        <span>⏱️ 90–120 phút</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="lesson_43.html">← System Design: Real-time Chat System</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_45.html">Cross-Team Collaboration and Influence →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+<h1 id="lesson-44-ra-quyet-inh-ky-thuat-va-architecture-decision-records-adr">Lesson 44: Ra Quyết Định Kỹ Thuật và Architecture Decision Records (ADR)</h1>
+<blockquote>
+<p><strong>Stage 6 – Leadership | Module: Technical Decision Making</strong><br />
+Nghệ thuật lãnh đạo qua mỗi lựa chọn kiến trúc</p>
+</blockquote>
+<hr />
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+<h3 id="thong-tin-bai-hoc">Thông tin bài học</h3>
+<table>
+<thead>
+<tr>
+<th>Trường</th>
+<th>Giá trị</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Tên bài</strong></td>
+<td>Ra Quyết Định Kỹ Thuật và Architecture Decision Records (ADR)</td>
+</tr>
+<tr>
+<td><strong>Module</strong></td>
+<td>Stage 6 – Leadership</td>
+</tr>
+<tr>
+<td><strong>Thời lượng ước tính</strong></td>
+<td>90–120 phút</td>
+</tr>
+<tr>
+<td><strong>Ngôn ngữ</strong></td>
+<td>Tiếng Việt (lý thuyết) · TypeScript (code)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="muc-tieu-hoc-tap">Mục tiêu học tập</h3>
+<p>Sau khi hoàn thành bài này, bạn sẽ có thể:</p>
+<ol>
+<li>Hiểu bản chất của <strong>technical decision making</strong> ở cấp Senior / Staff / Principal.</li>
+<li>Nắm vững framework ra quyết định kỹ thuật: khi nào cần quyết định, ai tham gia, mức độ reversibility.</li>
+<li>Thành thạo <strong>Architecture Decision Records (ADR)</strong>: cấu trúc, mục đích, cách viết hiệu quả.</li>
+<li>Phân biệt được <strong>reversible vs irreversible</strong> decisions và áp dụng one-way door / two-way door framework.</li>
+<li>Xây dựng được ADR process cho team: từ proposal → approval → retirement.</li>
+<li>Áp dụng decision records vào thực tế: tracking architectural choices, onboarding mới, audit kiến trúc.</li>
+<li>Hiểu mối liên hệ giữa <strong>decision quality</strong> và <strong>organizational learning</strong>.</li>
+</ol>
+<h3 id="prerequisites">Prerequisites</h3>
+<ul>
+<li>Đã hoàn thành <strong>Lesson 43: System Design – Real-time Chat System</strong>.</li>
+<li>Có kinh nghiệm thiết kế system ở mức medium-scale.</li>
+<li>Hiểu cơ bản về distributed systems, microservices patterns.</li>
+<li>Đã từng tham gia technical discussions trong team.</li>
+</ul>
+<h3 id="lien-he-bai-truoc-bai-sau">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài trước (Lesson 43):</strong> Bạn đã design một real-time chat system từ scratch — chọn WebSocket, chọn message broker, chọn storage. Bài này dạy cách <strong>document và communicate</strong> những quyết định đó sao cho team hiểu, follow và learn từ chúng. Thiết kế mà không document = kiến trúc chỉ sống trong đầu một người.</li>
+<li><strong>Bài sau (Lesson 45):</strong> Mở rộng sang <strong>cross-team collaboration</strong> — cách influence decisions ở phạm vi lớn hơn, negotiate với stakeholders, và build consensus across organizations. ADR là nền tảng: không có artifact chung thì không có influence dựa trên bằng chứng.</li>
+</ul>
+<hr />
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+<h3 id="tinh-huong-mo-au">Tình huống mở đầu</h3>
+<p>Bạn join một công ty fintech 3 năm tuổi. System đang chạy production với 500K users. Bạn cần thêm feature mới: <strong>multi-currency support</strong>. Bạn hỏi Tech Lead:</p>
+<blockquote>
+<p>"Tại sao mình dùng PostgreSQL thay vì MongoDB cho transaction data?"</p>
+</blockquote>
+<p>Tech Lead: <em>"Anh không biết, hỏi anh Architect cũ đi."</em></p>
+<p>Bạn hỏi Architect cũ (đã nghỉ 1 năm trước): không ai biết. Bạn dành <strong>2 tuần research</strong>, cuối cùng phát hiện quyết định đó ĐÚNG — PostgreSQL phù hợp hơn — nhưng team đã waste 2 weeks và risk production stability chỉ vì không ai capture lý do.</p>
+<h3 id="van-e-ky-thuat-thuc-su">Vấn đề kỹ thuật thực sự</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Vấn đề</th>
+<th>Hậu quả</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Không có documentation về <strong>WHY</strong> chúng ta chọn technology X thay vì Y</td>
+<td>Rediscover lại mỗi lần cần context</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Mỗi người mới join phải rediscover decisions từ đầu</td>
+<td>Onboarding 3–6 tháng thay vì 1 tháng</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Không biết decision nào còn valid, decision nào outdated</td>
+<td>Implement theo pattern đã lỗi thời</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Repeat same mistakes: team A reject Kafka, team B chọn Kafka mà không biết team A đã evaluate</td>
+<td>Duplicate effort, kiến trúc mâu thuẫn</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Technical debt vô hình: không track được tại sao code structure như vậy</td>
+<td>"Tại sao code ở đây kỳ vậy?" — không ai trả lời được</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Decision-making paralysis: không biết ai có quyền quyết định</td>
+<td>Meetings kéo dài, không có kết luận</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Knowledge bus-factor = 1</td>
+<td>Người duy nhất biết lý do nghỉ việc = mất kiến trúc</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cau-hoi-kich-thich-tu-duy">Câu hỏi kích thích tư duy</h3>
+<ol>
+<li>Nếu bạn là Principal Engineer, bạn sẽ giải quyết vấn đề này như thế nào?</li>
+<li>Làm sao để <strong>capture institutional knowledge</strong> mà không phụ thuộc vào individual memory?</li>
+<li>Decision nào nên document, decision nào không cần? (Câu trả lời: không phải mọi decision — đó là failure mode "ADR fatigue", xem Part 8.)</li>
+</ol>
+<p><strong>Gợi ý mở đầu:</strong> Vấn đề không phải là team không có kỹ năng ra quyết định — họ ra quyết định mỗi ngày. Vấn đề là quyết định không được <strong>lưu trữ đúng format, đúng chỗ, đúng thời điểm</strong>, nên organizational learning không xảy ra.</p>
+<hr />
+<h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+<p>ADR không phải là code, nhưng để hiểu workflow và data model, chúng ta build một <strong>ADR Management System</strong> bằng TypeScript.</p>
+<h3 id="code-example-1-adr-data-model-va-lifecycle">Code Example 1: ADR Data Model và Lifecycle</h3>
+<pre><code class="language-typescript">// adr-manager.ts
+// ADR lifecycle states và data structure
+interface ADR {
+  id: string;                    // ADR-0001, ADR-0002
+  title: string;                 // 'Use PostgreSQL for transaction data'
+  status: ADRStatus;             // proposed | accepted | deprecated | superseded
+  date: string;                  // ISO date
+  deciders: string[];            // ['Tech Lead', 'Staff Engineer', 'Principal']
+  context: string;               // Vấn đề cần giải quyết
+  decision: string;              // Quyết định cụ thể
+  consequences: string[];        // Hệ quả (tích cực &amp; tiêu cực)
+  supersededBy?: string;         // Link đến ADR mới nếu bị replace
+  tags: string[];                // ['database', 'transaction', 'postgresql']
+}
+
+type ADRStatus = 'proposed' | 'accepted' | 'deprecated' | 'superseded';
+
+class ADRManager {
+  private adrs: Map&lt;string, ADR&gt; = new Map();
+
+  // Create new ADR
+  createADR(adr: Omit&lt;ADR, 'id' | 'status' | 'date'&gt;): ADR {
+    const newADR: ADR = {
+      ...adr,
+      id: this.generateNextId(),
+      status: 'proposed',
+      date: new Date().toISOString()
+    };
+    this.adrs.set(newADR.id, newADR);
+    return newADR;
+  }
+
+  // Transition ADR through lifecycle
+  acceptADR(id: string, approvedBy: string[]): void {
+    const adr = this.adrs.get(id);
+    if (!adr) throw new Error('ADR not found');
+    if (adr.status !== 'proposed') {
+      throw new Error('Only proposed ADRs can be accepted');
+    }
+    adr.status = 'accepted';
+    adr.deciders = approvedBy;
+  }
+
+  // Supersede old ADR with new one
+  supersedeADR(oldId: string, newId: string): void {
+    const oldADR = this.adrs.get(oldId);
+    const newADR = this.adrs.get(newId);
+    if (!oldADR || !newADR) throw new Error('ADR not found');
+
+    oldADR.status = 'superseded';
+    oldADR.supersededBy = newId;
+  }
+
+  // Query ADRs by tag
+  findByTag(tag: string): ADR[] {
+    return Array.from(this.adrs.values())
+      .filter(adr =&gt; adr.tags.includes(tag));
+  }
+
+  private generateNextId(): string {
+    const num = this.adrs.size + 1;
+    return `ADR-${String(num).padStart(4, '0')}`;
+  }
+}
+
+// Usage example
+const manager = new ADRManager();
+
+// Create ADR
+const adr1 = manager.createADR({
+  title: 'Use PostgreSQL for transaction data',
+  context: 'We need ACID compliance for financial transactions',
+  decision: 'PostgreSQL over MongoDB because of strong consistency requirements',
+  consequences: [
+    'Pros: ACID compliance, mature ecosystem, strong consistency',
+    'Cons: Less flexible schema, harder to scale horizontally'
+  ],
+  deciders: ['Tech Lead', 'Staff Engineer'],
+  tags: ['database', 'transaction', 'postgresql']
+});
+
+manager.acceptADR(adr1.id, ['Tech Lead', 'Staff Engineer', 'Principal']);
+console.log('ADR accepted:', adr1.status); // 'accepted'
+
+// Later, create new ADR that supersedes
+const adr2 = manager.createADR({
+  title: 'Migrate to CockroachDB for global distribution',
+  context: 'Need multi-region deployment with low latency',
+  decision: 'CockroachDB (PostgreSQL-compatible) for global scale',
+  consequences: [
+    'Pros: Distributed, PostgreSQL-compatible, global consistency',
+    'Cons: More complex operations, higher cost'
+  ],
+  deciders: ['Principal Engineer', 'VP Engineering'],
+  tags: ['database', 'distributed', 'cockroachdb']
+});
+
+manager.supersedeADR(adr1.id, adr2.id);
+console.log('Old ADR status:', manager['adrs'].get(adr1.id)?.status); // 'superseded'
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Lưu file adr-manager.ts rồi chạy:
+npx ts-node adr-manager.ts
+# Hoặc với Node 22+ (native type stripping):
+node --experimental-strip-types adr-manager.ts
+</code></pre>
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-text">ADR accepted: accepted
+Old ADR status: superseded
+</code></pre>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>ADR</code> interface định nghĩa <strong>toàn bộ schema</strong> — mỗi field bắt buộc trả lời một câu hỏi: <em>cái gì</em> (id, title), <em>khi nào</em> (date), <em>ai</em> (deciders), <em>tại sao</em> (context), <em>quyết định gì</em> (decision), <em>hệ quả gì</em> (consequences).</li>
+<li><code>ADRStatus</code> là finite state machine: <code>proposed → accepted → (deprecated | superseded)</code>. TypeScript union type chặn status invalid tại compile time.</li>
+<li><code>createADR</code> tự sinh ID tuần tự và luôn start ở <code>proposed</code> — không cho phép tạo ADR đã accepted (tránh "political ADR", xem Part 8).</li>
+<li><code>acceptADR</code> enforce transition hợp lệ: chỉ <code>proposed</code> mới accept được. Throwing error khi sai state = guardrail chống thao túng lịch sử quyết định.</li>
+<li><code>supersedeADR</code> <strong>không xóa</strong> ADR cũ — chỉ đổi status và link sang ADR mới. Đây là nguyên tắc bất biến: <em>ADRs are never deleted</em>.</li>
+<li><code>findByTag</code> minh họa retrieval: trong thực tế bạn cần find "những quyết định nào liên quan đến database?" trước khi quyết định thứ 101.</li>
+</ol>
+<p><strong>Cách kiểm tra:</strong> Thử gọi <code>acceptADR</code> với ADR đã accepted → phải throw <code>'Only proposed ADRs can be accepted'</code>. Thử <code>supersedeADR</code> với id không tồn tại → throw <code>'ADR not found'</code>.</p>
+<hr />
+<h3 id="code-example-2-decision-framework-phan-loai-quyet-inh">Code Example 2: Decision Framework — phân loại quyết định</h3>
+<pre><code class="language-typescript">// decision-framework.ts
+interface Decision {
+  reversibility: 'reversible' | 'irreversible';
+  impact: 'low' | 'medium' | 'high' | 'critical';
+  cost: 'low' | 'medium' | 'high';
+  timeSensitivity: 'urgent' | 'normal' | 'can-wait';
+}
+
+class DecisionFramework {
+  // One-way door: irreversible, high impact
+  // Two-way door: reversible, can undo
+  classifyDecision(decision: Decision): {
+    type: 'one-way-door' | 'two-way-door';
+    process: 'full-review' | 'lightweight' | 'delegate';
+    documentation: 'full-adr' | 'lightweight-adr' | 'no-adr';
+  } {
+    const isOneWay = decision.reversibility === 'irreversible' ||
+                     decision.impact === 'critical';
+
+    if (isOneWay) {
+      return {
+        type: 'one-way-door',
+        process: 'full-review',
+        documentation: 'full-adr'
+      };
+    }
+
+    if (decision.cost === 'high' || decision.impact === 'medium' || decision.impact === 'high') {
+      return {
+        type: 'two-way-door',
+        process: 'lightweight',
+        documentation: 'lightweight-adr'
+      };
+    }
+
+    return {
+      type: 'two-way-door',
+      process: 'delegate',
+      documentation: 'no-adr'
+    };
+  }
+
+  evaluateExamples(): void {
+    const examples = [
+      {
+        name: 'Choose database technology',
+        decision: {
+          reversibility: 'irreversible' as const,
+          impact: 'critical' as const,
+          cost: 'high' as const,
+          timeSensitivity: 'normal' as const
+        }
+      },
+      {
+        name: 'Choose logging library',
+        decision: {
+          reversibility: 'reversible' as const,
+          impact: 'low' as const,
+          cost: 'low' as const,
+          timeSensitivity: 'can-wait' as const
+        }
+      },
+      {
+        name: 'Choose API framework',
+        decision: {
+          reversibility: 'reversible' as const,
+          impact: 'medium' as const,
+          cost: 'medium' as const,
+          timeSensitivity: 'normal' as const
+        }
+      }
+    ];
+
+    examples.forEach(ex =&gt; {
+      const result = this.classifyDecision(ex.decision);
+      console.log(`${ex.name}:`);
+      console.log(`  Type: ${result.type}`);
+      console.log(`  Process: ${result.process}`);
+      console.log(`  Documentation: ${result.documentation}\n`);
+    });
+  }
+}
+
+const framework = new DecisionFramework();
+framework.evaluateExamples();
+</code></pre>
+<p><strong>Cách chạy:</strong> <code>npx ts-node decision-framework.ts</code></p>
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-text">Choose database technology:
+  Type: one-way-door
+  Process: full-review
+  Documentation: full-adr
+
+Choose logging library:
+  Type: two-way-door
+  Process: delegate
+  Documentation: no-adr
+
+Choose API framework:
+  Type: two-way-door
+  Process: lightweight
+  Documentation: lightweight-adr
+</code></pre>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>Decision</code> interface buộc người ra quyết định <strong>tự trả lời 4 câu</strong> trước khi bàn: reversibility, impact, cost, time-sensitivity. Không trả lời được = chưa đủ thông tin để decide.</li>
+<li>Luật phân loại: <code>irreversible OR critical → one-way door</code>. Điều này lấy từ framework của Jeff Bezos (two-way door / one-way door) — quyết định đằng sau cửa một chiều cần full review vì không quay lại được.</li>
+<li>Branch thứ hai (<code>cost high OR impact medium/high</code>) = two-way door nhưng <strong>đáng để lightweight review</strong> — reversible nhưng sai sẽ tốn tiền.</li>
+<li>Branch cuối = delegate: reversible + cheap + low impact → đừng dành meeting 2 tiếng cho nó. Đây là thuốc giải cho <strong>decision paralysis</strong>.</li>
+<li><code>documentation</code> trả lời thẳng câu hỏi "có cần ADR không": <code>full-adr</code> / <code>lightweight-adr</code> / <code>no-adr</code>. Over-documentation là failure mode phổ biến nhất (Part 8, failure 1).</li>
+</ol>
+<p><strong>Cách kiểm tra:</strong> Thêm example "Chọn cloud provider: irreversible, critical" → phải ra <code>one-way-door / full-review / full-adr</code>. Example "Đổi màu log level: reversible, low, low" → <code>two-way-door / delegate / no-adr</code>.</p>
+<hr />
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+<h3 id="41-ban-chat-what-why">4.1 Bản chất (What &amp; Why)</h3>
+<p><strong>Định nghĩa:</strong> <em>Technical Decision Making</em> là process xác định, evaluate và chọn giữa các alternatives kỹ thuật dựa trên constraints, trade-offs và business context. <strong>ADR (Architecture Decision Record)</strong> là artifact capture quyết định đó cho future reference — bao gồm cả <em>lý do</em>, không chỉ <em>kết quả</em>.</p>
+<p><strong>Tại sao quan trọng:</strong></p>
+<ul>
+<li><strong>Institutional memory:</strong> capture knowledge beyond individual heads. Người đến rồi đi, quyết định phải ở lại.</li>
+<li><strong>Alignment:</strong> everyone understands <strong>WHY</strong> we made this choice — không phải chỉ <em>cái gì</em> đã chọn.</li>
+<li><strong>Accountability:</strong> clear ownership và decision rationale. Ai quyết định, người đó chịu trách nhiệm.</li>
+<li><strong>Learning:</strong> future teams learn from past decisions — kể cả khi decision đã sai.</li>
+<li><strong>Auditability:</strong> compliance và regulatory requirements (fintech, healthcare bắt buộc chứng minh <em>tại sao</em> kiến trúc là như vậy).</li>
+</ul>
+<h3 id="42-core-principles-5-nguyen-tac-bat-bien">4.2 Core Principles (5 nguyên tắc bất biến)</h3>
+<ol>
+<li><strong>Decisions should be documented at the time they are made, not retroactively.</strong> Viết sau = memory đã méo mó, bias đã xâm nhập (xem failure "Political ADRs").</li>
+<li><strong>Context is as important as the decision itself.</strong> Trong 5 năm nữa, ai đó cần biết <em>bối cảnh</em> để quyết định có còn đúng không — không chỉ biết "chúng ta đã chọn Kafka".</li>
+<li><strong>Consequences (both positive and negative) must be explicit.</strong> ADR chỉ list điểm tích cực = propaganda, không phải engineering.</li>
+<li><strong>ADRs are living documents — they can be superseded but never deleted.</strong> Lịch sử quyết định là data quý giá: <em>"Chúng ta đã từng thử X và từ bỏ vì Y"</em> ngăn team lặp lại sai lầm.</li>
+<li><strong>Not every decision needs an ADR — match documentation to impact.</strong> ADR cho mọi thứ nhỏ = ADR fatigue = người ta ngừng đọc ADR (xem Part 8).</li>
+</ol>
+<h3 id="43-internals-adr-lifecycle">4.3 Internals: ADR Lifecycle</h3>
+<pre><code class="language-text">1. Proposed   — Decision under consideration, open for discussion
+2. Accepted   — Decision approved, implementation begins
+3. Deprecated — Decision no longer valid nhưng chưa có replacement
+4. Superseded — New decision replaces this one (có link đến successor)
+</code></pre>
+<p><strong>Anatomy của một ADR:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Trả lời câu hỏi</th>
+<th>Ghi chú</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Header</td>
+<td>Cái gì, khi nào, ai?</td>
+<td>ID, title, date, status, deciders</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Vấn đề là gì?</td>
+<td>Problem statement, constraints, requirements</td>
+</tr>
+<tr>
+<td>Decision</td>
+<td>Chọn gì, tại sao?</td>
+<td>Specific choice + rationale</td>
+</tr>
+<tr>
+<td>Consequences</td>
+<td>Được gì, mất gì, rủi ro gì?</td>
+<td>Positive, negative, risks — phải balanced</td>
+</tr>
+<tr>
+<td>Compliance</td>
+<td>Đáp ứng requirement gì?</td>
+<td>Regulatory/business requirements</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td>Còn gì nữa?</td>
+<td>Meeting notes, references, links</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tiêu chí chất lượng quyết định (Decision Quality Criteria):</strong></p>
+<ul>
+<li><strong>Informed</strong> — dựa trên data, không chỉ opinion.</li>
+<li><strong>Timely</strong> — quyết định khi cần, không quá sớm (speculative) hay quá muộn (blocked).</li>
+<li><strong>Reversible</strong> — biết được decision có undo được không (đây chính là one-way/two-way door).</li>
+<li><strong>Aligned</strong> — nhất quán với business goals và architecture principles.</li>
+<li><strong>Communicated</strong> — mọi stakeholder aware và understand.</li>
+</ul>
+<h3 id="44-data-flow">4.4 Data Flow</h3>
+<p><strong>Decision-making flow:</strong></p>
+<pre><code class="language-text">Problem identified → Alternatives generated → Evaluation criteria defined
+→ Trade-offs analyzed → Decision made → ADR written → ADR reviewed
+→ ADR accepted → Implementation → Monitoring → (ADR superseded if needed)
+</code></pre>
+<p><strong>Knowledge flow:</strong></p>
+<pre><code class="language-text">ADR created → Stored in repository → Indexed by tags → Discoverable by team
+→ Referenced in code reviews → Used in onboarding → Informs future decisions
+</code></pre>
+<p>Lưu ý vòng lặp: ADR <strong>informs future decisions</strong> — đó là organizational learning. Không có vòng lặp này, mỗi quyết định là island.</p>
+<h3 id="45-memory-performance-storage-retrieval-maintenance">4.5 Memory &amp; Performance (Storage, Retrieval, Maintenance)</h3>
+<ul>
+<li><strong>Storage:</strong> ADRs là Markdown files trong version control (Git), organized theo date hoặc topic. Lý do: diff được, review được như code, search được, không cần database.</li>
+<li><strong>Retrieval:</strong> searchable by ID, title, tags, status; render as HTML để browse (ví dụ: Log4brains, adr-tools).</li>
+<li><strong>Maintenance:</strong> periodic review (quarterly) để identify deprecated ADRs, ensure alignment với current architecture hiện tại.</li>
+</ul>
+<h3 id="46-gia-inh-assumptions">4.6 Giả định (Assumptions)</h3>
+<ul>
+<li>Team có version control (Git) và code review process.</li>
+<li>Team values documentation và knowledge sharing.</li>
+<li>Decision makers có authority và accountability.</li>
+<li>Organization hỗ trợ lightweight documentation practices.</li>
+</ul>
+<p>Nếu một trong các giả định sai (ví dụ: không ai review code), ADR process sẽ chết trong 1 tháng — đó không phải failure của ADR mà là failure của môi trường tổ chức.</p>
+<hr />
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+<h3 id="51-architecture-adr-repository-structure">5.1 Architecture: ADR Repository Structure</h3>
+<pre><code class="language-text">docs/adr/
+  ├── 0001-use-postgresql-for-transactions.md
+  ├── 0002-choose-kafka-for-event-streaming.md
+  ├── 0003-adopt-microservices-architecture.md
+  ├── template.md
+  └── README.md          (index of all ADRs with status)
+</code></pre>
+<p><strong>Best practices:</strong></p>
+<ul>
+<li><strong>Number ADRs sequentially, never reuse numbers.</strong> ID = identity, không được thay đổi.</li>
+<li><strong>Keep ADRs in version control với code mà chúng mô tả.</strong> ADR về service X phải nằm trong repo của service X (hoặc repo ADR chung có link).</li>
+<li><strong>Consistent template</strong> cho mọi ADR — thiếu template = mỗi người viết một kiểu, không ai đọc được của người khác.</li>
+<li><strong>Include status trong filename hoặc frontmatter</strong> — để grep được.</li>
+<li><strong>Link ADRs to code via comments:</strong> <code>// See ADR-0001</code> — đây là điểm quan trọng nhất: ADR phải <strong>tại point of use</strong>, không phải chôn trong wiki.</li>
+</ul>
+<p><strong>Tooling:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Loại</th>
+<th>Phù hợp</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>adr-tools</code></td>
+<td>Bash scripts</td>
+<td>Team nhỏ, muốn minimal</td>
+</tr>
+<tr>
+<td><code>MADR</code></td>
+<td>Markdown template</td>
+<td>Team muốn bắt đầu nhanh với template ADR có sẵn</td>
+</tr>
+<tr>
+<td>Log4brains</td>
+<td>Static site generator</td>
+<td>Team muốn browse/search đẹp</td>
+</tr>
+<tr>
+<td>Custom scripts / CLI (Lab 2)</td>
+<td>TypeScript CLI</td>
+<td>Team muốn fit workflow riêng</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-algorithms-frameworks-anh-gia-quyet-inh">5.2 Algorithms &amp; Frameworks đánh giá quyết định</h3>
+<p><strong>Các framework đánh giá quyết định:</strong></p>
+<ul>
+<li><strong>Weighted scoring:</strong> Rate alternatives trên nhiều criteria với weights — quantitative, dễ defend, nhưng weight có thể bị thao túng bởi người set.</li>
+<li><strong>Decision matrix:</strong> Compare alternatives across dimensions — đơn giản, visualize được.</li>
+<li><strong>Pros/cons list:</strong> Đơn giản, hiệu quả cho small decisions.</li>
+<li><strong>Cost-benefit analysis:</strong> Quantify trade-offs bằng tiền — mạnh với leadership, nhưng nhiều thứ khó monetize.</li>
+<li><strong>Risk assessment:</strong> Evaluate probability và impact của failure — essential cho one-way door decisions.</li>
+</ul>
+<p><strong>Voting mechanisms:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Speed</th>
+<th>Quality</th>
+<th>Khi nào dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consensus (mọi người agree)</td>
+<td>Chậm</td>
+<td>Cao (nếu đạt được)</td>
+<td>Quyết định tối quan trọng, team nhỏ</td>
+</tr>
+<tr>
+<td>Majority (&gt;50%)</td>
+<td>Nhanh</td>
+<td>Trung bình</td>
+<td>Có thể alienate minority</td>
+</tr>
+<tr>
+<td>Consultative (leader decide sau khi gather input)</td>
+<td>Vừa</td>
+<td>Cao</td>
+<td>Cân bằng — <strong>phổ biến nhất ở Staff level</strong></td>
+</tr>
+<tr>
+<td>Authority (một người decide)</td>
+<td>Nhanh nhất</td>
+<td>Phụ thuộc người đó</td>
+<td>Low-impact, khẩn cấp</td>
+</tr>
+<tr>
+<td>Consent (không ai phản đối)</td>
+<td>Vừa</td>
+<td>Đủ tốt</td>
+<td>Sociocracy — "good enough, safe to try"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>quan trọng cho Staff/Principal:</strong> Không có mechanism nào tốt nhất — chọn theo impact. Authority cho logging library, consensus cho database choice.</p>
+<h3 id="53-data-structures-adr-metadata">5.3 Data Structures: ADR Metadata</h3>
+<ul>
+<li><strong>Frontmatter (YAML):</strong> metadata đọc được bằng máy — <code>id, title, date, status, tags</code> — giúp tooling index, search, validate.</li>
+<li><strong>Tags phân cấp:</strong> <code>database/postgresql</code>, <code>architecture/microservices</code> — giúp tìm các quyết định liên quan.</li>
+<li><strong>Links bi-directional:</strong> ADR mới supersede ADR cũ → cả hai đều trỏ sang nhau. Không có link = orphan.</li>
+<li><strong>Timeline:</strong> track created, updated, superseded — cho phép audit "quyết định này đã bao nhiêu lần bị challenged?"</li>
+</ul>
+<h3 id="54-concurrency-parallel-decisions">5.4 Concurrency: Parallel Decisions</h3>
+<ul>
+<li><strong>Parallel decisions:</strong> Hai team cùng ra quyết định liên quan cùng lúc — process cần: draft ADR sớm (status <code>proposed</code>), announce trong channel chung, để mọi người thấy trước khi finalize.</li>
+<li><strong>Conflict resolution:</strong> Khi 2 ADR conflict (team A chọn Kafka, team B chọn RabbitMQ cho cùng use case) → escalation lên architectural forum; không phải "team nào push mạnh hơn thắng".</li>
+<li><strong>Version control:</strong> Merge conflicts trong ADR repo cũng giống code conflicts — một người resolve, review cẩn thận vì đây là conflict về <em>ý chí kiến trúc</em>, không chỉ text.</li>
+</ul>
+<h3 id="55-failure-handling">5.5 Failure Handling</h3>
+<p><strong>Common failures:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Mô tả</th>
+<th>Mức độ nghiêm trọng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Over-documentation</td>
+<td>ADR cho mọi tiny decision → fatigue</td>
+<td>Cao — giết cả practice</td>
+</tr>
+<tr>
+<td>Under-documentation</td>
+<td>Không có ADR → knowledge loss</td>
+<td>Cao — mất institutional memory</td>
+</tr>
+<tr>
+<td>Stale ADRs</td>
+<td>Không update khi reality thay đổi → misleading</td>
+<td>Trung bình — nguy hiểm vì <em>trông</em> authoritative</td>
+</tr>
+<tr>
+<td>Orphan ADRs</td>
+<td>Không owner, không context → useless</td>
+<td>Trung bình</td>
+</tr>
+<tr>
+<td>Political ADRs</td>
+<td>Decision đã make, ADR viết để justify → dishonest</td>
+<td>Rất cao — phá hủy trust vào toàn bộ process</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Mitigation:</strong></p>
+<ul>
+<li>Decision framework: chỉ document decisions quan trọng.</li>
+<li>Review định kỳ: audit ADR hàng quý.</li>
+<li>Clear ownership: mỗi ADR có responsible person.</li>
+<li>Honesty culture: ADRs capture real rationale, không phải justification.</li>
+</ul>
+<h3 id="56-scalability-cua-adr-practice">5.6 Scalability của ADR Practice</h3>
+<table>
+<thead>
+<tr>
+<th>Quy mô</th>
+<th>Process</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Small team (5–10)</td>
+<td>Informal, Tech Lead approve mọi ADR</td>
+</tr>
+<tr>
+<td>Medium team (10–50)</td>
+<td>ADR committee, domain-specific reviewers</td>
+</tr>
+<tr>
+<td>Large org (50+)</td>
+<td>ADR governance board, automated tooling, ADR champions per team</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cross-team coordination:</strong> shared vs team-specific repository, ADR discovery mechanism (làm sao team B tìm ADR của team A), conflict resolution escalation path.</p>
+<hr />
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+<h3 id="so-o-1-adr-lifecycle-state-machine">Sơ đồ 1: ADR Lifecycle State Machine</h3>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> Proposed : Decision needed
+    Proposed --> Proposed : Discussion & revision
+    Proposed --> Accepted : Approved by deciders
+    Accepted --> Deprecated : No longer valid
+    Accepted --> Superseded : Replaced by new ADR
+    Deprecated --> Superseded : New ADR created
+    Superseded --> [*]
+
+    note right of Proposed
+      Open for discussion
+      Collecting feedback
+    end note
+
+    note right of Accepted
+      Decision is active
+      Implementation in progress
+    end note
+
+    note right of Superseded
+      Historical reference
+      Link to successor ADR
+    end note
+</div>
+<p><strong>Giải thích:</strong> Sơ đồ cho thấy lifecycle của một ADR từ khi được đề xuất đến khi bị replace. Mỗi transition có trigger cụ thể (discussion, approval, invalidation, replacement). Quan trọng: <strong>ADR không bao giờ bị delete</strong> — <code>Superseded</code> là terminal state nhưng record vẫn tồn tại. Self-loop <code>Proposed → Proposed</code> thể hiện ADR có thể revise nhiều lần trước khi accept.</p>
+<h3 id="so-o-2-decision-classification-matrix">Sơ đồ 2: Decision Classification Matrix</h3>
+<div class="mermaid">
+quadrantChart
+    title Decision Classification
+    x-axis Low Impact --> High Impact
+    y-axis Reversible --> Irreversible
+    quadrant-1 Critical Decision
+    quadrant-2 One-Way Door
+    quadrant-3 Minor Decision
+    quadrant-4 Two-Way Door
+    Database Choice: [0.8, 0.9]
+    API Framework: [0.5, 0.3]
+    Logging Library: [0.2, 0.1]
+    Cloud Provider: [0.9, 0.8]
+</div>
+<p><strong>Giải thích:</strong> Matrix giúp classify decisions theo impact và reversibility.</p>
+<ul>
+<li><strong>Quadrant 1 (top-right): Critical / One-way door</strong> — Chọn database, chọn cloud provider: full review + full ADR, có Staff/Principal tham gia.</li>
+<li><strong>Quadrant 2 (top-left): One-way door</strong> — irreversible nhưng impact chưa cao: vẫn cần ADR.</li>
+<li><strong>Quadrant 4 (bottom-right): Two-way door, high impact</strong> — reversible nhưng đắt: lightweight ADR.</li>
+<li><strong>Quadrant 3 (bottom-left): Minor</strong> — Logging library: delegate, không ADR.</li>
+</ul>
+<p>Công tắc tóm tắt: <strong>càng lên trên và càng sang phải → càng chậm và càng document kỹ.</strong></p>
+<h3 id="so-o-3-adr-creation-and-review-workflow">Sơ đồ 3: ADR Creation and Review Workflow</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant E as Engineer
+    participant TL as Tech Lead
+    participant SE as Staff Engineer
+    participant PR as Principal
+    participant Repo as ADR Repository
+
+    E->>E: Identify decision needed
+    E->>Repo: Create ADR (status: proposed)
+    E->>TL: Request review
+    TL->>Repo: Review & comment
+    TL->>SE: Escalate if high-impact
+    SE->>Repo: Add architectural perspective
+    SE->>PR: Consult if critical
+    PR->>Repo: Final approval
+    Repo->>Repo: Update status to accepted
+    Repo-->>E: Notify acceptance
+    E->>E: Begin implementation
+
+    Note over E,PR: Lightweight process for low-impact decisions
+    Note over E,PR: Full review for one-way door decisions
+</div>
+<p><strong>Giải thích:</strong> Workflow cho thấy <strong>ai tham gia tùy theo impact</strong>. Low-impact: Engineer → Tech Lead → xong. High-impact: đi qua Staff, Principal. Điểm mấu chốt: escalation path phải <strong>được define trước</strong> (khi nào cần escalate), nếu không mỗi lần lại thương lượng lại ai approve — đó là decision paralysis.</p>
+<h3 id="so-o-4-adr-repository-structure-and-discovery">Sơ đồ 4: ADR Repository Structure and Discovery</h3>
+<div class="mermaid">
+graph TD
+    A[ADR Repository] --> B[docs/adr/]
+    B --> C[0001-use-postgresql.md]
+    B --> D[0002-choose-kafka.md]
+    B --> E[0003-microservices.md]
+    B --> F[template.md]
+    B --> G[README.md]
+
+    G --> H[Index by status]
+    G --> I[Index by tag]
+    G --> J[Index by date]
+
+    C --> K[Tags: database, postgresql]
+    D --> L[Tags: messaging, kafka]
+    E --> M[Tags: architecture, microservices]
+
+    H --> N[Accepted ADRs]
+    H --> O[Deprecated ADRs]
+    H --> P[Superseded ADRs]
+
+    I --> Q[Search by domain]
+    I --> R[Find related decisions]
+</div>
+<p><strong>Giải thích:</strong> README.md đóng vai trò <strong>index</strong> — đây là entry point duy nhất. Tags tạo truy vấn hai chiều: <em>tìm theo domain</em> (database?) và <em>tìm related decisions</em> (quyết định nào liên quan đến cái này?). Nếu README không được maintain, cả repository trở thành bãi rác — index là phần dễ bị bỏ nhất nhưng quan trọng nhất.</p>
+<hr />
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+<h3 id="scenario-1-e-commerce-self-hosted-kubernetes-vs-managed-eksgke">Scenario 1: E-commerce — Self-hosted Kubernetes vs Managed (EKS/GKE)</h3>
+<p><strong>Context:</strong> Platform scale từ 10K → 1M users. Team cần quyết định: self-hosted K8s hay managed K8s.</p>
+<p><strong>Decision process:</strong></p>
+<ol>
+<li><strong>Context:</strong> Team có 3 DevOps engineers, không có Kubernetes expertise sâu.</li>
+<li><strong>Alternatives:</strong> Self-hosted K8s, EKS, GKE, ECS.</li>
+<li><strong>Tiêu chí đánh giá:</strong> Chi phí, gánh nặng vận hành, time-to-market, khả năng scale.</li>
+<li><strong>Trade-offs:</strong> Self-hosted rẻ hơn nhưng cần ~2 FTE để operate; EKS/GKE đắt hơn nhưng managed.</li>
+<li><strong>Decision:</strong> <strong>EKS</strong> — team nhỏ, cần focus on product not infrastructure.</li>
+<li><strong>ADR written:</strong> Capture rationale, cost analysis (bao gồm hidden cost 2 FTE), risk assessment.</li>
+<li><strong>Review:</strong> Staff Engineer + Principal approve (one-way door: migration sau này rất tốn).</li>
+<li><strong>Kết quả:</strong> Team ship feature nhanh gấp 3 lần, gánh nặng vận hành tối thiểu.</li>
+</ol>
+<p><strong>Lessons:</strong> Decision quality &gt; decision speed. Capture cost analysis trong ADR để reference sau. <strong>Revisit khi team grows</strong> — có thể switch sang self-hosted ở 10M users; ADR mới sẽ supersede ADR cũ với lý do rõ ràng.</p>
+<h3 id="scenario-2-payment-system-sync-vs-async-processing">Scenario 2: Payment System — Sync vs Async Processing</h3>
+<p><strong>Context:</strong> Payment system cần chọn synchronous vs asynchronous. Business muốn instant confirmation, nhưng async reliable hơn.</p>
+<p><strong>Decision process:</strong></p>
+<ol>
+<li><strong>Bối cảnh:</strong> Xử lý thanh toán, yêu cầu uptime 99.99%, tuân thủ quy định pháp lý.</li>
+<li><strong>Alternatives:</strong> Synchronous (instant nhưng fragile), Asynchronous (reliable nhưng delayed).</li>
+<li><strong>Đánh giá:</strong> Trải nghiệm khách hàng so với độ tin cậy và tuân thủ quy định.</li>
+<li><strong>Trade-offs:</strong> Sync = better UX nhưng higher failure rate; Async = worse UX nhưng 99.99% success.</li>
+<li><strong>Decision:</strong> <strong>Hybrid</strong> — synchronous cho small amounts (&lt;$100), async cho large amounts.</li>
+<li><strong>Viết ADR:</strong> Ghi lại lý do chọn ngưỡng, kế hoạch monitoring, chiến lược fallback.</li>
+<li><strong>Review:</strong> Principal + Compliance Officer + VP Engineering (regulatory = non-negotiable).</li>
+<li><strong>Kết quả:</strong> Tỷ lệ thành công 99.99%, khiếu nại của khách hàng tối thiểu.</li>
+</ol>
+<p><strong>Lessons:</strong> Business requirements drive technical decisions. Compliance constraints là non-negotiable. <strong>Hybrid solutions thường best</strong> cho complex trade-offs — đừng rơi vào binary thinking. Monitor và adjust thresholds based on data; ADR phải ghi <em>ngưỡng</em> và <em>khi nào revisit</em>.</p>
+<h3 id="scenario-3-startup-mvp-custom-auth-vs-auth0okta">Scenario 3: Startup MVP — Custom Auth vs Auth0/Okta</h3>
+<p><strong>Context:</strong> Pre-product-market fit, runway 12 months, team 5 engineers, need to ship fast.</p>
+<p><strong>Decision process:</strong></p>
+<ol>
+<li><strong>Context:</strong> Pre-PMF, 12-month runway, ship speed là survival factor.</li>
+<li><strong>Alternatives:</strong> Custom auth, Auth0, Okta, Firebase Auth.</li>
+<li><strong>Evaluation:</strong> Time-to-market, chi phí, tính linh hoạt, bảo mật.</li>
+<li><strong>Trade-offs:</strong> Custom = full control nhưng 2–3 tháng dev; Auth0 = $35/month nhưng 2 days setup.</li>
+<li><strong>Decision:</strong> <strong>Auth0</strong> — speed &gt; control ở giai đoạn này.</li>
+<li><strong>Viết ADR:</strong> Ghi lại giả định (<em>revisit at 100K users</em>), dự phóng chi phí, chiến lược thoát (exit strategy).</li>
+<li><strong>Review:</strong> CTO approves (lightweight process — one-way door nhưng reversible với migration plan).</li>
+<li><strong>Outcome:</strong> Shipped MVP trong 4 weeks, auth cost $35/month, không complaint.</li>
+</ol>
+<p><strong>Lessons:</strong> Stage-appropriate decisions: MVP ≠ enterprise. <strong>Document assumptions</strong> trong ADR (<em>revisit at 100K users</em>) — assumption là phần dễ bị quên nhất nhưng quyết định thời điểm revisit. Exit strategy: làm sao migrate away nếu cần. Cost projection: $35/month vs $20K engineer salary — quantified comparison defend được trước CTO.</p>
+<hr />
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+<h3 id="failure-1-adr-fatigue-tao-adr-cho-moi-decision-nho">Failure 1: ADR Fatigue — Tạo ADR cho mọi decision nhỏ</h3>
+<p><strong>Symptoms:</strong></p>
+<ul>
+<li>50+ ADRs trong 3 tháng, phần lớn là low-impact.</li>
+<li>Engineers stop reading ADRs vì quá nhiều.</li>
+<li>Important ADRs bị buried trong noise.</li>
+<li>Viết ADR trở thành bài tập đánh dấu checkbox.</li>
+</ul>
+<p><strong>Root cause:</strong> Không có decision classification framework, fear of missing out ("lỡ sau này cần thì sao?").</p>
+<p><strong>Detection:</strong> Audit ADRs quarterly, tính % high-impact vs low-impact. Nếu &lt;30% là high-impact → đang over-document.</p>
+<p><strong>Solution:</strong></p>
+<ul>
+<li>Áp dụng decision matrix (Code Example 2): full ADR cho one-way door, lightweight ADR cho impact medium trở lên — quyết định nhỏ thì bỏ qua.</li>
+<li>Set threshold: <code>impact &gt;= medium OR cost &gt;= high</code> mới cần ADR.</li>
+<li>Lightweight documentation cho small decisions: Slack thread, PR comment — không phải mọi thứ cần formality.</li>
+</ul>
+<h3 id="failure-2-stale-adrs-khong-update-khi-reality-thay-oi">Failure 2: Stale ADRs — Không update khi reality thay đổi</h3>
+<p><strong>Symptoms:</strong></p>
+<ul>
+<li>ADR nói "use Redis for caching" nhưng system đã migrate sang Memcached.</li>
+<li>New hire đọc ADR cũ, implement outdated pattern.</li>
+<li>ADR status vẫn <code>accepted</code> nhưng không còn valid.</li>
+<li>Team mất trust vào ADRs vì information outdated.</li>
+</ul>
+<p><strong>Root cause:</strong> Không có process để review và update ADRs. ADR được viết xong rồi <em>chết</em>.</p>
+<p><strong>Detection:</strong> Quarterly ADR audit, check xem implementation có match ADR không. Đối chiếu <code>git log</code> của code với date của ADR.</p>
+<p><strong>Solution:</strong></p>
+<ul>
+<li>Phân công <strong>ADR owner</strong>: người chịu trách nhiệm giữ ADR luôn cập nhật.</li>
+<li><strong>Quarterly review:</strong> Architecture meeting review mọi active ADR.</li>
+<li><strong>Automated checks:</strong> CI pipeline verify ADR claims (ví dụ: check "uses PostgreSQL" bằng grep dependency).</li>
+<li><strong>Deprecation process:</strong> Mark ADR <code>deprecated</code> khi không còn valid nhưng chưa có replacement.</li>
+</ul>
+<h3 id="failure-3-political-adrs-decision-a-make-adr-viet-e-justify">Failure 3: Political ADRs — Decision đã make, ADR viết để justify</h3>
+<p><strong>Symptoms:</strong></p>
+<ul>
+<li>ADR viết <strong>sau</strong> khi implementation hoàn tất.</li>
+<li>Alternatives section chỉ list strawman options (đối thủ yếu rõ ràng).</li>
+<li>Consequences section chỉ list positive outcomes.</li>
+<li>Team cynical về ADR process ("chỉ là giấy tờ").</li>
+</ul>
+<p><strong>Root cause:</strong> Leadership đã decide trước, ADR chỉ là formality.</p>
+<p><strong>Detection:</strong> So sánh ADR date vs implementation date. Review quality của alternatives — có thực sự được evaluate không?</p>
+<p><strong>Solution:</strong></p>
+<ul>
+<li>ADR phải viết <strong>TRƯỚC</strong> implementation, không phải sau.</li>
+<li>Alternatives phải được evaluate <strong>seriously</strong>, không phải strawmen.</li>
+<li>Consequences phải include negative outcomes và risks.</li>
+<li><strong>Culture:</strong> ADRs là để <em>capture</em> decision, không phải để <em>justify</em> nó. Sai lầm trong quá khứ phải được ghi nhận, không được whitewash.</li>
+</ul>
+<h3 id="failure-4-orphan-adrs-khong-owner-khong-context">Failure 4: Orphan ADRs — Không owner, không context</h3>
+<p><strong>Symptoms:</strong></p>
+<ul>
+<li>ADR written by person đã nghỉ việc.</li>
+<li>Không ai hiểu context hoặc rationale.</li>
+<li>ADR referenced trong code nhưng không ai biết tại sao.</li>
+<li>Team afraid to change vì không hiểu decision.</li>
+</ul>
+<p><strong>Root cause:</strong> Không assign owner khi create ADR, không có handover process.</p>
+<p><strong>Detection:</strong> Check ADR có owner rõ không, owner còn ở công ty không. grep code reference ADR → xem có ai maintain không.</p>
+<p><strong>Solution:</strong></p>
+<ul>
+<li>Mọi ADR phải có <strong>owner</strong> (person hoặc team).</li>
+<li><strong>Bàn giao owner:</strong> khi người phụ trách nghỉ việc, chuyển giao ADR (phần của offboarding checklist).</li>
+<li>Context section phải đủ chi tiết để <strong>người lạ</strong> hiểu được.</li>
+<li>Regular audit: identify orphan ADRs, reassign hoặc archive.</li>
+</ul>
+<h3 id="failure-5-decision-paralysis-khong-the-decide-vi-so-sai">Failure 5: Decision Paralysis — Không thể decide vì sợ sai</h3>
+<p><strong>Symptoms:</strong></p>
+<ul>
+<li>Discussion kéo dài hàng tháng, không có decision.</li>
+<li>Team request thêm data, thêm analysis, thêm meetings.</li>
+<li>Opportunity cost: competitor ship feature trong khi team vẫn discuss.</li>
+<li>Frustration: engineers muốn move forward nhưng không thể.</li>
+</ul>
+<p><strong>Root cause:</strong> Sợ đưa ra quyết định không thể đảo ngược, thiếu framework phân loại quyết định.</p>
+<p><strong>Detection:</strong> Track decision cycle time, survey team frustration. Nếu cycle time &gt; 2 tuần cho medium decisions → có vấn đề.</p>
+<p><strong>Solution:</strong></p>
+<ul>
+<li>Phân loại quyết định: one-way door hay two-way door.</li>
+<li>Two-way door: <strong>decide fast</strong>, có thể đổi sau.</li>
+<li>One-way door: invest time, nhưng <strong>set deadline</strong> — quyết định với thông tin hiện có, không chờ "đủ thông tin 100%" (không bao giờ có).</li>
+<li><strong>Default to action:</strong> nếu không có clear winner, pick one và monitor. Reversible → sai cũng học được gì đó.</li>
+</ul>
+<hr />
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+<h3 id="bang-so-sanh-cac-chien-luoc-adr">Bảng so sánh các chiến lược ADR</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>Operational Cost</th>
+<th>When to Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Full ADR Process</strong> (mọi quyết định đều document)</td>
+<td>Complete institutional memory, easy onboarding, audit trail</td>
+<td>ADR fatigue, slow decision-making, overhead</td>
+<td>High</td>
+<td>N/A</td>
+<td>High (2–4 giờ/ADR)</td>
+<td>Highly regulated industries (finance, healthcare), large teams (50+)</td>
+</tr>
+<tr>
+<td><strong>Lightweight ADR</strong> (chỉ quyết định impact medium trở lên)</td>
+<td>Focus on important decisions, less overhead, maintainable</td>
+<td>Some knowledge loss, có thể miss medium-impact decisions</td>
+<td>Medium</td>
+<td>N/A</td>
+<td>Medium (1–2 giờ/ADR)</td>
+<td><strong>Most teams — balanced approach</strong></td>
+</tr>
+<tr>
+<td><strong>No ADRs</strong> (quyết định trong Slack/PR comments)</td>
+<td>Zero overhead, fast decisions, informal</td>
+<td>Knowledge loss, hard to discover, no audit trail</td>
+<td>Low</td>
+<td>N/A</td>
+<td>Low (no extra work)</td>
+<td>Very small teams (&lt;5), early-stage startups, low-impact decisions</td>
+</tr>
+<tr>
+<td><strong>Automated ADR Generation</strong> (AI-assisted)</td>
+<td>Fast ADR creation, consistent format, less manual work</td>
+<td>May miss nuance, requires review, tooling investment</td>
+<td>Medium</td>
+<td>N/A</td>
+<td>Medium (tooling + review time)</td>
+<td>Teams with strong AI adoption, muốn scale ADR practice</td>
+</tr>
+<tr>
+<td><strong>ADR + Code Comments</strong> (link ADRs trong code)</td>
+<td>Context at point of use, easy to find rationale, living documentation</td>
+<td>Code clutter, need to keep comments in sync</td>
+<td>Low</td>
+<td>N/A</td>
+<td>Low (5 min/code comment)</td>
+<td><strong>All teams — complements ADR practice</strong></td>
+</tr>
+<tr>
+<td><strong>Decision Logs</strong> (đơn giản hơn ADR)</td>
+<td>Lightweight, fast to write, easy to maintain</td>
+<td>Less structured, harder to search, no lifecycle</td>
+<td>Low</td>
+<td>N/A</td>
+<td>Low (15–30 min/entry)</td>
+<td>Small teams, low-complexity systems, alternative to full ADRs</td>
+</tr>
+</tbody>
+</table>
+<h3 id="centralized-vs-decentralized-adr-repository">Centralized vs Decentralized ADR Repository</h3>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Centralized</th>
+<th>Decentralized</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pros</strong></td>
+<td>Single source of truth, easy to search, consistent format</td>
+<td>Team ownership, scales well, faster iteration</td>
+</tr>
+<tr>
+<td><strong>Cons</strong></td>
+<td>Bottleneck, hard to scale, ownership unclear</td>
+<td>Hard to discover, inconsistent formats, duplication</td>
+</tr>
+<tr>
+<td><strong>When</strong></td>
+<td>Small–medium orgs (&lt;50 engineers)</td>
+<td>Large orgs (50+ engineers), multiple product lines</td>
+</tr>
+</tbody>
+</table>
+<h3 id="synchronous-vs-asynchronous-adr-review">Synchronous vs Asynchronous ADR Review</h3>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Synchronous</th>
+<th>Asynchronous</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pros</strong></td>
+<td>Fast feedback, rich discussion, quick decisions</td>
+<td>Flexible timing, includes remote team, thoughtful feedback</td>
+</tr>
+<tr>
+<td><strong>Cons</strong></td>
+<td>Requires meeting time, hard to schedule, excludes remote</td>
+<td>Slow feedback loops, miscommunication risk, delayed decisions</td>
+</tr>
+<tr>
+<td><strong>When</strong></td>
+<td>High-impact decisions, urgent situations</td>
+<td>Normal decisions, distributed teams</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Nhận xét Staff/Principal:</strong> Không có solution "đúng nhất" — có solution <em>phù hợp với bối cảnh</em>. Công thức hay dùng: <strong>Lightweight ADR + code comments + quarterly audit</strong> phù hợp với hầu hết teams 10–100 engineers. Thêm governance chỉ khi regulated hoặc đã burn bởi stale/political ADRs.</p>
+<hr />
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+<h3 id="lab-1-viet-adr-au-tien-chon-database-cho-e-commerce-platform">Lab 1: Viết ADR Đầu Tiên — Chọn Database cho E-commerce Platform</h3>
+<p><strong>Problem statement:</strong> Bạn là Staff Engineer ở một e-commerce startup. Team đang build shopping cart service và cần chọn database. Options: PostgreSQL, MongoDB, DynamoDB. Business requirements: 100K products, 1M users, need strong consistency cho inventory, fast reads cho product catalog.</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Viết ADR theo template chuẩn (dưới đây).</li>
+<li>Bao gồm: context (bối cảnh), decision (quyết định), consequences (hệ quả tích cực &amp; tiêu cực).</li>
+<li>Evaluate ít nhất 3 alternatives với trade-offs.</li>
+<li>Capture assumptions và constraints.</li>
+<li>Link đến business requirements.</li>
+</ul>
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// adr-template.ts
+type ADR = {
+  id: string;
+  title: string;
+  date: string;
+  status: 'proposed' | 'accepted' | 'deprecated' | 'superseded';
+  deciders: string[];
+  context: string;
+  decision: string;
+  alternatives: Array&lt;{
+    name: string;
+    pros: string[];
+    cons: string[];
+    why_not_chosen?: string;
+  }&gt;;
+  consequences: {
+    positive: string[];
+    negative: string[];
+    risks: string[];
+  };
+  assumptions: string[];
+  compliance: string[];
+  notes: string[];
+};
+
+// Your task: Fill in this ADR
+const databaseADR: ADR = {
+  id: 'ADR-0001',
+  title: '/* Your title here */',
+  date: new Date().toISOString(),
+  status: 'proposed',
+  deciders: ['/* Your name */', 'Tech Lead', 'Staff Engineer'],
+  context: '/* Describe the problem and requirements */',
+  decision: '/* Your decision and rationale */',
+  alternatives: [
+    // Fill in at least 3 alternatives
+  ],
+  consequences: {
+    positive: [],
+    negative: [],
+    risks: []
+  },
+  assumptions: [],
+  compliance: [],
+  notes: []
+};
+
+console.log(JSON.stringify(databaseADR, null, 2));
+</code></pre>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Nghiên cứu 3 lựa chọn database: PostgreSQL, MongoDB, DynamoDB.</li>
+<li>Đánh giá từng lựa chọn theo yêu cầu: consistency (tính nhất quán), scalability (khả năng mở rộng), chi phí, gánh nặng vận hành.</li>
+<li>Viết phần context: phát biểu vấn đề, ràng buộc, yêu cầu.</li>
+<li>Write decision section: which database và tại sao.</li>
+<li>Write alternatives section: pros/cons của mỗi option, tại sao không chọn.</li>
+<li>Viết phần consequences: kết quả tích cực, trade-off tiêu cực, rủi ro.</li>
+<li>Viết phần assumptions: điều gì phải đúng để quyết định này hợp lệ.</li>
+<li>Review ADR với partner (role-play: Tech Lead reviewing your ADR).</li>
+</ol>
+<p><strong>Expected behavior:</strong> ADR hoàn chỉnh, rõ ràng, capture được trade-offs, có thể defend decision trước questions.</p>
+<p><strong>Test cases (self-check):</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Kiểm tra</th>
+<th>Pass nếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Context rõ ràng</td>
+<td>Ai đọc cũng hiểu problem, không cần hỏi lại</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Decision có rationale</td>
+<td>Không chỉ "chọn X" mà "chọn X vì Y"</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Alternatives fair</td>
+<td>Không strawman, đánh giá khách quan</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Consequences balanced</td>
+<td>Có cả positive và negative</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Assumptions explicit</td>
+<td>"Decision này valid nếu X"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Start với requirements, không start với preference.</li>
+<li>Quantify trade-offs khi có thể (cost, latency, throughput).</li>
+<li>Nghĩ về 6 tháng tới: điều gì có thể thay đổi?</li>
+<li>Ask: nếu tôi là new hire, tôi có hiểu được decision này không?</li>
+</ul>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>[ ] ADR tuân theo template, điền đầy đủ các phần.</li>
+<li>[ ] Decision is clear và defensible.</li>
+<li>[ ] Ít nhất 3 alternatives được đánh giá công bằng.</li>
+<li>[ ] Consequences include both positive và negative.</li>
+<li>[ ] Assumptions được ghi rõ ràng.</li>
+<li>[ ] ADR dễ hiểu cho người chưa có context.</li>
+</ul>
+<p><strong>Extension:</strong> Giả sử 6 tháng sau business requirements thay đổi: cần multi-region deployment. Viết ADR mới <strong>supersede</strong> ADR cũ, explain tại sao decision thay đổi. Đây chính là cách organizational learning hoạt động — không phải "chúng ta đã sai" mà "bối cảnh đã đổi".</p>
+<hr />
+<h3 id="lab-2-build-adr-management-tool-typescript-cli">Lab 2: Build ADR Management Tool — TypeScript CLI</h3>
+<p><strong>Problem statement:</strong> Team cần tool để manage ADRs: create, list, search, update status. Build CLI tool bằng TypeScript để automate ADR workflow.</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Các lệnh CLI: <code>create</code>, <code>list</code>, <code>search</code>, <code>accept</code>, <code>deprecate</code>, <code>supersede</code>.</li>
+<li>Lưu trữ: file Markdown trong thư mục <code>docs/adr/</code>.</li>
+<li>Metadata: YAML frontmatter trong mỗi ADR file.</li>
+<li>Tìm kiếm: theo title, tags, status.</li>
+<li>Output: formatted table hoặc JSON.</li>
+</ul>
+<p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// adr-cli.ts
+interface ADRMetadata {
+  id: string;
+  title: string;
+  date: string;
+  status: 'proposed' | 'accepted' | 'deprecated' | 'superseded';
+  deciders: string[];
+  tags: string[];
+}
+
+class ADRTool {
+  private docsDir = 'docs/adr';
+
+  private ensureDir(): void {
+    if (!require('fs').existsSync(this.docsDir)) {
+      require('fs').mkdirSync(this.docsDir, { recursive: true });
+    }
+  }
+
+  private listFiles(): string[] {
+    this.ensureDir();
+    return require('fs').readdirSync(this.docsDir)
+      .filter((f: string) =&gt; f.endsWith('.md') &amp;&amp; f !== 'README.md' &amp;&amp; f !== 'template.md');
+  }
+
+  private nextId(): string {
+    const nums = this.listFiles().map(f =&gt; {
+      const m = f.match(/^(\d+)-/);
+      return m ? parseInt(m[1], 10) : 0;
+    });
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return String(next).padStart(4, '0');
+  }
+
+  create(title: string, tags: string[] = []): ADRMetadata {
+    this.ensureDir();
+    const id = this.nextId();
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const meta: ADRMetadata = {
+      id: `ADR-${id}`,
+      title,
+      date: new Date().toISOString().slice(0, 10),
+      status: 'proposed',
+      deciders: [],
+      tags
+    };
+    const frontmatter = [
+      '---',
+      `id: ${meta.id}`,
+      `title: &quot;${meta.title}&quot;`,
+      `date: ${meta.date}`,
+      `status: ${meta.status}`,
+      `deciders: []`,
+      `tags: [${tags.join(', ')}]`,
+      '---',
+      '',
+      `# ${meta.id}: ${meta.title}`,
+      '',
+      '## Context',
+      '',
+      '/* Problem statement, constraints, requirements */',
+      '',
+      '## Decision',
+      '',
+      '/* Specific choice made, with rationale */',
+      '',
+      '## Consequences',
+      '',
+      '- Positive:',
+      '- Negative:',
+      '- Risks:',
+      ''
+    ].join('\n');
+    const filename = `${id}-${slug}.md`;
+    require('fs').writeFileSync(`${this.docsDir}/${filename}`, frontmatter);
+    return meta;
+  }
+
+  list(): ADRMetadata[] {
+    return this.listFiles().map(f =&gt; {
+      const content = require('fs').readFileSync(`${this.docsDir}/${f}`, 'utf-8');
+      const get = (key: string): string =&gt; {
+        const m = content.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'));
+        return m ? m[1].replace(/^&quot;|&quot;$/g, '') : '';
+      };
+      return {
+        id: get('id'),
+        title: get('title'),
+        date: get('date'),
+        status: get('status') as ADRMetadata['status'],
+        deciders: [],
+        tags: (content.match(/^tags:\s*\[(.*?)\]$/m)?.[1] || '').split(',').filter(Boolean)
+      };
+    });
+  }
+
+  search(query: string): ADRMetadata[] {
+    const q = query.toLowerCase();
+    return this.list().filter(a =&gt;
+      a.title.toLowerCase().includes(q) ||
+      a.id.toLowerCase().includes(q) ||
+      a.tags.some(t =&gt; t.toLowerCase().includes(q))
+    );
+  }
+
+  setStatus(id: string, status: ADRMetadata['status']): void {
+    const file = this.listFiles().find(f =&gt; {
+      const content = require('fs').readFileSync(`${this.docsDir}/${f}`, 'utf-8');
+      return content.includes(`id: ${id}`);
+    });
+    if (!file) throw new Error(`ADR ${id} not found`);
+    const path = `${this.docsDir}/${file}`;
+    const content = require('fs').readFileSync(path, 'utf-8');
+    require('fs').writeFileSync(path, content.replace(/^status:.*$/m, `status: ${status}`));
+  }
+}
+
+// --- CLI entry ---
+const tool = new ADRTool();
+const [cmd, ...args] = process.argv.slice(2);
+
+switch (cmd) {
+  case 'create': {
+    const title = args[0];
+    if (!title) { console.error('Usage: adr-cli create &quot;Title&quot; [tag1,tag2]'); process.exit(1); }
+    const tags = (args[1] || '').split(',').filter(Boolean);
+    const meta = tool.create(title, tags);
+    console.log(`Created ${meta.id}: ${meta.title}`);
+    break;
+  }
+  case 'list': {
+    const rows = tool.list();
+    if (!rows.length) { console.log('No ADRs yet.'); break; }
+    rows.forEach(a =&gt; console.log(`${a.id}  [${a.status}]  ${a.title}`));
+    break;
+  }
+  case 'search': {
+    const q = args[0];
+    if (!q) { console.error('Usage: adr-cli search &lt;query&gt;'); process.exit(1); }
+    const hits = tool.search(q);
+    hits.length
+      ? hits.forEach(a =&gt; console.log(`${a.id}  [${a.status}]  ${a.title}`))
+      : console.log('No matches.');
+    break;
+  }
+  case 'accept': case 'deprecate': {
+    const id = args[0];
+    if (!id) { console.error(`Usage: adr-cli ${cmd} &lt;ADR-ID&gt;`); process.exit(1); }
+    tool.setStatus(id, cmd === 'accept' ? 'accepted' : 'deprecated');
+    console.log(`${id} → ${cmd === 'accept' ? 'accepted' : 'deprecated'}`);
+    break;
+  }
+  case 'supersede': {
+    const [oldId, newId] = args;
+    if (!oldId || !newId) { console.error('Usage: adr-cli supersede &lt;OLD-ID&gt; &lt;NEW-ID&gt;'); process.exit(1); }
+    tool.setStatus(oldId, 'superseded');
+    console.log(`${oldId} superseded by ${newId}`);
+    break;
+  }
+  default:
+    console.log('Commands: create | list | search | accept | deprecate | supersede');
+}
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Lưu adr-cli.ts, rồi:
+npx ts-node adr-cli.ts create &quot;Use PostgreSQL for transactions&quot; database,transaction
+npx ts-node adr-cli.ts list
+npx ts-node adr-cli.ts search postgresql
+npx ts-node adr-cli.ts accept ADR-0001
+npx ts-node adr-cli.ts deprecate ADR-0001
+</code></pre>
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-text">Created ADR-0001: Use PostgreSQL for transactions
+ADR-0001  [proposed]  Use PostgreSQL for transactions
+ADR-0001  [proposed]  Use PostgreSQL for transactions
+ADR-0001 → accepted
+ADR-0001 → deprecated
+</code></pre>
+<p><strong>Giải thích:</strong> CLI tool automate ADR workflow, giảm friction khi tạo ADR mới — friction là kẻ thù số 1 của documentation practice. YAML frontmatter = machine-readable, dễ search/filter. Markdown body = human-readable. 6 commands cover full lifecycle. Slug trong filename (<code>0001-use-postgresql...</code>) giúp tìm file bằng mắt.</p>
+<p><strong>Test cases:</strong></p>
+<ol>
+<li><code>create</code> → file mới tồn tại, frontmatter đúng format, status = <code>proposed</code>.</li>
+<li><code>list</code> → hiển thị mọi ADR kèm status.</li>
+<li><code>search "postgresql"</code> → match theo title hoặc tag.</li>
+<li><code>accept ADR-0001</code> → status đổi thành <code>accepted</code> trong file.</li>
+<li><code>accept ADR-0001</code> lần nữa → chấp nhận (hoặc reject tùy bạn enforce — nên reject để consistency với Code Example 1).</li>
+<li><code>supersede ADR-0001 ADR-0002</code> → ADR-0001 đổi status thành <code>superseded</code>.</li>
+</ol>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>[ ] 6 commands hoạt động đúng.</li>
+<li>[ ] ADR files có YAML frontmatter hợp lệ.</li>
+<li>[ ] Search hoạt động theo title, id, và tags.</li>
+<li>[ ] Status transitions được persist vào file (không chỉ in-memory).</li>
+<li>[ ] Error messages rõ ràng khi ID không tồn tại.</li>
+</ul>
+<p><strong>Extension:</strong> Thêm command <code>index</code> sinh <code>README.md</code> bảng tổng hợp mọi ADR (ID, title, status, date, tags). Thêm <code>validate</code> check mọi ADR có đủ sections bắt buộc (Context, Decision, Consequences).</p>
+<hr />
+<h3 id="lab-3-production-ready-adr-review-process-simulation">Lab 3: Production-Ready ADR Review Process — Simulation</h3>
+<p><strong>Problem statement:</strong> Bạn là Staff Engineer cần review một ADR quan trọng: <em>"Migrate từ monolith sang microservices"</em>. ADR này được proposed bởi Tech Lead của team khác. Bạn cần evaluate quality, identify gaps, và provide feedback.</p>
+<p><strong>Starter code — ADR có sẵn với intentional flaws:</strong></p>
+<pre><code class="language-typescript">// adr-review.ts
+const adrToReview = {
+  id: 'ADR-0042',
+  title: 'Migrate to Microservices Architecture',
+  status: 'proposed',
+  context: 'Monolith đang chậm và khó maintain. Cần chuyển sang microservices để scale tốt hơn.',
+  decision: 'Chuyển toàn bộ system sang microservices sử dụng Kubernetes và Istio service mesh.',
+  alternatives: [
+    {
+      name: 'Keep monolith',
+      pros: ['Simple', 'No distributed systems complexity'],
+      cons: ['Hard to scale', 'Slow deployments'],
+      why_not_chosen: 'Not scalable'
+    }
+  ],
+  consequences: {
+    positive: ['Better scalability', 'Faster deployments', 'Independent team ownership'],
+    negative: [],
+    risks: []
+  },
+  assumptions: ['Team has Kubernetes expertise', 'Infrastructure cost will decrease'],
+  notes: 'This is the future of software.'
+};
+
+// Your task: Review this ADR and provide feedback
+interface ReviewFeedback {
+  clarityScore: number;          // 1-10
+  completenessScore: number;     // 1-10
+  tradeoffAnalysisScore: number; // 1-10
+  riskAssessmentScore: number;   // 1-10
+
+  missingInformation: string[];
+  weakArguments: string[];
+  unrealisticAssumptions: string[];
+
+  questions: string[];
+  recommendations: string[];
+
+  verdict: 'accept' | 'request-changes' | 'reject';
+  justification: string;
+}
+
+// Viết hàm reviewADR(adr) trả về ReviewFeedback
+function reviewADR(adr: typeof adrToReview): ReviewFeedback {
+  // TODO: Implement — đây là phần bạn làm tay, không phải copy đáp án
+  const feedback: ReviewFeedback = {
+    clarityScore: 0,
+    completenessScore: 0,
+    tradeoffAnalysisScore: 0,
+    riskAssessmentScore: 0,
+    missingInformation: [],
+    weakArguments: [],
+    unrealisticAssumptions: [],
+    questions: [],
+    recommendations: [],
+    verdict: 'request-changes',
+    justification: ''
+  };
+  return feedback;
+}
+
+const result = reviewADR(adrToReview);
+console.log(JSON.stringify(result, null, 2));
+</code></pre>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Read ADR carefully, identify all sections incomplete hoặc unclear.</li>
+<li>Chấm điểm từng chiều: clarity (rõ ràng), completeness (đầy đủ), trade-off analysis (phân tích đánh đổi), risk assessment (đánh giá rủi ro).</li>
+<li>List missing information: critical details nào đang vắng?</li>
+<li>Identify weak arguments: claims nào unsupported hoặc exaggerated?</li>
+<li>Challenge assumptions: assumptions nào unrealistic hoặc unverified?</li>
+<li>Formulate questions: bạn sẽ hỏi author điều gì để clarify?</li>
+<li>Provide recommendations: specific improvements cần làm gì.</li>
+<li>Make verdict: <code>accept</code>, <code>request-changes</code>, hoặc <code>reject</code> với justification.</li>
+</ol>
+<p><strong>Expected behavior:</strong> Detailed review identify ít nhất 5 major issues, providing actionable feedback, demonstrating understanding of microservices trade-offs.</p>
+<p><strong>Test cases (thang chấm điểm):</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Issue cần phát hiện</th>
+<th>Mức điểm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>consequences.negative</code> trống (major red flag — consequences phải balanced)</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Assumption "Team has Kubernetes expertise" — team có 0 K8s experience</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Chỉ 1 alternative được xem xét, và đó là strawman comparison</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Claim "Infrastructure cost will decrease" — thường <em>tăng</em> với microservices</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Không có migration strategy: big bang vs incremental?</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Không có timeline và resource estimates</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Vague language: "This is the future of software" không phải technical rationale</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Không có observability/monitoring consideration</td>
+<td>10%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Good ADRs have balanced consequences: cả positive lẫn negative.</li>
+<li>Microservices mang theo độ phức tạp của distributed systems: network latency, data consistency, gánh nặng vận hành, eventual consistency, distributed tracing.</li>
+<li>Team expertise matters: adopting new tech without skills là rủi ro lớn nhất.</li>
+<li>Migration strategy là critical: làm sao đi từ đây sang đó? Strangler pattern? Big bang?</li>
+<li>Cost analysis phải quantitative, không phải qualitative.</li>
+</ul>
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>[ ] Phát hiện ít nhất 5 vấn đề lớn.</li>
+<li>[ ] Scores reflect ADR quality (thấp: 3–5/10).</li>
+<li>[ ] Feedback specific và actionable, không vague.</li>
+<li>[ ] Câu hỏi nhắm vào thông tin còn thiếu.</li>
+<li>[ ] Verdict là <code>request-changes</code> hoặc <code>reject</code> (không phải <code>accept</code>).</li>
+<li>[ ] Justification tham chiếu cụ thể đến các phần của ADR.</li>
+</ul>
+<p><strong>Extension:</strong> Rewrite ADR để address mọi issue đã identify. Thêm realistic alternatives (modular monolith, strangler pattern), honest consequences (increased ops burden, need for observability, data consistency challenges), và phased migration plan với rollback strategy.</p>
+<hr />
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+<h3 id="senior-engineer">Senior Engineer</h3>
+<p><strong>Focus:</strong> Senior Engineers thực thi decisions và write ADRs cho features họ own.</p>
+<p><strong>Responsibilities:</strong></p>
+<ul>
+<li>Write ADRs cho decisions trong scope của mình.</li>
+<li>Tuân theo ADR hiện có khi implement features.</li>
+<li>Flag outdated ADRs khi thấy implementation diverge.</li>
+<li>Tham gia review ADR: đưa ra góc nhìn kỹ thuật.</li>
+</ul>
+<p><strong>Skills needed:</strong></p>
+<ul>
+<li><strong>Technical writing:</strong> communicate decisions clearly — kỹ năng bị underrate nhất.</li>
+<li><strong>Trade-off analysis:</strong> evaluate alternatives objectively, không theo preference.</li>
+<li><strong>Stakeholder management:</strong> gather input từ relevant parties trước khi decide.</li>
+</ul>
+<h3 id="staff-engineer">Staff Engineer</h3>
+<p><strong>Focus:</strong> Staff Engineers oversee architectural coherence across multiple teams và ensure ADR practice scales.</p>
+<p><strong>Deeper responsibilities:</strong></p>
+<ul>
+<li>Define ADR template và guidelines cho organization.</li>
+<li>Review ADR có impact cao: đưa ra góc nhìn kiến trúc.</li>
+<li>Identify cross-team dependencies: ensure ADRs không conflict.</li>
+<li>Mentor Senior Engineers về framework ra quyết định.</li>
+<li>Duy trì sức khỏe ADR repository: archive ADR cũ, đảm bảo khả năng tìm thấy.</li>
+</ul>
+<p><strong>Strategic view:</strong></p>
+<ul>
+<li>ADR practice là <strong>investment vào organizational learning</strong> — không phải paperwork.</li>
+<li>Balance giữa documentation burden và knowledge retention.</li>
+<li>Ensure ADRs <strong>inform architecture evolution</strong>, không chỉ record history. Nếu ADR chỉ là lịch sử, chúng vô giá trị cho tương lai.</li>
+</ul>
+<h3 id="principal-engineer">Principal Engineer</h3>
+<p><strong>Focus:</strong> Principal Engineers use ADRs để shape long-term architecture strategy và build decision-making culture.</p>
+<p><strong>Strategic concerns:</strong></p>
+<ul>
+<li><strong>ADR governance:</strong> ai quyết định gì, escalation paths, accountability.</li>
+<li><strong>Architecture principles:</strong> derive từ ADR patterns, feed back vào ADR evaluation — vòng lặp này tạo ra "kiến trúc có triết lý".</li>
+<li><strong>Technical vision:</strong> ADRs should align với 3–5 year technology roadmap.</li>
+<li><strong>Organizational learning:</strong> use ADRs để capture institutional knowledge, prevent repeat mistakes.</li>
+<li><strong>Decision velocity:</strong> optimize process để không slow down innovation — process quá nặng = team né process.</li>
+</ul>
+<p><strong>Multi-team impact:</strong></p>
+<ul>
+<li>ADR cross-team: quyết định ảnh hưởng nhiều team cần tham vấn rộng hơn.</li>
+<li>Cơ chế discover ADR: làm sao team tìm được quyết định liên quan do team khác viết.</li>
+<li>Giải quyết xung đột: khi ADR mâu thuẫn, Principal đứng ra facilitator.</li>
+<li><strong>ADR metrics:</strong> track decision cycle time, ADR quality, adoption rate — không measure thì không improve.</li>
+</ul>
+<p><strong>Trade-off ở cấp tổ chức:</strong></p>
+<ul>
+<li><strong>Standardization vs autonomy:</strong> ép buộc áp dụng ADR hay để team tự quyết.</li>
+<li><strong>Centralized vs decentralized:</strong> một repo ADR chung hay repo riêng theo team.</li>
+<li><strong>Độ nặng của process:</strong> đủ nhẹ để áp dụng, đủ nghiêm ngặt để hữu ích.</li>
+</ul>
+<h3 id="case-study-quyet-dinh-da-team">Case Study: Quyết định đa-team — Standardize event infrastructure tại ShopFleet</h3>
+<p><strong>Scenario:</strong> ShopFleet — e-commerce logistics Series B, 90 kỹ sư, 6 team. Mỗi team tự chọn messaging riêng trong 3 năm: Checkout chạy self-host Kafka, Search chạy RabbitMQ, Mobile dùng AWS SQS. Black Friday 11.11 đang tới (còn 8 tuần), Checkout báo <strong>3 incident mất đơn hàng trong quý trước</strong> vì event ordering không được guarantee. Câu hỏi đặt lên bàn: <em>"Chuẩn hóa event infrastructure như thế nào?"</em> — thuộc về Principal Engineer vì nó ràng buộc ít nhất 4 team với deadline, budget và risk tolerance khác nhau.</p>
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Team</th>
+<th>Quy mô</th>
+<th>Quan tâm chính</th>
+<th>Vị trí ban đầu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Checkout</strong></td>
+<td>12 eng</td>
+<td>Ordering guarantee cho flash sale 11.11</td>
+<td>"Chỉ dùng Kafka — đã burn 3 lần rồi"</td>
+</tr>
+<tr>
+<td><strong>Search &amp; Discovery</strong></td>
+<td>8 eng</td>
+<td>Index real-time, tolerate delay vài giây</td>
+<td>"RabbitMQ đang chạy tốt, đổi làm gì"</td>
+</tr>
+<tr>
+<td><strong>Platform / Infra</strong></td>
+<td>10 eng</td>
+<td>Giảm ops burden — hiện 3 broker stack</td>
+<td>"Đừng self-host thêm gì nữa"</td>
+</tr>
+<tr>
+<td><strong>Data / ML</strong></td>
+<td>6 eng</td>
+<td>Event replay cho feature store, retention 1 năm</td>
+<td>"Cần log bất biến, cloud thì lock-in"</td>
+</tr>
+<tr>
+<td><strong>Mobile BFF</strong></td>
+<td>7 eng</td>
+<td>Push notification qua event</td>
+<td>"SQS là đủ, đừng đụng service của tôi"</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>—</td>
+<td>Kiểm soát chi phí, budget license ban đầu = $0</td>
+<td>"Không approve chi phí lặp lại mới"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Xung đột ưu tiên (4 deadlock cụ thể):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Xung đột</th>
+<th>Đội A</th>
+<th>Đội B</th>
+<th>Nguyên nhân gốc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Self-host vs managed</td>
+<td>Platform: dùng managed, ít việc</td>
+<td>Data: self-host, kiểm soát retention</td>
+<td>Khác cost center — Platform trả opex, Data không trả</td>
+</tr>
+<tr>
+<td>Timeline</td>
+<td>Checkout: phải xong trước 11.11</td>
+<td>Platform: freeze sau 11.11 mới rảnh</td>
+<td>Deadline business vs bandwidth vận hành</td>
+</tr>
+<tr>
+<td>Scope migrate</td>
+<td>Data: migrate hết 3 stack</td>
+<td>Mobile: để yên SQS</td>
+<td>Migrate = rủi ro cho team không được lợi gì</td>
+</tr>
+<tr>
+<td>Budget</td>
+<td>Engineering: Confluent Cloud $8K/tháng</td>
+<td>Finance: license $0</td>
+<td>Chưa ai quantify <strong>chi phí của status quo</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team → bắt buộc RFC, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"chọn broker nào"</em> thành <em>"chuẩn hóa event infrastructure"</em>, rồi tách thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Standard cho service MỚI</strong> — reversible, chốt trong 1 tuần.</li>
+<li>(b) <strong>Migration path cho service CŨ</strong> — one-way door, plan theo quarter.</li>
+<li>(c) <strong>Managed vs self-host</strong> — quyết định tài chính, cần TCO.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Mobile bị đụng SQS) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Ops burden 25% · TCO 3 năm 25% · Reliability/ordering 25% · Team velocity 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Standard mới: <strong>Kafka protocol trên Confluent Cloud</strong> (managed) — Platform đạt mục tiêu, Checkout đạt ordering.</li>
+<li>Migration: Checkout + Search migrate trong Q1 (sau freeze 11.11); Data lấy replay qua S3 export thay vì migrate broker; <strong>Mobile giữ SQS — có ADR ghi rõ "không migrate, đây là quyết định"</strong>.</li>
+<li>Revisit date: sau 6 tháng. Kill criteria: chi phí &gt; $12K/tháng HOẶC SLO &lt; 99.9% → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trọng số</th>
+<th>Kafka self-host</th>
+<th>Confluent Cloud</th>
+<th>Status quo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ops burden</td>
+<td>25%</td>
+<td>2/5</td>
+<td>5/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>TCO 3 năm</td>
+<td>25%</td>
+<td>3/5</td>
+<td>4/5</td>
+<td>1/5</td>
+</tr>
+<tr>
+<td>Reliability / ordering</td>
+<td>25%</td>
+<td>4/5</td>
+<td>5/5</td>
+<td>3/5</td>
+</tr>
+<tr>
+<td>Team velocity</td>
+<td>15%</td>
+<td>3/5</td>
+<td>4/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>Exit cost</td>
+<td>10%</td>
+<td>4/5</td>
+<td>3/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td><strong>Weighted total</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>3.10</strong></td>
+<td><strong>4.40</strong></td>
+<td><strong>2.30</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="mermaid">
+flowchart TD
+    A["Phát hiện: 4 team cần<br/>event infrastructure"] --> B{Classify:<br/>one-way door<br/>multi-team?}
+    B -- "Yes" --> C["Principal viết<br/>Design doc 1 trang"]
+    C --> D["Consultation:<br/>affected teams +<br/>team sẽ MẤT lợi ích"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 3 năm<br/>+ sensitivity"]
+    F --> G["RFC review 5 ngày<br/>silence = dissent"]
+    G --> H["ADR-019 Accepted<br/>+ revisit + kill criteria"]
+    H --> I["Measure → Revisit<br/>hoặc Supersede"]
+    B -- "No" --> J["Lightweight:<br/>ADR nửa trang,<br/>Tech Lead approve"]
+</div>
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+<ul>
+<li>3 messaging stack → <strong>2</strong> (Confluent Cloud + SQS — giữ có chủ đích, có ADR ghi lý do).</li>
+<li>Platform team chi cho messaging ops: <strong>0.5 FTE → 0.18 FTE (−64%)</strong>.</li>
+<li>Flash sale 11.11: <strong>0 messaging incident</strong> (quý trước: 3).</li>
+<li>Chi phí thực tế $8.4K/tháng — trong dự toán; <strong>tránh hiring 1 SRE = tiết kiệm $165K/năm</strong> fully-loaded.</li>
+<li>2 quyết định trước đây "mở lại mỗi quý" (schema registry, retention policy) giờ tra được trong ADR — re-litigation giảm.</li>
+</ul>
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>Deadlock thường không do team "cứng đầu" mà do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra.</li>
+<li>Principal không quyết thay team; Principal <strong>tạo quy trình để team tự resolve trên bằng chứng chung</strong> (criteria + số liệu), không phải bằng quyền lực.</li>
+<li>Đặt <strong>revisit date + kill criteria</strong> ngay từ đầu — biến "one-way door" thành "one-way door có cửa thoát có plan", đó là cách giảm giá trị của sự hoàn hảo trong quyết định.</li>
+</ul>
+<h3 id="phan-tich-tai-chinh-tco-roi">Phân tích tài chính cho quyết định đa-team: TCO · ROI · Sensitivity</h3>
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case study ShopFleet làm ví dụ. Lưu ý phương pháp: mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+<p><strong>Bước 1 — TCO 3 năm cho 3 phương án</strong> (giả định: SRE fully-loaded $165K/năm, eng-month $15K, discount rate bỏ qua vì &lt; 3 năm):</p>
+<table>
+<thead>
+<tr>
+<th>Hạng mục (3 năm)</th>
+<th>A: Self-host Kafka</th>
+<th>B: Confluent Cloud (chọn)</th>
+<th>C: Status quo 3 stack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infra / license</td>
+<td>$115,200 ($3.2K/tháng)</td>
+<td>$288,000 ($8K/tháng)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Nhân sự vận hành</td>
+<td>$495,000 (1.0 FTE)</td>
+<td>$99,000 (0.2 FTE)</td>
+<td>$247,500 (0.5 FTE)</td>
+</tr>
+<tr>
+<td>Migration / training</td>
+<td>$25,000 (training)</td>
+<td>$90,000 (6 eng-months)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Chi phí ẩn <em>(ước lượng, confidence thấp)</em></td>
+<td>—</td>
+<td>$40,000 (exit provision)</td>
+<td>$480,000 (tooling trùng lặp $180K + mất velocity $300K)</td>
+</tr>
+<tr>
+<td><strong>TCO 3 năm</strong></td>
+<td><strong>$635,200</strong></td>
+<td><strong>$517,000</strong></td>
+<td><strong>$727,500</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bước 2 — Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead>
+<tr>
+<th>Kịch bản sai lệch</th>
+<th>A: Self-host</th>
+<th>B: Confluent</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base case</td>
+<td>$635,200</td>
+<td>$517,000</td>
+<td>B (+$118,200)</td>
+</tr>
+<tr>
+<td>License +40% ($11.2K/tháng)</td>
+<td>$635,200</td>
+<td>$632,200</td>
+<td>B (gần hòa — cờ vàng)</td>
+</tr>
+<tr>
+<td>Self-host cần 1.5 FTE thay vì 1.0</td>
+<td>$882,700</td>
+<td>$517,000</td>
+<td>B (+$365,700)</td>
+</tr>
+<tr>
+<td>Migration overrun ×2 (12 eng-months)</td>
+<td>$635,200</td>
+<td>$607,000</td>
+<td>B (+$28,200)</td>
+</tr>
+<tr>
+<td>License +40% <strong>VA</strong> overrun ×2</td>
+<td>$635,200</td>
+<td>$722,200</td>
+<td><strong>A</strong> — điểm break của quyết định</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Break-even point:</strong> B vẫn thắng A tới khi license vượt <strong>≈ $11.3K/tháng</strong> — tức cushion <strong>+41%</strong> so với $8K dự kiến. Kết luận đưa vào ADR: <em>"Phương án B robust với sai lệch đơn lẻ; chỉ thua khi CẢ hai biến số xấu cùng lúc — xác suất đó chấp nhận được, revisit date sẽ bắt."</em></p>
+<p><strong>Bước 3 — ROI của chính ADR practice</strong> (Principal phải defend cả "tại sao lại tốn giờ viết ADR"):</p>
+<table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Ước tính/năm</th>
+<th>Giả định</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chi phí:</strong> viết + review ADR</td>
+<td>−$8,000</td>
+<td>40 quyết định × 2h × $100/giờ fully-loaded</td>
+</tr>
+<tr>
+<td><strong>Tránh re-litigation:</strong> không phải mở lại quyết định cross-team</td>
+<td>+$20,000</td>
+<td>10 lần/năm × 10 người × 2h × $100</td>
+</tr>
+<tr>
+<td><strong>Onboarding nhanh hơn:</strong> context thay vì hỏi senpai</td>
+<td>+$28,000</td>
+<td>15 hire × 3 ngày × $620/ngày</td>
+</tr>
+<tr>
+<td><strong>Incident RCA nhanh hơn:</strong> biết "vì sao kiến trúc thế"</td>
+<td>+$3,000</td>
+<td>60 incident × 30 phút × $100</td>
+</tr>
+<tr>
+<td><strong>Net benefit / ROI</strong></td>
+<td><strong>+$43,000/năm · ROI ≈ 5.4×</strong></td>
+<td>Payback ≈ 2 tháng</td>
+</tr>
+</tbody>
+</table>
+<div class="callout callout-info">
+<div class="callout-title">Nguyên tắc phân tích tài chính ở cấp Principal</div>
+<p>Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 30–40%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Đây cũng chính là bộ công cụ dùng cho <strong>Lesson 46 (Build vs Buy)</strong> và <strong>Lesson 49 (Tech Debt ROI)</strong> — cùng một khung: TCO 3 năm → sensitivity → break-even → kill criteria.</p>
+</div>
+<h3 id="cost-of-delay-org-governance-metrics">Cost of delay · Org governance metrics: đo gì để defend quyết định</h3>
+<p>TCO trả lời <em>"chọn cái nào"</em> — còn <strong>cost of delay (CoD)</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em>. Đây là con số khiến một RFC không rơi vào "để tuần sau cũng được".</p>
+<p><strong>Bước 4 — Cost of delay của ShopFleet (mỗi tuần KHÔNG quyết định):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Thành phần CoD/tuần</th>
+<th>Số tiền</th>
+<th>Cách tính (giả định ghi rõ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Burn từ incident còn đang xảy ra</td>
+<td><strong>$1,040</strong></td>
+<td>3 incident/quý × (120 đơn × $25 contribution = $3,000 + 15 eng-h × $100 = $1,500) = $13,500/quý ÷ 13 tuần</td>
+</tr>
+<tr>
+<td>Thuế phân mảnh (status quo)</td>
+<td><strong>$3,080</strong></td>
+<td>$480,000 tooling trùng lặp + mất velocity (bảng TCO cột C) ÷ 156 tuần (3 năm)</td>
+</tr>
+<tr>
+<td><strong>Tổng CoD</strong></td>
+<td><strong>≈ $4,100/tuần</strong></td>
+<td>Cộng lại; confidence: medium — hai thành phần đều là ước lượng đã publicize giả định</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Điều CoD giải thích:</strong></p>
+<ul>
+<li>Còn <strong>8 tuần</strong> tới 11.11 → delay tối đa của việc <em>không quyết</em> ≈ <strong>$33K</strong>, cộng thêm rủi ro flash sale (GMV dự kiến 11.11 = $4.2M; với incident rate 2.5% như quý trước, ~$105K GMV at risk — <strong>không tính vào CoD</strong> vì đây là deadline cố định, không phải chi phí tích lũy theo tuần).</li>
+<li><strong>Quyết định chốt sớm 2 tuần = tiết kiệm ~$8.2K</strong> — trong khi toàn bộ consultation (6 team × 1h × $100) chỉ tốn <strong>$600</strong>. Tức là chi phí tham vấn = 15% CoD của 2 tuần trì hoãn: <em>tham vấn là khoản đầu tư rẻ nhất trong cả quyết định này</em>.</li>
+<li>Ngược lại: nếu RFC trôi 4 tuần không chốt vì thiếu decider → mất <strong>$16.4K</strong> = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do Template C có timebox ở bước DECIDE.</li>
+</ul>
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+<p>ADR practice chỉ là paperwork nếu không measure. Baseline lấy từ 3 tháng trước khi standardized; "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả practice lẫn quyết định:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Baseline (trước)</th>
+<th>Target 6 tháng</th>
+<th>Thực tế 6 tháng</th>
+<th>Cách đo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Decision cycle time</strong> (problem → ADR accepted), median</td>
+<td>47 ngày</td>
+<td>≤ 21 ngày</td>
+<td><strong>19 ngày</strong></td>
+<td>Timestamp trong decision log</td>
+</tr>
+<tr>
+<td><strong>% quyết định cross-team có ADR</strong></td>
+<td>20%</td>
+<td>100%</td>
+<td><strong>92%</strong></td>
+<td>Quarterly audit repo ADR vs decision log</td>
+</tr>
+<tr>
+<td><strong>Re-litigation rate</strong> (ADR bị mở lại/supersede trong 6 tháng)</td>
+<td>35%</td>
+<td>&lt; 10%</td>
+<td><strong>8%</strong></td>
+<td><code>ADR superseded</code> ÷ <code>ADR accepted</code> mỗi quý</td>
+</tr>
+<tr>
+<td><strong>RFC review turnaround</strong></td>
+<td>14 ngày</td>
+<td>5 ngày (silence = dissent)</td>
+<td><strong>5.2 ngày</strong></td>
+<td>Ngày gửi → ngày chốt</td>
+</tr>
+<tr>
+<td><strong>Thời gian tìm ADR liên quan</strong> (điều tra)</td>
+<td>2,5 ngày</td>
+<td>&lt; 1 ngày</td>
+<td><strong>40 phút</strong></td>
+<td>Timebox test: 10 câu hỏi tra cứu mỗi quý</td>
+</tr>
+<tr>
+<td><strong>Chi phí process/năm</strong></td>
+<td>không track</td>
+<td>≤ $8,000 (bảng ROI)</td>
+<td><strong>$7,400</strong></td>
+<td>Giờ viết+review × rate, đối chiếu bảng ROI</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số lượng</em> ADR (khuyến khích ADR rác) — thưởng theo cycle time ↓ và re-litigation ↓. Chất lượng đo bằng <em>ADR được cite khi onboarding/RCA</em>, không bằng độ dài.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+<h3 id="templates-principal-design-doc-rfc">Templates cho Principal: Design doc 1 trang · RFC checklist · Decision ladder</h3>
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay.</p>
+<p><strong>Template A — Design doc 1 trang</strong> (≤ 600 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+<pre><code class="language-text">DESIGN DOC — 1 TRANG (≤ 600 từ)
+────────────────────────────────────────────────────────
+TITLE        · Status: Draft/Review/Accepted · Deciders: [...] · Date
+
+1. PROBLEM         2–3 câu. BẮT BUỘC có con số:
+                   cost of delay = $X/tuần hoặc Y% conversion.
+2. GOALS           3–5 bullet, đo được.
+   NON-GOALS       2–3 bullet — quan trọng hơn GOALS,
+                   ngăn scope creep.
+3. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 3 năm.
+4. RECOMMENDATION  Option thắng + bảng tiêu chí weighted
+                   (tiêu chí phải đã agree với stakeholders).
+5. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực, không PR hóa quyết định.
+6. METRICS         2–3 số theo dõi sau khi ship.
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (điều kiện đảo ngược quyết định).
+7. REFERENCES      Link ADR, RFC, dashboard, spreadsheet TCO.
+────────────────────────────────────────────────────────
+Quy tắc: gửi pre-read ≥ 24h trước meeting.
+         Meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+<p><strong>Template B — RFC checklist</strong> (multi-team, one-way door; tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC CHECKLIST — trước khi gửi review
+□ Problem statement có cost of delay định lượng
+  (mỗi tuần trì hoãn = mất bao nhiêu)
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa?
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club)
+□ Compliance/security review nếu có PII / PCI / PHI
+□ Migration plan + ROLLBACK plan (one-way door bắt buộc)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 5 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+<p><strong>Template C — Decision ladder 6 bước</strong> (khung lặp lại cho mọi quyết định đa-team):</p>
+<pre><code class="language-text">DECISION LADDER — 6 bước cho quyết định đa-team
+────────────────────────────────────────────────────────
+1. CLASSIFY   One-way hay two-way? Phạm vi: 1 team /
+              nhiều team / công ty? → xác định process.
+2. FRAME      Problem + cost of delay + constraint
+              (budget / deadline / compliance).
+              Không có deadline = chưa cần quyết ngay.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT lợi ích.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi mới chấm điểm → TCO → sensitivity.
+5. DECIDE     Decider theo escalation path chốt
+              trong timebox; ADR trong 48 giờ.
+6. REVISIT    Metrics + revisit date + kill criteria.
+              Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Áp dụng: two-way + 1 team → nhảy từ bước 1 sang 5
+         (ADR nửa trang, Tech Lead approve).
+</code></pre>
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Phân loại quyết định</th>
+<th>Artifact</th>
+<th>Thời gian</th>
+<th>Ai approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-way · 1 team</td>
+<td>ADR nửa trang (3–5 câu)</td>
+<td>1 ngày</td>
+<td>Tech Lead</td>
+</tr>
+<tr>
+<td>Two-way · nhiều team</td>
+<td>ADR đầy đủ + RFC-lite</td>
+<td>3–5 ngày</td>
+<td>Staff Engineer</td>
+</tr>
+<tr>
+<td>One-way · 1 team</td>
+<td>Design doc 1 trang + ADR</td>
+<td>1 tuần</td>
+<td>Staff + affected lead</td>
+</tr>
+<tr>
+<td>One-way · nhiều team</td>
+<td>Design doc + RFC checklist + TCO/sensitivity + ADR</td>
+<td>2–3 tuần (review window 5 ngày)</td>
+<td>Principal (facilitator)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="architectural-decisions-when-to-invest">Architectural Decisions: When to Invest</h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Quy mô</th>
+<th>ADR approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Early</td>
+<td>5–10 engineers</td>
+<td>Informal ADRs, focus on speed</td>
+</tr>
+<tr>
+<td>Growth</td>
+<td>10–50 engineers</td>
+<td>Formalize ADR process, assign owners</td>
+</tr>
+<tr>
+<td>Scale</td>
+<td>50+ engineers</td>
+<td>ADR governance, automated tooling, training</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tooling investment:</strong></p>
+<ul>
+<li><strong>Basic:</strong> Markdown files + Git + README index — free, minimal setup. <em>Đủ cho 90% teams.</em></li>
+<li><strong>Intermediate:</strong> Log4brains hoặc custom static site generator — $0–500/year.</li>
+<li><strong>Advanced:</strong> Custom ADR platform với AI assistance — $5K–20K development. Chỉ xứng đáng khi regulated industry hoặc org &gt;500 engineers.</li>
+</ul>
+<p><strong>Training needs:</strong></p>
+<ul>
+<li>Workshop: how to write effective ADRs (4 giờ).</li>
+<li>Mentoring: pair senior engineers với staff/principal on first ADRs.</li>
+<li>Examples: maintain library of high-quality ADRs as reference — <em>một ADR hay có giá trị hơn mười trang hướng dẫn</em>.</li>
+</ul>
+<hr />
+<h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+<blockquote>
+<p><strong>Lưu ý:</strong> Không hiện đáp án. Hãy tự trả lời rồi đối chiếu với bạn bè/mentor.</p>
+</blockquote>
+<h3 id="a-cau-hoi-hieu-biet-5-cau-10-iem">A. Câu hỏi hiểu biết (5 câu × 10 điểm)</h3>
+<ol>
+<li>
+<p>Giải thích sự khác biệt giữa <strong>one-way door</strong> và <strong>two-way door</strong> decisions. Cho ví dụ cụ thể cho mỗi loại trong context của e-commerce platform.</p>
+</li>
+<li>
+<p>Mô tả <strong>lifecycle</strong> của một ADR từ khi được đề xuất đến khi bị supersede. Tại sao ADRs không bao giờ bị delete?</p>
+</li>
+<li>
+<p>Một ADR hiệu quả cần có những thành phần nào? Giải thích tại sao mỗi thành phần quan trọng.</p>
+</li>
+<li>
+<p>Phân biệt giữa ADR status <strong><code>deprecated</code></strong> và <strong><code>superseded</code></strong>. Khi nào dùng cái nào?</p>
+</li>
+<li>
+<p>Tại sao decision classification quan trọng? Nếu team tạo ADR cho mọi decision nhỏ sẽ xảy ra vấn đề gì?</p>
+</li>
+</ol>
+<h3 id="b-phan-tich-tinh-huong-3-cau-15-iem">B. Phân tích tình huống (3 câu × 15 điểm)</h3>
+<ol>
+<li>
+<p>Team của bạn vừa join một công ty có 50 ADRs nhưng 30 trong số đó có status <code>accepted</code> dù đã 2 năm không được update. Implementation hiện tại khác với nhiều ADRs. Bạn sẽ làm gì để giải quyết vấn đề này? Đề xuất concrete steps.</p>
+</li>
+<li>
+<p>Tech Lead propose ADR <em>"Adopt GraphQL thay vì REST APIs"</em> với lý do <em>"GraphQL là tương lai"</em>. ADR chỉ list 1 alternative (REST) với cons rất mạnh và pros rất yếu. Bạn là Staff Engineer, bạn sẽ review ADR này như thế nào? Những câu hỏi nào bạn sẽ đặt ra?</p>
+</li>
+<li>
+<p>Hai team đang develop hai services khác nhau. Team A viết ADR chọn Kafka cho event streaming. Team B cũng viết ADR chọn RabbitMQ cho cùng use case mà không biết về ADR của Team A. Là Principal Engineer, bạn sẽ xử lý tình huống này như thế nào? Làm sao để prevent tình huống này trong tương lai?</p>
+</li>
+</ol>
+<h3 id="c-thiet-ke-he-thong-2-cau-20-iem">C. Thiết kế hệ thống (2 câu × 20 điểm)</h3>
+<ol>
+<li>
+<p>Design một <strong>ADR management system</strong> cho organization 100 engineers, 10 teams. Requirements: searchable by tags/status/domain, support for cross-team ADRs, notification system khi ADR được create/update, integration với GitHub PRs. Mô tả architecture, data model, và workflow.</p>
+</li>
+<li>
+<p>Design một <strong>decision-making framework</strong> cho startup đang scale từ 10 lên 100 engineers. Framework phải balance giữa decision velocity và decision quality, define rõ ai có quyền quyết định gì, khi nào cần ADR, khi nào không. Include escalation paths và conflict resolution mechanisms.</p>
+</li>
+</ol>
+<h3 id="d-bai-tong-hop-30-iem">D. Bài tổng hợp (30 điểm)</h3>
+<p>Bạn vừa join một fintech company làm về payment processing. System hiện tại dùng monolithic architecture, đang gặp vấn đề về scalability và deployment speed. CTO muốn migrate sang microservices nhưng chưa có consensus trong engineering team.</p>
+<p><strong>Nhiệm vụ:</strong></p>
+<ol>
+<li>Viết ADR proposal cho migration strategy (incremental vs big bang).</li>
+<li>Include decision classification: đây là one-way hay two-way door?</li>
+<li>Evaluate ít nhất 3 approaches: keep monolith, strangler pattern, full rewrite.</li>
+<li>Ghi lại business constraints: tuân thủ quy định, yêu cầu zero-downtime, quy mô team (15 kỹ sư).</li>
+<li>Define success metrics và rollback plan.</li>
+<li>Identify stakeholders cần approve ADR này.</li>
+</ol>
+<p>Viết ADR hoàn chỉnh theo template đã học, sẵn sàng cho review meeting với CTO và Principal Engineers.</p>
+<hr />
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Câu hỏi</th>
+<th>Đáp án</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>One-way door decision</strong> là gì?</td>
+<td>Decision khó hoặc không thể reverse (irreversible). Ví dụ: chọn database technology, cloud provider. Cần careful analysis và full review.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Two-way door decision</strong> là gì?</td>
+<td>Decision có thể reverse nếu sai (reversible). Ví dụ: chọn logging library, API framework. Có thể decide fast và adjust later.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>ADR</strong> là viết tắt của gì?</td>
+<td>Architecture Decision Record — document capture architectural decision, context, và consequences.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>4 statuses</strong> của ADR?</td>
+<td><code>proposed</code> (đang xem xét), <code>accepted</code> (đã approve), <code>deprecated</code> (không còn valid), <code>superseded</code> (bị replace bởi ADR mới).</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Tại sao ADRs <strong>không bao giờ bị delete</strong>?</td>
+<td>Để maintain historical record. Future readers cần hiểu tại sao decision cũ được make, ngay cả khi nó đã outdated. Delete ADRs = lose institutional memory.</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Context section</strong> nên include gì?</td>
+<td>Problem statement, constraints (technical/business/regulatory), requirements, current state, stakeholders.</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Consequences section</strong> nên include gì?</td>
+<td>Positive outcomes (benefits), negative outcomes (trade-offs), risks (what could go wrong). Phải balanced, không chỉ positive.</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>Khi nào cần viết ADR?</strong></td>
+<td>Khi decision là one-way door, impact medium trở lên, HOẶC cost cao. Không cần ADR cho small decisions (chọn library nhỏ, refactoring minor).</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>ADR owner</strong> là ai?</td>
+<td>Person hoặc team responsible for keeping ADR current. Khi owner rời company, phải reassign ownership.</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>Supersede</strong> ADR nghĩa là gì?</td>
+<td>New ADR replaces old ADR. Old ADR status chuyển thành <code>superseded</code> và link đến new ADR. Maintain decision history.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary &amp; Completion Criteria</h2>
+<h3 id="core-concepts">Core Concepts</h3>
+<ol>
+<li>Technical decision making cần <strong>framework</strong>: classify decisions bằng one-way/two-way door matrix.</li>
+<li>ADR capture <strong>kiến thức tổ chức</strong>: context (bối cảnh), decision (quyết định), consequences (hệ quả).</li>
+<li>ADR lifecycle: <code>proposed → accepted → deprecated/superseded</code> — <strong>không bao giờ bị xóa</strong>.</li>
+<li>Không phải mọi decision đều cần ADR: match documentation effort to decision impact.</li>
+<li><strong>ADR quality &gt; quantity:</strong> 10 good ADRs tốt hơn 100 bad ones.</li>
+<li>ADR practice scale cùng tổ chức: informal → formal → governed.</li>
+<li>Ownership và regular reviews prevent stale ADRs.</li>
+</ol>
+<h3 id="key-takeaways">Key Takeaways</h3>
+<ul>
+<li>Decisions nên được document <strong>TRƯỚC</strong> implementation, không phải sau.</li>
+<li>Context quan trọng bằng decision: future readers cần hiểu <strong>WHY</strong>.</li>
+<li>Consequences phải balanced: acknowledge trade-offs honestly — negative outcomes không phải dấu hiệu yếu đuối mà là dấu hiệu trưởng thành.</li>
+<li>ADRs là <strong>living documents</strong>: update khi reality thay đổi.</li>
+<li>Decision framework giúp avoid paralysis: biết khi nào decide fast vs slow.</li>
+<li>ADR practice builds <strong>organizational learning muscle</strong> — kỹ năng này distinguish Senior từ Staff, Staff từ Principal.</li>
+</ul>
+<h3 id="checklist-tu-anh-gia">Checklist tự đánh giá</h3>
+<ul>
+<li>[ ] Tôi có thể explain one-way vs two-way door decisions với ví dụ.</li>
+<li>[ ] Tôi có thể viết ADR theo template chuẩn với đầy đủ sections.</li>
+<li>[ ] Tôi hiểu ADR lifecycle và tại sao ADRs không bị delete.</li>
+<li>[ ] Tôi có thể classify decisions và biết khi nào cần ADR.</li>
+<li>[ ] Tôi có thể review ADR của người khác và provide constructive feedback.</li>
+<li>[ ] Tôi hiểu cách organize ADR repository để dễ discover.</li>
+<li>[ ] Tôi có thể identify common ADR failures (fatigue, stale, political, orphan, paralysis).</li>
+<li>[ ] Tôi hiểu vai trò của Senior/Staff/Principal trong ADR process.</li>
+<li>[ ] Tôi có thể build simple ADR management tool (Lab 2).</li>
+<li>[ ] Tôi sẵn sàng apply ADR practice vào project thực tế.</li>
+</ul>
+<h3 id="next-steps">Next Steps</h3>
+<ol>
+<li><strong>Practice:</strong> Viết ADR cho next technical decision bạn face trong work/project.</li>
+<li><strong>Review:</strong> Find existing ADRs trong company (nếu có) và evaluate quality — dùng rubric từ Lab 3.</li>
+<li><strong>Share:</strong> Teach ADR concept to team members, start ADR practice nếu chưa có.</li>
+<li><strong>Tooling:</strong> Build hoặc adopt ADR management tool phù hợp với team (bắt đầu với <code>adr-tools</code> hoặc CLI từ Lab 2).</li>
+<li><strong>Bài kế tiếp — Lesson 45: Cross-Team Collaboration and Influence</strong> — cách influence decisions ở scope lớn hơn, negotiate với stakeholders, và build consensus across organizations. ADR là nền tảng: có artifact chung mới có influence dựa trên bằng chứng thay vì quyền lực.</li>
+</ol>
+<hr />
+<p><strong>Nguồn tham khảo chính:</strong></p>
+<ul>
+<li>Michael Nygard, <em>Documenting Architecture Decisions</em> (2011) — bài viết gốc định nghĩa ADR: <a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">cognitect.com</a></li>
+<li>Amazon Working Backwards / Two-way door decisions (Jeff Bezos) — framework phân loại one-way vs two-way door.</li>
+<li><code>adr-tools</code> (npryce/adr-tools) — bộ CLI Bash để tạo, list và link ADR: <a href="https://github.com/npryce/adr-tools">github.com/npryce/adr-tools</a>.</li>
+<li>Simon Brown, <em>Software Architecture for Developers</em> — tài liệu hóa context &amp; decision.</li>
+<li>Martin Fowler, <em>ArchitectureDecisionRecord</em> (martinfowler.com) — ADR summary và best practices.</li>
+</ul>
+</main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="lesson_43.html">← System Design: Real-time Chat System</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_45.html">Cross-Team Collaboration and Influence →</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC from h2/h3
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox — localStorage key: lesson-44-done
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-44-done';
+
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+    });
+  </script>
+</body>
+</html>

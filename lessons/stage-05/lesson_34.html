@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 34: Authorization — RBAC, ABAC, ReBAC</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.7rem 1rem;
+  border-left: 4px solid var(--violet);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  color: var(--text); font-style: italic;
+}
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checklist (self-check) */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Security <span>|</span> Lesson 34</div>
+    <h1>Authorization — RBAC, ABAC, ReBAC</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 34: Authorization — RBAC, ABAC, ReBAC</h1>
+
+<div class="callout">
+  <div class="callout-title">Stage 5 | Module Security</div>
+  Bài trước: <a href="lesson_33.html">Lesson 33 — Authentication: OAuth 2.0, JWT, OIDC</a><br>
+  Bài sau: <a href="lesson_35.html">Lesson 35 — API Security: OWASP Top 10 for APIs</a>
+</div>
+
+<hr>
+
+<h2 id="part1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> "Authorization từ RBAC, ABAC đến ReBAC: Kiểm soát truy cập ba thế hệ trong hệ thống hiện đại"</p>
+<p><strong>Module:</strong> Security (Stage 5 — Application Security &amp; Secure SDLC)</p>
+
+<h3 id="part1-objectives">Objectives</h3>
+<ol>
+<li>Phân biệt authentication vs authorization ("bạn là ai" vs "bạn được làm gì") và giải thích tại sao authorization là nơi phần lớn lỗ hổng API sinh ra (OWASP API1:2023 BOLA — hạng mục #1).</li>
+<li>Diễn giải 3 mô hình: <strong>RBAC</strong> (role → permission), <strong>ABAC</strong> (policy trên attribute), <strong>ReBAC</strong> (quan hệ giữa principal/resource) — gồm semantics, data model, evaluation algorithm.</li>
+<li>Viết được một policy engine nhỏ bằng TypeScript: RBAC matrix, ABAC rule evaluator (deny-overrides), ReBAC tuple store + graph check (DFS có memoization).</li>
+<li>Biết chọn mô hình theo bối cảnh (multi-tenant SaaS, social sharing, banking) và hiểu trade-off giữa expressive power, performance, operational cost, auditability.</li>
+<li>Nhận diện &amp; sửa các lỗi: BOLA, privilege escalation qua role hoisting, policy bypass do missing deny, TOCTOU giữa check và use, stale permission cache.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 33 (OAuth 2.0/JWT/OIDC — biết access token mang claim gì), kiến thức cơ bản về HTTP, SQL/NoSQL, graph traversal, design pattern (Strategy, Decorator/Interceptor).</p>
+<p><strong>Estimated time:</strong> 120–150 phút (đọc 45', code lab 60', assessment 30').</p>
+<p><strong>Liên hệ:</strong> Bài 33 cung cấp <strong>identity</strong> → bài 34 dùng identity đó để <strong>ra quyết định</strong> → bài 35 (OWASP Top 10 APIs) đo lường các thất bại authorization trong thực tế.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 – Problem First</h2>
+
+<h3 id="part2-incident">Incident report: ShopFast — 12.000 đơn hàng bị lộ trong 40 phút</h3>
+
+<pre><code class="language-plaintext">TIMELINE — 2026-03-14 (giả định theo mô hình incident thật kiểu IDOR)
+T+00:00  GET /api/orders/1001 trả về order của user A cho user B (JWT hợp lệ)
+T+00:12  Attacker script quét sequential orderId → đọc số thẻ, địa chỉ giao hàng
+T+00:40  12.000 đơn hàng bị đọc; SOC thấy anomaly: 1 user đọc 12k order khác owner
+T+01:10  Root cause: route chỉ gọi authenticate(), KHÔNG có authorize(principal, action, resource)
+T+02:00  Hotfix: thêm object-level check trong repository layer
+T+1 ngày Postmortem: chọn kiến trúc RBAC (nội bộ) + ReBAC (chia sẻ đơn hàng/phiếu)</code></pre>
+
+<p>Code hiện tại (sai):</p>
+
+<pre><code class="language-typescript">app.get("/api/orders/:orderId", authenticateJWT, async (req, res) =&gt; {
+  // authenticate() đã chạy → req.user có sub, tenant, roles từ JWT (Lesson 33)
+  const order = await db.findOrder(req.params.orderId); // ← KHÔNG kiểm tra owner!
+  res.json(order);
+});</code></pre>
+
+<div class="callout danger">
+  <div class="callout-title">Góc kỹ thuật</div>
+  Vấn đề <strong>KHÔNG phải thiếu authentication</strong> — JWT đã đúng, đã verify chữ ký, đã có claim. Vấn đề là <strong>thiếu authorization layer đúng mô hình</strong>. Server không bao giờ trả lời câu hỏi: <em>"user này được phép read order này không?"</em>
+</div>
+
+<h3 id="part2-socratic">Câu hỏi Socratic mở</h3>
+
+<blockquote>Làm sao server biết <em>user này</em> được phép <em>read</em> <em>order này</em> — và bạn sẽ biểu diễn tri thức đó bằng <strong>role</strong>, bằng <strong>attribute</strong>, hay bằng <strong>graph</strong>?</blockquote>
+
+<p>Ba thế hệ mô hình chính là ba cách trả lời câu hỏi trên. Bài này xây 3 engine chạy được, rồi so sánh chúng trên cùng 5 truy vấn.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 – Runnable Code First</h2>
+
+<h3 id="part3-engine">Authorization Decision Engine — 3 mô hình trong 1 file</h3>
+
+<p><strong>File:</strong> <code>authz-demo.ts</code> — chạy được ngay, không cần cài gì ngoài <code>tsx</code>.</p>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx authz-demo.ts
+# hoặc (Node &gt;= 22.6): node --experimental-strip-types authz-demo.ts</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-plaintext">[RBAC]   alice   read   order:42 -&gt; DENY  (alice lacks order:read)
+[ABAC]   alice   read   order:42 -&gt; ALLOW (resource.owner == subject.id)
+[ReBAC]  alice   read   doc:99 -&gt; ALLOW (user:alice -[viewer]-&gt; folder:7 -[parent*]-&gt; document:99)
+[RBAC]   carol   refund txn:9 -&gt; ALLOW (role ops has txn:refund)
+[ABAC]   carol   refund txn:9 -&gt; DENY  (amount 5000 &gt; subject.limit 1000)
+5/5 assertions passed</code></pre>
+
+<pre><code class="language-typescript">// authz-demo.ts — Authorization Decision Engine: RBAC + ABAC + ReBAC
+// Chạy: npx tsx authz-demo.ts
+
+type Decision = { allow: boolean; reason: string };
+const ALLOW = (reason: string): Decision =&gt; ({ allow: true, reason });
+const DENY = (reason: string): Decision =&gt; ({ allow: false, reason });
+
+/* ========== BƯỚC 1: Dữ liệu ========== */
+// RBAC
+const roles = new Map&lt;string, Set&lt;string&gt;&gt;([
+  ["guest",    new Set&lt;string&gt;()], // demo: alice chỉ là guest → không permission nào
+  ["customer", new Set(["order:read", "order:create"])],
+  ["ops",      new Set(["order:read", "order:cancel", "txn:refund"])],
+  ["admin",    new Set(["order:read", "order:cancel", "txn:refund", "user:manage"])],
+]);
+const userRoles = new Map&lt;string, string[]&gt;([
+  ["alice", ["guest"]], // alice là owner đơn hàng nhưng RBAC không thấy — chỉ thấy role guest
+  ["carol", ["ops"]],
+]);
+// Role hierarchy: admin kế thừa ops
+const roleParent = new Map&lt;string, string&gt;([["admin", "ops"]]);
+
+function effectivePerms(role: string, seen = new Set&lt;string&gt;()): Set&lt;string&gt; {
+  if (seen.has(role)) return new Set(); // cycle-safe
+  seen.add(role);
+  const out = new Set(roles.get(role) ?? []);
+  const parent = roleParent.get(role);
+  if (parent) for (const p of effectivePerms(parent, seen)) out.add(p);
+  return out;
+}
+
+function checkRbac(userId: string, permission: string): Decision {
+  const rs = userRoles.get(userId);
+  if (!rs || rs.length === 0) return DENY(`${userId} has no role`);
+  for (const r of rs) {
+    if (effectivePerms(r).has(permission)) return ALLOW(`role ${r} has ${permission}`);
+  }
+  return DENY(`${userId} lacks ${permission}`);
+}
+
+/* ========== BƯỚC 2: ABAC — deny-overrides ========== */
+type Attrs = Record&lt;string, string | number | boolean | string[]&gt;;
+interface AbacRequest {
+  subject: Attrs; resource: Attrs; action: string; env: Attrs;
+}
+
+// Evaluator deny-overrides — demo hard-code 3 rule cho ngắn gọn;
+// policy-list evaluator đầy đủ (condition tree + combiner) là bài Lab 2.
+function evaluateAbac(req: AbacRequest): Decision {
+  // 1) tenant isolation — thiếu tenant → DENY (fail-closed)
+  if (req.subject.tenant === undefined || req.resource.tenant === undefined)
+    return DENY("missing tenant attribute (INDETERMINATE -&gt; deny)");
+  if (req.subject.tenant !== req.resource.tenant)
+    return DENY("cross-tenant access");
+
+  // 2) owner match → permit read/write
+  if ((req.action === "read" || req.action === "write") &amp;&amp; req.resource.owner === req.subject.id)
+    return ALLOW("resource.owner == subject.id");
+
+  // 3) refund rules: deny-overrides
+  if (req.action === "refund") {
+    const amount = Number(req.resource.amount);
+    const limit = Number(req.subject.limit);
+    const hour = String(req.env.time).slice(11, 16); // "HH:MM"
+    if (Number.isNaN(limit)) return DENY("missing subject.limit (fail-closed)");
+    if (amount &gt; limit) return DENY(`amount ${amount} &gt; subject.limit ${limit}`);
+    if (req.subject.branch !== req.resource.branch) return DENY("branch mismatch");
+    if (!(hour &gt;= "08:00" &amp;&amp; hour &lt;= "17:00")) return DENY(`outside working hours (${hour})`);
+    return ALLOW("amount&lt;=limit AND branch match AND within hours");
+  }
+  return DENY(`no policy matches action=${req.action}`);
+}
+
+/* ========== BƯỚC 3: ReBAC — tuple store + DFS ========== */
+// Tuple: subject#relation@object  (Zanzibar)
+const tuples = new Set&lt;string&gt;([
+  "user:alice#viewer@document:readme",
+  "user:alice#viewer@folder:7", // alice viewer folder:7 (direct) → suy ra viewer document:99 qua parent
+  "group:eng#member@user:alice",
+  "document:readme#viewer@group:eng",
+  "document:readme#parent@folder:7",
+  "folder:7#viewer@user:bob",
+  // cycle thử nghiệm:
+  "folder:a#parent@folder:b",
+  "folder:b#parent@folder:a",
+]);
+
+function writeTuple(t: string) { tuples.add(t); }
+function deleteTuple(t: string) { tuples.delete(t); }
+
+const MAX_DEPTH = 10;
+
+// rewrite: relation nào có thể suy ra từ tuple trực tiếp
+// viewer có thể đến từ: viewer trực tiếp | member của group đang viewer | parent#viewer
+function checkRebac(
+  subject: string, relation: string, object: string,
+  depth = 0, pathVisited = new Set&lt;string&gt;()
+): Decision {
+  if (depth &gt; MAX_DEPTH) return DENY(`depth limit ${MAX_DEPTH} exceeded (fail-closed)`);
+  const key = `${subject}#${relation}@${object}`;
+  if (pathVisited.has(key)) return DENY("cycle detected on path");
+  const nextVisited = new Set(pathVisited).add(key);
+
+  // (1) tuple trực tiếp
+  if (tuples.has(key)) return ALLOW(`direct tuple ${key}`);
+
+  // (2) userset: object = group:eng, relation=member → subject nằm trong group
+  //     người ta check: user:alice ∈ group:eng#member → tức là tuple "group:eng#member@user:alice"
+  //     Ở đây subject là user, nên nếu có tuple `${object}#${relation}@${subject}`... không đúng hướng.
+  //     Thay vào đó: subject có thể là group mà object quan hệ tới group đó.
+  //     Kiểm tra: có tuple `object#relation@X` với X là group mà subject là member không?
+  for (const t of tuples) {
+    const [left, right] = t.split("#"); // left = "group:eng", right = "member@user:alice"
+    const [rel, tgt] = right.split("@");
+    if (tgt === subject &amp;&amp; rel === "member") {
+      // subject là member của group `left`; nếu tuple `${object}#${relation}@${left}` tồn tại → allow
+      if (tuples.has(`${object}#${relation}@${left}`)) {
+        return ALLOW(`${subject} -[${relation}]-&gt; ${left} (member) -&gt; ${object}`);
+      }
+    }
+  }
+
+  // (3) parent inheritance: object có parent P, và subject có relation với P
+  //     tìm tuple `${object}#parent@P`, rồi check(subject, relation, P)
+  for (const t of tuples) {
+    const [obj, rest] = t.split("#");
+    const [rel, parent] = rest.split("@");
+    if (obj === object &amp;&amp; rel === "parent") {
+      const r = checkRebac(subject, relation, parent, depth + 1, nextVisited);
+      if (r.allow) return ALLOW(`${subject} -[${relation}]-&gt; ${parent} -[parent*]-&gt; ${object}`);
+    }
+    // và chiều ngược: subject quan hệ tới object qua parent của subject? (bỏ qua cho demo)
+  }
+
+  return DENY(`no path ${subject} -[${relation}]-&gt; ${object}`);
+}
+
+/* ========== BƯỚC 4: Bảng so sánh 5 truy vấn ========== */
+const queries: { label: string; run: () =&gt; Decision }[] = [
+  { label: "[RBAC]   alice   read   order:42",
+    run: () =&gt; checkRbac("alice", "order:read") },
+  { label: "[ABAC]   alice   read   order:42",
+    run: () =&gt; evaluateAbac({
+      subject: { id: "alice", tenant: "A", dept: "eng" },
+      resource: { owner: "alice", tenant: "A", amount: 0 },
+      action: "read", env: { time: "2026-03-14T10:00:00" },
+    }) },
+  { label: "[ReBAC]  alice   read   doc:99",
+    // alice đã viewer folder:7 (tuple trực tiếp trong data);
+    // chỉ cần gắn document:99 vào folder:7 để suy ra parent inheritance
+    run: () =&gt; {
+      writeTuple("document:99#parent@folder:7");
+      return checkRebac("user:alice", "viewer", "document:99");
+    } },
+  { label: "[RBAC]   carol   refund txn:9",
+    run: () =&gt; checkRbac("carol", "txn:refund") },
+  { label: "[ABAC]   carol   refund txn:9",
+    run: () =&gt; evaluateAbac({
+      subject: { id: "carol", tenant: "A", branch: "HN", limit: 1000 },
+      resource: { owner: "alice", tenant: "A", amount: 5000, branch: "HN" },
+      action: "refund", env: { time: "2026-03-14T10:00:00" },
+    }) },
+];
+
+let passed = 0;
+const expectations = [false, true, true, true, false];
+queries.forEach((q, i) =&gt; {
+  const d = q.run();
+  const status = d.allow ? "ALLOW" : "DENY ";
+  const ok = d.allow === expectations[i];
+  if (ok) passed++;
+  console.log(`${q.label} -&gt; ${status} (${d.reason})`);
+});
+console.log(`${passed}/5 assertions passed`);
+if (passed !== 5) { console.error("FAIL: kết quả không khớp kỳ vọng"); process.exit(1); }</code></pre>
+
+<h4 id="part3-explain">Giải thích từng bước</h4>
+<ol>
+<li><strong>Data shape:</strong> RBAC dùng <code>Map&lt;role, Set&lt;permission&gt;&gt;</code> + hierarchy qua <code>roleParent</code>; ABAC dùng attribute scopes (<code>subject/resource/env</code>); ReBAC dùng <code>Set&lt;string&gt;</code> tuple dạng <code>subject#relation@object</code>.</li>
+<li><strong>Tại sao 3 engine trả kết quả khác nhau trên cùng query?</strong> Query 1 (<code>alice read order:42</code>): RBAC <strong>DENY</strong> — alice chỉ có role <code>guest</code> (không permission nào); RBAC không biết alice <em>là owner</em> của order. ABAC <strong>ALLOW</strong> — cùng input, nhưng tri thức nằm ở attribute <code>resource.owner == subject.id</code>. Query 3: ReBAC <strong>ALLOW</strong> — tri thức nằm ở graph path <code>alice -[viewer]-&gt; folder:7 -[parent*]-&gt; document:99</code>.</li>
+<li><strong>Điểm then chốt:</strong> mỗi engine trả lời bằng <em>nguồn tri thức khác nhau</em> — role (RBAC), attribute (ABAC), graph path (ReBAC) — nên cùng truy vấn có thể cho kết quả khác nhau; đó là lý do phải chọn mô hình theo bối cảnh.</li>
+<li><strong>Cách kiểm tra:</strong> assertion fail-fast ở cuối — nếu <code>passed !== 5</code> thì <code>process.exit(1)</code>. Đây là pattern mini-test bạn nên mang vào mọi PoC policy.</li>
+</ol>
+
+<p><strong>Java đối chiếu (Spring Security method security):</strong></p>
+
+<pre><code class="language-java">@PreAuthorize("hasRole('ADMIN') or @authz.canRead(#id)")
+public OrderDto getOrder(Long id) { ... }
+// PermissionEvaluator tùy chỉnh gọi cùng authorize(subject, action, resource)
+// → cùng semantics, khác syntax: annotation vs function call.</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 – First Principles Explanation</h2>
+
+<p><strong>Bản chất:</strong> Authorization là hàm thuần:</p>
+
+<pre><code class="language-plaintext">decide(subject, action, resource, context) → { ALLOW | DENY, reason }</code></pre>
+
+<p>Mọi mô hình (RBAC/ABAC/ReBAC) chỉ là <strong>cách biểu diễn tri thức đầu vào</strong> cho hàm này. Bạn không thay đổi hàm — bạn thay đổi <em>dạng dữ liệu</em> mà PDP tra cứu.</p>
+
+<h3 id="part4-authn-authz">Authentication vs Authorization</h3>
+<ul>
+<li><strong>Authn</strong> tạo principal (JWT đã verify → <code>req.user</code>).</li>
+<li><strong>Authz</strong> <em>consume</em> principal. Token chỉ <em>mang</em> claims — token không tự ra quyết định. Quyết định phải ở <strong>Policy Decision Point (PDP)</strong>.</li>
+</ul>
+
+<h3 id="part4-lifecycle">Internals — lifecycle của 1 request</h3>
+
+<pre><code class="language-plaintext">route match → extract principal → resolve resource (+ tenant scope)
+→ PDP (RBAC lookup / ABAC evaluate / graph check)
+→ decision + reason → audit log → response (200 / 403 / 404)</code></pre>
+
+<div class="callout warn">
+  <div class="callout-title">Lưu ý response</div>
+  Thường trả <strong>404</strong> cho resource không được phép đọc, để không lộ sự tồn tại của id (xem PART 8, failure #1).
+</div>
+
+<h3 id="part4-components">Data flow &amp; components</h3>
+
+<table>
+<thead>
+<tr><th>ABAC (NIST SP 800-162)</th><th>Vai trò</th><th>Vị trí trong HTTP request</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>PEP</strong> — Policy Enforcement Point</td><td>Chặn request, gọi PDP, áp quyết định</td><td>Middleware / interceptor / <code>@PreAuthorize</code></td></tr>
+<tr><td><strong>PDP</strong> — Policy Decision Point</td><td>Trả ALLOW/DENY</td><td>Service riêng hoặc trong-process engine</td></tr>
+<tr><td><strong>PIP</strong> — Policy Information Point</td><td>Cung cấp attributes (tenant, clearance, time)</td><td>DB, cache, identity provider</td></tr>
+<tr><td><strong>PAP</strong> — Policy Administration Point</td><td>Quản trị/đăng tải policy</td><td>Admin console, Git repo (policy-as-code)</td></tr>
+</tbody>
+</table>
+
+<h3 id="part4-repr">Internal representations</h3>
+<ul>
+<li><strong>RBAC:</strong> quan hệ <code>UA ⊆ U×R</code> (user–role), <code>PA ⊆ P×R</code> (permission–role), <code>RH ⊆ R×R</code> (role hierarchy) — đồ thị hai phía; closure của hierarchy có thể precompute.</li>
+<li><strong>ABAC:</strong> cây biểu thức boolean trên attributes; evaluator short-circuit; combiner <strong>deny-overrides</strong> (XACML 3.0: DENY &gt; PERMIT &gt; INDETERMINATE &gt; NOT_APPLICABLE).</li>
+<li><strong>ReBAC:</strong> đồ thị có hướng <code>subject --relation--&gt; object</code> với <strong>userset expansion</strong> (relation trỏ tới tập user, ví dụ <code>group:eng#member</code>).</li>
+</ul>
+
+<h3 id="part4-perf">Memory/Performance</h3>
+<ul>
+<li>RBAC: O(|roles|) lookup, cache được vĩnh viễn theo session.</li>
+<li>ABAC: O(kích thước policy tree); đắt nếu attributes phải fetch từ PIP (N+1).</li>
+<li>ReBAC: O(depth × branching); cần cache tầng tuple + memoization theo <code>(subject, relation, object)</code>.</li>
+</ul>
+
+<h3 id="part4-assumptions">Giả định (assumptions) — nếu giả định sai, engine sai</h3>
+<ol>
+<li>Principal đã xác thực (từ Lesson 33).</li>
+<li>Resource được resolve <strong>đúng tenant</strong> trước khi check.</li>
+<li><strong>Default-deny</strong> — chưa được phép = bị cấm.</li>
+<li>Attributes tin cậy hoặc được validate (không tin client gửi lên).</li>
+<li>Graph traversal cycle-safe (visited set) và có depth limit.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="part5-arch">Architecture: authorization as a service</h3>
+<p>Tại sao OpenFGA, SpiceDB, Ory Keto, OPA ra đời? Bởi <strong>policy là data, không phải <code>if</code> rải rác trong code</strong>. Tách PEP/PDP cho phép: (1) thay đổi policy không deploy service, (2) audit tập trung, (3) dùng chung SDK cho 40 microservice.</p>
+
+<h3 id="part5-algo">Algorithms &amp; data structures</h3>
+<p><strong>RBAC + role hierarchy:</strong> tính effective permissions = transitive closure trên <code>RH</code>. Có thể precompute <code>Map&lt;role, Set&lt;perm&gt;&gt;</code> một lần và invalidate khi role thay đổi. Permission dạng <strong>bitset</strong> → intersection test O(1) với words.</p>
+<p><strong>ABAC evaluator:</strong> duyệt policy tree, short-circuit AND/OR, gom kết quả bằng <strong>deny-overrides</strong>:</p>
+
+<pre><code class="language-plaintext">DENY nếu có ≥1 policy applicable trả DENY
+else PERMIT nếu có ≥1 PERMIT
+else INDETERMINATE / NOT_APPLICABLE → fail-closed thành DENY</code></pre>
+
+<p><strong>ReBAC — Zanzibar check:</strong> DFS trên usersets, <strong>memoization</strong> theo triple, reverse expand khi cần listing ("ai được quyền đọc doc này?"). Google Zanzibar cần <strong>consistent, global</strong> — dùng <strong>linearize</strong> (đóng dấu revision) và <strong>shadow reads</strong> để phát hiện replica stale.</p>
+
+<h3 id="part5-concurrency">Concurrency</h3>
+<ul>
+<li><strong>TOCTOU:</strong> check xong rồi cache "allowed" 5 phút → user bị revoke vẫn truy cập. Fix: revocation propagation, session-bound short TTL, Zanzibar-style revision check.</li>
+<li><strong>Distributed PDP replication:</strong> strong consistency (đắt, đúng) vs eventual (nhanh, có thể stale policy). Zanzibar chọn "no stale reads older than X" thay vì strong everywhere.</li>
+</ul>
+
+<h3 id="part5-failure">Failure handling</h3>
+<ul>
+<li><strong>Fail-closed vs fail-open:</strong> PDP chết → deny tất cả hay cho qua? <strong>Fail-closed cho write</strong> (an toàn); read path có thể degraded (cache decision cũ có TTL ngắn) tùy rủi ro dữ liệu.</li>
+<li>Partial policy load → fail-closed với policy set chưa load xong.</li>
+<li>Cyclic graph → visited set path-local + max depth.</li>
+</ul>
+
+<h3 id="part5-scale">Scalability</h3>
+<ul>
+<li>10^10 tuples, p99 check latency vài ms → <strong>denormalization</strong> ("computed usersets"), <strong>materialized closure</strong> cho quan hệ hot.</li>
+<li>Google Zanzibar / Facebook TAO tách <strong>storage riêng</strong> cho authorization data.</li>
+<li><strong>Postgres Row-Level Security (RLS)</strong> là lớp cuối cùng: <code>WHERE tenant_id = current_setting(...)</code> — defense in depth, không thay thế PDP.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 – Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-1">6.1 Authorization decision flow</h3>
+
+<pre class="mermaid">flowchart LR
+    Client --> GW[API Gateway]
+    GW --> C[Controller]
+    C --> PEP[PEP<br/>Interceptor/Middleware]
+    PEP --> PDP{PDP}
+    PDP --> RB[RbacStore<br/>Map lookup]
+    PDP --> AB[AbacEngine<br/>evaluate tree]
+    PDP --> RC[RebacCheck<br/>DFS graph]
+    PIP[PIP<br/>DB/IdP attrs] --> PDP
+    PAP[PAP<br/>policy admin] --> PDP
+    PDP --> Audit[Audit Log<br/>reason code]
+    PDP -->|ALLOW| S[Service / DB]
+    PDP -->|DENY| E403[403 or 404]</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.1</div>
+  Client gọi API → Controller không tự quyết định mà ủy quyền cho <strong>PEP</strong> (middleware/decorator). PEP hỏi <strong>PDP</strong>; PDP có 3 nhánh engine tùy mô hình dữ liệu policy. <strong>PIP</strong> cung cấp attributes (tenant, time), <strong>PAP</strong> là nơi policy được cập nhật (GitOps). Mọi quyết định — cả ALLOW lẫn DENY — phải vào <strong>Audit Log</strong> kèm reason code. Tách PEP khỏi PDP để nhiều service dùng chung cùng policy store và để thay đổi policy không đụng business code.
+</div>
+
+<h3 id="part6-2">6.2 ER — RBAC data model (NIST)</h3>
+
+<pre class="mermaid">erDiagram
+    USER ||--o{ SESSION : opens
+    SESSION ||--o{ ROLE : activates
+    USER ||--o{ ROLE : "UA assigned"
+    ROLE ||--o{ PERMISSION : "PA granted"
+    ROLE }o--|| ROLE : "RH hierarchy inherits"</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.2</div>
+  Quan hệ <code>UA</code> (user–role) và <code>PA</code> (permission–role) là hai tập hợp con của tích trực tiếp — đây chính là "bipartite graph" của RBAC. <code>SESSION</code> đại diện cho lúc đăng nhập: user chỉ <strong>activate</strong> một tập con role (static vs session role). <code>RH</code> (role hierarchy) cho <code>admin</code> kế thừa <code>ops</code>; closure của <code>RH</code> phải được tính khi tra permission. Mô hình này được chuẩn hóa ANSI/INCITS 359-2004.
+</div>
+
+<h3 id="part6-3">6.3 Class diagram — ABAC components</h3>
+
+<pre class="mermaid">classDiagram
+    class PEP {
+      +enforce(request)
+      +intercept()
+    }
+    class PDP {
+      +decide(subject, action, resource, env)
+      +combine(policyResults)
+    }
+    class PAP {
+      +publishPolicy()
+      +version()
+    }
+    class PIP {
+      +getAttributes(key)
+    }
+    class Request {
+      +Subject subject
+      +Resource resource
+      +Action action
+      +Environment env
+    }
+    PEP --> PDP : asks decision
+    PDP --> PIP : fetch attributes
+    PAP --> PDP : push policies
+    PEP --> Request : builds</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.3</div>
+  <code>Request</code> gồm 4 thành phần — subject, resource, action, environment — chính là input của hàm <code>decide</code>. PEP là điểm chặn (interceptor), PDP là bộ não, PIP đi lấy attribute (có thể N+1 nếu không cache), PAP quản trị policy (thường là file Rego/JSON trong Git). Tách bốn thành phần giúp test policy độc lập với HTTP layer.
+</div>
+
+<h3 id="part6-4">6.4 Graph TD — ReBAC tuple &amp; userset rewrite</h3>
+
+<pre class="mermaid">graph TD
+    A["user:alice"] -->|"group:eng#member@user:alice"| G["group:eng"]
+    G -->|"document:readme#viewer@group:eng"| D["document:readme"]
+    F["folder:7"] -->|"document:readme#parent@folder:7"| D
+    B["user:bob"] -->|"folder:7#viewer@user:bob"| F
+    D -. rewrite .-> V["viewer = direct | member of viewer-group | inherited parent#viewer"]</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.4</div>
+  Tuple có dạng <code>subject#relation@object</code>. Alice được <code>viewer</code> trên <code>document:readme</code> <strong>gián tiếp</strong> vì: (1) alice là <code>member</code> của <code>group:eng</code>, và (2) <code>group:eng</code> là <code>viewer</code> của document — userset rewrite. Bob được <code>viewer</code> trên document qua <code>folder:7</code> vì document có <code>parent</code> là folder và bob viewer folder. Rule <code>viewer → direct | parent*</code> được DFS mở rộng; chu trình (A parent B, B parent A) phải bị visited-set chặn.
+</div>
+
+<h3 id="part6-5">6.5 Sequence — 1 request qua PEP/PDP với audit</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant P as PEP (middleware)
+    participant D as PDP
+    participant I as PIP (tenant DB)
+    participant A as Audit Log
+    participant S as Service
+    C->>P: GET /api/orders/42 (JWT)
+    P->>P: extract principal (Lesson 33)
+    P->>I: fetch tenant/owner attrs (~1ms)
+    I-->>P: {tenant: "A", owner: "alice"}
+    P->>D: decide(alice, read, order:42)
+    D-->>P: ALLOW (reason: owner-match, policy v12)
+    P->>A: log decision_id, subject, reason (~0.5ms)
+    P->>S: proceed
+    S-->>C: 200 + order body
+    Note over P,D: nếu DENY → P trả 404/403, không gọi S</pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.5</div>
+  Latency từng bước: PIP fetch (~1ms, cache được), PDP decide (&lt;1ms in-process), audit log (async append). Quan trọng: <strong>Service không chạy nếu DENY</strong> — PEP chặn trước controller business. Audit log ghi cả ALLOW lẫn DENY với reason code để điều tra sau sự cố (PART 8, audit gap).
+</div>
+
+<h3 id="part6-6">6.6 HTML-CSS mini — 3 card mô hình</h3>
+
+<pre><code class="language-markup">&lt;div class="models"&gt;
+  &lt;div class="card rbac"&gt;&lt;h3&gt;RBAC&lt;/h3&gt;
+    &lt;p&gt;&lt;b&gt;Input:&lt;/b&gt; role của user&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Decision:&lt;/b&gt; permission ∈ role?&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Dùng khi:&lt;/b&gt; vai trò ổn định, cần audit đơn giản&lt;/p&gt;&lt;/div&gt;
+  &lt;div class="card abac"&gt;&lt;h3&gt;ABAC&lt;/h3&gt;
+    &lt;p&gt;&lt;b&gt;Input:&lt;/b&gt; attributes + context&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Decision:&lt;/b&gt; policy tree true?&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Dùng khi:&lt;/b&gt; điều kiện số tiền, thời gian, tenant&lt;/p&gt;&lt;/div&gt;
+  &lt;div class="card rebac"&gt;&lt;h3&gt;ReBAC&lt;/h3&gt;
+    &lt;p&gt;&lt;b&gt;Input:&lt;/b&gt; graph quan hệ&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Decision:&lt;/b&gt; đường quan hệ tồn tại?&lt;/p&gt;
+    &lt;p&gt;&lt;b&gt;Dùng khi:&lt;/b&gt; chia sẻ từng đối tượng kiểu Drive&lt;/p&gt;&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+
+<div class="callout">
+  <div class="callout-title">Giải thích 6.6</div>
+  Ba card nhấn mạnh <strong>input → decision → bối cảnh</strong>. RBAC trả lời bằng <em>bảng tra tĩnh</em> (nhanh, dễ audit, kém linh hoạt). ABAC trả lời bằng <em>predicate</em> (mạnh, phức tạp, phụ thuộc attribute quality). ReBAC trả lời bằng <em>tồn tại đường đi</em> (mạnh cho sharing, đắt hơn về traversal).
+</div>
+
+<hr>
+
+<h2 id="part7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="part7-case1">Tình huống 1 — Payment system multi-tenant (production)</h3>
+<p>Hệ thống thanh toán có 3 lớp check cho 1 request <code>POST /refunds</code>:</p>
+<ol>
+<li><strong>RBAC</strong> (nội bộ): user có role <code>ops</code> → permission <code>txn:refund</code>?</li>
+<li><strong>ABAC</strong> (nghiệp vụ): <code>amount ≤ subject.limit AND currency == resource.currency AND time ∈ bankingHours AND branch == subject.branch</code></li>
+<li><strong>ReBAC</strong> (chứng từ): payee có quan hệ <code>editor</code> với hợp đồng đính kèm (<code>contract:9#editor@user:carol</code>)?</li>
+</ol>
+<p>Pipeline TypeScript — <strong>any-DENY → deny</strong> (deny-overrides xuyên lớp):</p>
+
+<pre><code class="language-typescript">// payment-authz.ts
+type Decision = { allow: boolean; reason: string };
+
+async function authorizeHybrid(req: {
+  subject: { id: string; roles: string[]; limit: number; branch: string; tenant: string };
+  action: string;
+  resource: { id: string; tenant: string; amount: number; currency: string; branch: string; owner: string };
+  env: { time: string };
+  contractId?: string;
+}): Promise&lt;Decision&gt; {
+  const reasons: string[] = [];
+
+  // Lớp 1: RBAC — map action sang permission có namespace (refund → txn:refund)
+  const permission = req.action === "refund" ? "txn:refund" : `order:${req.action}`;
+  const rbac = checkRbac(req.subject.id, permission); // PART 3 (truyền userId)
+  if (!rbac.allow) return { allow: false, reason: `RBAC: ${rbac.reason}` };
+  reasons.push(`RBAC ok: ${rbac.reason}`);
+
+  // Lớp 2: ABAC
+  const abac = evaluateAbac(req); // deny-overrides, fail-closed
+  if (!abac.allow) return { allow: false, reason: `ABAC: ${abac.reason}` };
+  reasons.push(`ABAC ok: ${abac.reason}`);
+
+  // Lớp 3: ReBAC (chỉ khi có chứng từ)
+  if (req.contractId) {
+    const rebac = checkRebac(`user:${req.subject.id}`, "editor", `contract:${req.contractId}`);
+    if (!rebac.allow) return { allow: false, reason: `ReBAC: ${rebac.reason}` };
+    reasons.push(`ReBAC ok: ${rebac.reason}`);
+  }
+
+  return { allow: true, reason: reasons.join(" | ") };
+}</code></pre>
+
+<p><strong>Yêu cầu vận hành:</strong> PCI-DSS/SOX/AI Act yêu cầu <strong>ai được quyền gì</strong> phải audit được → mỗi decision có <code>decision_id, subject, action, resource, policy_version, reason</code>. Migration từ <code>if (user.role === 'admin')</code> rải rác sang policy service dùng <strong>strangler pattern</strong>: viết wrapper mới, gọi song song, log so sánh, rồi cutover.</p>
+
+<h3 id="part7-case2">Tình huống 2 — E-commerce / social sharing (Google Drive-style)</h3>
+<p>Supplier share price list với store: tuple OpenFGA-style</p>
+
+<pre><code class="language-plaintext">store:42#viewer@user:bob
+folder:x#parent@folder:y
+document:price-list#parent@folder:x</code></pre>
+
+<p>Bob viewer <code>folder:x</code> → suy ra viewer <code>document:price-list</code> (kế thừa parent). So sánh thực tế:</p>
+<ul>
+<li><strong>GitHub:</strong> hybrid — org/team (RBAC) + repository visibility bits (ReBAC-style <code>collaborator</code>, <code>team#member</code>).</li>
+<li><strong>Spotify Backstage, Netflix:</strong> group membership + resource-level grant — ReBAC với userset.</li>
+<li><strong>Google Drive/Zanzibar:</strong> ReBAC thuần, tuple store riêng, consistency mạnh.</li>
+</ul>
+
+<div class="callout success">
+  <div class="callout-title">Bài học</div>
+  <strong>"chia sẻ 1 file cho 1 người" không diễn đạt được bằng role</strong> (role <code>shareable-with-bob</code> là role sprawl). Đó là lúc ReBAC bắt buộc.
+</div>
+
+<hr>
+
+<h2 id="part8">PART 8 – Failure Scenarios</h2>
+
+<table>
+<thead>
+<tr><th>#</th><th>Lỗi</th><th>Cơ chế</th><th>Phát hiện</th><th>Xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><strong>BOLA / IDOR (OWASP API1:2023)</strong></td><td>Check JWT nhưng không check <code>resource.owner</code></td><td>Log bất thường: 1 principal đọc N id liên tiếp; 404/403 ratio</td><td>Object-level <code>authorize()</code> <strong>bắt buộc</strong> trong repository/service layer; trả 404 để tránh oracle</td></tr>
+<tr><td>2</td><td><strong>Privilege escalation (mass assignment)</strong></td><td><code>PUT /users/me {roles:["admin"]}</code></td><td>Log role change bất thường; diff role trước/sau</td><td>Whitelist field; deny self-elevation; role chỉ đổi qua quy trình admin</td></tr>
+<tr><td>3</td><td><strong>Missing deny / default-allow</strong></td><td>Policy chỉ liệt kê ALLOW</td><td>Test suite không có deny case</td><td><strong>Default-deny</strong>; viết test deny-case đầu tiên</td></tr>
+<tr><td>4</td><td><strong>TOCTOU stale cache</strong></td><td>Cache "allowed" 5' sau khi revoke</td><td>User đã revoke vẫn truy cập được</td><td>Short TTL session-bound; revocation push; Zanzibar revision check</td></tr>
+<tr><td>5</td><td><strong>Policy injection / encoding</strong></td><td><code>role=admin%00</code>, Unicode normalization, path traversal đổi id</td><td>Payload lạ trong role/id</td><td>Canonicalize id &amp; role trước khi check; validate schema</td></tr>
+<tr><td>6</td><td><strong>ReBAC depth explosion</strong></td><td>Userset nesting 1000 level → CPU DoS</td><td>p99 check latency spike; timeout rate</td><td>Max depth, cycle detection, timeout <strong>fail-closed</strong></td></tr>
+<tr><td>7</td><td><strong>Tenant leak (cross-tenant)</strong></td><td>Resolve theo id không lọc tenant</td><td>Cross-tenant query trong audit</td><td>Mọi query <code>WHERE tenant_id = $session.tenant</code>; test ngay</td></tr>
+<tr><td>8</td><td><strong>Audit gap</strong></td><td>DENY không log reason</td><td>Không điều tra được incident</td><td>Mỗi decision: <code>decision_id, subject, action, resource, policy_version, reason</code></td></tr>
+</tbody>
+</table>
+
+<p><strong>Metrics giám sát:</strong> 403-rate anomaly, decision log sampling, p99 PDP latency, revocation propagation lag.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="part9-table1">Bảng 1 — So sánh các giải pháp</h3>
+<table>
+<thead>
+<tr><th>Solution</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>Hard-coded if/role-check</td><td>Nhanh, không phụ thuộc</td><td>Rải rác, không audit, khó test deny</td><td>Thấp khi viết, cao khi sửa</td><td>Rất nhanh</td><td>Thấp → tech debt cao</td><td>Prototype, 1 service nhỏ</td></tr>
+<tr><td>RBAC (flat + hierarchy)</td><td>Đơn giản, audit dễ, chuẩn NIST</td><td>Kém linh hoạt cho điều kiện/context</td><td>Thấp</td><td>Rất nhanh (O(roles))</td><td>Thấp</td><td>Vai trò nội bộ ổn định</td></tr>
+<tr><td>RBAC + ABAC</td><td>Linh hoạt nghiệp vụ (số tiền, giờ)</td><td>Policy phức tạp, attribute quality quyết định</td><td>Trung bình</td><td>Nhanh–trung bình (PIP fetch)</td><td>Trung bình</td><td>Banking, multi-tenant conditions</td></tr>
+<tr><td>ReBAC (Zanzibar/OpenFGA)</td><td>Chia sẻ từng object, userset</td><td>Graph traversal đắt, cần consistency</td><td>Cao</td><td>Trung bình (depth × branching)</td><td>Cao (storage riêng)</td><td>Drive-style sharing, social</td></tr>
+<tr><td>Hybrid RBAC+ABAC+ReBAC</td><td>Phủ đủ 3 loại quy tắc</td><td>3 lớp phải nhất quán; debug khó</td><td>Cao</td><td>Trung bình</td><td>Cao</td><td>Payment, SaaS phức tạp</td></tr>
+<tr><td>External policy engine (OPA/Cedar/XACML)</td><td>Policy-as-code, tách deploy</td><td>Network hop, learning curve Rego</td><td>Trung bình</td><td>Nhanh nếu sidecar</td><td>Trung bình</td><td>Nhiều service, cần compliance</td></tr>
+<tr><td>DB-level (Postgres RLS)</td><td>Defense in depth, khó bypass</td><td>Chỉ chặn ở DB, không có reason code</td><td>Thấp</td><td>Nhanh (query plan)</td><td>Thấp</td><td>Lớp cuối, không thay PDP</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-table2">Bảng 2 — Ma trận lựa chọn theo yêu cầu</h3>
+<table>
+<thead>
+<tr><th>Yêu cầu</th><th>Hard-code</th><th>RBAC</th><th>RBAC+ABAC</th><th>ReBAC</th><th>Hybrid</th><th>OPA</th><th>RLS</th></tr>
+</thead>
+<tbody>
+<tr><td>Multi-tenant isolation</td><td>✗</td><td>⚠ (role per tenant → sprawl)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Sharing giữa user theo object</td><td>✗</td><td>✗</td><td>⚠</td><td>✓✓</td><td>✓✓</td><td>✓</td><td>✗</td></tr>
+<tr><td>Ngưỡng số tiền/thời gian</td><td>⚠</td><td>✗</td><td>✓✓</td><td>✗</td><td>✓✓</td><td>✓✓</td><td>✗</td></tr>
+<tr><td>Auditable reason code</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓✓</td><td>✗</td></tr>
+<tr><td>Low latency p99 &lt; 5ms</td><td>✓✓</td><td>✓✓</td><td>✓</td><td>⚠</td><td>⚠</td><td>✓ (local)</td><td>✓✓</td></tr>
+<tr><td>Không đổi deploy khi sửa policy</td><td>✗</td><td>✗</td><td>⚠</td><td>⚠</td><td>⚠</td><td>✓✓</td><td>⚠</td></tr>
+</tbody>
+</table>
+
+<p><strong>Trade-off tổ chức:</strong> ai sở hữu policy — dev team (nhanh nhưng role sprawl) vs security team (đúng nhưng bottleneck)? Khi nào tách "authorization service" thành platform team → xem PART 11.</p>
+
+<hr>
+
+<h2 id="part10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="part10-lab1">Lab 1 — Fix BOLA trong e-commerce API (TypeScript/Express, gần production)</h3>
+<p><strong>Problem:</strong> <code>GET/DELETE /orders/:id</code> chỉ validate JWT; attacker sửa id.</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Thêm <code>authorize()</code> check <code>resource.tenantId === principal.tenant</code> + ownership/role.</li>
+<li>Trả <strong>404</strong> khi không có quyền (không 403 — tránh existence oracle).</li>
+<li>Audit log cho mọi decision.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// lab1-starter.ts
+import express from "express";
+const app = express();
+app.use(express.json());
+
+// Fake auth middleware (Lesson 33 đã cover JWT thật)
+function authenticateJWT(req: any, res: any, next: any) {
+  const token = req.headers.authorization?.replace("Bearer ", "");
+  // decode giả định
+  const fake: Record&lt;string, any&gt; = {
+    "tok-alice": { sub: "alice", tenant: "A", roles: ["customer"] },
+    "tok-admin": { sub: "admin1", tenant: "A", roles: ["admin"] },
+    "tok-eve":   { sub: "eve",   tenant: "B", roles: ["customer"] },
+  };
+  const principal = fake[token ?? ""];
+  if (!principal) return res.status(401).json({ error: "unauthorized" });
+  req.principal = principal;
+  next();
+}
+
+interface Order { id: string; tenantId: string; ownerId: string; total: number }
+const orders: Order[] = [
+  { id: "42", tenantId: "A", ownerId: "alice", total: 100 },
+  { id: "43", tenantId: "A", ownerId: "bob",   total: 200 },
+  { id: "99", tenantId: "B", ownerId: "eve",   total: 300 },
+];
+
+const audit: any[] = [];
+
+// TODO TASK 1: viết middleware requirePermission(permission)
+// TODO TASK 2: sửa 2 route dưới để resolve resource TRƯỚC, check SAU
+app.get("/api/orders/:id", authenticateJWT, (req, res) =&gt; {
+  const order = orders.find(o =&gt; o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: "not found" });
+  // TODO: authorize(principal, "order:read", order) — sai sót BOLA nằm ở dòng dưới
+  res.json(order);
+});
+
+app.delete("/api/orders/:id", authenticateJWT, (req, res) =&gt; {
+  const idx = orders.findIndex(o =&gt; o.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: "not found" });
+  // TODO: authorize(... "order:cancel" ...)
+  orders.splice(idx, 1);
+  res.status(204).end();
+});
+
+export { app, orders, audit };</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết <code>requirePermission(permission)</code> middleware (PEP).</li>
+<li>Sửa 2 route: resolve resource trước → check tenant + ownership/role → mới trả data. Không có quyền → <strong>404</strong> + audit.</li>
+<li>Viết 5 test (vitest):</li>
+</ol>
+
+<pre><code class="language-typescript">// lab1.test.ts (vitest)
+import { describe, it, expect } from "vitest";
+import request from "supertest";
+import { app } from "./lab1-starter";
+
+describe("BOLA fix", () =&gt; {
+  it("owner OK: alice đọc order 42", async () =&gt; {
+    const r = await request(app).get("/api/orders/42")
+      .set("Authorization", "Bearer tok-alice");
+    expect(r.status).toBe(200);
+  });
+  it("cùng tenant non-owner → 404 (không 403)", async () =&gt; {
+    // alice cố đọc order 43 (cùng tenant A, owner bob)
+    const r = await request(app).get("/api/orders/43")
+      .set("Authorization", "Bearer tok-alice");
+    expect(r.status).toBe(404);
+  });
+  it("cross-tenant → 404", async () =&gt; {
+    const r = await request(app).get("/api/orders/99") // tenant B
+      .set("Authorization", "Bearer tok-alice");        // tenant A
+    expect(r.status).toBe(404);
+  });
+  it("admin role OK đọc order 43", async () =&gt; {
+    const r = await request(app).get("/api/orders/43")
+      .set("Authorization", "Bearer tok-admin");
+    expect(r.status).toBe(200);
+  });
+  it("thiếu claim/token → 401", async () =&gt; {
+    const r = await request(app).get("/api/orders/42");
+    expect(r.status).toBe(401);
+  });
+});</code></pre>
+
+<p><strong>Expected behavior:</strong> 5/5 pass.</p>
+<p><strong>Hints:</strong> Đừng tin <code>req.params.id</code> chưa qua tenant scope. Resolve resource theo id <strong>kèm tenant filter</strong>, rồi mới check.</p>
+<p><strong>Acceptance criteria:</strong> Không route nào truy cập resource mà không qua policy layer; checklist review: mọi handler gọi <code>authorize</code>.</p>
+<p><strong>Extension:</strong> Thêm <code>DELETE</code> permission <code>order:cancel</code> + hierarchy (<code>admin &gt; ops &gt; customer</code>).</p>
+
+<h3 id="part10-lab2">Lab 2 — ABAC Policy Engine cho giao dịch ngân hàng (TypeScript)</h3>
+<p><strong>Problem:</strong> Nhân viên refund ≤ limit của mình, trong giờ làm việc, cùng chi nhánh — <strong>trừ khi role <code>auditor</code></strong> (deny-overrides: auditor xem được nhưng không được refund).</p>
+<p><strong>Requirements:</strong> <code>PolicyEngine</code> với <code>{effect, conditions[]}</code>; evaluator deny-overrides; operators <code>eq, in, lte, between, timeWindow</code>; attributes từ subject/resource/environment (PIP mock).</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// lab2-starter.ts
+type Attr = string | number | boolean | undefined;
+interface Condition {
+  key: string; // "subject.limit" | "resource.amount" | "env.time"
+  op: "eq" | "in" | "lte" | "gte" | "between" | "timeWindow";
+  value: any;
+}
+interface Policy {
+  id: string;
+  effect: "permit" | "deny";
+  actions: string[];
+  conditions: Condition[];
+}
+interface EvalResult {
+  decision: "PERMIT" | "DENY" | "NOT_APPLICABLE" | "INDETERMINATE";
+  matchingPolicies: string[];
+  reason: string;
+}
+
+// TODO TASK 1: viết evaluator deny-overrides
+export function evaluate(
+  policies: Policy[],
+  subject: Record&lt;string, Attr&gt;,
+  resource: Record&lt;string, Attr&gt;,
+  action: string,
+  env: Record&lt;string, Attr&gt;,
+): EvalResult { /* ... */ }
+
+// TODO TASK 2–4: thêm policies + tests
+export const samplePolicies: Policy[] = [
+  // p-limit: permit refund nếu amount &lt;= subject.limit
+  // p-branch: permit nếu resource.branch == subject.branch
+  // p-hours: permit nếu env.time trong timeWindow
+  // p-auditor-deny: DENY action=refund nếu subject.roles in ["auditor"]  ← denyOverrides
+];</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Viết evaluator: duyệt policy, lọc theo action; mỗi condition thiếu attribute → <strong>INDETERMINATE</strong> (fail-closed → DENY ở cuối).</li>
+<li>Thêm 3 policy permit: limit, branch-match, working-hours.</li>
+<li>Thêm deny policy cho <code>auditor</code>.</li>
+<li>8 test cases — mẫu:</li>
+</ol>
+
+<pre><code class="language-typescript">it("deny luôn thắng permit: auditor amount=10 limit=99999 vẫn DENY", () =&gt; {
+  const r = evaluate(samplePolicies,
+    { id: "e1", roles: ["auditor"], limit: 99999, branch: "HN" },
+    { amount: 10, branch: "HN" }, "refund",
+    { time: "2026-03-14T10:00:00" });
+  expect(r.decision).toBe("DENY");
+});
+it("thiếu attribute → INDETERMINATE → fail-closed DENY", () =&gt; {
+  const r = evaluate(samplePolicies,
+    { id: "e2", roles: ["ops"], branch: "HN" }, // thiếu limit
+    { amount: 10, branch: "HN" }, "refund", { time: "10:00" });
+  expect(r.decision).toBe("DENY");
+});
+// ... thêm 6 cases: amount&gt;limit, branch mismatch, outside hours,
+// permit hợp lệ, non-refund action NOT_APPLICABLE, deny+permit → DENY, etc.</code></pre>
+
+<p><strong>Expected:</strong> <code>evaluate</code> trả <code>{decision, matchingPolicies[], reason}</code>; 8/8 test; <strong>deny luôn thắng permit</strong>.</p>
+<p><strong>Acceptance criteria:</strong> 8/8 test pass; mọi case thiếu attribute trả <code>INDETERMINATE</code> → fail-closed <code>DENY</code>; deny policy thắng mọi permit (kể cả amount nhỏ, limit lớn); evaluator không throw exception trên input thiếu field.</p>
+<p><strong>Hints:</strong> Short-circuit nhưng vẫn phải ghi reason. Thiếu attribute ≠ false — là INDETERMINATE → fail-closed.</p>
+<p><strong>Extension:</strong> Port 1 policy sang Java <code>PermissionEvaluator</code> hoặc OPA Rego để đối chiếu syntax:</p>
+
+<pre><code class="language-bash"># OPA Rego (đối chiếu)
+default allow = false
+allow {
+  input.action == "refund"
+  input.resource.amount &lt;= input.subject.limit
+  not is_auditor
+}
+is_auditor { input.subject.roles[_] == "auditor" }</code></pre>
+
+<h3 id="part10-lab3">Lab 3 — ReBAC check engine kiểu Zanzibar mini (TypeScript, gần production)</h3>
+<p><strong>Problem:</strong> Google Drive-style: share file với individual, group, "anyone trong công ty"; relation kế thừa qua <code>parent</code>.</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Tuple store <code>Set&lt;'subject#relation@object'&gt;</code>.</li>
+<li>Check DFS với userset rewrite: <code>viewer = direct | member of viewer-group | inherited from parent#viewer</code>.</li>
+<li>Cycle detection + max depth 10; memoization theo <code>(subject, relation, object)</code>.</li>
+<li>API: <code>writeTuple</code>, <code>deleteTuple</code>, <code>check</code>, <code>expand</code> (tùy chọn).</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// lab3-starter.ts
+const MAX_DEPTH = 10;
+const tuples = new Set&lt;string&gt;();
+const memo = new Map&lt;string, boolean&gt;();
+
+export function writeTuple(t: string) { tuples.add(t); memo.clear(); }
+export function deleteTuple(t: string) { tuples.delete(t); memo.clear(); }
+
+export function check(subject: string, relation: string, object: string): boolean {
+  const key = `${subject}|${relation}|${object}`;
+  if (memo.has(key)) return memo.get(key)!;
+  const r = dfs(subject, relation, object, 0, new Set());
+  memo.set(key, r);
+  return r;
+}
+
+function dfs(subject: string, relation: string, object: string,
+             depth: number, path: Set&lt;string&gt;): boolean {
+  if (depth &gt; MAX_DEPTH) return false; // fail-closed
+  const step = `${subject}#${relation}@${object}`;
+  if (path.has(step)) return false;      // cycle
+  const next = new Set(path).add(step);
+
+  // TODO: (1) direct tuple (2) group membership (3) parent inheritance
+  // Trace: alice viewer document:1 ← via folder:7 parent
+  return false;
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement <code>check</code> với 3 rewrite rules.</li>
+<li>Tests: direct grant; group membership; parent inheritance; cycle A→B→A không treo; depth limit fail-closed; deleteTuple revoke → check trả false sau khi xóa.</li>
+<li>Đo p99 latency trên 100k tuples.</li>
+</ol>
+
+<p><strong>Expected:</strong> 6 test pass; demo trace: <code>alice viewer doc:1 ← via folder:7 parent</code>.</p>
+<p><strong>Hints:</strong> Chuẩn hóa tuple. <strong>Visited set phải path-local</strong> (không phải global) để vẫn đúng với DAG có nhiều đường đi.</p>
+<p><strong>Acceptance:</strong> Đúng semantics, không infinite loop, latency &lt; 5ms cho graph 10k nodes (local).</p>
+<p><strong>Extension:</strong> <code>deleteTuple</code> + cache invalidation theo version; mô phỏng "shadow read" consistency check (Zanzibar).</p>
+
+<hr>
+
+<h2 id="part11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong> Implement đúng <strong>1 mô hình</strong> trong phạm vi service của mình; viết được <strong>deny-case test</strong>; biết middleware/decorator đặt ở đâu (PEP). Senior giỏi = không bao giờ để route nào chạm DB mà thiếu <code>authorize()</code>.</p>
+
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li>Chuẩn hóa <strong>một interface</strong> <code>authorize(subject, action, resource)</code> xuyên nhiều service.</li>
+<li>Di chuyển policy ra khỏi code bằng <strong>strangler pattern</strong>.</li>
+<li>Chọn &amp; vận hành authorization service (OpenFGA / Keto / OPA): capacity planning cho check latency, revocation &amp; consistency strategy.</li>
+<li>Thiết kế migration không downtime: <strong>shadow mode</strong> — log quyết định mới song song với code cũ rồi so sánh trước khi cutover.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li><strong>Policy là tài sản tổ chức</strong> — ai viết, ai review, version như code (<strong>policy-as-code, GitOps</strong> cho RBAC).</li>
+<li>Hợp nhất identity &amp; authz across product line; compliance (SOC2, PCI-DSS, AI Act) yêu cầu audit trail của authorization.</li>
+<li><strong>Build vs buy:</strong> self-host Zanzibar-like vs managed service — tính TCO, không chỉ license.</li>
+<li>Ảnh hưởng đa-team: platform team cung cấp <strong>SDK PEP</strong>, product team viết policy.</li>
+<li>Trade-off tổ chức: decentralize (team tự thêm role → <strong>role sprawl</strong>) vs centralize (<strong>bottleneck security review</strong>).</li>
+</ul>
+
+<h3>Case study đa-team: Centralize authorization tại FinLedger (mô phỏng, số liệu minh hoạ)</h3>
+
+<p><strong>Scenario:</strong> FinLedger — fintech SaaS B2B, 200 engineers, 40 microservices, 15K business customers. Sau 4 năm phát triển nhanh, mỗi team tự implement authorization: Payment dùng hardcoded <code>if (user.role === 'admin')</code>, Reporting dùng RBAC table trong DB riêng, DocumentSharing dùng ReBAC tự viết (buggy). Hậu quả: <strong>3 security incident trong 6 tháng</strong> (2 BOLA, 1 cross-tenant leak), SOC2 audit fail 2 lần liên tiếp, 1 customer churn vì data leak. CTO yêu cầu: <em>"Chuẩn hóa authorization trong 6 tháng"</em> — quyết định Principal-level vì đụng 8 team, compliance deadline, và risk tolerance khác nhau.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payment</strong></td><td>12 eng</td><td>PCI-DSS compliance deadline 4 tháng; không muốn đụng code đang chạy</td><td>"Hardcoded role check đang work, đừng refactor"</td></tr>
+<tr><td><strong>Reporting</strong></td><td>8 eng</td><td>RBAC table trong DB riêng, 150 role, team tự quản lý</td><td>"RBAC của tôi đủ tốt, không cần centralize"</td></tr>
+<tr><td><strong>DocumentSharing</strong></td><td>6 eng</td><td>ReBAC tự viết có bug (cycle detection thiếu), 2 incident</td><td>"Cần fix gấp, nhưng không muốn migrate sang OpenFGA"</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>10 eng</td><td>Giảm ops burden — hiện 3 authorization implementation khác nhau</td><td>"Centralize hết sang OpenFGA, tôi vận hành"</td></tr>
+<tr><td><strong>Product A (CRM)</strong></td><td>15 eng</td><td>Ship feature mới, không muốn block bởi security review</td><td>"Authorization là việc security, không phải product"</td></tr>
+<tr><td><strong>Product B (Analytics)</strong></td><td>10 eng</td><td>Multi-tenant isolation đang yếu, customer complaint</td><td>"Cần giải pháp nhanh, không care kiến trúc"</td></tr>
+<tr><td><strong>Security</strong></td><td>5 eng</td><td>SOC2 audit fail, cần audit trail cho mọi authorization decision</td><td>"Mọi service phải log decision với reason code"</td></tr>
+<tr><td><strong>Compliance / Legal</strong></td><td>—</td><td>PCI-DSS, SOC2, AI Act — cần proof of authorization control</td><td>"Không approve giải pháp không audit được"</td></tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (5 deadlock cụ thể):</strong></p>
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Timeline</td><td>Security: centralize trong 3 tháng để pass audit</td><td>Payment: PCI-DSS deadline 4 tháng, không refactor</td><td>Compliance deadline vs feature delivery deadline</td></tr>
+<tr><td>Scope migrate</td><td>Platform: migrate hết 40 service sang OpenFGA</td><td>Reporting: giữ RBAC table, chỉ thêm audit log</td><td>Migrate = rủi ro cho team không được lợi gì</td></tr>
+<tr><td>Build vs buy</td><td>Platform: self-host OpenFGA (kiểm soát, không vendor lock-in)</td><td>Product: dùng managed service (Auth0/Okta, ít ops)</td><td>Khác cost center — Platform trả opex, Product trả license</td></tr>
+<tr><td>Policy ownership</td><td>Security: centralize policy review, mọi change phải qua security</td><td>Product: team tự viết policy, security chỉ audit</td><td>Velocity vs control</td></tr>
+<tr><td>Budget</td><td>Engineering: OpenFGA self-host $0 license, nhưng 2 FTE vận hành</td><td>Finance: prefer Opex predictable, không want headcount</td><td>Chưa ai quantify <strong>chi phí của status quo</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team + compliance → bắt buộc RFC, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"chọn authorization service nào"</em> thành <em>"chuẩn hóa authorization để pass audit và giảm incident"</em>, rồi tách thành 4 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Standard cho service MỚI</strong> — reversible, chốt trong 2 tuần: mọi service mới phải dùng SDK PEP chuẩn.</li>
+<li>(b) <strong>Migration path cho service CŨ</strong> — one-way door, plan theo quarter, ưu tiên service có incident cao.</li>
+<li>(c) <strong>Self-host vs managed</strong> — quyết định tài chính, cần TCO 3 năm.</li>
+<li>(d) <strong>Policy ownership model</strong> — quyết định tổ chức, cần agree trước khi migrate.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Reporting mất quyền tự quản lý role) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Compliance 30% · Security 25% · Velocity 20% · TCO 3 năm 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Standard mới: <strong>OpenFGA self-host</strong> cho ReBAC (DocumentSharing, CRM) + <strong>OPA sidecar</strong> cho ABAC (Payment, Reporting) — Security đạt audit trail, Platform đạt centralize.</li>
+<li>Migration: DocumentSharing migrate trong Q1 (incident cao nhất); Payment migrate trong Q2 (sau PCI-DSS); Reporting giữ RBAC table nhưng thêm audit log + OPA wrapper — Product A không bị block.</li>
+<li>Policy ownership: <strong>Product team viết policy</strong>, Security review policy có compliance impact (PCI, tenant isolation) — velocity + control.</li>
+<li>Revisit date: sau 6 tháng. Kill criteria: p99 check latency &gt; 20ms HOẶC incident rate không giảm 50% → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Trọng số</th><th>OpenFGA self-host</th><th>Managed Auth0/Okta</th><th>Status quo (decentralized)</th></tr>
+</thead>
+<tbody>
+<tr><td>Compliance (audit trail)</td><td>30%</td><td>5/5</td><td>4/5</td><td>1/5</td></tr>
+<tr><td>Security (incident reduction)</td><td>25%</td><td>5/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td>Velocity (time to migrate)</td><td>20%</td><td>3/5</td><td>4/5</td><td>5/5</td></tr>
+<tr><td>TCO 3 năm</td><td>15%</td><td>4/5</td><td>2/5</td><td>3/5</td></tr>
+<tr><td>Exit cost</td><td>10%</td><td>5/5</td><td>2/5</td><td>5/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>4.35</strong></td><td><strong>3.40</strong></td><td><strong>2.75</strong></td></tr>
+</tbody>
+</table>
+
+<h3>Phân tích định lượng: TCO 3 năm, cost of incident, sensitivity</h3>
+
+<p>Principal không bàn "centralize hay decentralize" — bàn <em>chi phí của status quo, ROI của migration, quyết định có robust trước sai lệch không</em>. Số liệu case study FinLedger (mô phỏng; loaded cost <strong>$100/h</strong>; 1 năm = 2000 giờ làm việc):</p>
+
+<p><strong>1. Chi phí của status quo — đo bằng incident + audit fail + engineering time:</strong></p>
+<pre><code class="language-none">costOfStatusQuo/năm ≈ (incident cost) + (audit fail cost) + (engineering time cho authorization scattered)
+
+FinLedger đo được từ incident report + ticket history (cách đo, không phải ước lượng):
+  incident   = 3 incident/năm × $50K trung bình (remediation + customer churn) = $150K/năm
+  audit fail = 2 lần/năm × $30K (penalty + remediation) = $60K/năm
+  eng time   = 40 service × 2h/tuần debug authorization = 4000h/năm = $400K/năm
+  → Tổng: $610K/năm
+
+"Chi phí ẩn" của decentralized authorization:
+  - Role sprawl: 150 role trong Reporting, 80 role trong Payment, không ai biết overlap
+  - Policy drift: cùng logic "owner can read" implement 5 cách khác nhau
+  - Onboarding cost: new engineer mất 2 tuần hiểu authorization của team mình
+  → Không quantify được trực tiếp, nhưng đo được qua eng time</code></pre>
+
+<p><strong>2. Cost of delay (CoD) — giá của việc KHÔNG quyết định:</strong></p>
+<pre><code class="language-none">CoD/năm = costOfStatusQuo tiếp tục + opportunity cost của engineering time
+
+Hướng 1 — hoãn migrate 1 năm:  CoD ≈ $610K/năm (status quo tiếp tục)
+Hướng 2 — migrate nhanh (3 tháng):  CoD ≈ migration risk (regression) + training time
+                                      ≈ $50K one-time + 200h training = $70K
+CoD của hoãn = $610K - $70K = $540K/năm
+→ Câu hỏi không phải "migrate hay không" mà là "migrate nhanh hay chậm, scope nào"</code></pre>
+
+<p><strong>3. TCO 3 năm — 3 phương án:</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần (3 năm)</th><th>A: Status quo (decentralized)</th><th>B: Managed Auth0/Okta</th><th>C: OpenFGA self-host + OPA — <strong>đã chọn</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>License / subscription</td><td>$0</td><td>$15K/tháng × 36 = $540K</td><td>$0 (open source)</td></tr>
+<tr><td>Infrastructure (hosting)</td><td>$0</td><td>$0 (managed)</td><td>$2K/tháng × 36 = $72K (cloud hosting)</td></tr>
+<tr><td>Engineering time (migration)</td><td>$0</td><td>200h × $100 = $20K</td><td>800h × $100 = $80K (40 service × 20h)</td></tr>
+<tr><td>Ops / maintenance</td><td>$0</td><td>$0 (managed)</td><td>2 FTE × 3 năm = $600K</td></tr>
+<tr><td>Incident cost</td><td>$150K/năm × 3 = $450K</td><td>$50K/năm × 3 = $150K (giảm 67%)</td><td>$30K/năm × 3 = $90K (giảm 80%)</td></tr>
+<tr><td>Audit fail cost</td><td>$60K/năm × 3 = $180K</td><td>$0 (pass audit)</td><td>$0 (pass audit)</td></tr>
+<tr><td>Engineering time (debug authz)</td><td>$400K/năm × 3 = $1.2M</td><td>$200K/năm × 3 = $600K (giảm 50%)</td><td>$100K/năm × 3 = $300K (giảm 75%)</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>≈ $1.83M</strong></td><td><strong>≈ $1.31M</strong></td><td><strong>≈ $1.14M</strong> ✓</td></tr>
+</tbody>
+</table>
+
+<p><strong>Đọc bảng</strong>: phương án A (status quo) đắt nhất vì incident + audit fail + engineering time scattered. Phương án B (managed) rẻ hơn A nhưng license $540K nuốt hết tiết kiệm. Phương án C (self-host) đắt về ops ($600K) nhưng tiết kiệm được $690K từ incident + audit + eng time. <strong>Break-even phương án C vs A</strong>: $1.14M - $1.83M = -$690K tiết kiệm trong 3 năm ≈ <strong>tiết kiệm $230K/năm</strong>. ROI = $690K / ($80K migration + $600K ops) ≈ <strong>1.01</strong> — hòa vốn sau 3 năm, nhưng giảm risk (incident, audit fail) không quantify được.</p>
+
+<p><strong>4. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<table>
+<thead>
+<tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+</thead>
+<tbody>
+<tr><td>Incident rate −50%</td><td>Chỉ 1.5 incident/năm thay vì 3</td><td>A: $1.6M; C: $1.05M</td><td><strong>Không</strong> — C vẫn thắng; đừng dùng "incident có thể giảm" làm cái cớ trì hoãn</td></tr>
+<tr><td>Ops cost +50%</td><td>2 FTE → 3 FTE (khó hơn ước tính)</td><td>C: $1.44M</td><td>C vẫn thắng A ($1.83M), nhưng gap thu hẹp → cần estimate ops bằng spike 2 tuần, không phải ngồi bàn vô hạn</td></tr>
+<tr><td>Migration time +100%</td><td>800h → 1600h (complexity cao hơn)</td><td>C: $1.22M</td><td>Không — migration cost chỉ $80K, tăng gấp đôi cũng chỉ $80K thêm</td></tr>
+<tr><td>Managed license −50%</td><td>$15K/tháng → $7.5K/tháng</td><td>B: $1.04M</td><td><strong>Đổi</strong> — khi đó B thắng C; đây là lúc negotiate với vendor HOẶC chọn B nếu không muốn self-host</td></tr>
+<tr><td>Compliance deadline hoãn 1 năm</td><td>Audit fail cost $0 trong năm đầu</td><td>A: $1.65M; C: $1.14M</td><td>Không — C vẫn thắng, nhưng urgency giảm → có thể migrate chậm hơn, giảm risk</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<div class="callout-title">Quy tắc sensitivity cho Principal</div>
+<p>Nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (verify vendor pricing, đo migration complexity thật, ước tính lại ops) rồi chốt, đừng tin điểm số. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date vào decision record. Trường hợp C ở trên: thắng trên mọi trục hợp lý trừ "managed license giảm 50%" = chắc chắn, nhưng cần negotiate với vendor để confirm pricing.</p>
+</div>
+
+<h3>Framework: Authorization Decision Matrix + Migration Rubric</h3>
+
+<p>Principal không quyết định "dùng OpenFGA hay OPA" — quyết định <strong>policy ownership model</strong> và <strong>migration strategy</strong>. Template dưới đây điền được cho mọi organization:</p>
+
+<pre><code class="language-none">════════════════════════════════════════════════════════
+AUTHORIZATION DECISION MATRIX — điền cho mỗi service
+════════════════════════════════════════════════════════
+Service: ________    Team: ________    Date: __/__
+
+1. Authorization model (chọn 1-2):
+   □ RBAC — role ổn định, ít điều kiện context
+   □ ABAC — điều kiện nghiệp vụ (số tiền, thời gian, tenant)
+   □ ReBAC — chia sẻ từng object (Drive-style)
+   □ Hybrid — kết hợp 2-3 mô hình
+
+2. Compliance requirement:
+   □ PCI-DSS — cần audit trail cho mọi payment authorization
+   □ SOC2 — cần proof of access control
+   □ AI Act — cần explainability cho AI-driven decision
+   □ None — internal tool, low risk
+
+3. Migration priority (score 1-5):
+   Incident rate: ____ (5 = nhiều incident nhất)
+   Compliance urgency: ____ (5 = deadline gần nhất)
+   Engineering pain: ____ (5 = debug authorization nhiều nhất)
+   Customer impact: ____ (5 = customer complaint nhiều nhất)
+
+   PRIORITY SCORE = trung bình 4 mục
+
+   ≥ 4.0 → MIGRATE Q1 (quarter này)
+   3.0-3.9 → MIGRATE Q2
+   2.0-2.9 → MIGRATE Q3-Q4
+   &lt; 2.0 → BACKLOG (chỉ khi có bandwidth)
+
+4. Implementation approach:
+   □ Greenfield — service mới, build từ đầu với SDK PEP
+   □ Strangler — wrap code cũ với PEP, migrate từng route
+   □ Big-bang — rewrite toàn bộ (chỉ khi service nhỏ &lt; 10 route)
+
+   Recommend: Strangler cho 80% service (risk thấp, rollback dễ)
+
+5. Policy ownership:
+   □ Product team viết policy, Security review
+   □ Security viết policy, Product team consume
+   □ Platform viết SDK, Product team viết policy
+
+   Recommend: Product team viết policy (velocity), Security review
+   compliance-impact policy (control)
+
+6. Audit requirement:
+   □ Mọi decision phải log: subject, action, resource, reason, policy_version
+   □ Chỉ DENY decision log (tiết kiệm storage)
+   □ Sample 10% decision log (giảm cost)
+
+   Recommend: Mọi decision log (compliance yêu cầu, debug dễ)
+
+Owner: ________    Reviewer: ________    Approver: ________
+Revisit date: __/__ (tối đa 6 tháng)
+════════════════════════════════════════════════════════</code></pre>
+
+<p><strong>Migration Rubric — ưu tiên migrate service nào trước:</strong></p>
+<table>
+<thead>
+<tr><th>Thứ tự ưu tiên</th><th>Migrate trước khi</th><th>Delay khi</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>1. Incident rate cao</strong></td><td>Service có ≥2 incident/năm liên quan authorization (BOLA, cross-tenant)</td><td>Service ổn định, ít incident → backlog</td></tr>
+<tr><td><strong>2. Compliance deadline gần</strong></td><td>Service đụng PCI-DSS/SOC2 trong &lt;6 tháng</td><td>Compliance deadline &gt;1 năm → migrate sau</td></tr>
+<tr><td><strong>3. Engineering pain cao</strong></td><td>Team spend &gt;10% time debug authorization</td><td>Team ít đụng authorization → backlog</td></tr>
+<tr><td><strong>4. Customer impact cao</strong></td><td>Customer complaint về data leak / access control</td><td>Internal tool, low customer impact → backlog</td></tr>
+<tr><td><strong>5. Reversibility cao</strong></td><td>Service nhỏ (&lt;20 route), migrate &lt;2 tuần</td><td>Service lớn (&gt;100 route), cần strangler pattern, migrate chậm</td></tr>
+</tbody>
+</table>
+
+<p><strong>Org governance model — ai quyết định gì:</strong></p>
+<table>
+<thead>
+<tr><th>Quyết định</th><th>Ai quyết định</th><th>Ai review</th><th>Ai approve</th></tr>
+</thead>
+<tbody>
+<tr><td>Chọn authorization model (RBAC/ABAC/ReBAC) cho service mới</td><td>Product team</td><td>Platform team</td><td>Tech Lead</td></tr>
+<tr><td>Viết policy cụ thể (rule, condition)</td><td>Product team</td><td>Security team (nếu compliance-impact)</td><td>Product Manager</td></tr>
+<tr><td>Thay đổi policy có compliance impact (PCI, tenant isolation)</td><td>Security team</td><td>Compliance / Legal</td><td>CISO</td></tr>
+<tr><td>Chọn authorization service (OpenFGA vs OPA vs managed)</td><td>Platform team</td><td>Security + Finance</td><td>Principal Engineer</td></tr>
+<tr><td>Migration strategy (greenfield vs strangler vs big-bang)</td><td>Platform team</td><td>Product team (affected)</td><td>Staff Engineer</td></tr>
+<tr><td>Audit log requirement (what to log, retention)</td><td>Security team</td><td>Compliance / Legal</td><td>CISO</td></tr>
+</tbody>
+</table>
+
+<div class="callout success">
+<div class="callout-title">Bài học Principal</div>
+<p>Principal không quyết định "dùng OpenFGA hay OPA" — quyết định <strong>policy ownership model</strong> (ai viết policy, ai review), <strong>migration strategy</strong> (ưu tiên service nào trước, strangler hay big-bang), và <strong>governance model</strong> (ai quyết định gì). Case study FinLedger cho thấy: TCO của status quo ($1.83M/3 năm) đắt hơn migrate ($1.14M/3 năm) vì incident + audit fail + engineering time scattered. Sensitivity analysis cho thấy recommendation robust trên mọi trục trừ "managed license giảm 50%" — khi đó cần negotiate với vendor. Framework (Decision Matrix + Migration Rubric + Governance Model) cho phép mọi team tự prioritize, không cần micromanage.</p>
+</div>
+
+<p>Không gán checklist cứng — đặt câu hỏi chiến lược:</p>
+<blockquote>
+<ul>
+<li>Ai có quyền sửa policy?</li>
+<li>Policy thay đổi bao lâu thì propagate đến mọi PEP?</li>
+<li>Bạn đo gì để biết policy đang <strong>sai</strong> (không phải code sai)?</li>
+<li>Chi phí của status quo là bao nhiêu? (incident + audit fail + engineering time)</li>
+<li>Nếu recommendation đổi khi xoay một giả định → quyết định mong manh, thu thập thêm dữ liệu trước khi chốt.</li>
+</ul>
+</blockquote>
+
+<hr>
+
+<h2 id="part12">PART 12 – Knowledge Assessment <em>(không hiện đáp án)</em></h2>
+
+<h3 id="part12-q">5 câu hiểu biết</h3>
+<ol>
+<li>Phân biệt <strong>PEP, PDP, PIP</strong> trong kiến trúc ABAC và chỉ ra mỗi component nằm ở đâu trong 1 request HTTP.</li>
+<li>Trong RBAC, <strong>role hierarchy</strong> mang lại gì và <strong>session role</strong> (đăng nhập chỉ active 1 role) khác <strong>static role</strong> như thế nào?</li>
+<li>Zanzibar dùng tuple <code>subject#relation@object</code> — giải thích <strong>userset rewrite rule</strong> và cách nó biểu diễn <code>editor ⊂ viewer</code>.</li>
+<li>Tại sao <strong>deny-overrides</strong> là combiner phổ biến nhất cho ABAC? Cho 1 tình huống <strong>permit-override</strong> gây hậu quả.</li>
+<li>Tại sao trả <strong>403 khác 404</strong> về mặt security? Khi nào nên trả cái nào?</li>
+</ol>
+
+<h3 id="part12-case">3 phân tích tình huống</h3>
+<ol start="6">
+<li>Service mất kết nối tới policy store (PDP down) trong 2 phút — bạn <strong>fail-open</strong> hay <strong>fail-closed</strong>? Lập luận cho read vs write path riêng.</li>
+<li>Log cho thấy 3.000 request <strong>DENY</strong> trong 1 giây với cùng policy version — chẩn đoán 3 nguyên nhân có thể và cách verify từng nguyên nhân.</li>
+<li>Đội product muốn "user tự chia sẻ file bằng link cho bất kỳ ai trong company" — mô hình nào phù hợp (RBAC/ABAC/ReBAC/hybrid)? Giải thích tuple/policy bạn sẽ viết.</li>
+</ol>
+
+<h3 id="part12-design">2 thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế authorization cho SaaS multi-tenant có 3 feature: (a) role nội bộ, (b) điều kiện theo số tiền/thời gian, (c) chia sẻ document theo nhóm — vẽ kiến trúc PEP/PDP, chọn mô hình cho từng phần, nêu consistency requirement cho revocation.</li>
+<li>Thiết kế hệ thống check <strong>50.000 check/giây</strong> với <strong>p99 &lt; 10ms</strong> cho graph <strong>100M tuples</strong> — chọn storage, cache strategy, precompute gì, cách xử lý revoke.</li>
+</ol>
+
+<h3 id="part12-synth">1 bài tổng hợp</h3>
+<ol start="11">
+<li>Viết đề cương <strong>migration</strong> từ <code>if (user.role === 'admin')</code> rải rác trong 40 service sang platform authorization: các phase (inventory → shadow → cutover), metrics thành công, rủi ro &amp; mitigation, cách thuyết phục 4 team đổi code.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 – Flashcards</h2>
+
+<table>
+<thead>
+<tr><th>#</th><th>Q</th><th>A</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>RBAC là gì?</td><td>Mô hình gán permission cho role, user nhận permission qua role — quan hệ <code>UA ⊆ U×R</code>, <code>PA ⊆ P×R</code>.</td></tr>
+<tr><td>2</td><td>Khác biệt cốt lõi RBAC vs ABAC?</td><td>RBAC quyết định theo <em>vai trò tĩnh</em>; ABAC quyết định theo <em>predicate trên attributes</em> của subject/resource/environment — linh hoạt hơn, policy phức tạp hơn.</td></tr>
+<tr><td>3</td><td>ReBAC giải quyết vấn đề gì mà RBAC không?</td><td>Quan hệ trực tiếp giữa principal và resource instance (owner, parent, follower) — chia sẻ từng đối tượng, không gom theo role.</td></tr>
+<tr><td>4</td><td>Zanzibar tuple format?</td><td><code>subject#relation@object</code>, ví dụ <code>user:alice#viewer@document:readme</code>; relation có thể là userset (<code>group:eng#member</code>).</td></tr>
+<tr><td>5</td><td>Deny-overrides nghĩa là gì?</td><td>Nếu bất kỳ policy nào DENY → kết quả DENY; PERMIT chỉ khi không có DENY; thiếu applicable policy → NOT_APPLICABLE (fail-closed).</td></tr>
+<tr><td>6</td><td>BOLA là gì?</td><td>Broken Object Level Authorization — attacker truy cập resource bằng cách đổi id, vì server không kiểm tra quyền trên <em>object</em> cụ thể (OWASP API1:2023).</td></tr>
+<tr><td>7</td><td>Fail-closed vs fail-open khi PDP lỗi?</td><td>Fail-closed = lỗi → DENY (an toàn, có downtime); fail-open = lỗi → cho qua (availability, rủi ro leak). Thường fail-closed cho write.</td></tr>
+<tr><td>8</td><td>Khi nào chọn hybrid RBAC+ABAC+ReBAC?</td><td>Khi hệ thống có role nội bộ + điều kiện nghiệp vụ (số tiền, thời gian) + chia sẻ đối tượng — mỗi lớp check 1 phần, bất kỳ DENY nào chặn tất cả.</td></tr>
+<tr><td>9</td><td>Tại sao authorization nên trả 404 thay vì 403 cho resource không được phép?</td><td>Tránh resource-existence oracle — attacker dùng 403/404 để dò id còn tồn tại.</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<p><strong>Core concepts:</strong> <code>authorize(subject, action, resource, context)</code>; PEP/PDP/PIP/PAP; RBAC (role, hierarchy, session); ABAC (attributes, policy tree, deny-overrides); ReBAC (tuple, userset, graph check, consistency); hybrid layering; default-deny; fail-closed; audit reason code.</p>
+
+<h3 id="part14-takeaways">Takeaways</h3>
+<ol>
+<li><strong>Authentication ≠ Authorization</strong> — thêm authn không tự nhiên tạo authz (incident ShopFast).</li>
+<li>Không có mô hình nào "tốt nhất" — có mô hình <strong>phù hợp bối cảnh</strong> (bảng PART 9).</li>
+<li>Authorization là <strong>data + service</strong>, không phải <code>if</code> rải rác.</li>
+<li><strong>Object-level check (BOLA)</strong> là lỗi #1 API (OWASP API1:2023).</li>
+<li>Quyết định phải <strong>log được reason</strong> để audit (PCI-DSS/SOX/AI Act).</li>
+</ol>
+
+<h3 id="part14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Giải thích được 3 mô hình cho người không phải kỹ thuật (1 câu/mô hình).</li>
+<li>Chạy được <code>authz-demo.ts</code> và dự đoán kết quả trước khi chạy.</li>
+<li>Viết được deny-case test cho mọi endpoint mình sở hữu.</li>
+<li>Chỉ ra được PEP/PDP trong codebase hiện tại (hoặc đề xuất nơi đặt nó).</li>
+<li>Chọn được mô hình cho 1 yêu cầu mới chỉ qua 3 câu: role? attribute? quan hệ?</li>
+<li>Phân biệt được quyết định cache được (RBAC) vs context-dependent (ABAC/ReBAC) và rủi ro stale.</li>
+</ul>
+
+<div class="callout success">
+  <div class="callout-title">Liên hệ bài sau</div>
+  Lesson 35 — OWASP Top 10 for APIs sẽ đo lường chính các failure đã học (BOLA, BFLA, authz bypass) ở góc nhìn API security.
+</div>
+
+<hr>
+
+<h2 id="refs">Tham khảo (nguồn gốc)</h2>
+<ul>
+<li>NIST RBAC model — Ferraiolo, Sandhu et al., <em>Proposed NIST Standard for RBAC</em> (2001); ANSI/INCITS 359-2004.</li>
+<li>NIST SP 800-162 — <em>Guide to ABAC</em>.</li>
+<li>XACML 3.0 specification — combining algorithms (deny-overrides).</li>
+<li>Google — <em>Zanzibar: Google's Consistent, Global Authorization System</em> (OSDI '19).</li>
+<li>OWASP API Security Top 10 2023 — API1:2023 Broken Object Level Authorization.</li>
+<li>OWASP Authorization Cheat Sheet.</li>
+<li>OpenFGA, SpiceDB, Ory Keto, OPA/Rego documentation.</li>
+<li>Spring Security Authorization docs (<code>@PreAuthorize</code>, <code>PermissionEvaluator</code>).</li>
+<li>Google BeyondCorp papers.</li>
+<li>AWS IAM policy grammar (đối chiếu declarative policy).</li>
+</ul>
+
+<nav class="lesson-nav">
+  <a href="lesson_33.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Authentication: OAuth 2.0, JWT, OIDC</strong></div>
+  </a>
+  <a class="next" href="lesson_35.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>API Security: OWASP Top 10 for APIs</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Security · Lesson 34 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+
+<!-- Mermaid -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    if (pre.classList.contains('mermaid')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-34-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

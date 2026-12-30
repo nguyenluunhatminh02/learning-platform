@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 31: Service Discovery &amp; API Gateway — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; align-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 5</span>
+      <span class="badge module">Module: Microservices</span>
+      <span class="badge">Lesson 31</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson31done">
+        <input type="checkbox" id="lesson31done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 31: Service Discovery &amp; API Gateway — Điều phối giao thông Microservices như Netflix, Airbnb</h1>
+
+<blockquote>
+<p><strong>Stage 05 | Microservices | Lesson 31</strong><br>
+Ngôn ngữ: Tiếng Việt · Code: Java 17, TypeScript/Node.js<br>
+Thời lượng ước tính: 120–150 phút</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Service Discovery &amp; API Gateway — Điều phối giao thông Microservices như Netflix, Airbnb<br>
+<strong>Module:</strong> Microservices (Stage 05), Lesson 31</p>
+
+<p><strong>Mục tiêu — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Giải thích Service Discovery là gì, và tại sao hardcode IP/port là "tội lỗi" trong microservices.</li>
+<li>Phân biệt <strong>Client-side vs Server-side Discovery</strong>, <strong>Self-Registration vs Third-party Registration</strong> (Eureka, Consul, Zookeeper, Kubernetes DNS).</li>
+<li>Thiết kế API Gateway với các năng lực cốt lõi: routing, aggregation, auth, rate limiting, circuit breaker.</li>
+<li>Chạy được demo: Spring Cloud Netflix Eureka + Spring Cloud Gateway (Java 17), hoặc registry tự viết kiểu Consul-lite + Express proxy (TypeScript/Node.js).</li>
+<li>Nhận biết failure modes: stale registry, split-brain, gateway SPOF, thundering herd — và biết metric nào phát hiện từng loại.</li>
+</ol>
+
+<p><strong>Điều kiện tiên quyết:</strong> Lesson 30 (Microservices Architecture Patterns), networking cơ bản (HTTP, DNS, TCP), REST API, Docker basics.</p>
+
+<p><strong>Liên hệ bài trước/sau:</strong></p>
+<ul>
+<li><strong>Trước — Lesson 30 (Architecture Patterns):</strong> bạn đã biết <em>cấu trúc</em> của hệ thống (API-first, database-per-service, saga…). Bài đó vẫn để ngỏ câu hỏi "service A gọi service B bằng cách nào".</li>
+<li><strong>Bài này (31):</strong> runtime wiring — làm sao A <em>tìm ra</em> B khi B thay đổi địa chỉ liên tục, và làm sao client bên ngoài đi vào hệ thống qua một cửa sổ ổn định duy nhất.</li>
+<li><strong>Sau — Lesson 32 (Event-Driven Communication):</strong> khi request/response qua gateway không còn phù hợp (fan-out lớn, async), messaging thay thế. Bài 31 cung cấp "hình ảnh đồng bộ" để bài 32 so sánh.</li>
+</ul>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="p2-1">Tình huống mở bài</h3>
+<p>Team fintech có <strong>40 microservice</strong>. 2h sáng, dev deploy <code>payment-service</code> container mới. IP đổi từ <code>10.0.1.5</code> → <code>10.0.1.19</code>. Gateway (cấu hình tĩnh trỏ IP cũ) vẫn routing tới <code>10.0.1.5</code>:</p>
+<ul>
+<li><strong>5% giao dịch thanh toán fail liên tục trong 12 phút</strong> (connection refused trên pod đã bị terminate).</li>
+<li>Ước tổn thất ~<strong>$47k GMV</strong> cộng dồn (chưa kể refund/support).</li>
+<li>Đổ lỗi qua lại giữa team SRE ("sao không health-check?") và team Payment ("sao gateway không tự cập nhật?").</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi Socratic mở bài</h3>
+<blockquote class="socratic">
+<p><strong>"Làm sao <code>order-service</code> biết <code>payment-service</code> đang sống ở đâu, khi container chết đi sống lại với IP khác mỗi lần deploy?"</strong></p>
+</blockquote>
+<p>Hãy dừng 60 giây và tự trả lời trước khi đọc tiếp. Gợi ý ba hướng bạn có thể đã nghĩ tới:</p>
+<ol>
+<li><em>Cấu hình lại mỗi lần deploy</em> — 40 service × N instance, con người không scale được, và rollback config cũng mất thời gian.</li>
+<li><em>Dùng DNS</em> — "payment-service.internal" nghe ổn, nhưng DNS cache thì sao? Health check ai làm? Metadata (version, zone) ở đâu?</li>
+<li><em>Một danh bạ trung tâm mà ai cũng hỏi</em> — chính là <strong>service registry</strong>. Nhưng danh bạ đó chết thì sao? Ai đăng ký, ai xóa, ai kiểm tra "số này còn dùng được không"?</li>
+</ol>
+
+<h3 id="p2-3">Yêu cầu kỹ thuật ẩn (hidden requirements)</h3>
+<ul>
+<li><strong>Service location phải dynamic</strong> — tên service là contract, IP/port là chi tiết triển khai (implementation detail).</li>
+<li><strong>Health phải được verify</strong> — có tên trong danh bạ ≠ còn sống.</li>
+<li><strong>Entry point duy nhất cho client (web/mobile) phải ổn định</strong> — app không thể đổi base URL mỗi lần backend deploy → cần <strong>API Gateway</strong>.</li>
+</ul>
+
+<h3 id="p2-4">Kết quả học tập kỳ vọng</h3>
+<p>Sau khi tự "mô phỏng registry trong đầu" ở trên, bạn sẽ thấy tool (Eureka/Consul/K8s DNS) chỉ là <strong>triển khai cụ thể</strong> của một ý tưởng đã tồn tại từ DNS, Service Locator pattern, và cả… danh bạ điện thoại.</p>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="p3-1">Code A (Java 17): Eureka Server + 2 service + routing</h3>
+<p>Cấu trúc module:</p>
+<pre><code class="language-plaintext">eureka-demo/
+├── eureka-server/     (port 8761)
+├── order-service/     (port 8081)
+└── payment-service/   (port 8082)</code></pre>
+
+<p><strong>1. <code>eureka-server/src/main/java/com/demo/EurekaServerApplication.java</code></strong></p>
+<pre><code class="language-java">package com.demo;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.netflix.eureka.server.EnableEurekaServer;
+
+@SpringBootApplication
+@EnableEurekaServer
+public class EurekaServerApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(EurekaServerApplication.class, args);
+    }
+}</code></pre>
+
+<p><code>eureka-server/src/main/resources/application.yml</code>:</p>
+<pre><code class="language-yaml">server:
+  port: 8761
+eureka:
+  client:
+    register-with-eureka: false   # server không tự đăng ký chính nó (đơn node)
+    fetch-registry: false
+  server:
+    enable-self-preservation: false   # CHỈ cho môi trường dev; production giữ true</code></pre>
+
+<p><strong>2. <code>payment-service</code> (port 8082) — service được "tìm kiếm"</strong></p>
+<pre><code class="language-java">package com.demo.payment;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+import java.util.Map;
+
+@SpringBootApplication
+@EnableDiscoveryClient
+public class PaymentServiceApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(PaymentServiceApplication.class, args);
+    }
+
+    @RestController
+    static class PaymentController {
+        @Value("${server.port:8082}")   // đọc config Spring (server.port), KHÔNG phải System property
+        private String port;
+
+        @GetMapping("/api/payments/{id}")
+        public Map&lt;String, Object&gt; getPayment(@PathVariable String id) {
+            return Map.of(
+                "paymentId", id,
+                "status", "CAPTURED",
+                "amountCents", 129900,
+                "instance", port
+            );
+        }
+    }
+}</code></pre>
+
+<p><strong>3. <code>order-service</code> (port 8081) — gọi theo TÊN, không theo IP</strong></p>
+<pre><code class="language-java">package com.demo.order;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.context.annotation.Bean;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
+
+@SpringBootApplication
+@EnableDiscoveryClient
+public class OrderServiceApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(OrderServiceApplication.class, args);
+    }
+
+    @Bean
+    @LoadBalanced  // biến "payment-service" thành danh sách instance + LB
+    RestClient.Builder restClientBuilder() {
+        return RestClient.builder();
+    }
+
+    @RestController
+    static class OrderController {
+        private final RestClient rest;
+
+        OrderController(RestClient.Builder builder) {
+            // URL host là TÊN SERVICE — LoadBalancer interceptor resolve sau
+            this.rest = builder.baseUrl("http://payment-service").build();
+        }
+
+        @GetMapping("/orders/{id}")
+        public Map&lt;String, Object&gt; getOrder(@PathVariable String id) {
+            @SuppressWarnings("unchecked")
+            Map&lt;String, Object&gt; payment = rest.get()
+                .uri("/api/payments/{id}", id)
+                .retrieve()
+                .body(Map.class);
+            return Map.of("orderId", id, "payment", payment);
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong> (3 terminal, hoặc docker-compose 3 container):</p>
+<pre><code class="language-bash">cd eureka-server   &amp;&amp; ./mvnw spring-boot:run   # terminal 1
+cd payment-service &amp;&amp; ./mvnw spring-boot:run   # terminal 2
+cd order-service   &amp;&amp; ./mvnw spring-boot:run   # terminal 3
+
+curl localhost:8081/orders/42</code></pre>
+
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code class="language-plaintext"># Log Eureka (terminal 1):
+Registered instance PAYMENT-SERVICE/10.0.x.x:8082
+Registered instance ORDER-SERVICE/10.0.x.x:8081
+
+# curl:
+{"orderId":"42","payment":{"paymentId":"42","status":"CAPTURED","amountCents":129900,"instance":"8082"}}</code></pre>
+
+<p><strong>Giải thích từng bước (theo đúng pipeline):</strong></p>
+<ol>
+<li><strong>Register:</strong> mỗi service khởi động → POST instance info (tên, IP, port, metadata) vào Eureka server.</li>
+<li><strong>Heartbeat:</strong> mỗi <strong>30s</strong> (<code>leaseRenewalIntervalInSeconds</code>) client renew lease. Server set <code>lastRenewalTime</code>.</li>
+<li><strong>Discovery client resolve:</strong> <code>RestClient</code> gọi <code>payment-service</code> → interceptor hỏi local cache <code>List&lt;InstanceInfo&gt;</code> (cache refresh mỗi 30s, <strong>không</strong> hỏi server mỗi request).</li>
+<li><strong>Load balancer chọn instance:</strong> <code>SpringCloudLoadBalancer</code> áp dụng round-robin (default) → chọn 1 instance healthy → replace host:port → gửi HTTP.</li>
+</ol>
+
+<p><strong>Cách kiểm tra (tự tay chứng minh internals):</strong></p>
+<pre><code class="language-bash"># Kiểm tra 1: kill payment-service → observe fail sau khi registry purge
+kill %2                     # hoặc Ctrl+C terminal payment
+curl localhost:8081/orders/42   # sau ~90–180s: lỗi (no instance) — lease 90s + eviction 60s + cache refresh ≤30s; trước đó fail nhanh nhờ TCP error
+
+# Kiểm tra 2: deploy instance thứ 2 của payment (port 8083) → traffic chia đều
+# Terminal 4: SERVER_PORT=8083 ./mvnw spring-boot:run
+for i in $(seq 1 6); do curl -s localhost:8081/orders/42 | grep -o '"instance":"[0-9]*"'; done
+# Expected: xen kẽ "8082" và "8083" (round-robin)</code></pre>
+
+<div class="callout tip">
+<strong>Mẹo dev:</strong> thêm <code>eureka.server.enable-self-preservation=false</code> để registry dọn nhanh khi kill instance (self-preservation sẽ <em>giữ</em> instance chết để tránh xóa hàng loạt do partition).
+</div>
+
+<h3 id="p3-2">Code B (TypeScript/Node.js): Consul-lite registry tự viết (~150 dòng) + Express gateway</h3>
+<p>Mục tiêu: <strong>hiểu internals</strong> bằng cách tự tay xây thứ mà Eureka/Consul giấu sau SDK.</p>
+
+<p><strong>1. <code>registry.ts</code> — registry với TTL heartbeat</strong></p>
+<pre><code class="language-typescript">import express from "express";
+
+export interface Instance {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  version: string;
+  lastHeartbeat: number;   // Date.now()
+  seq: number;             // optimistic lock
+}
+
+const TTL_MS = 30_000;
+const SWEEP_MS = 5_000;
+
+// name -&gt; instances (dữ liệu chính)
+const registry = new Map&lt;string, Map&lt;string, Instance&gt;&gt;();
+
+const app = express();
+app.use(express.json());
+
+// POST /register  — self-registration (hoặc third-party gọi hộ)
+app.post("/register", (req, res) =&gt; {
+  const { id, name, host, port, version = "v1" } = req.body;
+  if (!id || !name || !host || !port)
+    return res.status(400).json({ error: "id, name, host, port required" });
+
+  if (!registry.has(name)) registry.set(name, new Map());
+  const instances = registry.get(name)!;
+  const existing = instances.get(id);
+  instances.set(id, {
+    id, name, host, port, version,
+    lastHeartbeat: Date.now(),
+    seq: (existing?.seq ?? -1) + 1,
+  });
+  console.log(`REGISTERED ${name}/${id} -&gt; ${host}:${port}`);
+  res.status(201).json({ ok: true });
+});
+
+// PUT /heartbeat/:name/:id — renew lease
+app.put("/heartbeat/:name/:id", (req, res) =&gt; {
+  const inst = registry.get(req.params.name)?.get(req.params.id);
+  if (!inst) return res.status(404).json({ error: "unknown instance" });
+  inst.lastHeartbeat = Date.now();
+  res.json({ ok: true, ttlMs: TTL_MS });
+});
+
+// DELETE /register/:name/:id — deregister (idempotent)
+app.delete("/register/:name/:id", (req, res) =&gt; {
+  registry.get(req.params.name)?.delete(req.params.id);
+  console.log(`DEREGISTERED ${req.params.name}/${req.params.id}`);
+  res.json({ ok: true }); // đã xóa hay chưa xóa đều 200
+});
+
+// GET /services/:name — discovery API (chỉ trả instance còn hạn)
+app.get("/services/:name", (req, res) =&gt; {
+  const now = Date.now();
+  const instances = [...(registry.get(req.params.name)?.values() ?? [])]
+    .filter((i) =&gt; now - i.lastHeartbeat &lt; TTL_MS)
+    .map(({ lastHeartbeat, seq, ...safe }) =&gt; safe); // không lộ internal
+  res.json({ name: req.params.name, instances });
+});
+
+// TTL sweeper: xóa instance hết hạn
+setInterval(() =&gt; {
+  const now = Date.now();
+  for (const [name, instances] of registry) {
+    for (const [id, inst] of instances) {
+      if (now - inst.lastHeartbeat &gt;= TTL_MS) {
+        instances.delete(id);
+        console.log(`EXPIRED ${name}/${id}`);   // dòng log Lab 2 yêu cầu
+      }
+    }
+  }
+}, SWEEP_MS);
+
+const PORT = Number(process.env.PORT ?? 8500);
+app.listen(PORT, () =&gt; console.log(`registry on :${PORT}`));</code></pre>
+
+<p><strong>2. <code>gateway.ts</code> — proxy + round-robin + rate limit + circuit breaker mini</strong></p>
+<pre><code class="language-typescript">import express from "express";
+import { createProxyMiddleware } from "http-proxy-middleware";
+
+const REGISTRY = "http://localhost:8500";
+const app = express();
+
+// --- discovery cache (invalidate sau 5s) ---
+let cache: { at: number; instances: { host: string; port: number }[] } | null = null;
+async function resolve(name: string) {
+  if (cache &amp;&amp; Date.now() - cache.at &lt; 5_000 &amp;&amp; name === "payment-service") {
+    // đơn giản hóa: cache theo tên cho demo
+    return cache.instances;
+  }
+  const r = await fetch(`${REGISTRY}/services/${name}`);
+  const data = (await r.json()) as { instances: { host: string; port: number }[] };
+  cache = { at: Date.now(), instances: data.instances };
+  return data.instances;
+}
+
+let rr = 0;
+async function pick(name: string): Promise&lt;string | null&gt; {
+  const list = await resolve(name);
+  if (list.length === 0) return null;               // 410 Gone ở handler
+  const i = rr++ % list.length;
+  const { host, port } = list[i];
+  return `http://${host}:${port}`;
+}
+
+// --- token-bucket rate limit (100 rpm per API key) ---
+const buckets = new Map&lt;string, { tokens: number; last: number }&gt;();
+const RATE = 100 / 60_000; // token mỗi ms
+function allow(key: string, capacity = 20): boolean {
+  const now = Date.now();
+  const b = buckets.get(key) ?? { tokens: capacity, last: now };
+  b.tokens = Math.min(capacity, b.tokens + (now - b.last) * RATE);
+  b.last = now;
+  if (b.tokens &lt; 1) { buckets.set(key, b); return false; }
+  b.tokens -= 1;
+  buckets.set(key, b);
+  return true;
+}
+
+// --- circuit breaker mini: mở sau 5 lỗi / 30s ---
+const cb = { failures: 0, windowStart: Date.now(), open: false, openedAt: 0, halfOpen: false };
+function recordFailure() {
+  const now = Date.now();
+  if (now - cb.windowStart &gt; 30_000) { cb.failures = 0; cb.windowStart = now; }
+  // CLOSED vượt ngưỡng, hoặc HALF_OPEN probe lỗi → OPEN lại + reset cool-down
+  if (cb.halfOpen || ++cb.failures &gt;= 5) { cb.open = true; cb.halfOpen = false; cb.openedAt = now; }
+}
+function recordSuccess() {
+  if (cb.halfOpen) { // probe thành công → CLOSED
+    cb.open = false; cb.halfOpen = false; cb.failures = 0; cb.windowStart = Date.now();
+  }
+}
+function cbAllows(): boolean {
+  if (!cb.open) return true;
+  if (cb.halfOpen) return false;  // đã có probe đang bay, chờ kết quả
+  if (Date.now() - cb.openedAt &gt; 10_000) { cb.halfOpen = true; return true; } // HALF_OPEN: cho đúng 1 probe
+  return false;
+}
+
+app.all("/api/payments/:id", async (req, res) =&gt; {
+  const key = String(req.headers["x-api-key"] ?? "anonymous");
+  if (!allow(key)) return res.status(429).json({ code: "RATE_LIMITED", message: "too many requests" });
+  if (!cbAllows()) return res.status(503).json({ code: "CIRCUIT_OPEN", message: "payment unavailable" });
+
+  const target = await pick("payment-service");
+  if (!target) return res.status(410).json({ code: "NO_INSTANCE", message: "no healthy instance" });
+
+  createProxyMiddleware({
+    target,
+    changeOrigin: true,
+    on: {
+      proxyRes: (proxyRes: { statusCode?: number }) =&gt; {
+        if ((proxyRes.statusCode ?? 500) &lt; 500) recordSuccess();
+        else recordFailure();
+      },
+      error: (err, _req, res: any) =&gt; {
+        recordFailure();
+        res.writeHead?.(502, { "Content-Type": "application/json" });
+        res.end?.(JSON.stringify({ code: "UPSTREAM_ERROR", message: String(err) }));
+      },
+    },
+  })(req, res);
+});
+
+app.listen(3000, () =&gt; console.log("gateway on :3000"));</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx ts-node registry.ts &amp;      # :8500
+npx ts-node gateway.ts &amp;       # :3000
+
+# Đăng ký 2 instance payment giả
+curl -X POST localhost:8500/register -H 'content-type: application/json' \
+  -d '{"id":"p1","name":"payment-service","host":"127.0.0.1","port":9001}'
+curl -X POST localhost:8500/register -H 'content-type: application/json' \
+  -d '{"id":"p2","name":"payment-service","host":"127.0.0.1","port":9002}'
+
+# Gọi qua gateway — 2 backend giả cần chạy riêng (xem test)
+curl -H 'x-api-key: demo' localhost:3000/api/payments/1</code></pre>
+
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code class="language-plaintext">REGISTERED payment-service/p1 -&gt; 127.0.0.1:9001
+REGISTERED payment-service/p2 -&gt; 127.0.0.1:9002
+# 2 lần curl đầu: round-robin p1 → p2 (header/response khác nhau)
+# kill p1, đợi &gt;30s (TTL): log "EXPIRED payment-service/p1"
+# curl tiếp: chỉ p2 trả lời; nếu hết instance → 410 NO_INSTANCE</code></pre>
+
+<p><strong>Cách kiểm tra (vitest):</strong></p>
+<pre><code class="language-typescript">it("heartbeat-expire → 410 Gone", async () =&gt; {
+  await register({ id: "x1", name: "svc", host: "h", port: 1 });   // TTL 30s
+  expect((await discover("svc")).instances).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(31_000);                         // sweeper chạy
+  expect((await discover("svc")).instances).toHaveLength(0);
+  expect((await gatewayGet("/api/payments/1")).status).toBe(410);
+});
+
+it("10k register &lt; 500ms", async () =&gt; {
+  const t0 = performance.now();
+  await Promise.all(Array.from({ length: 10_000 }, (_, i) =&gt; register({ id: `i${i}`, name: "svc", host: "h", port: 1 })));
+  expect(performance.now() - t0).toBeLessThan(500);
+});</code></pre>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+<p><strong>Service discovery = "DNS động có health-check + metadata"</strong>, thay thế config tĩnh.</p>
+<p>Registry là <strong>danh bạ điện thoại phân tán</strong>: thay vì mỗi tờ giấy ghi số cố định (hardcode IP), ta gọi tổng đài hỏi "số của payment-service hiện tại là gì, số nào còn bắt máy?".</p>
+<p>Tại sao không dùng DNS thuần? Vì DNS được thiết kế cho <strong>địa chỉ ổn định</strong> (website sống hàng năm), không cho <strong>instance churn</strong> (hàng trăm container đổi IP mỗi phút) — thiếu health-check real-time, TTL cache gây stale, và không mang metadata (version, zone, weight).</p>
+
+<h3 id="p4-2">Internals — 3 cơ chế lõi</h3>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Cơ chế</th><th>Ai làm</th><th>Chi tiết</th></tr></thead>
+<tbody>
+<tr><td><strong>Heartbeat / Lease</strong></td><td>service client → registry</td><td>Renew định kỳ (Eureka 30s, Consul TTL 10–60s). Mất N lần liên tiếp → expire.</td></tr>
+<tr><td><strong>Watch / Poll</strong></td><td>registry → client</td><td>Consul: long-poll blocking query; Eureka: client poll + cache 30s; K8s: watch API server.</td></tr>
+<tr><td><strong>TTL expiry + session lock</strong></td><td>registry</td><td><code>now - lastHeartbeat &gt; TTL</code> → xóa. Session (Consul) gắn với lock để leader detection.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Client-side cache + invalidate:</strong> Eureka client (<code>DiscoveryClient</code>) giữ cache <code>Applications</code> local, refresh mỗi 30s (<code>registryFetchIntervalSeconds</code>) — đây là lý do <strong>registry chết không chặn traffic đang warm</strong> (control plane ≠ data plane).</p>
+
+<h3 id="p4-3">Lifecycle của một instance</h3>
+<pre><code class="language-plaintext">startup → register → heartbeat → healthy → nhận traffic
+       → shutdown (preStop hook) → deregister → drain (dừng nhận request mới,
+         xử lý request cũ) → registry remove</code></pre>
+<p>Điểm hay bị bỏ sót: <strong>drain</strong>. Nếu kill -9, registry chưa kịp xóa → traffic vẫn routing vào trong ~TTL giây → đây chính là "zombie instance" ở Part 8.</p>
+
+<h3 id="p4-4">Data flow của 1 request (qua gateway)</h3>
+<pre><code class="language-plaintext">Client → Gateway (auth → rate limit → route) → Service Discovery resolve
+       → Load balancer chọn instance → Circuit breaker check → service instance
+       → response (stream ngược lại; có thể transform/aggregate)</code></pre>
+
+<h3 id="p4-5">Memory / Performance</h3>
+<ul>
+<li><strong>Registry:</strong> O(services × instances). 1000 service × 10 instance = 10k record — vài MB RAM, không phải vấn đề. Bottleneck là <strong>write contention</strong> (heartbeat rate = 10k/30s ≈ 333 writes/s) và gossip fan-out.</li>
+<li><strong>Gateway:</strong> thêm <strong>~1–5ms mỗi hop</strong> (proxy qua userspace). P99 bị quyết định bởi <strong>connection pooling</strong> và keep-alive, không phải routing logic. Node event loop: 1 process ~50k RPS proxy nhẹ; Java Netty: cao hơn nhưng GC pause là rủi ro tail latency.</li>
+</ul>
+
+<h3 id="p4-6">Giả định (assumptions) — biết giả định mới biết lúc nào nó sai</h3>
+<ol>
+<li><strong>Network không hoàn hảo</strong> — partial failure là bình thường (packet loss, partition).</li>
+<li><strong>Instances ephemeral</strong> — cái chết là bình thường, registry phải tự dọn.</li>
+<li><strong>Service có health endpoint</strong> <code>/health</code> hoặc TCP check — nếu không, registry chỉ biết "còn giữ lease" chứ không biết "còn xử lý request được".</li>
+<li><strong>Đồng hồ (clock) ổn định tương đối</strong> — TTL dùng wall clock; NTP skew 5s với TTL 10s là thảm họa.</li>
+</ol>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture: tách Control Plane vs Data Plane</h3>
+<pre><code class="language-plaintext">Control plane:  registry (Eureka/Consul/etcd), config, certificate issuance
+Data plane:     proxy path (gateway, Envoy sidecar) — chuyển bytes</code></pre>
+<p><strong>Quy tắc vàng:</strong> registry down → traffic đang warm <strong>vẫn chạy</strong> (cache local). Nhưng <em>deploy instance mới</em> hay <em>instance chết</em> sẽ không được nhìn thấy → đây là lý do cần cả <strong>active health check</strong> phía data plane (gateway probe trực tiếp <code>/health</code>), không chỉ heartbeat phía control plane.</p>
+
+<h3 id="p5-2">Algorithms</h3>
+<ul>
+<li><strong>Round-robin</strong> — mặc định, đơn giản, công bằng theo số request.</li>
+<li><strong>Least-connections</strong> — tốt khi request có thời gian xử lý lệch nhau lớn (upload vs GET metadata).</li>
+<li><strong>EWMA latency-aware (Finagle)</strong> — chọn instance có <code>latency</code> trung bình có trọng số gần nhất: tránh instance đang lag do GC.</li>
+<li><strong>Consistent hashing</strong> — sticky session theo key (giữ session trên cùng instance) mà không cần gossip toàn bộ: key hash → vòng tròn → node kế tiếp.</li>
+<li><strong>Retry với jitter + retry budget:</strong> exponential backoff + jitter (tránh synchronized retry), và <strong>budget</strong> (≤10% requests là retry) để không nhân bản traffic lúc upstream yếu.</li>
+</ul>
+
+<h3 id="p5-3">Data structures</h3>
+<ul>
+<li>Registry: <code>HashMap&lt;serviceName, List&lt;Instance&gt;&gt;</code>; đọc nhiều ghi ít → copy-on-write list để read path <strong>lock-free</strong>.</li>
+<li><strong>Rendezvous hashing</strong> (highest random weight): khi 1 node chết, chỉ ~1/N key bị di chuyển (consistent hashing cũng vậy) — chọn instance theo hash → ít phải propagate membership hơn gossip toàn bộ.</li>
+</ul>
+
+<h3 id="p5-4">Concurrency</h3>
+<ul>
+<li><strong>Write contention:</strong> heartbeat tập trung vào 1 leader → Zookeeper/etcd dùng <strong>Raft/ZAB leader election</strong> để ghi tuần tự; Eureka PEER-TO-PEER replication (AP), Consul Raft (CP).</li>
+<li><strong>Read path:</strong> client cache gần như không lock; registry server tách snapshot read.</li>
+<li><strong>Gateway worker model:</strong> Node.js = single event loop + async I/O → dễ chặn nếu CPU-bound (JSON parse to); Java Netty = event-loop pool đa thread, không dùng thread-per-request.</li>
+</ul>
+
+<h3 id="p5-5">Failure handling (xem chi tiết Part 8)</h3>
+<ul>
+<li>Stale cache → TTL ngắn + health check chủ động + circuit breaker.</li>
+<li>Thundering herd khi registry hồi sinh → <strong>stagger heartbeat</strong> (random jitter offset), cache warm dần.</li>
+<li>Cascading failure qua gateway → timeout propagation, bulkhead, circuit breaker, retry budget.</li>
+</ul>
+
+<h3 id="p5-6">Scalability: 3 trường phái</h3>
+<div class="table-scroll">
+<table>
+<thead><tr><th>Trường phái</th><th>Ví dụ</th><th>Ưu</th><th>Nhược</th></tr></thead>
+<tbody>
+<tr><td><strong>Centralized (AP)</strong></td><td>Eureka</td><td>đơn giản, self-preservation</td><td>partition → stale data</td></tr>
+<tr><td><strong>Gossip membership</strong></td><td>Serf/Consul gossip, Nomad (memberlist/SWIM)</td><td>scale ngang, không leader hot</td><td>convergence có độ trễ</td></tr>
+<tr><td><strong>Kubernetes DNS</strong></td><td>CoreDNS + kube-proxy</td><td>"built-in", zero SDK</td><td>TTL cache, LB iptables/IPVS thêm hop, ít health detail (cần readiness probe)</td></tr>
+</tbody>
+</table>
+</div>
+<p>K8s thực chất là <strong>server-side discovery</strong> chuẩn hóa: <code>Service</code> → <code>EndpointSlice</code> (API server cập nhật khi pod ready) → CoreDNS trả ClusterIP → kube-proxy redirect tới pod IP. "Service discovery" bạn đã dùng mỗi ngày trên K8s, chỉ là chưa gọi tên nó.</p>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="p6-1">Mermaid 1 — Sequence: Registration &amp; Heartbeat</h3>
+<pre class="mermaid">sequenceDiagram
+    participant S as payment-service
+    participant R as Eureka Registry
+    participant O as order-service (client cache)
+
+    S-&gt;&gt;R: POST /register (host, port, metadata)
+    R--&gt;&gt;S: 201 OK
+    loop mỗi 30s
+        S-&gt;&gt;R: PUT /heartbeat (renew lease)
+        R--&gt;&gt;S: 200 OK
+    end
+    Note over O: cache refresh mỗi 30s<br/>GET /eureka/apps/PAYMENT-SERVICE
+    O-&gt;&gt;R: fetch registry (1 lần, không mỗi request)
+    R--&gt;&gt;O: danh sách InstanceInfo
+    Note over S: crash / network partition
+    R-&gt;&gt;R: lastRenewal quá TTL → mark EVICTED
+    Note over O: lần refresh kế tiếp<br/>không thấy instance → stop routing</pre>
+
+<p><strong>Giải thích:</strong> TTL (lease duration) = thời gian "sống tối đa sau khi ngừng heartbeat". Eureka mặc định: renewal <strong>30s</strong>, lease <strong>90s</strong>, eviction timer <strong>60s</strong> → mất <strong>~90–150s</strong> mới được dọn trên server (cộng cache refresh phía client ≤30s). Khoảng trống này là "zombie window" — lý do cần health check chủ động ở data plane.</p>
+
+<h3 id="p6-2">Mermaid 2 — Flowchart: Client-side vs Server-side Discovery</h3>
+<pre class="mermaid">flowchart TB
+    subgraph CS["Client-side Discovery"]
+        C1[Client] --&gt;|1. hỏi registry| R1[Registry]
+        R1 --&gt;|2. list instances| C1
+        C1 --&gt;|3. tự chọn instance + LB| S1[Service instances]
+    end
+    subgraph SS["Server-side Discovery"]
+        C2[Client] --&gt;|1. gọi tên service| LB[LB / K8s Service / ALB]
+        LB --&gt;|2. hỏi registry| R2[Registry]
+        LB --&gt;|3. LB chọn + forward| S2[Service instances]
+    end
+    CS -.->|Client biết nội bộ, SDK mỗi ngôn ngữ<br/>ít hop nhưng logic phân tán| NOTE1
+    SS -.->|Client chỉ biết 1 endpoint<br/>+1 hop, LB là bottleneck tập trung| NOTE2</pre>
+
+<p><strong>Điểm bottleneck:</strong></p>
+<ul>
+<li><strong>Client-side:</strong> bottleneck ở <em>mỗi client</em> (CPU/RAM cache, bug LB lặp lại ở mọi ngôn ngữ).</li>
+<li><strong>Server-side:</strong> bottleneck ở <em>LB tập trung</em> (phải scale LB, thêm hop nhưng client cực kỳ đơn giản).</li>
+</ul>
+
+<h3 id="p6-3">Mermaid 3 — Architecture: API Gateway layer</h3>
+<pre class="mermaid">flowchart LR
+    Client[Web / Mobile / Partner] --&gt; CDN[CDN / WAF]
+    CDN --&gt; GW
+    subgraph GW["API Gateway (edge)"]
+        AUTH[AuthN/AuthZ] --&gt; RL[Rate limit] --&gt; RT[Routing] --&gt; AGG[Aggregation / Transform] --&gt; CB[Circuit breaker]
+    end
+    GW --&gt; MESH[Service mesh data plane / sidecars]
+    subgraph SVC["Services"]
+        A[order-service] --&gt; B[payment-service] --&gt; C[ledger-service]
+    end
+    MESH --&gt; SVC
+    REG[(Registry: Eureka/Consul)] -.control plane.-&gt; GW
+    REG -.-&gt; MESH
+    REG -.-&gt; SVC</pre>
+
+<p><strong>Đọc sơ đồ:</strong> mũi tên <strong>đậm</strong> = data plane (bytes), mũi nét đứt = control plane (metadata). CDN/WAF chặn ở ngoài cùng; gateway lo <strong>north-south</strong> (client → service); service mesh lo <strong>east-west</strong> (service → service).</p>
+
+<h3 id="p6-4">Mermaid 4 — State machine: Circuit Breaker</h3>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; CLOSED
+    CLOSED --&gt; OPEN: lỗi vượt ngưỡng<br/>(vd 5 lỗi / 30s)
+    OPEN --&gt; HALF_OPEN: sau cool-down<br/>(vd 10s)
+    HALF_OPEN--&gt; CLOSED: probe thành công<br/>reset counter
+    HALF_OPEN --&gt; OPEN: probe thất bại<br/>reset cool-down
+    CLOSED --&gt; CLOSED: request thành công</pre>
+
+<p><strong>Vì sao cần HALF_OPEN?</strong> Nếu chỉ CLOSED↔OPEN, hệ thống không bao giờ tự thử lại → outage vĩnh viễn dù upstream đã phục hồi. HALF_OPEN cho <strong>1–N request thử nghiệm</strong> để tự healing.</p>
+
+<h3 id="p6-5">HTML/CSS: Before vs After</h3>
+<pre><code class="language-html">&lt;div class="before-after"&gt;
+  &lt;div class="ba-col bad"&gt;
+    &lt;h4&gt;❌ Before: hardcode IPs&lt;/h4&gt;
+    &lt;div class="svc" style="border-color:#e74c3c"&gt;order → 10.0.1.5:8082&lt;/div&gt;
+    &lt;div class="svc" style="border-color:#e74c3c"&gt;order → 10.0.1.7:8082&lt;/div&gt;
+    &lt;div class="svc" style="border-color:#e74c3c"&gt;billing → 10.0.1.5:8082&lt;/div&gt;
+    &lt;p&gt;20 server = 20×19 đường dây config. Deploy = sửa N file + restart.
+    &lt;span class="fail"&gt;1 sai IP → 502 âm thầm, blame nhau 12 phút.&lt;/span&gt;&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div class="ba-col good"&gt;
+    &lt;h4&gt;✅ After: Gateway + Registry&lt;/h4&gt;
+    &lt;div class="svc" style="border-color:#2ecc71"&gt;Client → Gateway (1 entry point)&lt;/div&gt;
+    &lt;div class="svc" style="border-color:#2ecc71"&gt;Gateway → payment-service (theo tên)&lt;/div&gt;
+    &lt;div class="svc" style="border-color:#2ecc71"&gt;Registry: heartbeat + TTL + health&lt;/div&gt;
+    &lt;p&gt;Địa chỉ đổi → tự cập nhật trong ≤30s.
+    &lt;span class="ok"&gt;Failover tự động, drift = 0, entry point cố định cho app.&lt;/span&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;style&gt;
+.ba-col{flex:1;padding:16px;border-radius:12px;border:2px solid #444}
+.bad{background:#2a1512}.good{background:#122a1a}
+.svc{padding:8px;margin:8px 0;border-left:4px solid;border-radius:6px;background:#111;color:#ddd;font-family:monospace}
+.fail{color:#e74c3c}.ok{color:#2ecc71}
+.before-after{display:flex;gap:16px}
+@media(max-width:700px){.before-after{flex-direction:column}}
+&lt;/style&gt;</code></pre>
+
+<p><strong>Giải thích từng arrow (Before):</strong> mỗi mũi tên là một <em>config item</em> phải đồng bộ thủ công. Khi <code>payment-service</code> đổi IP, <strong>tất cả</strong> mũi tên trỏ tới nó trở thành sai — và không có thành phần nào biết điều đó cho tới khi request fail.</p>
+<p><strong>After:</strong> mũi tên mang <em>tên service</em>, registry là thành phần duy nhất ánh xạ tên → địa chỉ sống; gateway là cửa ngõ duy nhất client cần biết. Điểm failure đánh đỏ trước đây (IP sai) giờ nằm dưới TTL + health check, phát hiện được bằng metric thay vì bằng mất tiền.</p>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="p7-1">Case 1 (payment/e-commerce): API Gateway aggregation — BFF pattern</h3>
+<p><strong>Zalando / Amazon-style:</strong> mobile client cần hiển thị trang product detail. Trước gateway aggregation, app gọi <strong>5 endpoint riêng</strong>: user, cart, pricing, inventory, promo. Trên mạng 3G/4G yếu, mỗi round-trip ~300–400ms + TLS handshake → <strong>1.8s</strong> white screen.</p>
+<p>Gateway (hoặc BFF layer) aggregate: nhận 1 request <code>/bff/product-detail?id=1</code> → gọi <strong>5 upstream song song</strong> (<code>Promise.allSettled</code> / <code>CompletableFuture.allOf</code>) → gộp JSON → 1 response. Round-trip client chỉ còn 1 → <strong>~400ms</strong>.</p>
+<p><strong>Bài học engineering:</strong> aggregation phải kèm <strong>timeout budget</strong> (vd 800ms chia 300/300/200) và <strong>degradation policy</strong> (reviews fail → trả <code>reviews: null</code> + header <code>X-Degraded: reviews</code>) — không được để 1 upstream chết kéo sập cả trang.</p>
+
+<h3 id="p7-2">Case 2 (distributed): Netflix Eureka + Edge at scale</h3>
+<p>Netflix chạy hàng nghìn instance. Điểm đặc thù:</p>
+<ul>
+<li><strong>Self-preservation mode:</strong> khi tỷ lệ heartbeat mất quá ngưỡng (~15% trong 1 phút), Eureka <strong>ngừng expire instance</strong> — nghi ngờ network partition chứ không phải service chết. Trade-off chủ động: <strong>giữ stale data thay vì xóa sạch registry</strong> (outage toàn hệ thống). Đây là tư duy AP điển hình.</li>
+<li><strong>Zuul/Edge:</strong> Netflix dùng edge proxy làm gateway (nay thay bằng Envoy-based gateway), tích hợp discovery client bên trong.</li>
+</ul>
+
+<h3 id="p7-3">Case 3 (high-traffic API): rate limit + degraded mode</h3>
+<ul>
+<li><strong>Token bucket per API key</strong> tại gateway: capacity 20, refill 100 rpm — chống abuse mà không block người dùng bình thường (burst vẫn qua).</li>
+<li><strong>Upstream down → degraded mode:</strong> serve từ cache stale với <code>X-Cache: stale</code> + HTTP 200 (theo đúng hợp đồng API), thay vì 5xx. Đây là pattern "stale-while-error" — availability &gt; freshness ở tầng read-only.</li>
+</ul>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<h3 id="p8-1">1. Stale registry / zombie instance</h3>
+<p><strong>Hiện tượng:</strong> service chết nhưng chưa deregister (kill -9, network partition ngắn) → gateway route tới dead IP → 502/timeout.<br>
+<strong>Phát hiện:</strong> health check fail metric, <code>5xx rate</code> đột biến theo instance, log <code>connection refused</code>.<br>
+<strong>Xử lý:</strong> TTL ngắn (10–30s) + <strong>active health check</strong> từ data plane + circuit breaker (fail nhanh, không retry vô hạn).</p>
+
+<h3 id="p8-2">2. Registry split-brain / quorum loss</h3>
+<p><strong>Hiện tượng:</strong> cụm Eureka/Consul mất majority → 2 nửa mỗi bên thấy instance "khỏe" của mình, không thấy bên kia → routing sai; trong payment → <strong>double-charge risk</strong> nếu cả hai nửa cùng xử lý.</p>
+<p><strong>Phát hiện:</strong> registry peer lag metric, <code>registry_size</code> lệch giữa node, alert <code>consul.raft.leader</code> null.</p>
+<p><strong>Xử lý:</strong> quorum 3–5 nodes, monotonic clock (logical clock/sequence), client-side fallback list, và ở mức critical cần <strong>quorum write</strong> (Consul Raft) thay vì AP merge.</p>
+
+<h3 id="p8-3">3. Gateway SPOF / thundering herd</h3>
+<p><strong>Hiện tượng:</strong> gateway restart → hàng triệu client reconnect đồng loạt → LB queue full → outage lan.<br>
+<strong>Phát hiện:</strong> connection count spike, <code>SYN queue</code> full, p99 latency trồi.<br>
+<strong>Xử lý:</strong> <strong>connection draining</strong> (dừng nhận conn mới, hoàn tất conn cũ), graceful shutdown (SIGTERM → stop accept → drain 30s), retry budget phía client, chạy <strong>≥2 gateway behind LB</strong>, stagger restart.</p>
+
+<h3 id="p8-4">4. Resource exhaustion (fan-out aggregation)</h3>
+<p><strong>Hiện tượng:</strong> <code>/bff</code> aggregate 50 service → connection pool cạn kiệt → 50 request giữ 50 connection, request thứ 51 queue vô hạn → timeout cascade.<br>
+<strong>Phát hiện:</strong> pool <code>active = max</code>, thread/queue depth, upstream timeout rate.<br>
+<strong>Xử lý:</strong> <strong>bulkhead</strong> (pool riêng theo service), <strong>timeout budget chia theo cấp</strong> (gateway 800ms → mỗi upstream 200–300ms), bounded queue với fail-fast.</p>
+
+<h3 id="p8-5">5. Data consistency (gateway cache)</h3>
+<p><strong>Hiện tượng:</strong> user update profile → profile-service đã ghi DB, nhưng gateway cache còn 60s → trả profile cũ → user "sửa không thấy lưu".<br>
+<strong>Phát hiện:</strong> cache hit rate quá cao + user report, version mismatch log.<br>
+<strong>Xử lý:</strong> versioning theo record, <strong>invalidation qua event</strong> (liên kết Lesson 32: publish <code>ProfileUpdated</code> → gateway invalidate), hoặc TTL ngắn hơn SLA chấp nhận.</p>
+
+<h3 id="p8-6">6. Security: service impersonation</h3>
+<p><strong>Hiện tượng:</strong> attacker trong network đăng ký <strong>rogue instance</strong> vào registry (API <code>/register</code> không auth) → gateway routing traffic (kèm credential) tới attacker.<br>
+<strong>Phát hiện:</strong> instance register từ IP lạ, certificate mismatch khi connect.<br>
+<strong>Xử lý:</strong> mTLS giữa mọi hop, <strong>signed registration token</strong> (registry chỉ nhận instance có cert hợp lệ), registry ACL, và xác minh identity (SPIFFE/SPIRE) thay vì tin IP.</p>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<p><strong>Bảng chính:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Hardcode / static DNS</strong></td><td>Đơn giản, zero dependency</td><td>Không scale, deploy chậm, drift</td><td>Thấp</td><td>Nhanh nhất (0 hop)</td><td>Rất thấp</td><td>Monolith, ≤5 service cố định</td></tr>
+<tr><td><strong>Client-side Discovery (Eureka/Consul client)</strong></td><td>Ít hop, LB thông minh theo instance</td><td>Mỗi ngôn ngữ 1 SDK, logic phân tán</td><td>Trung bình</td><td>Ít latency hơn server-side</td><td>Trung bình</td><td>Đa ngôn ngữ, muốn kiểm soát LB</td></tr>
+<tr><td><strong>Server-side Discovery (K8s Service, AWS ALB)</strong></td><td>Client không biết gì, LB unified</td><td>Thêm 1 hop, LB bottleneck</td><td>Trung bình</td><td>+1–3ms</td><td>Trung bình–cao (managed)</td><td>K8s-native, cần abstraction</td></tr>
+<tr><td><strong>API Gateway (Spring Cloud Gateway/Kong/Envoy)</strong></td><td>Centralized cross-cutting (auth, rate limit, observability)</td><td>SPOF tiềm tàng, config phức tạp</td><td>Cao</td><td>+2–10ms</td><td>Cao (ops)</td><td>Public API, mobile BFF, đa protocol</td></tr>
+<tr><td><strong>Service Mesh (Istio/Linkerd)</strong></td><td>mTLS uniform, telemetry, east-west policy</td><td>Resource overhead, learning curve rất cao</td><td>Rất cao</td><td>+1–5ms/sidecar</td><td>Rất cao</td><td>Đa-team lớn, compliance mTLS bắt buộc</td></tr>
+<tr><td><strong>DNS-based (Consul DNS)</strong></td><td>Zero SDK, chuẩn hóa</td><td>TTL cache stale, ít health detail</td><td>Thấp</td><td>Gần native DNS</td><td>Thấp</td><td>Mixed stack, legacy client</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Đọc bảng như thế nào (Senior → Staff):</strong></p>
+<ul>
+<li>Cột <em>When to use</em> quyết định, không phải <em>Advantages</em>. "Mesh hay gateway?" — north-south thì gateway, east-west thì mesh; đủ team + compliance mới mesh.</li>
+<li><em>Operational cost</em> ẩn chứa salary của on-call: Kong self-host ≈ 1 team nửa ngày/tuần; managed AWS API Gateway ≈ tiền bill nhưng ít pager.</li>
+</ul>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1: Eureka + Spring Cloud Gateway (Java 17) — gần production</h3>
+<p><strong>Bài toán:</strong> Xây "mini-Netflix": Eureka server, 2 order instance, 1 payment instance, gateway route <code>/api/orders/**</code> với circuit breaker (Resilience4j), rate limit 10 req/s.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Register tự động, health check hoạt động.</li>
+<li>Khi 1 order instance chết → gateway failover &lt; 2s.</li>
+<li>Khi payment open circuit → trả <strong>503 + JSON lỗi chuẩn</strong> <code>{code, message, requestId}</code>.</li>
+</ul>
+
+<p><strong>Mã khởi tạo (<code>pom.xml</code> deps):</strong></p>
+<pre><code class="language-xml">&lt;dependency&gt;&lt;groupId&gt;org.springframework.cloud&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-cloud-starter-netflix-eureka-server&lt;/artifactId&gt;&lt;/dependency&gt;
+&lt;dependency&gt;&lt;groupId&gt;org.springframework.cloud&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-cloud-starter-netflix-eureka-client&lt;/artifactId&gt;&lt;/dependency&gt;
+&lt;dependency&gt;&lt;groupId&gt;org.springframework.cloud&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-cloud-starter-gateway&lt;/artifactId&gt;&lt;/dependency&gt;
+&lt;dependency&gt;&lt;groupId&gt;org.springframework.cloud&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-cloud-starter-loadbalancer&lt;/artifactId&gt;&lt;/dependency&gt;
+&lt;dependency&gt;&lt;groupId&gt;io.github.resilience4j&lt;/groupId&gt;
+  &lt;artifactId&gt;resilience4j-spring-boot3&lt;/artifactId&gt;&lt;/dependency&gt;</code></pre>
+
+<p><code>application.yml</code> mẫu (gateway):</p>
+<pre><code class="language-yaml">server:
+  port: 8080
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: orders
+          uri: lb://order-service
+          predicates: [ Path=/api/orders/** ]
+    loadbalancer:
+      eager-load:
+        enabled: true   # warm cache ngay khi startup (spring.cloud.loadbalancer.eager-load.enabled)
+resilience4j:
+  circuitbreaker:
+    instances:
+      paymentCB:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    instances:
+      paymentCB: { timeout-duration: 2s }
+eureka:
+  client:
+    service-url: { defaultZone: http://localhost:8761/eureka/ }
+  instance:
+    prefer-ip-address: true</code></pre>
+
+<p><strong>Các bước thực hiện:</strong></p>
+<ol>
+<li>Cấu hình load-balanced URI <code>lb://order-service</code> và xác minh 2 instance nhận traffic đều (log hoặc counter).</li>
+<li>Viết <code>CircuitBreakerConfig</code> + fallback trả 503 JSON chuẩn.</li>
+<li>Viết test: <code>@SpringBootTest</code> + <strong>WireMock</strong> giả payment-service; kill WireMock → assert fallback; bật lại → assert self-heal sau half-open probe.</li>
+</ol>
+
+<p><strong>Hành vi mong đợi:</strong> kill payment → order/gateway trả fallback message; restart payment → circuit CLOSED trở lại sau probe.</p>
+<p><strong>Ca kiểm thử:</strong> unit: rate limiter trả <strong>429</strong> khi vượt 10 req/s; integration: Eureka client cache refresh thấy instance mới (mock instance mới đăng ký → within 30s discovery thấy).</p>
+<p><strong>Gợi ý:</strong> <code>spring.cloud.loadbalancer.eager-load.enabled=true</code>; <code>eureka.server.enable-self-preservation=false</code> cho dev; thêm <code>spring-retry</code> (classpath) hoặc Retry GatewayFilter để retry sang instance khác khi connection refused — Eureka mất ~90–150s để dọn instance chết nên không có retry thì chưa đạt failover &lt; 2s.</p>
+<p><strong>Tiêu chí nghiệm thu:</strong> <code>docker-compose up</code> chạy 4 service, curl script pass <strong>8/8 assertions</strong>.</p>
+<p><strong>Mở rộng:</strong> propagate header <code>X-Correlation-Id</code> qua gateway → mọi service log cùng correlation ID.</p>
+
+<h3 id="p10-2">Lab 2: Self-built Service Registry (TypeScript) — hiểu internals</h3>
+<p><strong>Bài toán:</strong> Viết registry ~150 dòng bằng Node 18+ (chỉ Express): register/deregister, TTL heartbeat, discovery API, health proxy.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Sau <strong>30s</strong> không heartbeat → instance bị xóa, <code>GET /services/:name</code> không trả về.</li>
+<li>Concurrent register không race (test 100 promise song song).</li>
+</ul>
+
+<p><strong>Mã khởi tạo <code>types.ts</code>:</strong></p>
+<pre><code class="language-typescript">export interface Instance {
+  id: string; name: string; host: string; port: number;
+  lastHeartbeat: number; version: number;   // version = optimistic lock
+}
+// registry.test.ts skeleton:
+// describe("registry", () =&gt; {
+//   it("heartbeat đúng hạn sống", ...)
+//   it("heartbeat trễ 1 tick chết", ...)
+//   it("deregister idempotent", ...)
+// })</code></pre>
+
+<p><strong>Các bước thực hiện:</strong></p>
+<ol>
+<li>Implement TTL sweeper (<code>setInterval</code> + <code>Date.now()</code>).</li>
+<li>Optimistic locking bằng field <code>version</code> (write bị reject nếu version không khớp).</li>
+<li>Integration test: spawn <strong>2 registry node</strong> + gossip sync đơn giản (node A push delta sang node B mỗi 5s).</li>
+</ol>
+
+<p><strong>Hành vi mong đợi:</strong> vitest <strong>12/12 pass</strong>; log dòng <code>EXPIRED payment-service/abc</code>.</p>
+<p><strong>Ca kiểm thử:</strong></p>
+<ul>
+<li>heartbeat đúng hạn → sống;</li>
+<li>heartbeat trễ 1 tick (31s) → chết;</li>
+<li>deregister idempotent (gọi 2 lần vẫn 200);</li>
+<li>100 concurrent register cùng id → version tăng đúng 100, không lost update.</li>
+</ul>
+<p><strong>Gợi ý:</strong> <code>Map&lt;string, Instance&gt;</code> + <code>structuredClone</code> khi trả về để tránh mutation race (caller sửa object trả về làm hỏng state bên trong).</p>
+<p><strong>Tiêu chí nghiệm thu:</strong> 100% coverage hàm registry; benchmark <strong>10k register &lt; 500ms</strong>.</p>
+<p><strong>Mở rộng:</strong> thêm gossip protocol (anti-entropy) replicate sang node thứ 2.</p>
+
+<h3 id="p10-3">Lab 3: API Gateway aggregation + failure injection (gần production)</h3>
+<p><strong>Bài toán:</strong> Gateway Node.js aggregate <code>/bff/product-detail?id=1</code> gọi 3 upstream (product, reviews, inventory) <strong>parallel</strong>, timeout budget <strong>800ms</strong>; degradation: reviews fail → trả product + <code>reviews: null</code> + header <code>X-Degraded: reviews</code>.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Token bucket rate limit <strong>100 rpm per API key</strong>.</li>
+<li>Structured error <code>{code, message, requestId}</code>.</li>
+<li>OpenTelemetry span cho mỗi upstream.</li>
+</ul>
+<p><strong>Các bước thực hiện:</strong></p>
+<ol>
+<li>Implement <code>Promise.allSettled</code> + deadline chia <strong>300/300/200ms</strong>.</li>
+<li>Fault-injection middleware (env <code>FAULT_RATE=0.3</code> — ngẫu nhiên fail 30% request).</li>
+<li>Load test với <code>autocannon</code> 500 connections.</li>
+</ol>
+<p><strong>Hành vi mong đợi:</strong> p99 &lt; 800ms dưới 500 rps; khi fault 30% → error rate vẫn <strong>&lt; 5%</strong> nhờ degradation (chỉ failed component bị null, response vẫn 200).</p>
+<p><strong>Ca kiểm thử:</strong></p>
+<ul>
+<li>Tổng thời gian không vượt budget kể cả 1 upstream treo (dùng <code>setTimeout</code> giả 10s) → request trả về trong ≤800ms;</li>
+<li>Rate limit trả <strong>429</strong> đúng ở request thứ 21 khi burst back-to-back (bucket capacity 20; sustained tối đa ~100 rpm).</li>
+</ul>
+<p><strong>Gợi ý:</strong> dùng <code>AbortController</code> propagate cancel khi hết budget; tránh double-resolve bằng wrapper <code>Promise.race</code>.</p>
+<p><strong>Tiêu chí nghiệm thu:</strong> dashboard (hoặc log JSON) thể hiện RED metrics (Rate/Errors/Duration); acceptance script pass.</p>
+<p><strong>Mở rộng:</strong> JWT verify tại gateway trước khi proxy.</p>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong><br>
+Vận hành được Eureka/Consul/Kong ở staging, debug được "tại sao 502" (phân biệt upstream refused vs gateway timeout vs LB queue), viết health check <strong>đúng</strong> (deep check ≠ shallow: <code>/health</code> phải trả 500 khi DB mất), hiểu TTL và thuật toán load-balancing đang dùng.</p>
+
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li><strong>Chọn registry theo constraint:</strong> K8s-native hay VM? Latency budget? Đa ngôn ngữ? (K8s → CoreDNS/EndpointSlice; VM + đa ngôn ngữ → Consul; Java-only → Eureka.)</li>
+<li><strong>Capacity plan cho gateway:</strong> connection count (RPS × avg latency = concurrent conn qua Little's law), memory per connection, p99 budget cắt ra cho mỗi hop.</li>
+<li><strong>Migration zero-downtime:</strong> hardcode → discovery cần song song 2 đường (config flag), canary theo service, rollback plan.</li>
+<li><strong>Biết khi nào mesh là overkill:</strong> nếu chỉ cần north-south policy → gateway; east-west mới mesh.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li><strong>Build vs buy</strong> dựa trên TCO 3 năm: self-host Kong (ops cost + hiring) vs managed AWS API Gateway (bill + vendor lock-in).</li>
+<li><strong>Platform team sở hữu gateway policy</strong> (authn, schema validation, rate limit tier) thay vì mỗi team tự làm → tránh drift bảo mật.</li>
+<li><strong>Rủi ro tổ chức:</strong> gateway thành "thánh địa" của 1 team → bottleneck duyệt change; giải pháp: SRE guild review process, policy-as-code.</li>
+<li><strong>Multi-region:</strong> locality-aware routing (chọn instance cùng AZ/region trước) để giảm cross-AZ cost — quyết định kinh tế, không chỉ kỹ thuật.</li>
+</ul>
+
+<p><strong>Trade-off tổ chức:</strong> chuẩn hóa gateway plugin (ít training, dễ audit) <strong>vs</strong> cho team tự chọn (linh hoạt, đổi lại là chi phí training + drift). Nguyên tắc: chuẩn hóa <em>policy</em>, tự do <em>implementation</em>.</p>
+
+<h3 id="p11-1">Case study Principal: chuẩn hóa ingress &amp; discovery đa-team tại LendCore</h3>
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): LendCore — fintech cho vay tiêu dùng, 120 kỹ sư, 8 team, ~180 microservices, lớn lên qua 3 lần M&amp;A. Mỗi đội tự dựng ingress riêng: <strong>Payments</strong> self-host Kong 2 node (chưa cấu hình HA), <strong>Lending</strong> AWS ALB + DNS hardcode, <strong>KYC/Compliance</strong> Nginx quản lý bằng tay, <strong>Mobile</strong> bake URL service thẳng vào app. Đo được trong 2 quý:</p>
+<ul>
+<li><strong>Gateway P2: 9/quý</strong> — misroute sau deploy, stale DNS, rate limit lệch nhau giữa 4 ingress.</li>
+<li><strong>Platform toil: 40% capacity</strong> đội Platform cho "điều chỉnh ingress rải rác" — chưa ai gọi tên đó là chi phí.</li>
+<li><strong>PCI-DSS finding</strong>: authn + rate-limit policy khác nhau ở 4 ingress — finding thứ 2 liên tiếp, auditor đe dọa escalation sang on-site.</li>
+<li><strong>Mobile release lead time: 14 ngày</strong> — đổi 1 endpoint cũng phải chờ review App Store vì URL hardcode trong app.</li>
+</ul>
+<p><strong>Các team liên quan:</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>14 eng</td><td>Giữ Kong — plugin custom authz cho payment path</td><td>"Kong của tôi chạy tốt, đụng là rủi ro P0"</td></tr>
+<tr><td><strong>Lending</strong></td><td>16 eng</td><td>AWS-native (ALB + CoreDNS), ít việc nhất</td><td>"Consul là thêm một thứ phải vận hành"</td></tr>
+<tr><td><strong>KYC / Compliance</strong></td><td>8 eng</td><td>Mọi traffic qua 1 gateway có audit log bất biến</td><td>"Finding PCI đóng trước Q2 — tool nào cũng được"</td></tr>
+<tr><td><strong>Mobile BFF</strong></td><td>9 eng</td><td>Endpoint server-side — đổi không cần release app</td><td>"Đừng bắt client hardcode URL nữa"</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>11 eng</td><td>Gộp 4 ingress về 1 nền tảng, giảm toil</td><td>"Đừng self-host thêm gì nữa"</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>Opex dự đoán được; ingress trước đây = $0 lặp lại</td><td>"Không approve chi phí lặp lại nếu chưa quantify status quo"</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Tool ingress</td><td>Payments: giữ Kong self-host</td><td>Platform: chuyển managed gateway</td><td>Khác cost center — Platform trả FTE, Payments không trả</td></tr>
+<tr><td>Discovery model</td><td>Lending: CoreDNS + hardcode (AWS-native)</td><td>KYC: cần metadata + audit (Consul/SDK)</td><td>Đa ngôn ngữ Go/Java/Python — chưa ai quantify chi phí hardcode</td></tr>
+<tr><td>Mobile surface</td><td>Mobile: server-side config qua BFF</td><td>Compliance: mọi request phải đi qua gateway log</td><td>Client hardcode = traffic lọt khỏi audit</td></tr>
+<tr><td>Budget</td><td>Engineering: managed $13K/tháng</td><td>Finance: trước đây ingress = $0</td><td>Chưa ai quantify <strong>chi phí status quo</strong> (40% toil + 9 P2/quý)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door (PCI policy) + multi-team → bắt buộc RFC, Principal làm decider-facilitator — không phải team nào tự chốt.</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"chọn ingress nào"</em> thành 3 quyết định có reversibility khác nhau:
+<ul>
+<li>(a) <strong>Standard cho service MỚI</strong> — reversible, chốt trong 1 tuần;</li>
+<li>(b) <strong>Migration path cho service CŨ</strong> — theo quarter, Payments di chuyển sau cùng;</li>
+<li>(c) <strong>Managed vs self-host</strong> — quyết định tài chính, cần TCO.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Payments mất quyền tự chủ Kong) — devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Compliance 30% · Ops burden 25% · TCO 3 năm 20% · Migration risk 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng weighted scoring và TCO ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Chốt có cửa thoát:</strong> standard = <strong>managed control plane (Kong Konnect)</strong> — Payments giữ plugin, port sang managed; Lending + KYC migrate trong Q1; Mobile chuyển endpoint server-side. Revisit 6 tháng; <strong>kill criteria: cost &gt; $15K/tháng HOẶC SLO gateway &lt; 99.95%</strong> → tự động xem lại RFC.</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Trọng số</th><th>A: Self-host Kong mở rộng</th><th>B: Managed gateway (chọn)</th><th>C: Status quo 4 ingress</th></tr>
+</thead>
+<tbody>
+<tr><td>Compliance (PCI policy 1 nơi)</td><td>30%</td><td>3/5</td><td>5/5</td><td>1/5</td></tr>
+<tr><td>Ops burden</td><td>25%</td><td>2/5</td><td>5/5</td><td>2/5</td></tr>
+<tr><td>TCO 3 năm</td><td>20%</td><td>4/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td>Migration risk</td><td>15%</td><td>3/5</td><td>3/5</td><td>5/5 (không migrate)</td></tr>
+<tr><td>Exit cost</td><td>10%</td><td>5/5</td><td>3/5</td><td>5/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>3.15</strong></td><td><strong>4.30</strong></td><td><strong>2.45</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Kết quả đo được sau 6 tháng:</strong></p>
+<ul>
+<li><strong>Gateway P2: 9/quý → 2/quý (−78%)</strong> — misroute hết, stale DNS còn 1 (legacy chưa migrate).</li>
+<li><strong>Platform ingress toil: 40% → 10% capacity</strong> — ingress mới do pipeline tự đăng ký, không cần ticket.</li>
+<li><strong>Mobile release lead time: 14 → 5 ngày</strong> — endpoint đổi server-side, không chờ App Store.</li>
+<li><strong>PCI finding: đóng trong 1 quý</strong> (2 finding liên tiếp trước đó) — audit quý sau 0 finding ingress.</li>
+<li><strong>Chi phí: $13.2K/tháng</strong> — trong dự toán $13K; <strong>tránh hiring 1 SRE = tiết kiệm $165K/năm</strong> fully-loaded.</li>
+<li><strong>Payments 0 incident</strong> trong 6 tháng di chuyển — plugin được port sang managed, không đụng payment path.</li>
+</ul>
+<div class="callout warn">
+<strong>Bài học Principal từ case:</strong> Principal không thắng bằng quyền lực ("tôi quyết") mà bằng <em>artifact</em>: RFC 1 trang buộc mọi team định lượng, tiêu chí agree <em>trước</em> khi chấm chống reverse-engineer, TCO + sensitivity buộc trade-off thành số, kill criteria buộc quyết định có cửa thoát. Khi 6 team cãi nhau về ingress, câu "hãy nhìn RFC và bảng điểm" chấm dứt tranh luận nhanh hơn mọi cuộc họp alignment. Deadlock thường không do team cứng đầu mà do <em>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</em> — hãy tách nó ra.
+</div>
+
+<h3 id="p11-2">Phân tích định lượng: TCO · ROI · Sensitivity</h3>
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case LendCore. Giả định: ops/SRE fully-loaded <strong>$165K/năm</strong>, eng-month <strong>$15K</strong>, incident giờ <strong>$150/h</strong>, discount rate bỏ qua vì &lt; 3 năm. Lưu ý phương pháp: mọi ước lượng ghi <strong>giả định</strong> và <strong>mức tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+<p><strong>Bước 1 — TCO 3 năm cho 3 phương án</strong> (phương án B đã chọn ở case trên):</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Hạng mục (3 năm)</th><th>A: Self-host Kong mở rộng</th><th>B: Managed gateway (chọn)</th><th>C: Status quo 4 ingress</th></tr>
+</thead>
+<tbody>
+<tr><td>Infra / license</td><td>$151K ($4.2K/tháng)</td><td>$468K ($13K/tháng)</td><td>$198K ($5.5K/tháng ingress trùng lặp)</td></tr>
+<tr><td>Nhân sự vận hành</td><td>$495K (1.0 FTE)</td><td>$124K (0.25 FTE)</td><td>$198K (0.4 FTE toil ingress)</td></tr>
+<tr><td>Migration / training</td><td>$75K (5 eng-months)</td><td>$135K (9 eng-months consolidate 4 ingress)</td><td>$0</td></tr>
+<tr><td>Chi phí ẩn <em>(ước lượng, confidence thấp)</em></td><td>$120K (incident ingress còn lại)</td><td>$45K (exit provision)</td><td>$529K (incident $389K + PCI remediation $140K)</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$841K</strong></td><td><strong>$772K</strong> ✓</td><td><strong>$925K</strong></td></tr>
+<tr><td><strong>So với B</strong></td><td><strong>+$69K (+9%)</strong></td><td>—</td><td><strong>+$153K (+20%)</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Đọc bảng:</strong> B thắng A chỉ 9% — <em>gần hòa</em>. Đây là case mà TCO một mình <strong>không</strong> quyết định: compliance weight 30% (A chỉ 3/5, B 5/5) và ops burden mới chốt kèo. Nếu ai chỉ mang bảng TCO vào phòng họp, kèo có thể lật — đó là lý do tiêu chí được agree <em>trước</em> khi chấm. Còn C là worst cả hai chiều: vừa đắt nhất, vừa là nguồn gốc PCI finding.</p>
+<p><strong>Bước 2 — ROI và thời gian hòa vốn</strong> (so với status quo C, công thức như mọi initiative platform-type):</p>
+<pre><code class="language-typescript">// gateway-investment-case.ts — dùng cho mọi initiative có upfront cost + recurring saving
+interface InvestmentCase {
+  upfrontCostUSD: number;                  // chi phí migrate / mua / build
+  recurringSavingPerQuarterUSD: number;    // tiết kiệm mỗi quý sau khi ship
+  recurringCostPerQuarterUSD: number;      // chi phí vận hành thêm mỗi quý
+  riskAdjustment: number;                  // 0.0–1.0: xác suất ship đúng hạn (pre-mortem)
+}
+
+function paybackQuarters(c: InvestmentCase): number | "never" {
+  const netSavingPerQ = c.recurringSavingPerQuarterUSD - c.recurringCostPerQuarterUSD;
+  if (netSavingPerQ &lt;= 0) return "never";
+  const adjustedUpfront = c.upfrontCostUSD / Math.max(c.riskAdjustment, 0.05);
+  return Math.ceil(adjustedUpfront / netSavingPerQ);
+}
+
+function roi36Months(c: InvestmentCase): number {
+  const payback = paybackQuarters(c);
+  if (payback === "never") return -1;
+  const quarters = 12; // 3 năm = 12 quý
+  const net = (c.recurringSavingPerQuarterUSD - c.recurringCostPerQuarterUSD)
+            * (quarters - payback);
+  return net / c.upfrontCostUSD; // ROI = lợi nhuận ròng / vốn đầu tư
+}
+
+// Áp dụng case LendCore — so với status quo (phương án C):
+//   C recurring = $925K/12 ≈ $77K/quý; B recurring = ($468K+$124K)/12 ≈ $49K/quý
+//   → saving $28K/quý; upfront = migration $135K
+const gatewayCase: InvestmentCase = {
+  upfrontCostUSD: 135_000,
+  recurringSavingPerQuarterUSD: 28_000,
+  recurringCostPerQuarterUSD: 0,   // đã nằm trong saving trên
+  riskAdjustment: 0.8              // pre-mortem: 20% rủi ro migration trễ
+};
+console.log("Payback:", paybackQuarters(gatewayCase), "quarters"); // 7 quarters (~1.8 năm)
+console.log("ROI 36 tháng:", (roi36Months(gatewayCase) * 100).toFixed(0) + "%"); // ~104%</code></pre>
+<p><strong>Đọc kết quả:</strong> ROI ~104% với payback 7 quý — khiêm tốn hơn con số "500%+" hay thấy trên slide, vì ở đây có risk adjustment 0.8 và migration $135K thật. Payback ~1.8 năm nghĩa là stakeholder phải đợi gần 2 năm mới thấy lợi tức — đây là lý do <strong>kill criteria được gắn ở tháng thứ 6</strong> (cost &gt; $15K/tháng): nếu vượt sớm, ROI không còn đủ bù rủi ro, và quyết định nên đảo trước khi mất thêm tiền.</p>
+<p><strong>Bước 3 — Sensitivity: nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+</thead>
+<tbody>
+<tr><td>Managed license +30%</td><td>B: $468K → $608K</td><td>B ≈ $912K (vượt A $841K)</td><td><strong>Không</strong> — nếu chấm TCO thuần thì ĐỔI sang A, nhưng compliance (30%) A=3 vs B=5 → weighted B 4.30 → 3.90, vẫn &gt; A 3.15. Bài học: chấm điểm trước TCO chặn single-metric flip.</td></tr>
+<tr><td>P2 giảm 50% không cần consolidate (team tự fix)</td><td>C incident: $389K → $195K</td><td>C ≈ $731K (thấp hơn B)</td><td><strong>Không</strong> — weighted C chỉ lên 3.05 (compliance vẫn 1/5, ops vẫn 2/5). Nhưng đây là claim cần <em>evidence 2 quý</em>, không phải hy vọng — ghi vào pre-mortem của case.</td></tr>
+<tr><td>Migration trễ 1 quý (dual-run thêm)</td><td>B + $45K dual-run</td><td>B ≈ $817K</td><td><strong>Không</strong> — vẫn &lt; A và &lt; C. Trễ lịch làm TCO xấu đi nhưng không lật kèo.</td></tr>
+<tr><td>Ops thực tế 0.5 FTE (không phải 0.25)</td><td>B + $41K (0.25 FTE × $165K)</td><td>B ≈ $813K — gần A ($841K)</td><td><strong>Không, nhưng mỏng</strong> — gray zone. Đây chính là lý do kill criteria theo dõi hàng tháng: 2 tháng liên tiếp cost &gt; $15K → xem lại RFC ngay.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="callout tip">
+<strong>Quy tắc sensitivity cho Principal:</strong> nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu rồi chốt, đừng tin điểm số. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date vào decision log. Case LendCore thắng trên mọi trục hợp lý; biến cần theo dõi sau quyết định = <em>license cost hàng tháng + FTE ops thực tế</em> — đó là nội dung kill criteria, không phải footnote.
+</div>
+
+<h3 id="p11-3">Template RFC 1 trang cho quyết định ingress/discovery đa-team</h3>
+<p>RFC (Request for Comments) là artifact chuẩn của Principal — trong nhiều tổ chức nó chính là <em>design doc 1 trang</em>: cùng một artifact, hai tên gọi. Khi quyết định ingress/discovery đụng &gt;1 team (như LendCore đụng 6 team), không quyết trong standup. RFC tốt không dài — RFC tốt buộc người viết <em>định lượng</em> thay vì mô tả. Template dưới đây là 1 trang A4, mỗi mục có sẵn chỗ điền, reviewer biết chính xác đang thiếu gì:</p>
+<pre><code class="language-markdown"># RFC: [Tên initiative — ví dụ: Consolidate ingress về managed gateway]
+**Author**: [Tên] · **Status**: Draft / In-review / Approved / Superseded-by-[X]
+**Date**: YYYY-MM-DD · **Review deadline**: YYYY-MM-DD (7 ngày kể từ gửi)
+**Affected teams**: [Team A, Team B, ...] · **Blast radius**: [1–5]
+**Decision class**: [one-way door / two-way door] · **Compliance**: [PCI-DSS / SOC2 / không]
+
+## 1. Problem (3–4 dòng)
+[Hiện trạng đo được bằng số. Không kể chuyện.]
+Ví dụ: "4 ingress khác chuẩn; gateway P2 9/quý; Platform 40% capacity
+cho ingress toil; PCI finding thứ 2 về authn lệch nhau."
+
+## 2. Proposed change (5–7 dòng)
+[Làm gì, ở đâu, scope rõ ràng. Kèm diagram nếu &gt;2 component.]
+Ví dụ: "Standard mới: managed control plane (Kong Konnect). Service mới
+đăng ký qua pipeline; service cũ migrate theo quarter."
+
+## 3. Alternatives considered (mỗi alternative 2–3 dòng)
+| Alternative | Pros | Cons | Lý do loại |
+|---|---|---|---|
+| A: self-host mở rộng | giữ plugin, exit easy | 1.0 FTE ops, PCI policy vẫn 2 nơi | ops + compliance weight cao |
+| B: [alternative khác] | ... | ... | ... |
+
+## 4. Cost &amp; timeline
+- Upfront: [X eng-months × $15K] + [license $Y/tháng]
+- Recurring: [Z FTE × $165K/năm + license]
+- Ship date dự kiến: [YYYY-MM-DD] · Payback ước tính: [N quý]
+
+## 5. Risks &amp; pre-mortem
+Giả sử sau 6 tháng initiative FAIL. Nguyên nhân có thể là gì?
+1. [R1 — ví dụ: managed control plane outage ảnh hưởng mọi team]
+2. [R2 — ví dụ: plugin Payments không port được sang managed]
+3. [R3 — ví dụ: migration window trùng freeze business]
+
+## 6. Rollback conditions (điều kiện đảo ngược)
+Initiative bị HỦY nếu sau [N tháng]:
+- Cost &gt; [$15K/tháng] trong [2 tháng] liên tiếp
+- [SLO gateway] &lt; [99.95%]
+Rollback plan: [giữ ingress cũ song song N tuần, revert config, ghi ADR]
+
+## 7. Decision requested
+[ ] Approve  [ ] Approve with changes  [ ] Reject  [ ] Defer to Q[N]
+Approvers: [@Principal, @Head-of-Platform, @Compliance, @affected-team-leads]
+
+## 8. Decision log (điền SAU khi review)
+- Quyết định: [approve/reject/defer]
+- Lý do: [1–2 dòng]
+- Ngày: YYYY-MM-DD · Revisit date: [tối đa 6 tháng]
+- Link đến RFC update (nếu có):</code></pre>
+<div class="callout tip">
+<strong>Tại sao 1 trang, không phải 10:</strong> RFC dài = người viết chưa nghĩ đủ. Nếu không nén được vào 1 trang, nghĩa là problem chưa được hiểu rõ hoặc scope chưa được cắt đúng. 1 trang A4 với 8 mục trên đủ cho 90% quyết định ingress/discovery đa-team; 10% còn lại (chính sách compliance toàn công ty, multi-region active-active) có thể cần 3–5 trang, nhưng vẫn phải có đủ 8 mục này.
+</div>
+
+<h3 id="p11-4">Decision framework — initiative nào làm platform chung?</h3>
+<p>Khi có N RFC từ N team, Principal cần cách chọn initiative nào nên làm chung (platform), initiative nào để team tự làm. Framework 4 tiêu chí, mỗi tiêu chí 1–5 điểm — <strong>agree tiêu chí trước khi chấm</strong> (chống reverse-engineer):</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Câu hỏi</th><th>1 điểm</th><th>5 điểm</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Blast radius</strong></td><td>Initiative ảnh hưởng bao nhiêu team?</td><td>1 team</td><td>&gt;4 team</td></tr>
+<tr><td><strong>Reversibility</strong></td><td>Quyết định có đảo ngược được không?</td><td>One-way door (không quay lại được)</td><td>Two-way door (thử rồi hủy dễ)</td></tr>
+<tr><td><strong>Policy surface</strong></td><td>Đụng policy bảo mật/compliance không?</td><td>Không — chỉ kỹ thuật nội bộ</td><td>PCI/authn/rate-limit — audit nhìn thấy</td></tr>
+<tr><td><strong>Reuse potential</strong></td><td>Component xây 1 lần, dùng lại bao nhiêu lần?</td><td>Dùng 1 lần</td><td>Dùng &gt;5 service / &gt;3 team</td></tr>
+</tbody>
+</table>
+</div>
+<p>Cách dùng:</p>
+<ul class="checklist">
+<li><strong>Tổng &gt;14</strong>: candidate mạnh cho platform — Principal đầu tư RFC + TCO và điều phối.</li>
+<li><strong>Tổng 10–14</strong>: gray zone — chạy TCO (mục trên) để quyết định; nếu TCO 3 năm thắng status quo &gt;15% thì làm platform, ngược lại để team tự làm.</li>
+<li><strong>Tổng &lt;10</strong>: để team tự làm — Principal không micromanage. Ghi decision log: "không phải bài toán platform" để lần sau cùng câu hỏi xuất hiện, lịch sử trả lời thay.</li>
+</ul>
+<p>Áp dụng cho case LendCore (4 initiative tách ra từ RFC):</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Initiative</th><th>Blast</th><th>Reversibility</th><th>Policy</th><th>Reuse</th><th>Tổng</th><th>Quyết định</th></tr>
+</thead>
+<tbody>
+<tr><td>Consolidate ingress về managed gateway</td><td>5</td><td>2 (one-way door sau migration)</td><td>5</td><td>5</td><td><strong>17</strong></td><td>Platform — RFC Principal (case trên)</td></tr>
+<tr><td>Standard discovery cho service mới (metadata + audit)</td><td>4</td><td>4 (reversible, bật/tắt theo namespace)</td><td>3</td><td>5</td><td><strong>16</strong></td><td>Platform — chốt trong 1 tuần</td></tr>
+<tr><td>Server-side endpoint config cho Mobile BFF</td><td>3</td><td>4</td><td>2</td><td>3</td><td><strong>12</strong></td><td>Gray zone — TCO &lt; $20K → team Mobile tự làm với template</td></tr>
+<tr><td>Payments port plugin sang managed riêng lẻ</td><td>2</td><td>3</td><td>4</td><td>2</td><td><strong>11</strong></td><td>Gray zone — gộp vào migration $135K của initiative 1, không tách RFC</td></tr>
+</tbody>
+</table>
+</div>
+<p>Khung này không thay thế judgment — nó <em>cấu trúc hóa</em> judgment. Khi 6 team lead ngồi cùng phòng, framework biến cuộc tranh luận từ "team tôi cần ingress riêng" thành "blast 5, policy 5, tổng 17 — đây là platform, chúng ta thống nhất chưa?". Sự minh bạch đó chính là ảnh hưởng của Principal — và nó thay thế được quyền lực vì <em>mọi người cùng thấy điểm</em>.</p>
+
+<h3 id="p11-5">RFC checklist — trước khi gửi review</h3>
+<p>Principal (hoặc bất kỳ ai viết RFC ingress/discovery) chạy checklist này trước khi gửi. Mỗi mục không đạt = RFC bị trả về, không cần đọc tiếp:</p>
+<ul class="checklist">
+<li>[ ] <strong>Problem có số</strong>: ít nhất 2 metric đo được hiện trạng (P2/quý, toil %, lead time) — có baseline, có nguồn (dashboard + ticket, không phải cảm nhận).</li>
+<li>[ ] <strong>Scope cắt rõ</strong>: có mục "Out of scope" — ví dụ: "Out of scope: service mesh east-west (xem PART 11: mesh overkill khi chỉ cần north-south)".</li>
+<li>[ ] <strong>Alternatives có lý do loại</strong>: không chỉ liệt kê, mà giải thích <em>tại sao</em> mỗi alternative bị loại — bằng số (TCO) hoặc bằng ràng buộc kỹ thuật (plugin không port được).</li>
+<li>[ ] <strong>Cost có đơn giá</strong>: eng-months × $15K, license giá vendor thật $/tháng, FTE × $165K/năm. Không dùng "khoảng", "chừng", "tầm".</li>
+<li>[ ] <strong>Pre-mortem có ít nhất 3 nguyên nhân</strong>: managed outage ảnh hưởng mọi team, plugin Payments không port được, migration window trùng freeze.</li>
+<li>[ ] <strong>Rollback conditions định lượng</strong>: "cost &gt; $15K/tháng trong 2 tháng liên tiếp HOẶC SLO &lt; 99.95%" — không phải "nếu mọi thứ không ổn".</li>
+<li>[ ] <strong>Affected teams được liệt kê tên</strong>: mỗi team 1 reviewer cụ thể trong RFC — không ghi "các team liên quan" chung chung.</li>
+<li>[ ] <strong>Review deadline có ngày</strong>: 7 ngày làm việc là chuẩn; silence = consent phải được ghi rõ ở đầu RFC.</li>
+<li>[ ] <strong>Decision log trống</strong>: mục 8 để trống, điền SAU khi review — không điền trước.</li>
+<li>[ ] <strong>Độ dài ≤1 trang A4</strong> (hoặc ≤3 trang nếu đụng compliance toàn công ty, kèm lý do ở đầu RFC).</li>
+</ul>
+<div class="callout danger">
+<strong>Lỗi phổ biến của Principal mới:</strong> <em>Viết RFC thay vì buộc team viết</em>. Principal không viết RFC cho mọi initiative — Principal viết RFC cho 1–2 initiative đầu làm mẫu, rồi buộc team owner viết. Nếu Principal viết hộ, team không học được cách định lượng, và Principal thành bottleneck. Quy tắc: Principal review 100% RFC đa-team, nhưng viết &lt;20%.
+</div>
+
+<h3 id="p11-6">Org governance metrics — đo sức khỏe gateway platform toàn tổ chức</h3>
+<p>Case LendCore là <em>một</em> quyết định; Principal thật sự dành phần lớn thời gian ở tầng cao hơn: <strong>đo sức khỏe bộ máy quyết định và nền tảng sau khi quyết định chạy</strong>. 4 chỉ số dưới lấy từ decision log + dashboard sẵn có (không cần tool mới), trả lời câu hỏi Principal hỏi mỗi quý: <em>"tổ chức tôi quyết định có nhanh, có đúng, và gateway platform có đang thực sự giảm toil không?"</em>:</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Chỉ số</th><th>Công thức</th><th>Ngưỡng lành</th><th>Dấu hiệu bệnh → hành động</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Decision latency</strong></td><td>trung vị (ngày RFC status=In-review → ngày chốt) trên mọi RFC trong quý</td><td>≤7 ngày (đúng bằng review deadline)</td><td>&gt;14 ngày: RFC chết trong inbox — sửa ritual (agenda, reminder), không sửa template.</td></tr>
+<tr><td><strong>Policy drift</strong></td><td>số ingress khác chuẩn / tổng ingress (audited mỗi tháng)</td><td>0 sau migration; ingress mới 100% đi qua pipeline</td><td>≥2 ingress khác chuẩn: freeze ingress mới, gom về chuẩn trước khi nhận RFC khác.</td></tr>
+<tr><td><strong>Gateway toil ratio</strong></td><td>% capacity Platform cho ingress/discovery rải rác (từ ticket tags)</td><td>&lt;10% (case: 40% → 10%)</td><td>&gt;25%: platform đang quay lại status quo — gom ingress tiếp, không nhận ingress tự dựng mới.</td></tr>
+<tr><td><strong>Reversal rate</strong></td><td>% quyết định quý trước bị đảo trong quý này (approve → rollback, defer → khẩn cấp approve)</td><td>10–25%</td><td>=0%: không ai dám đảo — kill criteria đang chết, bắt buộc devil's advocate. &gt;40%: điểm số RFC sai cơ bản — sửa checklist.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Đo governance bằng số tạo vòng lặp tự sửa: decision latency xấu → sửa ritual; drift xuất hiện → sửa pipeline đăng ký; toil quay lại → xem lại guardrail; reversal rate = 0 → sửa văn hóa (bắt buộc devil's advocate). <strong>Đo được thì sửa được — đây là định nghĩa Principal của mọi thứ trong PART 11</strong>: artifact thay thế quyền lực, và metric thay thế cảm tính về artifact. Liên kết với mục "Rủi ro tổ chức" ở đầu PART (gateway thành thánh địa): nếu toil ratio và decision latency của <em>chỉ một team</em> sở hữu gateway xấu đi trong 2 quý liên tiếp, đó là tín hiệu sacred ground đang hình thành — chuyển sang policy-as-code + SRE guild review, không chờ incident.</p>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>KHÔNG hiện đáp án.</strong> Tự chấm rồi mới đối chiếu.</p>
+</blockquote>
+
+<h3 id="p12-1">5 câu hiểu biết</h3>
+<ol>
+<li>Phân biệt client-side discovery và server-side discovery: mỗi bên chịu trách nhiệm gì, điểm bottleneck ở đâu?</li>
+<li>Giải thích cơ chế heartbeat và TTL trong Eureka/Consul; điều gì xảy ra khi một instance mất mạng 45s với TTL=30s?</li>
+<li>Tại sao API Gateway thường là single point of failure tiềm tàng, và kỹ thuật nào để giảm rủi ro này?</li>
+<li>Self-registration so với third-party registration: scenario nào dùng loại nào?</li>
+<li>Kubernetes Service (ClusterIP + DNS) hoạt động như một hình thức service discovery nào trong bảng Part 9?</li>
+</ol>
+
+<h3 id="p12-2">3 phân tích tình huống</h3>
+<ol start="6">
+<li>Sau khi deploy, gateway bắt đầu trả <strong>30% lỗi 502 trong 5 phút</strong> rồi tự hết. Phân tích 3 nguyên nhân có thể theo thứ tự ưu tiên, và bằng chứng (log/metric) nào để xác nhận từng nguyên nhân.</li>
+<li>Hệ thống có 200 service nhưng team chỉ dùng DNS-based discovery với TTL=60s; đợt traffic flash sale gây stale cache routing tới instance vừa scale-down. Thiết kế lại pipeline discovery và giải thích trade-off chi phí.</li>
+<li>Một fintech bắt buộc mTLS giữa mọi service nhưng chưa muốn Istio; so sánh 2 phương án: <strong>service mesh sidecar</strong> vs <strong>gateway termination + SPIFFE/SPIRE identity</strong>, theo góc nhìn bảo trì và chi phí.</li>
+</ol>
+
+<h3 id="p12-3">2 thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế API Gateway cho hệ thống thương mại điện tử <strong>50M DAU</strong>: yêu cầu rate limit theo tier, request aggregation cho mobile BFF, canary routing 5% sang version mới, và graceful degradation. Vẽ architecture, nêu capacity estimate (RPS, connection) và failure modes.</li>
+<li>Thiết kế <strong>multi-region service discovery</strong> cho hệ thống thanh toán active-active (2 region, RPO=0): traffic routing locality-aware, registry replication, failover khi 1 region mất toàn bộ. Nêu consistency model và RTO.</li>
+</ol>
+
+<h3 id="p12-4">1 bài tổng hợp</h3>
+<ol start="11">
+<li>Viết technical proposal 1 trang (kiểu RFC) chọn giữa <strong>"Consul + Envoy sidecar"</strong> và <strong>"K8s-native DNS + AWS ALB"</strong> cho startup giai đoạn 100→1000 service, gồm: context, options, recommendation, migration plan, risks.</li>
+</ol>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard">
+<div class="q">Q1: Service discovery giải quyết vấn đề gì mà DNS tĩnh không giải quyết được?</div>
+<div class="a">A: DNS tĩnh không có health-check real-time, TTL cache stale, và không mang metadata (version, zone, weight) để load-balance thông minh khi instance churn liên tục.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: Self-preservation mode của Eureka làm gì?</div>
+<div class="a">A: Khi tỷ lệ heartbeat mất quá ngưỡng (mặc định ~15% trong 1 phút), Eureka ngừng expire instance để tránh partition network xóa sạch registry — chấp nhận stale data thay vì outage.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Client-side discovery trade-off cốt lõi?</div>
+<div class="a">A: Ít hop hơn nhưng mỗi team/ngôn ngữ phải maintain discovery client + LB logic; server-side giao hết cho infrastructure nhưng thêm 1 hop và bottleneck tập trung.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: Phân biệt API Gateway và Reverse Proxy?</div>
+<div class="a">A: Reverse proxy chỉ forward; gateway thêm cross-cutting policy: routing theo path/host, auth, rate limit, transformation, aggregation, observability.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: TTL heartbeat quá dài vs quá ngắn?</div>
+<div class="a">A: Quá dài → failover chậm (zombie nhận traffic); quá ngắn → heartbeat storm, registry CPU cao, false-positive expire khi GC pause/network jitter.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: Vì sao cần retry budget thay vì retry vô hạn ở gateway?</div>
+<div class="a">A: Retry vô hạn nhân bản traffic khi upstream đang yếu (thundering herd), làm sập service; retry budget (ví dụ ≤10% requests) giữ error rate ổn định.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Split-brain trong registry nguy hiểm thế nào?</div>
+<div class="a">A: 2 half-registry mỗi bên thấy instance "khỏe" của mình nhưng không thấy bên kia → routing sai, double-charge risk trong payment, cần quorum/raft để chống.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Khi nào chuyển từ API Gateway sang Service Mesh?</div>
+<div class="a">A: Khi cần mTLS uniform, observability layer-7 giữa service-to-service, và traffic policy (mirroring, fault injection) mà gateway (north-south) không cover east-west traffic.</div>
+<button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li><strong>Service Discovery:</strong> registry, heartbeat/TTL, client-side vs server-side, self vs third-party registration.</li>
+<li><strong>API Gateway:</strong> routing, aggregation, auth, rate limit, circuit breaker — cross-cutting policy tại edge.</li>
+<li><strong>K8s DNS</strong> là server-side discovery native (EndpointSlice + CoreDNS + kube-proxy).</li>
+<li><strong>Service mesh</strong> là evolution cho east-west traffic, không thay gateway north-south.</li>
+</ul>
+
+<h3 id="p14-2">Takeaways (WHY cốt lõi)</h3>
+<ol>
+<li><strong>IP là chi tiết triển khai, tên service là contract.</strong> Hardcode IP là chuyển đổi nhầm abstraction layer.</li>
+<li><strong>Registry là control plane — được phép stale đôi chút; data plane phải có health gate.</strong> Không trao quyền life-or-death hoàn toàn cho một danh bạ.</li>
+<li><strong>Gateway tập trung policy nhưng phải thiết kế như system không thể fail:</strong> multi-instance, draining, degradation, retry budget.</li>
+<li><strong>Chọn discovery theo constraint hạ tầng, không theo trend.</strong></li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist">
+<li>Chạy được Lab 1 (Eureka + Gateway + circuit breaker) với <strong>8/8 assertion</strong>.</li>
+<li>Giải thích được bằng lời 90s: <em>"Điều gì xảy ra khi payment-service chết giữa chừng request?"</em></li>
+<li>Viết được bảng trade-off <strong>6 phương án</strong> từ memory (Part 9).</li>
+<li>Thiết kế được health check endpoint + TTL hợp lý cho 1 service cụ thể.</li>
+<li>Nhận diện được <strong>3 failure scenario</strong> trong Part 8 và chỉ ra metric phát hiện.</li>
+<li>Hoàn thành <strong>11 câu assessment</strong> tự chấm (đối chiếu đáp án sau khi nộp).</li>
+</ul>
+
+<hr>
+<p><strong>Bài tiếp theo — Lesson 32: Event-Driven Microservices Communication.</strong> Khi fan-out lớn và async trở thành chuẩn, messaging (Kafka/RabbitMQ) thay request/response qua gateway. Bài 31 cho bạn "đường đồng bộ"; bài 32 cho bạn "đường bất đồng bộ" — và khi nào dùng cái nào.</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_30.html">
+    <span class="dir">← Bài trước</span>
+    Microservices Architecture Patterns
+  </a>
+  <a class="next" href="lesson_32.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Event-Driven Microservices Communication
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash, yaml, xml) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-xml-doc.min.js" integrity="sha384-4O8TCLnTiPjgVA/TxhfV5yCrReU+Jj1lP2ymr/QtEbwnq93rMYOErCvdLqGDVfem" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-31-done ===== */
+  var KEY = "lesson-31-done";
+  var cb = document.getElementById("lesson31done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (tùy chọn, chỉ visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li, i) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

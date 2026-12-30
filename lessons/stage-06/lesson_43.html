@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 43: System Design — Real-time Chat System: Từ WebSocket đến Kiến trúc Triệu User</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <style>
+
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover { background: var(--bg-tertiary); color: var(--accent-hover); }
+
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--text-primary); }
+    .toc ul { list-style: none; padding-left: 0; }
+    .toc li { margin: 0.25rem 0; }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover { background: var(--bg-tertiary); color: var(--accent-color); }
+    .toc .toc-h3 { padding-left: 1rem; font-size: 0.85rem; }
+
+    .lesson-content { background: var(--bg-primary); padding: 2rem 0; }
+
+    .lesson-content h2 {
+      font-size: 1.75rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 { font-size: 1.35rem; margin: 2rem 0 0.75rem; color: var(--text-primary); }
+    .lesson-content h4 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; color: var(--text-primary); }
+    .lesson-content p { margin: 1rem 0; color: var(--text-secondary); }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content li { margin: 0.5rem 0; }
+    .lesson-content strong { color: var(--text-primary); font-weight: 600; }
+    .lesson-content em { color: var(--text-secondary); font-style: italic; }
+
+    .lesson-content pre {
+      position: relative;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      background: var(--code-bg);
+    }
+
+    .lesson-content pre code {
+      display: block;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #e9ecef;
+      background: transparent;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .copy-btn:hover { background: var(--accent-color); color: white; }
+    .copy-btn.copied { background: var(--success-color); color: white; }
+
+    .lesson-content code:not(pre code) {
+      background: var(--bg-tertiary);
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      color: var(--accent-color);
+    }
+
+    .lesson-content table {
+      width: 100%;
+      margin: 1.5rem 0;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: block;
+      overflow-x: auto;
+    }
+
+    .lesson-content th {
+      background: var(--bg-tertiary);
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .lesson-content td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .lesson-content tr:last-child td { border-bottom: none; }
+    .lesson-content tr:hover { background: var(--bg-tertiary); }
+
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+
+    .callout-info { background: var(--callout-info-bg); border-color: var(--callout-info-border); }
+    .callout-warning { background: var(--callout-warning-bg); border-color: var(--callout-warning-border); }
+    .callout-danger { background: var(--callout-danger-bg); border-color: var(--callout-danger-border); }
+    .callout-success { background: var(--callout-success-bg); border-color: var(--callout-success-border); }
+    .callout-title { font-weight: 600; margin-bottom: 0.5rem; color: var(--text-primary); }
+
+    .lesson-content blockquote {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid var(--accent-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .lesson-content blockquote p { margin: 0.25rem 0; }
+
+    .progress-section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+    .progress-checkbox input[type="checkbox"] { width: 1.5rem; height: 1.5rem; cursor: pointer; }
+    .progress-checkbox label { font-weight: 600; color: var(--text-primary); cursor: pointer; }
+
+    .mermaid { margin: 2rem 0; text-align: center; background: var(--bg-secondary); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); }
+
+    hr { border: none; border-top: 1px solid var(--border-color); margin: 2rem 0; }
+
+    @media (max-width: 768px) {
+      .lesson-header h1 { font-size: 1.5rem; }
+      .lesson-content h2 { font-size: 1.5rem; }
+      .lesson-content h3 { font-size: 1.25rem; }
+      .toc { position: static; max-height: none; }
+      .lesson-nav { flex-direction: column; }
+    }
+
+    .main-layout { display: grid; grid-template-columns: 1fr 280px; gap: 2rem; }
+
+    @media (max-width: 1024px) {
+      .main-layout { grid-template-columns: 1fr; }
+    }
+
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 43: System Design — Real-time Chat System: Từ WebSocket đến Kiến trúc Triệu User</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🏗️ Module: Architecture</span>
+        <span>📖 Lesson 43</span>
+        <span>⏱️ 90 phút</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="lesson_42.html">← System Design: URL Shortener at Scale</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_44.html">Technical Decision Making and ADRs →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+<blockquote>
+<p><strong>Stage 6 | Module: Architecture (System Design) | Thời lượng ước tính: 90 phút</strong>
+<strong>Bài trước:</strong> stage-06/lesson_42 — System Design: URL Shortener at Scale (read-heavy)
+<strong>Bài sau:</strong> stage-06/lesson_44 — Technical Decision Making and ADRs (dùng case study này minh họa ADR)
+<strong>Ngôn ngữ:</strong> Node.js 18+ / TypeScript + Java 17 (ví dụ JVM)</p>
+</blockquote>
+<hr />
+<h2 id="part-1-learning-objectives">PART 1 – Learning Objectives</h2>
+<p><strong>Tên bài:</strong> "Hệ thống Chat Real-time: Từ WebSocket đến Kiến trúc Triệu User"</p>
+<p><strong>Module:</strong> Architecture (Stage 6 — System Design) — Lesson 43.</p>
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Thiết kế kiến trúc hệ thống chat real-time hỗ trợ <strong>1M+ concurrent connections</strong>, với capacity planning cụ thể (RAM, CPU, file descriptors).</li>
+<li>So sánh trade-off giữa <strong>HTTP Long Polling, SSE, WebSocket, gRPC streaming</strong> — không phải "WebSocket là nhanh nhất" một cách máy móc, mà hiểu <em>tại sao</em> từng lựa chọn thắng/thua ở từng dimension.</li>
+<li>Hiểu <strong>internals của WebSocket protocol</strong>: HTTP Upgrade handshake, frame format (opcode, mask, payload length), control frames (ping/pong/close).</li>
+<li>Thiết kế <strong>message broker pattern</strong> cho fan-out messages (Redis Pub/Sub vs Redis Streams vs Kafka vs NATS) và chọn đúng theo scale.</li>
+<li>Phân tích <strong>message ordering, delivery guarantee</strong> (at-most-once / at-least-once / exactly-once) và thiết kế <strong>idempotency</strong> phù hợp cho chat.</li>
+<li>Thiết kế <strong>storage layer 3 tầng</strong>: hot (Redis) / warm (Cassandra-ScyllaDB) / cold (S3) với TTL policy và migration flow.</li>
+<li>Triển khai <strong>presence system</strong> (online/offline/typing) với heartbeat mechanism, last-will và distributed detection.</li>
+<li>Thiết kế <strong>notification system</strong>: online → WebSocket, offline → push (FCM/APNs) + offline queue, sync protocol bằng delta.</li>
+<li>Hiểu <strong>E2EE với Signal Protocol</strong> (X3DH + Double Ratchet): forward secrecy hoạt động như thế nào trong chat multi-device.</li>
+<li>Scale horizontally với <strong>consistent hashing, connection affinity, shard-aware routing</strong>, và xử lý thundering herd khi reconnect.</li>
+</ol>
+<p><strong>Prerequisites:</strong> Lesson 42 (URL Shortener at Scale — read-heavy design, caching, rate limiting), kiến thức Redis/Kafka cơ bản, WebSocket API ở client-side.</p>
+<p><strong>Estimated time:</strong> 90 phút (đọc 40', code 30', assessment 20').</p>
+<p><strong>Liên hệ bài trước/sau:</strong> Bài 42 đề cập hệ thống <strong>read-heavy</strong> (URL shortener: 99% đọc, 1% ghi, cache là trung tâm). Bài này đảo chiều: <strong>write-heavy + stateful connection</strong> — mỗi user giữ 1 connection sống, mỗi message phải fan-out đến hàng nghìn recipient.</p>
+<p>Bài sau (lesson 44: Technical Decision Making and ADRs) sẽ dùng chính case study chat này để minh họa quy trình viết ADR: tại sao chọn WebSocket thay vì SSE, tại sao chọn Kafka thay vì chỉ Redis Pub/Sub.</p>
+<hr />
+<h2 id="part-2-problem-first">PART 2 – Problem First</h2>
+<p><strong>Kịch bản production:</strong> Bạn là Staff Engineer tại một startup messaging. CEO yêu cầu launch hệ thống chat hỗ trợ <strong>500K DAU trong 3 tháng</strong>. Product yêu cầu:</p>
+<ul>
+<li>Message delivery <strong>&lt; 200ms p99</strong> end-to-end.</li>
+<li>Group chat lên tới <strong>10K members</strong>.</li>
+<li>Typing indicators, read receipts, message search, file sharing.</li>
+<li>Team backend hiện tại: <strong>5 engineer</strong>.</li>
+</ul>
+<p><strong>Các câu hỏi kỹ thuật đặt ra (đây là bài toán, không phải feature list):</strong></p>
+<ol>
+<li><strong>Tại sao REST API không đủ cho real-time?</strong> Với polling mỗi 1 giây, 500K users = 500K request/giây chỉ để <em>hỏi</em> "có tin mới không?" — phần lớn response rỗng. Overhead HTTP header ~800 byte/request × 500K = <strong>400MB/giây</strong> băng thông chỉ cho "nothing new". Đó là waste cấu trúc, không phải waste config.</li>
+<li><strong>500K concurrent WebSocket connections cần bao nhiêu tài nguyên?</strong> Mỗi connection tốn kernel socket buffer (~16–64KB default) + application state (~2–8KB) + 1 file descriptor. ước tính: 500K × ~32KB ≈ <strong>16GB RAM</strong> chỉ cho connection state, chưa tính business logic. Vậy 1 server 16GB <em>có thể</em> chứa, nhưng cần tune <code>ulimit -n</code>, epoll, và GC (nếu JVM).</li>
+<li><strong>Khi user A gửi vào group 10K members, làm sao deliver cho tất cả trong &lt; 200ms?</strong> Đây là <strong>fan-out problem</strong>: 1 message → 10K deliveries. Nếu mỗi delivery mất 1ms tuần tự = 10s (fail). Cần parallel fan-out qua broker + nhiều gateway.</li>
+<li><strong>Server crash giữa chừng, message có bị mất không?</strong> Nếu chỉ Redis Pub/Sub (không persistence) → mất. Cần durable log (Kafka) + ACK semantics.</li>
+<li><strong>Làm sao biết 500K user nào online?</strong> Không thể poll từng user. Cần heartbeat + distributed presence store.</li>
+<li><strong>10 tỷ messages, query &lt; 100ms bằng cách gì?</strong> PostgreSQL không xử lý nổi (xem Part 5). Cần Cassandra partition theo conversation + Elasticsearch cho search.</li>
+</ol>
+<p><strong>Failure teaser:</strong> Discord outage 2021 — sau một sự cố failover, <strong>hàng triệu connections reconnect cùng lúc</strong> → thundering herd → CPU spike → timeout → nhiều reconnect hơn → cascade failure. Câu hỏi cho bạn: <em>thundering herd sinh ra từ cơ chế nào, và jittered backoff xử lý nó ở tầng nào?</em> (Trả lời ở PART 8.)</p>
+<p><strong>Điểm mấu chốt của bài học:</strong> Chat không phải "REST + thêm WebSocket". Nó đảo ngược vài giả định cơ bản của web app thông thường — từ <em>stateless</em> sang <em>stateful connection</em>, từ <em>read-heavy</em> sang <em>write + fan-out heavy</em>, từ <em>request-response</em> sang <em>bidirectional stream</em>. Mọi design decision sau này đều xoay quanh hệ quả của 3 sự đảo ngược đó.</p>
+<hr />
+<h2 id="part-3-runnable-code-first">PART 3 – Runnable Code First</h2>
+<p>Ba ví dụ dưới đây chạy thật được. Cấu trúc thư mục:</p>
+<pre><code class="language-text">chat-lab/
+├── package.json
+├── 01-server.ts
+├── 02-client.ts
+└── 03-redis-fanout.ts
+</code></pre>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;chat-lab&quot;,
+  &quot;type&quot;: &quot;module&quot;,
+  &quot;scripts&quot;: {
+    &quot;server&quot;: &quot;tsx 01-server.ts&quot;,
+    &quot;client&quot;: &quot;tsx 02-client.ts&quot;,
+    &quot;fanout&quot;: &quot;tsx 03-redis-fanout.ts&quot;
+  },
+  &quot;dependencies&quot;: {
+    &quot;ws&quot;: &quot;^8.18.0&quot;,
+    &quot;ioredis&quot;: &quot;^5.4.0&quot;
+  },
+  &quot;devDependencies&quot;: {
+    &quot;tsx&quot;: &quot;^4.19.0&quot;,
+    &quot;@types/ws&quot;: &quot;^8.5.0&quot;,
+    &quot;typescript&quot;: &quot;^5.6.0&quot;
+  }
+}
+</code></pre>
+<pre><code class="language-bash">npm install &amp;&amp; npm run server   # terminal 1
+npm run client                  # terminal 2 (mở 2 lần để có 2 client)
+</code></pre>
+<h3 id="vi-du-1-websocket-server-co-ban-nodejs-ws">Ví dụ 1 — WebSocket server cơ bản (Node.js + ws)</h3>
+<pre><code class="language-typescript">// 01-server.ts — WebSocket chat server (broadcast + heartbeat)
+import { WebSocketServer, WebSocket } from &quot;ws&quot;;
+
+const PORT = 8080;
+const clients = new Set&lt;WebSocket&gt;();
+
+const wss = new WebSocketServer({ port: PORT, perMessageDeflate: false });
+// perMessageDeflate: false — nén CPU-tradeoff; chat message nhỏ, nén không đáng
+
+console.log(`[server] listening on ws://localhost:${PORT}`);
+
+wss.on(&quot;connection&quot;, (ws, req) =&gt; {
+  const ip = req.socket.remoteAddress;
+  clients.add(ws);
+  console.log(`[server] +1 connection (total=${clients.size}) from ${ip}`);
+
+  // Server chủ động ping mỗi 30s để detect dead connection (half-open TCP)
+  const heartbeat = setInterval(() =&gt; {
+    if (ws.readyState === WebSocket.OPEN) ws.ping();
+    else clearInterval(heartbeat);
+  }, 30_000);
+
+  ws.on(&quot;pong&quot;, () =&gt; {
+    // Nhận pong = client còn sống. Có thể update lastSeen ở đây.
+    (ws as any).isAlive = true;
+  });
+
+  ws.on(&quot;message&quot;, (raw) =&gt; {
+    const text = raw.toString();
+    console.log(`[server] recv: ${text}`);
+
+    // Client gửi JSON frame {type,text} — unwrap text trước khi broadcast
+    // để client nhận {type, text, ts} sạch, không bị nested JSON
+    let body = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed &amp;&amp; typeof parsed.text === &quot;string&quot;) body = parsed.text;
+    } catch { /* plain text — giữ nguyên */ }
+
+    // Broadcast tới MỌI client đang mở (kể cả người gửi)
+    const payload = JSON.stringify({
+      type: &quot;message&quot;,
+      text: body,
+      ts: Date.now(),
+    });
+    for (const peer of clients) {
+      if (peer.readyState === WebSocket.OPEN) {
+        peer.send(payload); // non-blocking: đẩy vào kernel send buffer
+      }
+    }
+  });
+
+  ws.on(&quot;close&quot;, () =&gt; {
+    clearInterval(heartbeat);
+    clients.delete(ws);
+    console.log(`[server] -1 connection (total=${clients.size})`);
+  });
+
+  ws.on(&quot;error&quot;, (err) =&gt; console.error(&quot;[server] socket error:&quot;, err.message));
+});
+</code></pre>
+<p><strong>Cách chạy &amp; expected output:</strong></p>
+<pre><code class="language-bash">npm run server
+# [server] listening on ws://localhost:8080
+# [server] +1 connection (total=1) from ::1
+# [server] recv: {&quot;type&quot;:&quot;message&quot;,&quot;text&quot;:&quot;hello from 02-client&quot;}
+</code></pre>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><code>WebSocketServer({ port })</code> mở TCP server, sẵn sàng nhận HTTP Upgrade request.</li>
+<li><code>clients: Set&lt;WebSocket&gt;</code> — <strong>connection registry in-memory</strong> (bản chất; production sẽ có thêm Redis hash để route giữa nhiều server — xem Part 5).</li>
+<li>Broadcast vòng lặp <code>for...of</code> — O(N) mỗi message. Với 10K connections trên 1 server, 1 vòng lặp = vài ms; đó là lý do phải đẩy fan-out ra broker thay vì vòng lặp trong-process.</li>
+<li><code>ws.ping()</code> mỗi 30s — phát hiện <strong>half-open connection</strong> (mạng chết nhưng TCP không close rõ ràng). Client phải trả <code>pong</code> (tự động trong hầu hết runtime).</li>
+</ol>
+<h3 id="vi-du-2-client-voi-exponential-backoff-heartbeat-offline-queue">Ví dụ 2 — Client với exponential backoff + heartbeat + offline queue</h3>
+<pre><code class="language-typescript">// 02-client.ts — reconnect logic, jitter, offline message queue
+import WebSocket from &quot;ws&quot;;
+
+const URL = &quot;ws://localhost:8080&quot;;
+const MAX_BACKOFF_MS = 30_000;
+
+/** Exponential backoff + full jitter — chống thundering herd (xem PART 8) */
+function nextDelay(attempt: number): number {
+  const exp = Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS);
+  return Math.random() * exp; // full jitter: [0, exp)
+}
+
+class ChatClient {
+  private ws?: WebSocket;
+  private attempt = 0;
+  private heartbeat?: NodeJS.Timeout;
+  private outbox: string[] = []; // queue cho message gửi khi offline
+
+  connect() {
+    console.log(`[client] connecting (attempt ${this.attempt})...`);
+    this.ws = new WebSocket(URL);
+
+    this.ws.on(&quot;open&quot;, () =&gt; {
+      console.log(&quot;[client] CONNECTED&quot;);
+      this.attempt = 0;
+
+      // Heartbeat: ping server mỗi 25s (server ping 30s — client ping dày hơn
+      // để server không bao giờ chờ lâu; hai phía đều chủ động detect)
+      this.heartbeat = setInterval(() =&gt; {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.ping();
+      }, 25_000);
+
+      // Flush outbox — các message đã gửi trong lúc mất mạng
+      while (this.outbox.length &gt; 0) {
+        const msg = this.outbox.shift()!;
+        this.ws.send(msg);
+        console.log(`[client] flushed queued: ${msg}`);
+      }
+    });
+
+    this.ws.on(&quot;message&quot;, (raw) =&gt; {
+      console.log(&quot;[client] recv:&quot;, raw.toString());
+    });
+
+    this.ws.on(&quot;close&quot;, () =&gt; {
+      console.log(&quot;[client] DISCONNECTED&quot;);
+      clearInterval(this.heartbeat);
+      this.scheduleReconnect();
+    });
+
+    this.ws.on(&quot;error&quot;, (err) =&gt; {
+      console.error(&quot;[client] error:&quot;, err.message); // close sẽ tự fire sau
+    });
+  }
+
+  private scheduleReconnect() {
+    const delay = nextDelay(this.attempt++);
+    console.log(`[client] reconnect in ${Math.round(delay)}ms`);
+    setTimeout(() =&gt; this.connect(), delay);
+  }
+
+  send(text: string) {
+    const frame = JSON.stringify({ type: &quot;message&quot;, text });
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(frame);
+    } else {
+      this.outbox.push(frame); // buffer, không mất
+      console.log(&quot;[client] offline, queued:&quot;, text);
+    }
+  }
+}
+
+const client = new ChatClient();
+client.connect();
+client.send(&quot;hello from 02-client&quot;);
+setInterval(() =&gt; client.send(`tick ${new Date().toISOString()}`), 5000);
+</code></pre>
+<p><strong>Cách chạy &amp; expected output:</strong></p>
+<pre><code class="language-bash">npm run client
+# [client] connecting (attempt 0)...
+# [client] offline, queued: hello from 02-client
+# [client] CONNECTED
+# [client] flushed queued: {&quot;type&quot;:&quot;message&quot;,&quot;text&quot;:&quot;hello from 02-client&quot;}
+# [client] recv: {&quot;type&quot;:&quot;message&quot;,&quot;text&quot;:&quot;hello from 02-client&quot;,&quot;ts&quot;:...}
+# ... (restart server) ...
+# [client] DISCONNECTED
+# [client] reconnect in 843ms      ← delay ngẫu nhiên, không đồng loạt
+# [client] CONNECTED
+# [client] flushed queued: {&quot;type&quot;:&quot;message&quot;,...}
+</code></pre>
+<p><strong>Cách kiểm tra:</strong> <code>kill</code> server rồi <code>npm run server</code> lại → client tự reconnect trong &lt; 30s, message gửi trong lúc chết nằm trong outbox và được flush khi reconnect.</p>
+<h3 id="vi-du-3-redis-pubsub-cho-multi-server-fan-out">Ví dụ 3 — Redis Pub/Sub cho multi-server fan-out</h3>
+<pre><code class="language-typescript">// 03-redis-fanout.ts — chạy 3 instances: mỗi instance broadcast qua Redis
+import { WebSocketServer, WebSocket } from &quot;ws&quot;;
+import Redis from &quot;ioredis&quot;;
+
+const PORT = Number(process.argv[2] ?? 8080); // npx tsx 03-redis-fanout.ts 8080|8081|8082
+const CHANNEL = &quot;chat:room:lobby&quot;;
+
+const wss = new WebSocketServer({ port: PORT });
+const local = new Set&lt;WebSocket&gt;();
+
+// MỖI instance đều publish VÀ subscribe — Redis là &quot;bus&quot; giữa các gateway
+const pub = new Redis(); // publish khi client local gửi message
+const sub = new Redis(); // subscribe nhận message từ instance khác
+
+sub.subscribe(CHANNEL, (err) =&gt; {
+  if (err) throw err;
+  console.log(`[ws:${PORT}] subscribed to ${CHANNEL}`);
+});
+
+sub.on(&quot;message&quot;, (_channel, msg) =&gt; {
+  // Chỉ forward tới client CỦA MÌNH — fan-out cross-server do Redis lo
+  for (const ws of local) {
+    if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+  }
+  console.log(`[ws:${PORT}] fan-out to ${local.size} local clients`);
+});
+
+wss.on(&quot;connection&quot;, (ws) =&gt; {
+  local.add(ws);
+  console.log(`[ws:${PORT}] +connection (local=${local.size})`);
+
+  ws.on(&quot;message&quot;, async (raw) =&gt; {
+    const text = raw.toString();
+    const payload = JSON.stringify({ type: &quot;message&quot;, text, from: PORT });
+    // Publish → Redis → mọi instance (kể cả instance này) nhận → local fan-out
+    await pub.publish(CHANNEL, payload);
+  });
+
+  ws.on(&quot;close&quot;, () =&gt; local.delete(ws));
+});
+</code></pre>
+<p><strong>Cách chạy &amp; expected output (3 terminal):</strong></p>
+<pre><code class="language-bash">npx tsx 03-redis-fanout.ts 8080
+npx tsx 03-redis-fanout.ts 8081
+npx tsx 03-redis-fanout.ts 8082
+# 2 client: client A kết nối 8080, client B kết nối 8081; A gửi &quot;hi&quot;
+# → output ở CẢ BA terminal:
+# [ws:8080] fan-out to 1 local clients
+# [ws:8081] fan-out to 1 local clients   ← message đến client trên server khác
+# [ws:8082] fan-out to 0 local clients
+</code></pre>
+<p><strong>Cách kiểm tra load:</strong> dùng <code>k6</code> hoặc <code>artillery</code>:</p>
+<pre><code class="language-bash">cat &gt; ws-load.yml &lt;&lt;'EOF'
+config:
+  target: "ws://localhost:8080"
+  phases:
+    - duration: 60
+      arrivalRate: 50
+scenarios:
+  - engine: ws
+    flow:
+      - send: "hello"
+      - think: 2
+      - send: "another message"
+EOF
+npx artillery run ws-load.yml
+# xem p50/p99 latency, message delivery rate phải ~100%
+</code></pre>
+<hr />
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+<h3 id="ban-chat-tai-sao-real-time-khac-request-response">Bản chất: tại sao real-time khác request-response</h3>
+<p><strong>Half-duplex vs Full-duplex.</strong> HTTP là half-duplex theo tầng ứng dụng: client gửi request, server trả response, rồi kết thúc "turn". Một TCP connection HTTP/1.1 <em>có thể</em> reuse (keep-alive), nhưng mô hình message vẫn là request→response có ID. Chat cần <strong>hai phía cùng nói bất kỳ lúc nào</strong>: user gõ → server push typing indicator sang người kia <em>ngay</em>, không ai "hỏi" trước. WebSocket là full-duplex trên <strong>một TCP connection duy nhất</strong>: hai hướng independent.</p>
+<p><strong>WebSocket protocol internals (RFC 6455):</strong></p>
+<ol>
+<li><strong>Handshake</strong> — client gửi HTTP GET với header <code>Upgrade: websocket</code>, <code>Connection: Upgrade</code>, <code>Sec-WebSocket-Key: &lt;base64 16 bytes ngẫu nhiên&gt;</code>, <code>Sec-WebSocket-Version: 13</code>. Server trả <code>101 Switching Protocols</code> + <code>Sec-WebSocket-Accept = base64(SHA1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))</code>. Magic string cố định trong RFC để chống nhầm lẫn với server HTTP thường. <strong>Sau handshake, HTTP chỉ còn là "vỏ" — dữ liệu là binary frame.</strong></li>
+<li><strong>Frame format</strong> — mỗi frame: <code>FIN(1 bit) + RSV(3) + Opcode(4) | MASK(1) + Payload length(7) | [Extended length 16/64] | [Masking key 4 bytes] | Payload</code>. Opcode: <code>0x1</code> text, <code>0x2</code> binary, <code>0x8</code> close, <code>0x9</code> ping, <code>0xA</code> pong. Payload length: 7 bits (0–125); nếu = 126 → 2 bytes extended (≤65535); nếu = 127 → 8 bytes extended (64-bit). <strong>Frame header tối thiểu 2 byte</strong> — so với ~800 byte HTTP header mỗi request của polling.</li>
+<li><strong>Masking</strong> — client→server BẮT BUỘC mask (4-byte key XOR từng byte payload); server→client không mask. Lý do: bảo vệ <strong>cache poisoning</strong> — proxy HTTP không hiểu WebSocket frame nên có thể lẫn lẫn response của client với dữ liệu trung gian; mask khiến payload mang "noise" ngẫu nhiên, attacker không control được byte. Chi phí: 4 byte + XOR — negligible.</li>
+<li><strong>Control frames</strong> — ping/pong/close phải được xử lý bởi protocol, không đi qua application layer. Ping/pong là cơ chế keep-alive + RTT estimate.</li>
+</ol>
+<h3 id="tai-sao-websocket-thang-long-polling-va-sse-va-khi-nao-khong">Tại sao WebSocket thắng Long Polling và SSE (và khi nào không)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Long Polling</th>
+<th>SSE</th>
+<th>WebSocket</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td>HTTP request giữ mở, server hold tới khi có data rồi trả, client ngay lập tức request lại</td>
+<td>Server→client 1-way qua HTTP (Content-Type: text/event-stream)</td>
+<td>Full-duplex 2-way</td>
+</tr>
+<tr>
+<td>Overhead</td>
+<td>~800 byte HTTP header <strong>mỗi vòng lặp</strong></td>
+<td>Header 1 lần, rồi stream</td>
+<td>2 byte frame header</td>
+</tr>
+<tr>
+<td>Browser limit</td>
+<td>6 connections/host (HTTP/1.1)</td>
+<td>6 connections/host (cùng limit)</td>
+<td>1 connection cho mọi channel</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Tệ nhất ở boundary: server vừa trả "hết chờ" → client phải round-trip mới poll tiếp (idle gap)</td>
+<td>Tốt cho server-push</td>
+<td>Tốt nhất, không idle gap</td>
+</tr>
+<tr>
+<td>Hạ tầng</td>
+<td>Mọi proxy/cache</td>
+<td>Cần hỗ trợ streaming (buffering proxy là kẻ thù)</td>
+<td>Cần upgrade + sticky session</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SSE không phù hợp chat</strong> vì 1 chiều — chat cần client gửi message. Bạn <em>có thể</em> ghép SSE (down) + POST (up), nhưng rồi bạn tự chế lại WebSocket với nhiều điểm hỏng hơn. <strong>Long Polling vẫn sống sót</strong> như fallback cho môi trường firewall chặn WS.</p>
+<h3 id="memory-model-cua-websocket-connection">Memory model của WebSocket connection</h3>
+<ul>
+<li>Kernel: mỗi TCP socket có send/receive buffer (default <code>net.ipv4.tcp_rmem/wmem</code>, có thể 64KB–4MB). Tune về 16–64KB cho chat.</li>
+<li>Application: <code>ws</code> library giữ <code>Buffer</code>, timer heartbeat, callback — ~2–8KB/conn.</li>
+<li><strong>1M connections ≈ 2–8GB application state + kernel buffers (16–64KB/conn) + 1M file descriptors</strong> — tổng cỡ ~18–72GB, xấp xỉ theo ước tính ~32KB/conn ở PART 2 (1M × ~32KB ≈ 32GB).</li>
+<li><code>ulimit -n</code> phải ≥ 1M+ margin. Node.js dùng <strong>libuv + epoll</strong> (Linux) — O(1) readiness notification, một thread event loop quét tất cả; Python gunicorn thì không. <strong>Đây là lý do Node/Go/Elixir (BEAM) thống trị chat gateway, không phải vì "JS nhanh".</strong></li>
+</ul>
+<h3 id="message-lifecycle-state-machine">Message lifecycle &amp; state machine</h3>
+<pre><code class="language-text">Client A send → Gateway nhận → Validate (auth, rate limit, membership)
+  → Persist (Kafka/durable log) → Assign sequence number
+  → Fan-out worker lấy list recipient từ Conversation Service
+  → Push qua Redis Pub/Sub → Gateway chứa connection của từng recipient
+  → Gateway send frame → Client B nhận → Client B ACK
+  → Gateway mark delivered → (khi user mở) mark read
+</code></pre>
+<p>State machine của message: <code>sending → sent → delivered → read</code>. Mỗi transition là một event bất biến, lưu append-only — bài 39 (Event Sourcing) chính là công cụ mô hình hóa chỗ này.</p>
+<p><strong>Giả định cốt lõi (đừng quên khi design khác):</strong></p>
+<ul>
+<li>TCP không mất thứ tự trong <em>một</em> connection, nhưng <strong>không có guarantee giữa nhiều connection</strong> (mỗi lần reconnect có thể đi qua route khác).</li>
+<li>Server có thể chết bất kỳ lúc nào → mọi state in-memory của connection là <strong>không bền</strong> (ephemeral). State bền phải ra ngoài (Redis/Kafka/DB).</li>
+<li>Fan-out N recipient = N unit work → <strong>O(N) write amplification</strong> là bài toán trung tâm, không phải bài toán phụ.</li>
+</ul>
+<hr />
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+<h3 id="51-architecture-patterns-4-cap-o-scale">5.1 Architecture patterns (4 cấp độ scale)</h3>
+<ol>
+<li><strong>Direct WebSocket (single server)</strong> — mọi state in-memory. Đơn giản, nhưng: 1 server, không HA, restart = mất toàn bộ connection. Scale tới ~10–50K connections.</li>
+<li><strong>WebSocket + Redis Pub/Sub</strong> — nhiều gateway, Redis làm bus. Scale ~50K–100K/server, tổng giới hạn bởi Redis (khoảng vài trăm nghìn subscriber channel). <strong>Nhược điểm: Pub/Sub không persist</strong> — subscriber lag = message mất.</li>
+<li><strong>WebSocket + Kafka + Fan-out service</strong> — Kafka là durable log (source of truth của message), fan-out workers đọc từ Kafka, resolve recipient list, push qua Pub/Sub (hoặc trực tiếp qua gateway RPC) tới các server chứa connection. Scale tới triệu connections. Replay được (Kafka retention) nếu fan-out worker crash giữa chừng.</li>
+<li><strong>Gateway + Chat service + Storage service (microservices)</strong> — tách theo bounded context: Gateway (connection, framing, auth), Chat Service (business logic: message, thread, receipt), Storage Service (persistence, search), Presence Service, Notification Service. Phù hợp khi <strong>nhiều team</strong> cùng sở hữu — inverse Conway: kiến trúc phản chiếu team topology.</li>
+</ol>
+<h3 id="52-connection-management">5.2 Connection management</h3>
+<ul>
+<li><strong>Connection registry</strong>: <code>HSET conn:user:{userId} {serverId} {connectionId} {ts}</code> trong Redis. Khi cần gửi cho user → lookup serverId → gửi qua internal channel tới server đó. Registry phải có <strong>TTL + heartbeat refresh</strong> — nếu server chết, entry hết hạn tự dọn (fail-safe thay vì manual cleanup).</li>
+<li><strong>Sticky session / connection affinity</strong>: WebSocket <em>bắt</em> (upgrade) đi qua LB → server X; mọi request cùng user nên về X. Dùng <strong>consistent hashing</strong> (chỉ hash userId, không hash toàn bộ request) — khi thêm/bớt server, chỉ ~K/N connection phải migrate. HAProxy/NGINX hỗ trợ consistent hashing qua cú pháp <code>hash &lt;key&gt; consistent</code> (ví dụ NGINX: <code>hash $cookie(WSROUTE) consistent</code>).</li>
+<li><strong>Graceful shutdown</strong>: SIGTERM → server ngừng nhận connection mới → <strong>drain</strong>: gửi <code>close frame</code> code 1001 (going away) → client reconnect (có jitter) sang server khác → registry cập nhật. Không drain = client nhận TCP RST đột ngột, mất outbox.</li>
+</ul>
+<h3 id="53-delivery-guarantees-idempotency">5.3 Delivery guarantees &amp; idempotency</h3>
+<ul>
+<li><strong>At-most-once</strong>: gửi rồi quên. Mất message → chat không chấp nhận được cho message text.</li>
+<li><strong>At-least-once</strong>: server retry cho tới khi ACK. <strong>Dễ mất = duplicate</strong> (retry sau khi ACK mất). Giải pháp: <strong>idempotency key</strong> — client sinh <code>messageId</code> (UUID v7 theo thời gian), server dedup bằng Redis <code>SETNX</code> hoặc dedup table. Chat thường dùng at-least-once + client dedup: quan trọng là tính <em>đúng</em> của message (không trùng, không sai), chứ không phải là <em>đúng một lần</em> (exactly-once).</li>
+<li><strong>Exactly-once</strong>: trên lý thuyết = at-least-once + dedup (idempotency). Kafka exactly-once semantics (idempotent producer + transaction) áp được <strong>trong broker</strong>, nhưng end-to-end (DB write + side effect) vẫn cần idempotency key ở application. <strong>Chi phí: latency +20–50%</strong> — chat message thường <em>không</em> worth nó; dùng đúng chỗ: payment message, order events.</li>
+</ul>
+<h3 id="54-ordering-guarantee">5.4 Ordering guarantee</h3>
+<ul>
+<li><strong>Kafka</strong>: 1 partition = 1 thứ tự. Đặt <code>partitionKey = conversationId</code> → mọi message cùng conversation đi cùng partition → <strong>ordering per conversation</strong> được đảm bảo (với single producer/producer.idempotence). Số partition phải đủ lớn cho throughput, nhưng too many partition = overhead — trade-off kinh điển.</li>
+<li><strong>Không có thứ tự toàn cục</strong> (global ordering) trong distributed system — đó là bản chất (Lamport: causal ordering chỉ đảm bảo được causal, không phải wall-clock). Chat chỉ cần <strong>per-conversation ordering</strong>.</li>
+<li>Client-side: gán <strong>sequence number monotonic per conversation</strong> (server cấp). Client nhận seq nhảy cóc → reorder buffer chờ 100ms (xem Failure 5).</li>
+</ul>
+<h3 id="55-storage-architecture-3-tang">5.5 Storage architecture 3 tầng</h3>
+<table>
+<thead>
+<tr>
+<th>Tầng</th>
+<th>Tuổi</th>
+<th>Store</th>
+<th>Query pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hot</td>
+<td>0–7 ngày</td>
+<td>Redis sorted set (<code>ZADD conv:{id} score=ts member=msg</code>)</td>
+<td><code>ZREVRANGE</code> 0–50 → O(log N + M), &lt; 1ms</td>
+</tr>
+<tr>
+<td>Warm</td>
+<td>7 ngày–1 năm</td>
+<td>Cassandra/ScyllaDB</td>
+<td><code>WHERE conversation_id=? AND message_id &lt; ? LIMIT 50</code></td>
+</tr>
+<tr>
+<td>Cold</td>
+<td>&gt; 1 năm</td>
+<td>S3 (parquet)</td>
+<td>Athena/Presto, batch</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cassandra schema (quan trọng — partition key quyết định mọi thứ):</strong></p>
+<pre><code class="language-sql">CREATE TABLE messages (
+  conversation_id uuid,
+  message_id     timeuuid,   -- clustering key DESC: insert theo thời gian
+  sender_id      uuid,
+  body           text,
+  created_at     timestamp,
+  PRIMARY KEY (conversation_id, message_id)
+) WITH CLUSTERING ORDER BY (message_id DESC);
+-- Partition = conversation_id → mọi query theo conversation ở CÙNG node
+-- 10K-member group: 1 conversation = 1 partition → hot partition risk! (Failure 6)
+</code></pre>
+<p><strong>Search</strong>: Elasticsearch index (<code>conversation_id</code> + <code>sender_id</code> + <code>body</code> analyzer) — sync pipeline: Cassandra → Kafka Connect/CDC → indexer. Full-text search không phải strengths của Cassandra (chỉ prefix trên clustering key).</p>
+<h3 id="56-presence-system">5.6 Presence system</h3>
+<ul>
+<li><strong>Heartbeat</strong>: client gửi <code>{"type":"ping"}</code> mỗi 30s. Server ghi <code>ZADD presence {now} {userId}</code> (score = timestamp, member = userId). <strong>Presence detector</strong> quét mỗi 5s: <code>ZRANGEBYSCORE presence -inf (now-90s)</code> → user nào hết hạn → publish <code>user:offline</code>. Timeout = 3× heartbeat interval (chống packet loss ngẫu nhiên, không false-negative vội).</li>
+<li><strong>Scale</strong>: 500K users / 30s ≈ <strong>16.7K heartbeat/sec</strong> — Redis handle được easily (~100K ops/sec single node). Nhưng mỗi heartbeat rời rạc = 1 round-trip Redis — gộp: server nhận WS ping (protocol-level, không cần parse app), rồi <em>server</em> batch các ZADD lại và gửi pipeline mỗi 5s (mỗi pipeline chứa ~83K ZADD). Số ZADD vẫn ~16.7K/sec nhưng số round-trip Redis giảm từ 16.7K xuống ~0.2 pipeline/sec — giảm hàng chục nghìn lần.</li>
+<li><strong>Last-will / server-side detection</strong>: khi connection <code>close</code>, server chủ động publish offline ngay (không chờ heartbeat timeout). Heartbeat chỉ là <strong>backstop</strong> cho case crash (không có close event).</li>
+<li><strong>Typing indicator</strong>: ephemeral, TTL 3s, KHÔNG persist. Publish <code>typing:{convId}</code> → fan-out → client hiển thị rồi tự hết. Không cần delivery guarantee — mất 1 typing event = không ai chết.</li>
+</ul>
+<h3 id="57-notification-sync-protocol">5.7 Notification &amp; sync protocol</h3>
+<ul>
+<li>Online → deliver qua WebSocket.</li>
+<li>Offline → FCM/APNs push + lưu vào <strong>offline queue</strong> (Redis list per user, trim 1000 message gần nhất).</li>
+<li><strong>Sync protocol</strong>: client mở app → gửi <code>last_seen_ts</code> → server trả delta (messages &gt; ts). Client đã có từ before → không cần. Đây là <strong>delta sync</strong>, không phải full pull — giống Gmail offline.</li>
+</ul>
+<h3 id="58-security">5.8 Security</h3>
+<ul>
+<li><strong>Transport</strong>: TLS 1.3 (WSS), certificate pinning trên mobile.</li>
+<li><strong>E2EE — Signal Protocol</strong>: X3DH (Extended Triple Diffie-Hellman) đồng bộ key khi thiết lập session; <strong>Double Ratchet</strong>: mỗi message derive key mới từ chain key (ratchet), forward secrecy — key compromise chỉ decrypt được message <em>đó</em>, không decrypt được lịch sử. Multi-device: sender key distribution (1 key cho group, distribute qua pairwise encrypted channels).</li>
+<li><strong>Rate limiting</strong>: fixed window per-user (Redis <code>INCR</code> + <code>EXPIRE</code>) — 10 msg/sec user thường, 50 cho group (cần sliding window chính xác hơn thì dùng sorted set). Per-IP cho connection mới.</li>
+<li><strong>Moderation</strong>: async pipeline — message → Kafka → moderation service (ML + rules) → flag/block. KHÔNG đồng bộ trong hot path (tăng latency, ML service down = chat down).</li>
+</ul>
+<hr />
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+<h3 id="so-o-1-high-level-architecture">Sơ đồ 1 — High-level architecture</h3>
+<div class="mermaid">
+graph TB
+    subgraph Clients
+        C1[Web Client]
+        C2[Mobile iOS/Android]
+        C3[Desktop Client]
+    end
+
+    LB[Load Balancer<br/>HAProxy/NGINX<br/>consistent hash on userId]
+
+    subgraph GW_Layer["Gateway Layer (stateful, horizontal)"]
+        G1[WS Gateway 1<br/>100K conns]
+        G2[WS Gateway 2<br/>100K conns]
+        G3[WS Gateway N<br/>100K conns]
+    end
+
+    subgraph Bus["Message Bus"]
+        K[Kafka<br/>topic: messages<br/>partition = conversationId]
+        R[Redis Pub/Sub<br/>low-latency fan-out bus]
+        RD[Redis<br/>presence + registry + hot cache]
+    end
+
+    subgraph Services
+        CHAT[Chat Service<br/>validate, seq, persist]
+        FO[Fan-out Workers<br/>resolve recipients]
+        PRES[Presence Service<br/>heartbeat detect]
+        NOTIF[Notification Service<br/>FCM/APNs]
+        ST[Storage Service<br/>Cassandra + S3]
+        SRCH[Search Service<br/>Elasticsearch]
+    end
+
+    C1 & C2 & C3 --> LB
+    LB --> G1 & G2 & G3
+    G1 --> CHAT
+    CHAT --> K
+    CHAT --> ST
+    K --> FO
+    FO --> R
+    R --> G1 & G2 & G3
+    G1 <--> RD
+    PRES --> RD
+    PRES --> R
+    ST --> SRCH
+    FO --> NOTIF
+</div>
+<p><strong>Giải thích:</strong> Lưu ý 3 đặc điểm quan trọng. (1) <strong>Gateway là tầng stateful duy nhất</strong> — mọi tầng còn lại stateless, có thể scale/restart độc lập. (2) <strong>Kafka là nguồn sự thật bền vững</strong> của message; Redis Pub/Sub chỉ là "ống dẫn nhanh" ephemeral. (3) Message đi đúng 1 chiều qua bus: Gateway→Chat→Kafka→Fan-out→Pub/Sub→Gateway, không có vòng lặp feedback trong hot path.</p>
+<h3 id="so-o-2-message-delivery-flow-sequence">Sơ đồ 2 — Message delivery flow (sequence)</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant A as Client A
+    participant G1 as Gateway 1<br/>(của A)
+    participant CH as Chat Service
+    participant K as Kafka<br/>partition N
+    participant FO as Fan-out Worker
+    participant R as Redis Pub/Sub
+    participant G2 as Gateway 2<br/>(của B)
+    participant B as Client B
+
+    A->>G1: WS frame {msg, idempotencyKey, convId}
+    G1->>CH: validate (auth, rate-limit, membership)
+    CH->>CH: assign seq = next(convId)
+    CH->>K: produce (key=convId) + persist
+    K-->>CH: offset ack (durable)
+    CH-->>G1: ACK {status:sent, msgId, seq}
+    G1-->>A: ACK → state: sent
+    K->>FO: consume message
+    FO->>FO: resolve 10K recipients (Conversation Service)
+    FO->>R: PUBLISH fan-out payload
+    R->>G1: deliver local clients
+    R->>G2: deliver local clients
+    G2->>B: WS frame
+    B->>G2: ACK {msgId}
+    G2->>G2: mark delivered (Redis HSET)
+    Note over A,B: Khi B mở app: sync delta → mark read
+</div>
+<p><strong>Giải thích:</strong> Điểm then chốt — <strong>ACK từ Kafka về CH trước khi fan-out</strong>. Nghĩa là message <em>đã durable</em> ngay cả khi fan-out worker chết (worker restart sẽ re-consume từ offset). Đây là "at-least-once từ broker" + idempotency key ở consumer.</p>
+<h3 id="so-o-3-connection-lifecycle-state-machine">Sơ đồ 3 — Connection lifecycle state machine</h3>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> CONNECTING: JS new WebSocket(url)
+    CONNECTING --> OPEN: HTTP 101 + Sec-WebSocket-Accept
+    CONNECTING --> CLOSED: handshake fail / network error
+    OPEN --> OPEN: exchange data frames
+    OPEN --> OPEN: send/recv ping-pong (keep-alive)
+    OPEN --> CLOSING: close() hoặc close frame received
+    CLOSING --> CLOSED: both sides ack / TCP FIN
+    OPEN --> CLOSED: TCP error / timeout / server crash
+    CLOSED --> CONNECTING: backoff scheduler (exponential + jitter)
+    CLOSED --> [*]: manual stop
+</div>
+<p><strong>Giải thích:</strong> Trạng thái <strong>không quay lại OPEN từ CLOSED</strong> — reconnect luôn đi qua CONNECTING (handshake lại), nghĩa là <strong>toàn bộ application-level state của connection (subscription, pending ACK) phải được rebuild</strong>. Đó là lý do "connection ≠ session": session phải externalize.</p>
+<h3 id="so-o-4-storage-tier-architecture">Sơ đồ 4 — Storage tier architecture</h3>
+<div class="mermaid">
+graph LR
+    W[Write: Chat Service] --> H[Hot: Redis<br/>sorted set<br/>7 ngày]
+    H -->|"TTL / cron nightly"| WARM[Warm: Cassandra<br/>1 năm]
+    WARM -->|"compaction job"| C[Cold: S3 parquet<br/>vô hạn]
+    WARM --> ES[Elasticsearch<br/>search index]
+    H -.->|"read: last 50 msgs"| R1[Chat UI]
+    WARM -.->|"read: history"| R1
+    C -.->|"analytics, compliance"| ATH[Athena / Presto]
+    C -.->|"GDPR delete"| X[Delete object]
+</div>
+<p><strong>Giải thích:</strong> Data <strong>luôn luôn đi từ nóng xuống lạnh</strong> (append → migrate → archive). Query chỉ chạm tầng cần thiết: mở conv = đọc Redis (không đụng Cassandra); scroll lịch sử 6 tháng = Cassandra; analytics năm ngoái = S3. Mỗi tầng có <strong>chi phí và latency khác nhau</strong> — design storage là design <em>tuổi thọ dữ liệu</em>, không chỉ chọn DB.</p>
+<hr />
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+<h3 id="case-1-discord">Case 1 — Discord</h3>
+<ul>
+<li><strong>Stack</strong>: Elixir/Phoenix trên BEAM VM — VM này có lightweight process (mỗi connection ~1 process, hàng trăm nghìn process trên 1 node), scheduler preemptive → chống head-of-line blocking. ~<strong>5M+ concurrent connections</strong> per cluster.</li>
+<li><strong>Storage</strong>: ScyllaDB (Cassandra-compatible, C++ rewrite, predictable latency) cho 100B+ messages.</li>
+<li><strong>Bài học failure</strong>: sự cố 2021 — sau khi một số gateway mất kết nối, <em>hàng triệu</em> client reconnect đồng loạt → thundering herd → CPU spike → cascade. <strong>Giải pháp</strong> (được Discord chia sẻ trong postmortem): jittered exponential backoff (client) + <strong>connection staggering</strong> (server nhận connection mới với token bucket, spread theo thời gian) + giảm aggressive reconnect từ SDK.</li>
+</ul>
+<h3 id="case-2-slack">Case 2 — Slack</h3>
+<ul>
+<li><strong>Storage</strong>: MySQL sharding by <code>team_id</code> với Vitess (orchestration layer) — shard theo tenant để query "messages of team" locality cao.</li>
+<li><strong>Real-time</strong>: Slack dùng WebSocket qua RTM API / Socket Mode (Slack API public) — server push events trên connection giữ mở thay vì polling. Pattern tương tự: Cloudflare Durable Objects (PartyKit) cho object-level consistency per channel với code ít hơn — cân nhắc khi build-vs-buy real-time layer.</li>
+<li><strong>Ordering</strong>: per-channel <strong>monotonic counter</strong> — mọi message trong channel nhận seq từ cùng counter, tránh nhầm thứ tự khi multi-thread.</li>
+<li><strong>Search</strong>: custom indexer riêng, tách khỏi hot path (read path không đụng message write path).</li>
+</ul>
+<h3 id="case-3-whatsapp-e2ee">Case 3 — WhatsApp (E2EE)</h3>
+<ul>
+<li><strong>2B+ users</strong>, Signal Protocol là lõi. <strong>Forward secrecy</strong>: Double Ratchet đổi key mỗi message.</li>
+<li><strong>Verification &amp; key transparency</strong>: Safety Numbers để verify out-of-band; cơ chế key transparency (server giữ audit log public key, client verify "key tôi thấy cho user X có bị thay không?") chống man-in-the-middle âm thầm — Signal đã triển khai, các hệ Signal-Protocol khác hướng tới.</li>
+<li><strong>Multi-device sync</strong>: mỗi device có key pair riêng; <strong>sender key distribution</strong> — 1 key cho group, distribute qua pairwise channel tới từng member/device. Trade-off: sender key = efficiency (1 encrypt cho 10K members) nhưng compromise key = compromise group cho tới khi rotate.</li>
+</ul>
+<h3 id="case-4-zalo-boi-canh-viet-nam">Case 4 — Zalo (bối cảnh Việt Nam)</h3>
+<ul>
+<li>70M+ users, delivery &lt; 100ms. <strong>Custom binary protocol trên TCP</strong> (không WebSocket thuần) — tiết kiệm bandwidth với binary serialization, control được framing chặt hơn. Multi-region deployment với cross-region replication. <strong>Bài học</strong>: WebSocket là <em>default đúng</em> cho hầu hết team; custom protocol chỉ đáng khi scale của bạn vượt qua overhead protocol (cần team protocol-level expertise — chi phí tổ chức, không chỉ chi phí kỹ thuật).</li>
+</ul>
+<p><strong>Tổng kết từ 4 case:</strong> cùng bài toán, 4 lựa chọn stack khác nhau — và <em>đều đúng</em> với context của nó. Đây chính là vật liệu cho bài 44 (ADRs).</p>
+<hr />
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+<h3 id="failure-1-thundering-herd-sau-server-restart">Failure 1 — Thundering herd sau server restart</h3>
+<ul>
+<li><strong>Scenario</strong>: rolling restart 10 server → 500K clients mất kết nối → reconnect <em>cùng lúc</em> → CPU 100% xử lý handshake → timeout → nhiều reconnect hơn → cascade.</li>
+<li><strong>Root cause</strong>: exponential backoff <strong>không jitter</strong> → tất cả client có cùng delay sequence (1s, 2s, 4s) → đồng bộ hóa (sync) thành spike.</li>
+<li><strong>Detection</strong>: monitor <code>reconnection_rate</code> per gateway, CPU steal, handshake latency.</li>
+<li><strong>Solution</strong>: <strong>full jitter</strong> <code>delay = random(0, min(cap, base * 2^attempt))</code> (PART 3 code đã làm); server-side <strong>connection rate limiting</strong> (token bucket cho handshake mới); graceful drain thay vì kill đột ngột.</li>
+</ul>
+<h3 id="failure-2-message-loss-khi-kafka-partition-leader-fail">Failure 2 — Message loss khi Kafka partition leader fail</h3>
+<ul>
+<li><strong>Scenario</strong>: broker crash → leader election 5–10s → nếu <code>acks=1</code> (leader only) và leader chết trước khi ISR replicate → message đã "ACK cho client" nhưng mất thật.</li>
+<li><strong>Detection</strong>: monitor <code>UnderReplicatedPartitions</code>, <code>IsrShrinksPerSecond</code>.</li>
+<li><strong>Solution</strong>: <code>acks=all</code> + <code>min.insync.replicas=2</code> (producer chỉ thành công khi ≥2 replica nhận); client retry với idempotency key (producer idempotence <code>enable.idempotence=true</code> chống duplicate khi retry).</li>
+</ul>
+<h3 id="failure-3-redis-pubsub-drop-khi-subscriber-lag">Failure 3 — Redis Pub/Sub drop khi subscriber lag</h3>
+<ul>
+<li><strong>Scenario</strong>: fan-out worker chậm (GC, network) → output buffer của Redis connection đầy → <strong>Redis ngắt subscriber và drop message</strong> (Pub/Sub không có backpressure thực sự, nó <em>drop</em> thay vì block mãi).</li>
+<li><strong>Detection</strong>: <code>client-output-buffer-limit pubsub</code> warnings, subscriber lag metric, tăng bất thường message rate fail-delivery.</li>
+<li><strong>Solution</strong>: chuyển sang <strong>Redis Streams</strong> (<code>XADD</code> + consumer group, persistent, <code>XCLAIM</code> khi consumer chết) hoặc dùng Kafka làm fan-out durable. Đây là lý do Part 5 phân tách <strong>Kafka (durable) + Pub/Sub (fast pipe)</strong>: mất Pub/Sub = mất speed, không mất dữ liệu (Kafka còn đó để replay).</li>
+</ul>
+<h3 id="failure-4-connection-leak">Failure 4 — Connection leak</h3>
+<ul>
+<li><strong>Scenario</strong>: client mất mạng (mobile airplane mode) không gửi close frame → server không detect → connection count tăng dần → file descriptor + memory → OOM.</li>
+<li><strong>Detection</strong>: alert khi <code>connections / active_users</code> ratio &gt; 3; memory trend theo connection count.</li>
+<li><strong>Solution</strong>: heartbeat timeout (90s) + server chủ động <code>ws.terminate()</code>; periodic <strong>connection GC job</strong>; <code>maxConnections</code> per server để fail-fast thay vì OOM cả node.</li>
+</ul>
+<h3 id="failure-5-message-ordering-violation">Failure 5 — Message ordering violation</h3>
+<ul>
+<li><strong>Scenario</strong>: user gửi msg1, msg2 liên tục. Hai message có thể đi qua <strong>hai connection khác nhau</strong> (reconnect giữa chừng) → route khác → Kafka partition khác (nếu key sai) → đến sai thứ tự. Hoặc client reorder buffer timeout sớm.</li>
+<li><strong>Detection</strong>: client so sánh <code>seq</code> nhận được — nếu <code>seq[n+1]</code> đến trước <code>seq[n]</code> → log warning, đếm metric <code>out_of_order_total</code>.</li>
+<li><strong>Solution</strong>: server cấp <strong>monotonic sequence per conversation</strong> (atomic <code>INCR</code> Redis hoặc Kafka single-partition per conv); client <strong>reorder buffer</strong>: giữ message, chờ 100ms cho seq thiếu, sau đó flush (accept gap + resync).</li>
+</ul>
+<h3 id="failure-6-hot-partition-celebrity-channel-1m-members">Failure 6 — Hot partition (celebrity / channel 1M members)</h3>
+<ul>
+<li><strong>Scenario</strong>: channel 1M members → 1 partition Kafka phải xử lý toàn bộ fan-out → 1 node Cassandra chứa partition đó → CPU/IO nóng một điểm, p99 sky-rocket.</li>
+<li><strong>Detection</strong>: per-partition CPU, per-partition latency, <code>convId</code> xuất hiện nhiều nhất trong slow-query log.</li>
+<li><strong>Solution</strong>:
+<ul>
+<li><strong>Fan-out on read</strong> cho group lớn: không pre-push vào inbox của 1M người; mỗi client <em>pull</em> delta khi mở conv (như Twitter timeline).</li>
+<li><strong>Shard fan-out</strong>: chia 1M recipient thành 20 batch × 50K, fan-out workers song song.</li>
+<li>Tách celebrity conversation sang dedicated cluster (shard-aware routing).</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+<h3 id="bang-1-transport-protocol">Bảng 1 — Transport protocol</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>WebSocket</strong></td>
+<td>Full-duplex, overhead 2 byte, 1 connection mọi channel, support rộng</td>
+<td>Cần sticky session, stateful → scale phức tạp hơn</td>
+<td>Medium</td>
+<td>Excellent</td>
+<td>Chat, gaming, collaboration</td>
+</tr>
+<tr>
+<td><strong>SSE</strong></td>
+<td>Đơn giản, HTTP-native, auto-reconnect built-in</td>
+<td>Server→client only, limit 6 conn (HTTP/1.1), proxy buffering dễ hỏng</td>
+<td>Low</td>
+<td>Good</td>
+<td>Live feed, notification, stock ticker</td>
+</tr>
+<tr>
+<td><strong>Long Polling</strong></td>
+<td>Chạy mọi nơi, không cần hạ tầng đặc biệt</td>
+<td>Overhead 800 byte/req, idle gap latency, 6-conn limit</td>
+<td>Low</td>
+<td>Poor</td>
+<td>Legacy/fallback cho firewall chặn WS</td>
+</tr>
+<tr>
+<td><strong>gRPC streaming</strong></td>
+<td>Type-safe (protobuf), multiplexing nhiều stream/conn, compression tốt</td>
+<td>Browser cần grpc-web proxy, HTTP/2 required</td>
+<td>High</td>
+<td>Excellent</td>
+<td>Internal service-to-service, mobile</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bang-2-message-broker">Bảng 2 — Message broker</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Redis Pub/Sub</strong></td>
+<td>Ultra-low latency (&lt;1ms), đơn giản 5 dòng code</td>
+<td><strong>Không persist</strong> — không subscriber = drop, lag = drop</td>
+<td>Low</td>
+<td>Excellent</td>
+<td>Presence/typing (ephemeral), small scale</td>
+</tr>
+<tr>
+<td><strong>Redis Streams</strong></td>
+<td>Persistent, consumer group, XCLAIM</td>
+<td>Single node bottleneck, memory-bound</td>
+<td>Medium</td>
+<td>Excellent</td>
+<td>Medium scale, ordered queue nhẹ</td>
+</tr>
+<tr>
+<td><strong>Kafka</strong></td>
+<td>Durable, partitioned, replay, ecosystem (Connect, Schema Registry)</td>
+<td>Operational cost nặng, latency 5–20ms</td>
+<td>High</td>
+<td>Good</td>
+<td>Large scale, audit log, source of truth</td>
+</tr>
+<tr>
+<td><strong>NATS</strong></td>
+<td>Lightweight, JetStream durable, edge-friendly</td>
+<td>Ecosystem nhỏ hơn Kafka</td>
+<td>Medium</td>
+<td>Excellent</td>
+<td>Edge/IoT, medium scale, multi-arch</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bang-3-storage">Bảng 3 — Storage</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PostgreSQL</strong></td>
+<td>ACID, rich query, JSON, JOIN</td>
+<td>Vertical limit, connection cost, write-heavy conv lớn = bloat</td>
+<td>Low</td>
+<td>Good (OLTP)</td>
+<td>Small-medium, relational queries</td>
+</tr>
+<tr>
+<td><strong>Cassandra</strong></td>
+<td>Horizontal scale, write-optimized, time-series tự nhiên</td>
+<td>Không JOIN, query model cứng (phải biết query trước)</td>
+<td>High</td>
+<td>Excellent (write)</td>
+<td>Large scale, access pattern rõ</td>
+</tr>
+<tr>
+<td><strong>ScyllaDB</strong></td>
+<td>Cassandra-compatible + C++ (no JVM GC), latency dự đoán</td>
+<td>Community nhỏ hơn</td>
+<td>High</td>
+<td>Excellent</td>
+<td>Very large scale, p99 chặt</td>
+</tr>
+<tr>
+<td><strong>DynamoDB</strong></td>
+<td>Serverless, auto-scale, ops nhẹ</td>
+<td>Đắt ở scale lớn, query hạn chế</td>
+<td>Medium</td>
+<td>Good</td>
+<td>AWS-native, load biến thiên</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bang-4-fan-out-strategy">Bảng 4 — Fan-out strategy</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Push (fan-out on write)</strong></td>
+<td>Read latency thấp nhất (inbox đã sẵn)</td>
+<td>Write amplification ×N, storage ×N</td>
+<td>Low</td>
+<td>Excellent (read)</td>
+<td>Group nhỏ (&lt;1K), 1-1 chat</td>
+</tr>
+<tr>
+<td><strong>Pull (fan-out on read)</strong></td>
+<td>Không write amplification, celebrity-friendly</td>
+<td>Read latency cao (compute khi mở), phức tạp hơn</td>
+<td>Medium</td>
+<td>Good</td>
+<td>Group lớn, celebrity, feed</td>
+</tr>
+<tr>
+<td><strong>Hybrid</strong></td>
+<td>Best of both</td>
+<td>Logic phức tạp, edge case nhiều</td>
+<td>High</td>
+<td>Excellent</td>
+<td>Production systems thật: push ≤1K, pull &gt;1K</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Nguyên tắc chọn (rule of thumb):</strong> 1-1 &amp; group &lt;1K → push. Group 1K–100K → hybrid (push online, pull cho offline/history). &gt;100K (channel, celebrity) → pull. Pareto: 1% user nhận 50% message → <em>không</em> pre-compute cho 99% user không đọc.</p>
+<hr />
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+<h3 id="lab-1-build-a-minimal-production-adjacent-websocket-chat-server">Lab 1 — Build a minimal production-adjacent WebSocket chat server</h3>
+<p><strong>Problem statement:</strong> Xây chat server hỗ trợ 10K concurrent connections, broadcast, typing indicator, read receipt, reconnect sync.</p>
+<p><strong>Requirements:</strong> Node.js + <code>ws</code>; Redis Pub/Sub cho multi-instance; heartbeat; message persistence (Redis list).</p>
+<p><strong>Starter code</strong> (mở đầu <code>lab1-server.ts</code>):</p>
+<pre><code class="language-typescript">import { WebSocketServer, WebSocket } from &quot;ws&quot;;
+import Redis from &quot;ioredis&quot;;
+
+const wss = new WebSocketServer({ port: 8080 });
+const pub = new Redis();
+const sub = new Redis();
+const conns = new Map&lt;string, Set&lt;WebSocket&gt;&gt;(); // userId -&gt; sockets
+
+// TODO(1): đăng ký connection vào conns theo userId (parse auth token)
+// TODO(2): khi nhận message → pub.publish(&quot;chat&quot;, payload)
+// TODO(3): sub.on(&quot;message&quot;) → send tới local sockets của recipient
+// TODO(4): typing indicator với TTL 3s (không persist)
+// TODO(5): read receipt → HSET delivered:{msgId} {userId:ts}
+</code></pre>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement connection registry (in-memory Map + Redis hash để cross-instance).</li>
+<li>Broadcast với fan-out qua Redis Pub/Sub.</li>
+<li>Typing indicator: ephemeral message, server tự xóa sau 3s (set timeout khi nhận <code>typing:start</code>).</li>
+<li>Read receipt: update state <code>sent→delivered→read</code>.</li>
+<li>Reconnection + message sync: client gửi <code>last_seen_seq</code>, server trả delta.</li>
+</ol>
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>2 browser tab chat real-time, typing indicator hiện/ẩn.</li>
+<li>Gửi 1000 msg/sec trong 60s → verify 100% delivered (so sánh count).</li>
+<li>Kill server → client reconnect &lt; 5s, không mất message (outbox/Redis).</li>
+</ul>
+<p><strong>Acceptance criteria:</strong> p99 latency &lt; 100ms (k6); 0 message loss trong 10 phút; reconnect &lt; 5s; 10K connections giữ được trên 1 node (kiểm tra bằng <code>ss -s</code> / <code>lsof</code>).</p>
+<p><strong>Extension:</strong> message encryption (AES-GCM per conv), rate limiting (sliding window Redis), moderation filter (keyword blocklist).</p>
+<h3 id="lab-2-design-message-storage-query-system">Lab 2 — Design message storage &amp; query system</h3>
+<p><strong>Problem:</strong> 10 tỷ messages; query "search messages containing X in conversation Y" &lt; 100ms.</p>
+<p><strong>Requirements:</strong> Cassandra schema, Elasticsearch index, sync pipeline.</p>
+<p><strong>Starter CQL:</strong></p>
+<pre><code class="language-sql">-- TODO: chọn partition key + clustering key, giải thích tại sao
+CREATE TABLE messages_by_conversation (
+  -- ??? uuid,
+  -- ??? timeuuid,
+  sender_id uuid,
+  body text,
+  created_at timestamp,
+  -- PRIMARY KEY (???, ???)   -- TODO: uncomment + điền theo Task 1
+);
+</code></pre>
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Thiết kế Cassandra table (partition key = <code>conversation_id</code>, clustering = <code>message_id DESC</code>).</li>
+<li>Sync pipeline: Cassandra CDC → Kafka → Elasticsearch indexer.</li>
+<li>Search query với pagination (<code>search_after</code> trong ES, không dùng from+size lớn).</li>
+<li>TTL policy: hot 7d (Redis) / warm 1y (Cassandra) / cold (S3), cron migration.</li>
+<li>Deletion: soft delete flag → hard delete sau 30 ngày (GDPR).</li>
+</ol>
+<p><strong>Test cases:</strong> search có typo (fuzzy match, <code>fuzziness: AUTO</code>); search theo time range; concurrent write 10K/sec không deadlock; pagination qua 10K kết quả ổn định.</p>
+<p><strong>Acceptance criteria:</strong> search p99 &lt; 100ms; write throughput &gt; 10K msg/sec; không query toàn table (kiểm tra bằng <code>EXPLAIN</code>).</p>
+<p><strong>Extension:</strong> encryption at rest + crypto-shredding cho GDPR (xóa key = xóa dữ liệu không cần scan).</p>
+<h3 id="lab-3-presence-system-voi-distributed-heartbeat">Lab 3 — Presence system với distributed heartbeat</h3>
+<p><strong>Problem:</strong> 500K users, detect online/offline &lt; 5s, handle server crash.</p>
+<p><strong>Starter:</strong></p>
+<pre><code class="language-typescript">// TODO(1): heartbeat collector — ZADD presence {Date.now()} {userId} (score trước, member sau)
+// TODO(2): detector — mỗi 5s: ZRANGEBYSCORE presence -inf (Date.now()-90_000)
+// TODO(3): publisher — PUBLISH presence:events {userId, status:&quot;offline&quot;}
+// TODO(4): crash handling — connection close event → publish offline ngay
+// TODO(5): last seen — SET lastseen:{userId} EX 86400
+</code></pre>
+<p><strong>Tasks:</strong> Implement đủ 5 TODO; gộp heartbeat refresh theo batch (mỗi gateway refresh 1 lần/5s thay vì mỗi 30s/user).</p>
+<p><strong>Test cases:</strong> simulate 10K heartbeat/sec (<code>redis-benchmark</code> hoặc script); graceful shutdown 1 gateway → close event publish offline ngay; kill -9 1 gateway (không close event) → detect offline sau heartbeat timeout (≤90s + 5s scan); clock skew giữa servers không gây false offline (dùng server clock, không client).</p>
+<p><strong>Acceptance criteria:</strong> presence accuracy &gt; 99% (so với ground truth); detection latency &lt; 5s khi có close event, ≤95s cho hard crash (timeout 90s + scan 5s); false-offline rate &lt; 0.1%.</p>
+<p><strong>Extension:</strong> typing indicator dùng cùng Pub/Sub; "last active" aggregation (hourly rollup).</p>
+<hr />
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+<p><strong>Senior Engineer</strong> cần vững: implement WebSocket server với connection lifecycle đúng (heartbeat, close code, drain); viết Cassandra schema và tối ưu query theo access pattern; debug message loss bằng cách trace qua Kafka offset + ACK log; set up monitoring (connection count, fan-out latency, ISR shrink).</p>
+<p><strong>Staff Engineer</strong> cần sâu hơn — <em>quyết định</em> thay vì chỉ <em>implement</em>:</p>
+<ul>
+<li><strong>Multi-region</strong>: active-active với conflict resolution. Message là LWW (last-write-wins) không ổn (mất message); thường dùng per-region routing (user pinned theo region) + async replication cho search/analytics.</li>
+<li><strong>Push vs pull theo phân bố người dùng</strong>: phân tích Pareto trước — 1% user nhận 50% message → pre-compute push cho 99% còn lại là lãng phí. Quyết định fan-out strategy từ <em>data</em>, không từ intuition.</li>
+<li><strong>Graceful degradation</strong>: Kafka down → fallback sang Redis Pub/Sub (at-most-once, mất durability nhưng chat <em>vẫn sống</em>). Đây là design <strong>degradation ladder</strong>, không phải binary up/down.</li>
+<li><strong>Capacity planning</strong>: 1M connections → ~10 gateway node (100K/node, đã tune ulimit + GC), ~3 Redis cluster node (presence+registry), Kafka ~6 broker với 12 partition/conv-topic. Viết spreadsheet này ra — đó là deliverable của Staff.</li>
+<li><strong>Cost optimization</strong>: storage tiering (Part 5.5) giảm 80% cost; compression (per-message deflate) giảm bandwidth nhưng tăng CPU — measure trước khi bật.</li>
+<li><strong>Cross-team impact</strong>: chat là <em>hub</em> — ảnh hưởng Notification team (FCM quota), Content Moderation (async pipeline contract), User Service (presence data ai được đọc). Đặt <strong>SLA contract</strong> giữa các team, không phải Slack message ngỏ ý.</li>
+</ul>
+<p><strong>Principal Engineer</strong> quan tâm chiến lược:</p>
+<ul>
+<li><strong>Build vs buy</strong>: Stream (GetStream), Ably, Pusher — trade-off: buy = ship nhanh 3 tháng, nhưng vendor lock-in, cost theo MAU, và <em>không control được failure mode</em> của core product. Với messaging <em>là</em> product → build. Với chat <em>tính năng</em> → buy hợp lý.</li>
+<li><strong>Protocol strategy</strong>: custom binary (Zalo) vs WebSocket (Discord) vs gRPC internal. Mỗi lựa chọn là cam kết tổ chức (team ops protocol, debug tooling, hiring).</li>
+<li><strong>Compliance</strong>: GDPR right-to-deletion trên dữ liệu đã fan-out (client cache?), data residency EU (region pinning), audit log E2EE key.</li>
+<li><strong>Long-term evolution</strong>: voice/video (WebRTC — khác hoàn toàn data plane), AI moderation, E2EE migration cho feature đã encrypt (khó: phải migrate mọi device state).</li>
+<li><strong>Team topology</strong>: inverse Conway — nếu muốn hệ thống theo Gateway/Chat/Storage, cần 3 team ownership rõ; monolith chat với 1 team 5 người <em>đúng</em> ở giai đoạn đầu.</li>
+<li><strong>Technical debt</strong>: connection layer khó refactor nhất (stateful, live traffic) → tách abstraction sớm (<code>Connection</code> interface) trước khi viết 100 feature lên nó.</li>
+</ul>
+<h3 id="case-study-chat-da-team">Case Study: Quyết định đa-team — Fan-out &amp; chat infra cho Channels tại Lumina</h3>
+<p><strong>Scenario:</strong> Lumina — super-app (fintech + social), 8M MAU, 1.2M DAU, 90 kỹ sư, 8 team. Chat 1-1/group đang chạy ổn trên monolith (Node.js + Redis Pub/Sub + Cassandra, 10 gateway node). Product muốn launch tính năng <strong>"Official Channels"</strong> — broadcast tin nhắn cho channel tới 1M members (kiểu Zalo OA) — đúng dịp <strong>Flash Sale 15/10</strong> (còn 10 tuần). Hôm nay 5 team cùng mang lên bàn 5 câu hỏi <em>trông</em> khác nhau nhưng thực chất là <strong>một quyết định bị gộp</strong>: <em>"Làm sao fan-out message cho channel 1M members mà không sập hệ thống, không vượt budget, ship kịp Flash Sale?"</em> — thuộc về Principal vì nó ràng buộc ít nhất 5 team với metric, budget và risk tolerance khác nhau.</p>
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Team</th>
+<th>Quy mô</th>
+<th>Quan tâm chính</th>
+<th>Vị trí ban đầu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chat Core</strong></td>
+<td>8 eng</td>
+<td>Push fan-out pre-compute, p99 &lt; 2s cho channel 1M</td>
+<td>"Push mới đúng — pull = user chờ load"</td>
+</tr>
+<tr>
+<td><strong>Mobile App</strong></td>
+<td>12 eng</td>
+<td>Battery, data usage, offline sync</td>
+<td>"Push 1M fan-out = app nóng pin, user uninstall"</td>
+</tr>
+<tr>
+<td><strong>Platform / Infra</strong></td>
+<td>6 eng</td>
+<td>Kafka chưa đủ partition (12/conv-topic), ops burden</td>
+<td>"Đừng self-host thêm gì — dùng managed"</td>
+</tr>
+<tr>
+<td><strong>Notification</strong></td>
+<td>4 eng</td>
+<td>FCM quota riêng cho chat đang bị đẩy vượt</td>
+<td>"Chat đẩy FCM vượt quota → notification khác bị miss"</td>
+</tr>
+<tr>
+<td><strong>Data / Search</strong></td>
+<td>5 eng</td>
+<td>Index message cho search, retention 90 ngày</td>
+<td>"Cần event stream bất biến, không drop"</td>
+</tr>
+<tr>
+<td><strong>Security / Compliance</strong></td>
+<td>3 eng</td>
+<td>Payment chat trong channel → E2EE, GDPR EU</td>
+<td>"EU phải region-pin, audit log mọi broadcast"</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>—</td>
+<td>Budget channel = $0 license mới; cost/MAU ceiling $0.008</td>
+<td>"Không approve SaaS recurring chưa có ROI"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Xung đột ưu tiên (5 deadlock cụ thể):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Xung đột</th>
+<th>Đội A</th>
+<th>Đội B</th>
+<th>Nguyên nhân gốc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Push vs Pull</td>
+<td>Chat Core: pre-compute inbox cho 1M members</td>
+<td>Mobile: pull cursor, không push 1M</td>
+<td>Khác metric — Chat đo latency deliver, Mobile đo battery</td>
+</tr>
+<tr>
+<td>Build vs Buy</td>
+<td>Chat Core: build trên gateway hiện có</td>
+<td>Mobile/Platform: mua Ably/Stream Channels, ship 3 tuần</td>
+<td>Ai trả ops cost khi buy (Platform) vs ai maintain khi build (Chat Core)</td>
+</tr>
+<tr>
+<td>Self-host vs managed</td>
+<td>Platform: Confluent Cloud cho pipeline mới</td>
+<td>Finance: license $0, self-host</td>
+<td>Khác cost center — Platform trả opex, Finance chỉ thấy license</td>
+</tr>
+<tr>
+<td>Quota FCM</td>
+<td>Notification: tách quota riêng</td>
+<td>Chat Core: dùng chung push pipeline</td>
+<td>Chưa ai define ownership của FCM quota</td>
+</tr>
+<tr>
+<td>Compliance scope</td>
+<td>Security: E2EE + region-pin toàn bộ channel</td>
+<td>Product: chỉ payment chat cần E2EE, ship nhanh</td>
+<td>Compliance cost distribute không đều — Security chịu risk, Product hưởng velocity</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách resolve — Principal dùng Decision Framework 6 bước:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door (fan-out data flow hard to reverse khi đã có traffic) + multi-team (≥5) → bắt buộc RFC, Principal làm decider-facilitator (không phải team nào tự chốt).</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"push hay pull?"</em> thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Fan-out strategy cho channel &gt;100K members</strong> — reversible trong 1 quarter (đổi được data flow).</li>
+<li>(b) <strong>Kafka: managed hay self-host cho pipeline mới</strong> — quyết định tài chính, cần TCO.</li>
+<li>(c) <strong>Scope E2EE + region-pin</strong> — compliance, one-way door, làm sớm rẻ hơn làm muộn.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Mobile bị đụng battery, Notification bị đụng quota) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): UX (p99 + battery) 25% · TCO 3 năm 25% · Ops burden 15% · Reliability/ordering 15% · Compliance 10% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Fan-out: <strong>hybrid</strong> — push cho channel &lt;10K members, <strong>pull cursor + server-side on-demand fan-out</strong> cho channel ≥100K (Pareto: 1% channel chiếm 50% message — pre-compute cho 99% còn lại là lãng phí).</li>
+<li>Kafka: <strong>Confluent Cloud</strong> cho pipeline Channels mới; pipeline chat 1-1 cũ <strong>giữ nguyên, không migrate</strong> (giảm rủi ro Flash Sale).</li>
+<li>FCM: tách quota riêng cho Chat, Notification giữ quota cũ — có ADR ghi rõ ownership.</li>
+<li>Compliance: E2EE chỉ cho payment chat (scope hẹp có chủ đích), region-pin EU users ngay từ đầu.</li>
+<li>Revisit: sau Flash Sale + 6 tháng. <strong>Kill criteria:</strong> p99 &gt; 5s HOẶC battery delta &gt; 5%/ngày HOẶC cost/MAU &gt; $0.008 → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trọng số</th>
+<th>A: Build push self-host</th>
+<th>B: Buy Ably Channels</th>
+<th>C: Hybrid + Confluent (chọn)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UX (p99 + battery)</td>
+<td>25%</td>
+<td>3/5</td>
+<td>5/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td>TCO 3 năm</td>
+<td>25%</td>
+<td>3/5</td>
+<td>4/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td>Ops burden</td>
+<td>15%</td>
+<td>2/5</td>
+<td>5/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td>Reliability / ordering</td>
+<td>15%</td>
+<td>4/5</td>
+<td>4/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td>Compliance</td>
+<td>10%</td>
+<td>3/5</td>
+<td>2/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td>Exit cost</td>
+<td>10%</td>
+<td>5/5</td>
+<td>2/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td><strong>Weighted total</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>3.20</strong></td>
+<td><strong>4.00</strong></td>
+<td><strong>4.25</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="mermaid">
+flowchart TD
+    A["5 team cùng hỏi<br/>1 quyết định bị gộp"] --> B{Classify:<br/>one-way door<br/>multi-team?}
+    B -- "Yes" --> C["Reframe → 3 quyết định<br/>con có reversibility khác nhau"]
+    C --> D["Consultation:<br/>affected + team sẽ MẤT lợi ích"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 3 năm<br/>+ sensitivity + CoD"]
+    F --> G["RFC review 5 ngày<br/>silence = dissent"]
+    G --> H["ADR Accepted<br/>+ revisit + kill criteria"]
+    H --> I["Measure → Revisit<br/>hoặc Supersede"]
+    B -- "No" --> J["Lightweight:<br/>ADR nửa trang,<br/>Tech Lead approve"]
+</div>
+<p><strong>Kết quả (6 tháng sau Flash Sale):</strong></p>
+<ul>
+<li>Channels launch đúng 15/10; <strong>0 incident</strong> trong Flash Sale (quý trước monolith đã 2 incident fan-out timeout).</li>
+<li>p99 deliver channel 1M: <strong>1.4s</strong> (target &lt;2s) với hybrid pull; push-only dự kiến 3.2s (load test mô phỏng).</li>
+<li>Battery delta mobile: <strong>+2.1%/ngày</strong> (hybrid) vs +8.7%/ngày (pure push, đo trên 500 device lab).</li>
+<li>Chi phí thực tế: Confluent $2.1K/tháng, không license mới — <strong>cost/MAU $0.0031</strong> (ceiling $0.008).</li>
+<li>FCM quota incident: <strong>0</strong> (trước: 4 lần/năm).</li>
+<li>Decision cycle time: idea → ADR Accepted = <strong>19 ngày</strong> (trước đó quyết định cross-team trung bình 47 ngày).</li>
+<li>Re-litigation: <strong>0</strong> quyết định bị mở lại trong 6 tháng (trước: 8 lần/năm).</li>
+</ul>
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>Deadlock thường không do team "cứng đầu" mà do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra.</li>
+<li>Principal không quyết thay team; Principal <strong>tạo quy trình để team tự resolve trên bằng chứng chung</strong> (criteria + số liệu), không phải bằng quyền lực.</li>
+<li>Đặt <strong>revisit date + kill criteria</strong> ngay từ đầu — biến "one-way door" thành "one-way door có cửa thoát có plan".</li>
+</ul>
+<h3 id="phan-tich-dinh-luong-chat">Phân tích định lượng: TCO · Cost of Delay · Org Metrics</h3>
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case Lumina làm ví dụ. Mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+<p><strong>Bước 1 — Cost of Delay (CoD):</strong> Channels dự kiến contribute 4% GMV trong Flash Sale; Flash Sale GMV = $52M/3 ngày, margin 12% → <strong>miss toàn bộ window = mất ≈ $250K contribution margin</strong>. CoD ≈ $250K/tuần. Framework cắt decision cycle 47 → 19 ngày (−28 ngày) = giữ nguyên window launch; đầu tư framework (6 team × 1 ngày workshop + 2 tuần review ≈ $18K fully-loaded) chỉ cần &gt;7% confidence là thắng.</p>
+<p><strong>Bước 2 — TCO 3 năm cho 3 phương án</strong> (giả định: eng-month $15K, SRE fully-loaded $165K/năm, Confluent $2.1K/tháng từ load test, Ably $0.0004/MAU, discount rate bỏ qua vì &lt; 3 năm):</p>
+<table>
+<thead>
+<tr>
+<th>Hạng mục (3 năm)</th>
+<th>A: Build push self-host</th>
+<th>B: Buy Ably Channels</th>
+<th>C: Hybrid + Confluent (chọn)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infra / license</td>
+<td>$86,400 ($2.4K/tháng)</td>
+<td>$115,200 (Ably 8M MAU)</td>
+<td>$75,600 (Confluent $2.1K/tháng)</td>
+</tr>
+<tr>
+<td>Nhân sự vận hành</td>
+<td>$495,000 (1.0 FTE)</td>
+<td>$49,000 (0.1 FTE)</td>
+<td>$165,000 (0.33 FTE)</td>
+</tr>
+<tr>
+<td>Engineering build</td>
+<td>$180,000 (12 eng-months)</td>
+<td>$60,000 (4 eng-months integration)</td>
+<td>$105,000 (7 eng-months: hybrid + Confluent)</td>
+</tr>
+<tr>
+<td>Chi phí ẩn <em>(ước lượng, confidence thấp)</em></td>
+<td>$150,000 (hot-partition incident risk)</td>
+<td>$90,000 (exit + pricing change risk)</td>
+<td>$35,000 (revisit engineering)</td>
+</tr>
+<tr>
+<td><strong>TCO 3 năm</strong></td>
+<td><strong>$911,400</strong></td>
+<td><strong>$314,200</strong></td>
+<td><strong>$380,600</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bước 3 — Sensitivity analysis</strong> — quyết định chỉ vững nếu thắng (hoặc thua có lý do được ghi nhận) dưới sai lệch hợp lý:</p>
+<table>
+<thead>
+<tr>
+<th>Kịch bản sai lệch</th>
+<th>A: Build</th>
+<th>B: Buy</th>
+<th>C: Hybrid</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base case (8M MAU)</td>
+<td>$911,400</td>
+<td>$314,200</td>
+<td>$380,600</td>
+<td>B (TCO) — nhưng C thắng weighted score</td>
+</tr>
+<tr>
+<td>MAU → 20M</td>
+<td>$911,400</td>
+<td>$487,000</td>
+<td>$380,600</td>
+<td><strong>C</strong></td>
+</tr>
+<tr>
+<td>Ably price +40%</td>
+<td>$911,400</td>
+<td>$360,280</td>
+<td>$380,600</td>
+<td>B (gần hòa — cờ vàng)</td>
+</tr>
+<tr>
+<td>Self-host cần 1.5 FTE</td>
+<td>$1,158,900</td>
+<td>$314,200</td>
+<td>$380,600</td>
+<td>B</td>
+</tr>
+<tr>
+<td>EU region-pin bắt buộc + E2EE custom trên vendor</td>
+<td>$911,400</td>
+<td>$434,200 (+$120K custom)</td>
+<td>$380,600</td>
+<td><strong>C</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Break-even point:</strong> C thắng B khi MAU &gt; <strong>≈ 12.6M</strong> HOẶC chi phí custom E2EE vendor &gt; <strong>$66K</strong>. Kết luận đưa vào ADR: <em>"C không phải TCO thấp nhất ở base case, nhưng robust trước growth và compliance — đúng loại rủi ro của super-app fintech. Revisit date sẽ bắt sai lệch."</em></p>
+<div class="callout callout-info">
+<div class="callout-title">Org metrics — measure quyết định như một system</div>
+<p>Principal không chỉ measure infrastructure, mà measure <strong>chính process ra quyết định</strong>. Sau 6 tháng tại Lumina: decision cycle <strong>47 → 19 ngày</strong>; re-litigation <strong>8 → 0 lần/năm</strong>; cross-team SLA violation <strong>12 → 3/năm</strong>; onboarding → first meaningful PR <strong>18 → 11 ngày</strong>; % decisions có revisit date <strong>~10% → 100%</strong> (áp dụng cho quyết định mới). Không measure thì không improve — và không có số thì không defend được việc đầu tư vào RFC/ADR practice.</p>
+</div>
+<h3 id="templates-chat-decision">Templates: Design doc · RFC checklist · Decision framework cho real-time chat</h3>
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay, đã chỉnh cho context chat/real-time.</p>
+<p><strong>Template A — Design doc 1 trang cho quyết định chat infra</strong> (≤ 600 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+<pre><code class="language-text">DESIGN DOC — Real-time Chat Decision (≤ 600 từ)
+────────────────────────────────────────────────────────
+TITLE        · Status: Draft/Review/Accepted · Deciders · Date
+
+1. PROBLEM         2–3 câu. BẮT BUỘC có con số:
+                   cost of delay = $X/tuần hoặc Y% GMV.
+2. GOALS           3–5 bullet đo được (p99, battery,
+                   cost/MAU, quota headroom).
+   NON-GOALS       2–3 bullet — quan trọng hơn GOALS,
+                   ngăn scope creep. VD: "KHÔNG migrate
+                   pipeline chat 1-1 cũ trong project này".
+3. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 3 năm
+                   + reversibility.
+4. RECOMMENDATION  Option thắng + bảng tiêu chí weighted
+                   (tiêu chí phải đã agree với stakeholders).
+5. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực, không PR hóa quyết định.
+6. METRICS         2–3 số theo dõi sau khi ship
+                   (p99 deliver, cost/MAU, battery delta).
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (điều kiện đảo ngược quyết định).
+7. REFERENCES      Link ADR, RFC, dashboard, spreadsheet TCO.
+────────────────────────────────────────────────────────
+Quy tắc: gửi pre-read ≥ 24h trước meeting.
+         Meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+<p><strong>Template B — RFC checklist cho multi-team real-time infrastructure</strong> (tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC CHECKLIST — trước khi gửi review
+□ Problem statement có cost of delay định lượng
+  (mỗi tuần trì hoãn = mất bao nhiêu)
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa?
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club)
+□ Capacity plan bằng CON SỐ: connections, fan-out rate,
+  Kafka partition, FCM quota, ulimit/GC — không adjective
+□ SLA contract cross-team: ai serve latency p99,
+  ai owns quota, ai on-call khi degrade
+□ Compliance/security review nếu có PII / payment / EU data
+□ Migration plan + ROLLBACK plan (one-way door bắt buộc)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 5 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+<p><strong>Template C — Decision framework cho real-time system</strong> (classification + consultation + scoring):</p>
+<pre><code class="language-text">DECISION FRAMEWORK — Real-time / Chat
+────────────────────────────────────────────────────────
+Bước 1 — CLASSIFY (ma trận 2×2):
+              │ 1 team           │ nhiều team
+  ────────────┼──────────────────┼───────────────────
+  two-way     │ ADR nửa trang    │ ADR đầy đủ
+              │ Tech Lead        │ Staff, 3–5 ngày
+  one-way     │ Design doc       │ Design doc + RFC
+              │ 1 trang + ADR    │ + TCO/sensitivity + ADR
+              │ Staff, 1 tuần    │ Principal, 2–3 tuần
+  Ví dụ chat: fan-out strategy = two-way (đổi data flow
+  trong 1 quarter); protocol/E2EE/region/buy-vs-build
+  = one-way door.
+
+Bước 2 — CONSULTATION MATRIX:
+  AGREE     = quyết định không hiệu lực nếu thiếu
+  CONSULT   = bắt buộc gặp, ghi response vào RFC
+  INFORM    = post-update, không block
+  ★ Luôn CONSULT team sẽ MẤT lợi ích
+    (Mobile đụng battery, Notification đụng quota…).
+
+Bước 3 — WEIGHTED SCORING (agree trọng số TRƯỚC):
+  UX/p99 + battery · TCO 3 năm · Ops · Reliability ·
+  Compliance · Exit cost → chấm → TCO → sensitivity.
+
+Bước 4 — REVISIT: metrics + revisit date + kill criteria.
+  Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Áp dụng: two-way + 1 team → nhảy từ bước 1 sang ADR
+         nửa trang, Tech Lead approve.
+</code></pre>
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Phân loại quyết định (ví dụ chat)</th>
+<th>Artifact</th>
+<th>Thời gian</th>
+<th>Ai approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-way · 1 team (đổi buffer size, retry policy, heartbeat interval)</td>
+<td>ADR nửa trang (3–5 câu)</td>
+<td>1 ngày</td>
+<td>Tech Lead</td>
+</tr>
+<tr>
+<td>Two-way · nhiều team (đổi ngưỡng push/pull fan-out)</td>
+<td>ADR đầy đủ + RFC-lite</td>
+<td>3–5 ngày</td>
+<td>Staff Engineer</td>
+</tr>
+<tr>
+<td>One-way · 1 team (chọn DB cho presence, chọn compression)</td>
+<td>Design doc 1 trang + ADR</td>
+<td>1 tuần</td>
+<td>Staff + affected lead</td>
+</tr>
+<tr>
+<td>One-way · nhiều team (protocol, E2EE scope, region, buy vs build, Kafka managed)</td>
+<td>Design doc + RFC checklist + TCO/sensitivity + ADR</td>
+<td>2–3 tuần (review window 5 ngày)</td>
+<td>Principal (facilitator)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Nguyên tắc:</strong> Senior tối ưu <em>code của mình</em>; Staff tối ưu <em>quyết định ảnh hưởng nhiều team</em>; Principal tối ưu <em>quyết định định hình tổ chức và product 2–3 năm tới</em> — và làm điều đó bằng <em>artifact + số liệu</em> (design doc, RFC, TCO, revisit date), không phải bằng quyền lực hay bullet checklist.</p>
+<hr />
+<h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+<p><em>(Không có đáp án — tự làm trước khi check với peer/mentor.)</em></p>
+<h3 id="a-cau-hoi-hieu-biet-5">A. Câu hỏi hiểu biết (5)</h3>
+<ol>
+<li>WebSocket frame format gồm những field nào? Masking key dùng để làm gì, và tại sao chỉ client→server mới mask?</li>
+<li>So sánh at-least-once và exactly-once delivery. Trong chat, bạn chọn cái nào cho message text, cái nào cho payment message? Vì sao?</li>
+<li>Tại sao Cassandra phù hợp cho message storage hơn PostgreSQL? Trả lời từ góc độ <em>access pattern</em> và <em>write amplification</em>.</li>
+<li>Presence system dùng heartbeat 30s. Server nên timeout sau bao lâu, tại sao là 3× chứ không phải 1.5×?</li>
+<li>Push fan-out và Pull fan-out khác nhau thế nào? Khi nào dùng hybrid? Đưa ra một con số ngưỡng cụ thể và biện minh.</li>
+</ol>
+<h3 id="b-phan-tich-tinh-huong-3">B. Phân tích tình huống (3)</h3>
+<ol>
+<li>Hệ thống 1M users, 10% power user gửi 90% message. Bạn thiết kế partition strategy thế nào để tránh hot partition? Phân tích scenario nếu celebrity gửi 100 msg/giây vào 1 channel 1M members.</li>
+<li>Server crash 10 giây, 50K connections reconnect cùng lúc, CPU 100%, nhiều timeout. Phân tích root cause chain (từ retry policy → spike → timeout → retry storm) và đề xuất giải pháp ở cả client lẫn server.</li>
+<li>User A gửi message cho B. B nhận được nhưng A không thấy "delivered" receipt. Liệt kê tối thiểu 4 nguyên nhân có thể (phân tầng: network → gateway → fan-out → ACK path) và cách debug từng cái.</li>
+</ol>
+<h3 id="c-thiet-ke-he-thong-2">C. Thiết kế hệ thống (2)</h3>
+<ol>
+<li>Thiết kế hệ thống chat enterprise (Slack-like): workspace, channel, thread, file sharing, search. Vẽ architecture, chọn tech stack với rationale, estimate capacity cho 50K MAU / 500 concurrent.</li>
+<li>Thiết kế live streaming chat (Twitch-like): 1M viewers cùng lúc, 10K messages/sec. Xử lý fan-out như thế nào (pull model?), moderation đồng bộ hay bất đồng bộ, emote rendering ở client hay server?</li>
+</ol>
+<h3 id="d-bai-tong-hop-1">D. Bài tổng hợp (1)</h3>
+<p>Bạn được giao thiết kế hệ thống chat cho super app (Zalo-like): chat 1-1, group, channel 1M members, voice/video call, file sharing, payment. Viết design doc gồm: architecture diagram, data model, API design (REST + WS events), capacity planning (server/Redis/Kafka estimate), deployment strategy (multi-region), và migration plan từ monolith hiện có (strangler pattern). Đính kèm ít nhất 3 ADR — <em>đây là cầu nối sang lesson 44</em>.</p>
+<hr />
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Q</th>
+<th>A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>WebSocket khác HTTP ở điểm nào?</td>
+<td>Full-duplex, persistent connection, frame overhead 2 byte (vs ~800 byte HTTP header), không còn mô hình request-response — sau handshake 101, data là binary frame.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tại sao cần sticky session cho WebSocket?</td>
+<td>Connection state nằm trên 1 server cụ thể; nếu request route sang server khác thì không tìm thấy socket. Sticky (consistent hashing theo userId) đảm bảo mọi traffic của user về đúng server đang giữ connection.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Redis Pub/Sub có persistent không?</td>
+<td>Không. Không có subscriber = message drop; subscriber lag vượt output buffer limit = bị ngắt + drop. Dùng Redis Streams hoặc Kafka cho durable message.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>At-least-once gây ra vấn đề gì?</td>
+<td>Duplicate message. Giải quyết bằng idempotency key (client sinh UUIDv7, server dedup qua SETNX/dedup table), hoặc producer idempotence của Kafka.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Cassandra partition key cho message storage nên là gì?</td>
+<td><code>conversation_id</code> — mọi query theo conversation nằm trên cùng partition. Cluster by <code>message_id/timeuuid DESC</code> để lấy recent messages nhanh. Cẩn thận hot partition với conv lớn (xem Failure 6).</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Thundering herd problem là gì?</td>
+<td>Nhiều client reconnect cùng lúc sau sự kiện (restart, deploy) → spike CPU/handshake → timeout → retry nhiều hơn → cascade. Giải pháp: jittered exponential backoff (client), connection rate limiting (server), graceful drain.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Push vs Pull fan-out?</td>
+<td>Push: ghi message vào inbox mọi recipient khi gửi (read nhanh, write ×N, tốn storage). Pull: compute inbox khi đọc (write O(1), read đắt hơn). Hybrid: push cho group &lt;1K, pull cho group lớn/celebrity.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Signal Protocol dùng gì cho forward secrecy?</td>
+<td>Double Ratchet: mỗi message derive key mới từ chain key. Key bị compromise → chỉ decrypt được message đó, không decrypt được lịch sử (forward secrecy) hay tương lai (future secrecy qua DH ratchet).</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Làm sao biết user offline với 500K concurrent users?</td>
+<td>Heartbeat: client ping 30s, server mark offline sau 90s không nhận (3×). Redis sorted set score = last heartbeat; detector quét <code>ZRANGEBYSCORE -inf (now-90s)</code> mỗi 5s. Connection close event = fast path, heartbeat = backstop.</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Khi nào dùng gRPC streaming thay vì WebSocket?</td>
+<td>Internal service-to-service (protobuf type-safety, multiplexing nhiều stream/1 conn), mobile (HTTP/2 + binary tiết kiệm battery/bandwidth). Browser cần grpc-web — nếu target chính là browser → WebSocket.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary &amp; Completion Criteria</h2>
+<h3 id="core-concepts">Core concepts</h3>
+<ul>
+<li><strong>WebSocket protocol</strong>: HTTP Upgrade handshake → full-duplex binary frame; overhead 2 byte; masking chống cache poisoning; ping/pong control frames cho keep-alive.</li>
+<li><strong>Transport comparison</strong>: WebSocket (chat/gaming) vs SSE (server-push feed) vs Long Polling (fallback) vs gRPC streaming (internal/mobile) — chọn theo <em>direction của data</em> và <em>environment</em>.</li>
+<li><strong>Message delivery</strong>: at-least-once + idempotency key là default cho chat; ordering per conversation bằng Kafka partition key + monotonic seq; exactly-once chỉ cho financial side-effect.</li>
+<li><strong>Fan-out</strong>: push/pull/hybrid — quyết định từ phân bố user (Pareto), không phải từ sự tiện lợi của code.</li>
+<li><strong>Storage tiering</strong>: Redis (7 ngày) → Cassandra (1 năm) → S3 (lạnh) + Elasticsearch cho search; design theo <em>tuổi thọ và access pattern</em>.</li>
+<li><strong>Presence</strong>: heartbeat 30s / timeout 90s / last-will / batch refresh — 500K users ≈ 16.7K heartbeat/sec; server-batch gộp ZADD thành pipeline (round-trip Redis giảm ~80.000×: 16.7K/s → 0.2 pipeline/s), không giảm số ZADD.</li>
+<li><strong>Scale</strong>: connection affinity, consistent hashing, graceful drain, capacity plan cụ thể.</li>
+<li><strong>Security</strong>: TLS 1.3, E2EE Signal Protocol (X3DH + Double Ratchet), rate limit, async moderation.</li>
+</ul>
+<h3 id="key-takeaways">Key takeaways</h3>
+<ol>
+<li><strong>Real-time đảo ngược 3 giả định</strong>: stateful connection (thay vì stateless), bidirectional stream (thay vì request-response), failure detection là first-class (thay vì TCP tự lo). Mọi design decision hệ quả từ đây.</li>
+<li><strong>Không có free lunch</strong>: latency ↔ reliability ↔ cost. Kafka cho durability = +10ms; exactly-once = +20–50% latency; push fan-out = read nhanh nhưng write ×N.</li>
+<li><strong>Scale không chỉ là thêm server</strong>: phải redesign data flow (fan-out strategy), partition strategy (hot partition), failure handling (thundering herd, degradation ladder).</li>
+<li><strong>Graceful degradation</strong>: component fail → system chạy degraded (Pub/Sub mất → Kafka còn đó để replay), không phải toàn bộ sập.</li>
+<li><strong>Vai trò Staff/Principal</strong>: không chỉ implement — mà <em>decide</em> (build vs buy), <em>trade-off</em> (protocol), <em>capacity plan</em> (spreadsheet trước khi viết code), <em>coordinate</em> (SLA cross-team).</li>
+</ol>
+<h3 id="checklist-tu-anh-gia">Checklist tự đánh giá</h3>
+<ul>
+<li>[ ] Giải thích được WebSocket protocol internals (handshake 101, frame format, tại sao mask, control frames).</li>
+<li>[ ] So sánh WebSocket / SSE / Long Polling / gRPC streaming với trade-off cụ thể (direction, overhead, limit, hạ tầng).</li>
+<li>[ ] Thiết kế được architecture cho 1M concurrent connections (gateway, broker, fan-out, services) kèm capacity estimate.</li>
+<li>[ ] Implement được WebSocket server với reconnection (jittered backoff), heartbeat, offline message queue — chạy được 3 ví dụ PART 3.</li>
+<li>[ ] Thiết kế được Cassandra schema cho message storage và giải thích tại sao partition key = conversation_id.</li>
+<li>[ ] Giải thích được push vs pull vs hybrid fan-out, nêu được ngưỡng và biện minh.</li>
+<li>[ ] Thiết kế được presence system (heartbeat, last-will, crash cleanup) với accuracy &gt; 99%.</li>
+<li>[ ] Phân tích được thundering herd: cơ chế sinh ra + giải pháp ở cả client (full jitter) lẫn server (rate limit, drain).</li>
+<li>[ ] Thiết kế được notification path cho online (WS) vs offline (FCM + queue) và sync protocol delta.</li>
+<li>[ ] Giải thích được Signal Protocol basics: X3DH, Double Ratchet, forward secrecy, multi-device sender key.</li>
+<li>[ ] Capacity planning được cho 500K DAU: số server, Redis node, Kafka partition (viết ra con số + giả định).</li>
+<li>[ ] Viết được design doc chat system với ≥3 ADR — và defend được từng quyết định trước peer.</li>
+<li>[ ] Hoàn thành 3 lab với acceptance criteria (p99 &lt; 100ms, 0 loss 10 phút, reconnect &lt; 5s, presence detect &lt; 5s khi có close event / ≤95s cho hard crash).</li>
+<li>[ ] Trả lời được ≥80% câu assessment (PART 12).</li>
+</ul>
+<p><strong>Bài kế tiếp:</strong> Lesson 44 — Technical Decision Making and ADRs. Bạn sẽ viết ADR cho chính các quyết định đã gặp ở bài này: "ADR: Dùng WebSocket thay vì SSE cho chat bidirectional", "ADR: Kafka + Redis Pub/Sub thay vì chỉ Redis Pub/Sub", "ADR: Push fan-out cho group &lt;1K, pull cho channel lớn".</p>
+<hr />
+<p><strong>Nguồn tham khảo (nguyên bản):</strong></p>
+<ul>
+<li>RFC 6455 — The WebSocket Protocol (ietf.org)</li>
+<li>Signal Protocol specification (signal.org/docs)</li>
+<li>Apache Kafka documentation — producer configs (<code>acks</code>, <code>min.insync.replicas</code>, idempotence)</li>
+<li>Discord Engineering Blog — reconnect/thundering herd &amp; ScyllaDB adoption</li>
+<li>Cassandra Documentation — Data Modeling (partition key &amp; clustering key)</li>
+<li>Redis documentation — Pub/Sub vs Streams, <code>ZRANGEBYSCORE</code> presence pattern</li>
+</ul>
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="lesson_42.html">← System Design: URL Shortener at Scale</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_44.html">Technical Decision Making and ADRs →</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC from h2/h3
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox — localStorage key: lesson-43-done
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-43-done';
+
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 23: Distributed Transactions: 2PC vs Saga — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Distributed Systems</span>
+      <span class="badge">Lesson 23</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson23done">
+        <input type="checkbox" id="lesson23done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 23 — Distributed Transactions: 2PC vs Saga</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Distributed Systems · Bài 23</strong><br>
+Trade-off giữa nhất quán tuyệt đối và khả dụng</p>
+</blockquote>
+
+<blockquote class="socratic">
+<p>"Consistency và Availability không phải là lựa chọn kỹ thuật thuần túy — đó là quyết định kinh doanh được cài đặt bằng giao thức." — Nguyên tắc xuyên suốt bài này.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Distributed Transactions: 2PC vs Saga — trade-off giữa nhất quán tuyệt đối và khả dụng</p>
+
+<p><strong>Module:</strong> Distributed Systems (Stage 4, Lesson 23) — thời lượng ~90 phút</p>
+
+<p><strong>Objectives (sau bài này bạn có thể):</strong></p>
+<ol>
+<li>Giải thích tại sao ACID không còn nguyên vẹn khi data vượt ranh giới service/DB.</li>
+<li>Mô tả chi tiết 2 phase của 2PC, các state của coordinator &amp; participant, và failure modes (coordinator chết giữa chừng, participant treo giữ lock).</li>
+<li>Phân biệt 2PC <em>blocking</em> vs Saga <em>non-blocking</em>, và hệ quả tới CAP/FLP.</li>
+<li>Viết được Saga choreography lẫn orchestration với compensations đúng thứ tự.</li>
+<li>Nhận diện edge cases: dual write, poison message, retry storm, divergence giữa saga state và business state.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> Lesson 22 (Consensus: Paxos, Raft), kiến thức transaction ACID, messaging cơ bản, biết Postgres/MySQL.</p>
+
+<p><strong>Liên hệ bài trước — Lesson 22 (Paxos, Raft):</strong> Paxos/Raft giải quyết đồng thuận <em>trong một nhóm replica</em> để sao chép state machine. Distributed transaction giải quyết atomic commit <em>giữa nhiều service/DB độc lập</em> — hai bài cùng họ, nhưng giải quyết hai bài toán khác nhau.</p>
+
+<p>Hai bài có điểm giao: 2PC truyền thống có coordinator là single point of failure, nên biến thể hiện đại (Spanner, CockroachDB) bọc 2PC quanh một replicated log bằng Paxos/Raft. Nói cách khác: <strong>2PC = consensus dùng để phục vụ atomic commit</strong> (Gray, 1981; chuẩn X/Open XA), <em>không</em> phải Paxos vì mục đích khác.</p>
+
+<p><strong>Liên hệ bài sau — Lesson 24 (Horizontal vs Vertical Scaling):</strong> Saga không giữ lock xuyên giai đoạn nên không chặn node — phù hợp horizontal scaling. 2PC tạo bottleneck qua coordinator, ảnh hưởng trực tiếp tới chiến lược scaling ở bài 24.</p>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Kịch bản: Thanh toán đơn hàng thương mại điện tử</h3>
+
+<p>Bạn là kỹ sư phụ trách <code>placeOrder()</code>. Hệ thống có 3 service, <strong>mỗi service có Postgres riêng</strong> (tách DB theo service là quy chuẩn microservice):</p>
+
+<pre><code class="language-text">Order Service    (Postgres #1)  —  orders table
+Inventory Service (Postgres #2) —  stock table
+Payment Service  (Postgres #3)  —  payments table</code></pre>
+
+<p><strong>Yếu tố bất biến business (invariant):</strong></p>
+
+<blockquote>
+<p>"Đã trừ tiền thì phải gửi hàng; đã gửi hàng thì phải trừ tiền."<br>
+Không bao giờ được có trạng thái nửa vời: tiền trừ mà hàng không gửi, hay hàng gửi mà không trừ tiền.</p>
+</blockquote>
+
+<p>Bạn viết pseudo-code:</p>
+
+<pre><code class="language-java">void placeOrder(Order o) {
+    orderService.create(o);          // DB1
+    inventoryService.reserve(o.sku); // DB2
+    paymentService.charge(o);        // DB3
+}</code></pre>
+
+<p>Giả sử service nào cũng thành công 99% — thì 1% còn lại là thảm họa: <code>charge()</code> chạy xong nhưng <code>reserve()</code> timeout, hoặc <code>create()</code> xong rồi process crash. Kết quả: <strong>dữ liệu "ma"</strong> — order không tồn tại nhưng tiền đã trừ, hoặc tiền chưa trừ mà stock đã trừ.</p>
+
+<p><strong>Câu hỏi cho bạn:</strong> bạn làm gì?</p>
+
+<p><strong>Đáp án ngắn:</strong> không thể dùng 1 transaction DB duy nhất vì đã tách DB — cần <strong>distributed transaction</strong>, tức một giao thức mô phỏng atomicity qua ranh giới network/DB.</p>
+
+<h3 id="p2-2">Hai nhánh giải pháp → roadmap bài</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>2PC</th><th>Saga</th></tr>
+</thead>
+<tbody>
+<tr><td>Ý tưởng</td><td>Hỏi tất cả "chuẩn bị xong chưa?", rồi broadcast quyết định</td><td>Chạy từng bước local, nếu fail thì chạy các bước bù trừ ngược</td></tr>
+<tr><td>Đúng?</td><td>Nhất quán mạnh (atomicity thật)</td><td>Eventual consistency (bù trừ <em>sau</em>)</td></tr>
+<tr><td>Vấn đề</td><td>Blocking: participant treo chờ quyết định</td><td>Compensation khó thiết kế, không phải lúc nào cũng đảo ngược được</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-1">Code 1 (Java 17): <code>TwoPhaseCommitDemo.java</code> — mô phỏng 2PC với fault injection</h3>
+
+<p>Mô phỏng coordinator + 2 participant, có fault injection. <strong>Single-file source launch, JDK 17+.</strong></p>
+
+<pre><code class="language-java">import java.io.*;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+public class TwoPhaseCommitDemo {
+
+    enum Vote { YES, NO }
+    enum State { ACTIVE, PREPARED, COMMITTED, ABORTED, BLOCKED }
+    enum Decision { COMMIT, ABORT }
+
+    static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
+
+    static void log(String who, String msg) {
+        System.out.printf("[%s] %-12s %s%n", LocalDateTime.now().format(TS), who, msg);
+    }
+
+    /** Participant: có undo-log bền (file) + prepare flag. */
+    static class Participant {
+        final String name;
+        final Path logFile;
+        State state = State.ACTIVE;
+        String pendingValue = null;   // giá trị trước khi "thay đổi"
+        String newValue = null;
+        Decision inDoubtDecision = null; // quyết định đọc lại từ log khi recover
+
+        Participant(String name, Path dir) throws IOException {
+            this.name = name;
+            this.logFile = dir.resolve(name + ".log");
+            Files.createDirectories(dir);
+        }
+
+        /** Phase 1: ghi undo-log BỀN (fsync) rồi mới vote YES. */
+        Vote prepare(String txnId, String newValue) throws IOException {
+            this.pendingValue = "old:" + name;
+            this.newValue = newValue;
+            // Write-ahead rule: log undo phải durable TRƯỚC khi vote YES
+            String record = String.format("PREPARE txn=%s oldValue=%s newValue=%s%n",
+                    txnId, pendingValue, newValue);
+            try (var w = Files.newBufferedWriter(logFile, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND)) {
+                w.write(record);
+                w.flush();
+                try (var ch = FileChannel.open(logFile, StandardOpenOption.WRITE)) {
+                    ch.force(true); // fsync — mô phỏng durable log
+                }
+            }
+            state = State.PREPARED;
+            log(name, "PREPARED undo-log durable, giữ lock, trả VOTE_YES (txn=" + txnId + ")");
+            return Vote.YES;
+        }
+
+        /** Participant có thể vote NO (mô phỏng business rule). */
+        Vote prepareNo(String txnId) {
+            state = State.ABORTED;
+            log(name, "VOTE_NO (txn=" + txnId + ")");
+            return Vote.NO;
+        }
+
+        void commit(String txnId) throws IOException {
+            if (state != State.PREPARED && state != State.BLOCKED) {
+                log(name, "commit() bỏ qua — state=" + state);
+                return;
+            }
+            try (var w = Files.newBufferedWriter(logFile, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND)) {
+                w.write("COMMIT txn=" + txnId + "\n");
+            }
+            state = State.COMMITTED;
+            log(name, "COMMITTED — áp dụng " + newValue + ", giải phóng lock (txn=" + txnId + ")");
+        }
+
+        void abort(String txnId) throws IOException {
+            if (state == State.COMMITTED) return;
+            try (var w = Files.newBufferedWriter(logFile, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND)) {
+                w.write("ABORT txn=" + txnId + "\n");
+            }
+            state = State.ABORTED;
+            log(name, "ABORTED — bỏ thay đổi, giải phóng lock (txn=" + txnId + ")");
+        }
+
+        /** Giả lập: coordinator chết → participant treo giữ lock. */
+        void blockIndefinitely() {
+            state = State.BLOCKED;
+            log(name, "participant BLOCKED, holding row lock... (in-doubt, chờ quyết định từ coordinator)");
+        }
+
+        /** Recovery: đọc log, nếu không có quyết định cuối → in-doubt. */
+        Decision recover(String txnId) throws IOException {
+            if (!Files.exists(logFile)) { inDoubtDecision = null; return null; }
+            Decision d = null;
+            for (String line : Files.readAllLines(logFile)) {
+                if (line.contains("txn=" + txnId)) {
+                    if (line.startsWith("COMMIT")) d = Decision.COMMIT;
+                    else if (line.startsWith("ABORT")) d = Decision.ABORT;
+                }
+            }
+            inDoubtDecision = d;
+            if (d == null) {
+                state = State.PREPARED;
+                log(name, "recover(): PREPARED nhưng CHƯA có quyết định → in-doubt (presumed-abort nếu coordinator không có log)");
+            } else {
+                state = (d == Decision.COMMIT) ? State.COMMITTED : State.ABORTED;
+                log(name, "recover(): tìm thấy " + d + " trong log → " + state);
+            }
+            return d;
+        }
+    }
+
+    /** Coordinator: phase 1 collect votes, phase 2 broadcast quyết định. */
+    static class Coordinator {
+        final String name;
+        final Path decisionLog;
+        Decision decision;
+
+        Coordinator(String name, Path dir) throws IOException {
+            this.name = name;
+            this.decisionLog = dir.resolve("coordinator.decision");
+            Files.createDirectories(dir);
+        }
+
+        /** Mô phỏng crash: decision đã fsync BỀN nhưng CHƯA broadcast. */
+        void logDecisionOnly(String txnId, Decision d) throws IOException {
+            this.decision = d;
+            try (var w = Files.newBufferedWriter(decisionLog, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND)) {
+                w.write("DECISION txn=" + txnId + " -&gt; " + d + "\n");
+            }
+            log(name, "decision durable trong log: " + d + " — crash trước broadcast");
+        }
+
+        /** Phase 2 phải log quyết định BỀN trước khi broadcast (write-ahead). */
+        Decision decideAndBroadcast(String txnId, Decision d, List&lt;Participant&gt; ps)
+                throws IOException {
+            this.decision = d;
+            try (var w = Files.newBufferedWriter(decisionLog, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND)) {
+                w.write("DECISION txn=" + txnId + " -&gt; " + d + "\n");
+            }
+            log(name, "decision durable trong log: " + d + " → broadcast");
+            for (Participant p : ps) {
+                if (d == Decision.COMMIT) p.commit(txnId);
+                else p.abort(txnId);
+            }
+            return d;
+        }
+
+        Decision recoverDecision(String txnId) throws IOException {
+            if (!Files.exists(decisionLog)) return null;
+            Decision d = null;
+            for (String line : Files.readAllLines(decisionLog)) {
+                if (line.contains("txn=" + txnId) &amp;&amp; line.contains("-&gt;"))
+                    d = Decision.valueOf(line.substring(line.indexOf("-&gt;") + 2).trim());
+            }
+            decision = d;
+            return d;
+        }
+    }
+
+    static void runCase(String title, boolean voteNo, boolean killAfterPrepare) throws Exception {
+        System.out.println("\n===== CASE: " + title + " =====");
+        Path dir = Files.createTempDirectory("2pc-demo");
+        Participant a = new Participant("Inv-A", dir);
+        Participant b = new Participant("Inv-B", dir);
+        Coordinator c = new Coordinator("Coord", dir);
+        List&lt;Participant&gt; ps = List.of(a, b);
+        String txn = "TX-1001";
+
+        Vote va = a.prepare(txn, "qty-1");
+        Vote vb = voteNo ? b.prepareNo(txn) : b.prepare(txn, "qty-1");
+
+        if (voteNo) {
+            c.decideAndBroadcast(txn, Decision.ABORT, ps);
+            return;
+        }
+        if (killAfterPrepare) {
+            log("Coord", "!!! CRASH sau khi nhận vote, trước khi broadcast !!!");
+            // Mô phỏng crash: log decision nhưng CHƯA broadcast
+            c.logDecisionOnly(txn, Decision.COMMIT);
+            log("Coord", "coordinator chết → participant ở in-doubt");
+            a.blockIndefinitely();
+            b.blockIndefinitely();
+            // Giả lập 1 process mới recover
+            log("Coord", "--- restart, recover() ---");
+            Decision d = c.recoverDecision(txn);
+            if (d == null) {
+                log("Coord", "không tìm thấy decision → presumed-abort");
+                a.abort(txn); b.abort(txn);
+            } else {
+                c.decideAndBroadcast(txn, d, ps);
+            }
+            log("A", "recover() → " + a.recover(txn));
+            return;
+        }
+        c.decideAndBroadcast(txn, Decision.COMMIT, ps);
+    }
+
+    public static void main(String[] args) throws Exception {
+        runCase("happy path: YES + YES → COMMIT", false, false);
+        runCase("một participant VOTE_NO → ABORT", true, false);
+        runCase("coordinator crash sau PREPARE → in-doubt, recover", false, true);
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">java TwoPhaseCommitDemo.java   # JDK 17+ (single-file source launch)</code></pre>
+
+<p><strong>Expected output (mốc chính):</strong></p>
+
+<pre><code class="language-text">===== CASE: happy path: YES + YES → COMMIT =====
+[... ] Inv-A        PREPARED undo-log durable, giữ lock, trả VOTE_YES (txn=TX-1001)
+[... ] Inv-B        PREPARED undo-log durable, giữ lock, trả VOTE_YES (txn=TX-1001)
+[... ] Coord        decision durable trong log: COMMIT → broadcast
+[... ] Inv-A        COMMITTED — áp dụng qty-1, giải phóng lock (txn=TX-1001)
+[... ] Inv-B        COMMITTED — ...
+
+===== CASE: một participant VOTE_NO → ABORT =====
+[... ] Inv-B        VOTE_NO (txn=TX-1001)
+[... ] Inv-A        ABORTED — bỏ thay đổi, giải phóng lock (txn=TX-1001)
+
+===== CASE: coordinator crash sau PREPARE → in-doubt, recover =====
+[... ] Coord        !!! CRASH sau khi nhận vote, trước khi broadcast !!!
+[... ] Inv-A        participant BLOCKED, holding row lock... (in-doubt, chờ quyết định từ coordinator)
+[... ] Inv-B        participant BLOCKED, holding row lock... ...
+[... ] Coord        --- restart, recover() ---
+[... ] Coord        decision durable trong log: COMMIT → broadcast
+[... ] Inv-A        COMMITTED — ...</code></pre>
+
+<p><strong>Giải thích từng bước (WHY):</strong></p>
+<ol>
+<li><strong>Undo-log phải fsync trước khi vote YES</strong> — write-ahead rule. Nếu participant vote YES rồi crash trước khi ghi log, khi restart nó <em>không còn biết</em> để rollback gì → dữ liệu nửa vời. Log bền là "cam kết có thể thực thi được quyết định sau này".</li>
+<li><strong>Participant giữ lock từ PREPARE đến khi nhận quyết định cuối</strong> — giai đoạn này gọi là <em>in-doubt</em>. Nếu unlock sớm, transaction local khác có thể đọc giá trị chưa commit → phá isolation.</li>
+<li><strong>Coordinator log quyết định trước khi broadcast</strong> — nếu broadcast dở dang mà coordinator chết, recovery đọc log và broadcast lại (re-broadcast an toàn vì quyết định là bất biến: đã COMMIT thì chỉ COMMIT).</li>
+</ol>
+
+<p><strong>Cách kiểm tra:</strong> chạy fault matrix (crash ở từng phase) và đối chiếu output với bảng state ở PART 4.</p>
+
+<h3 id="p3-2">Code 2 (TypeScript): <code>saga-demo.ts</code> — Order saga với compensations</h3>
+
+<pre><code class="language-typescript">// saga-demo.ts — chạy: npx tsx saga-demo.ts
+type StepStatus = "PENDING" | "RUNNING" | "DONE" | "COMPENSATING" | "COMPENSATED" | "FAILED";
+
+interface LogEntry {
+  step: string;
+  status: StepStatus;
+  compensation?: string;
+  correlationId: string;
+  ts: string;
+}
+
+interface Step {
+  name: string;
+  execute(ctx: Ctx): Promise&lt;void&gt;;
+  compensate(ctx: Ctx): Promise&lt;void&gt;;
+}
+
+interface Ctx {
+  orderId: string;
+  correlationId: string;
+  stockReserved: boolean;
+  charged: boolean;
+  failCharge: boolean;
+  failRefund: boolean;
+}
+
+const log: LogEntry[] = [];
+function record(step: string, status: StepStatus, ctx: Ctx, compensation?: string) {
+  const entry: LogEntry = {
+    step, status, compensation, correlationId: ctx.correlationId,
+    ts: new Date().toISOString(),
+  };
+  log.push(entry);
+  console.log(JSON.stringify(entry));
+}
+
+async function sleep(ms: number) { return new Promise(r =&gt; setTimeout(r, ms)); }
+
+// --- Mock services (idempotent theo orderId) ---
+const InventoryService = {
+  async reserve(ctx: Ctx): Promise&lt;void&gt; {
+    record("ReserveInventory", "RUNNING", ctx);
+    if (ctx.stockReserved) return; // idempotency key = orderId
+    ctx.stockReserved = true;
+    record("ReserveInventory", "DONE", ctx);
+  },
+  async release(ctx: Ctx): Promise&lt;void&gt; {
+    record("ReserveInventory", "COMPENSATING", ctx, "releaseInventory");
+    if (ctx.failRefund) throw new Error("inventory-service down");
+    ctx.stockReserved = false;
+    record("ReserveInventory", "COMPENSATED", ctx, "releaseInventory");
+  },
+};
+
+const PaymentService = {
+  async charge(ctx: Ctx): Promise&lt;void&gt; {
+    record("ChargePayment", "RUNNING", ctx);
+    if (ctx.failCharge) throw new Error("card declined / gateway timeout");
+    if (ctx.charged) return; // idempotent
+    ctx.charged = true;
+    record("ChargePayment", "DONE", ctx);
+  },
+  async refund(ctx: Ctx): Promise&lt;void&gt; {
+    record("ChargePayment", "COMPENSATING", ctx, "refundPayment");
+    if (ctx.failRefund) throw new Error("refund endpoint 500");
+    ctx.charged = false;
+    record("ChargePayment", "COMPENSATED", ctx, "refundPayment");
+  },
+};
+
+// --- Orchestrator: compensations chạy NGƯỢC thứ tự (Cn..C1) ---
+class SagaOrchestrator {
+  private done: Step[] = [];
+
+  async run(steps: Step[], ctx: Ctx): Promise&lt;boolean&gt; {
+    try {
+      for (const s of steps) {
+        this.done.push(s); // push TRƯỚC execute: step fail vẫn phải được bù trừ
+        await s.execute(ctx);
+      }
+      return true;
+    } catch (e) {
+      console.error(`STEP FAILED: ${(e as Error).message}`);
+      await this.compensate(ctx);
+      return false;
+    }
+  }
+
+  private async compensate(ctx: Ctx): Promise&lt;void&gt; {
+    for (const s of [...this.done].reverse()) {   // Cn → C1
+      for (let attempt = 1; attempt &lt;= 3; attempt++) {
+        try {
+          await s.compensate(ctx);
+          break;
+        } catch (e) {
+          console.error(`retry compensation ${s.name} #${attempt}: ${(e as Error).message}`);
+          await sleep(50 * attempt); // exponential-ish backoff
+          if (attempt === 3) {
+            record(s.name, "FAILED", ctx, "→ DLQ + reconciliation job");
+          }
+        }
+      }
+    }
+  }
+}
+
+function buildSaga(): Step[] {
+  return [
+    {
+      name: "ReserveInventory",
+      execute: ctx =&gt; InventoryService.reserve(ctx),
+      compensate: ctx =&gt; InventoryService.release(ctx),
+    },
+    {
+      name: "ChargePayment",
+      execute: ctx =&gt; PaymentService.charge(ctx),
+      compensate: ctx =&gt; PaymentService.refund(ctx),
+    },
+    {
+      name: "ConfirmOrder",
+      execute: async ctx =&gt; record("ConfirmOrder", "RUNNING", ctx) as any || record("ConfirmOrder", "DONE", ctx),
+      compensate: async ctx =&gt; record("ConfirmOrder", "COMPENSATED", ctx, "cancelOrder") as any,
+    },
+  ];
+}
+
+async function main() {
+  console.log("--- CASE 1: happy path ---");
+  let ctx: Ctx = { orderId: "O-1", correlationId: "c-1", stockReserved: false,
+    charged: false, failCharge: false, failRefund: false };
+  await new SagaOrchestrator().run(buildSaga(), ctx);
+  console.log("invariant:", ctx.charged === true &amp;&amp; ctx.stockReserved === true ? "OK" : "VIOLATED");
+
+  console.log("\n--- CASE 2: fail ở Charge → refund + release chạy NGƯỢC ---");
+  ctx = { orderId: "O-2", correlationId: "c-2", stockReserved: false,
+    charged: false, failCharge: true, failRefund: false };
+  const ok = await new SagaOrchestrator().run(buildSaga(), ctx);
+  console.log("saga success:", ok, "| invariant:",
+    ctx.charged === false &amp;&amp; ctx.stockReserved === false ? "OK (tiền chưa trừ, hàng đã trả)" : "VIOLATED");
+}
+
+main();</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">npx tsx saga-demo.ts</code></pre>
+
+<p><strong>Expected output (mốc chính):</strong></p>
+
+<pre><code class="language-text">--- CASE 1: happy path ---
+{"step":"ReserveInventory","status":"RUNNING",...}
+{"step":"ReserveInventory","status":"DONE",...}
+{"step":"ChargePayment","status":"DONE",...}
+invariant: OK
+
+--- CASE 2: fail ở Charge → refund + release chạy NGƯỢC ---
+{"step":"ReserveInventory","status":"DONE",...}
+{"step":"ChargePayment","status":"RUNNING",...}
+STEP FAILED: card declined / gateway timeout
+{"step":"ChargePayment","status":"COMPENSATING","compensation":"refundPayment",...}
+{"step":"ReserveInventory","status":"COMPENSATING","compensation":"releaseInventory",...}
+saga success: false | invariant: OK (tiền chưa trừ, hàng đã trả)</code></pre>
+
+<p><strong>Giải thích:</strong> bù trừ chạy <code>ChargePayment.compensate</code> trước rồi mới <code>ReserveInventory.compensate</code> — đúng thứ tự ngược <code>Cn..C1</code>. Mỗi step có idempotency key (<code>orderId</code>) nên retry không double-charge.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất: atomicity là gì khi data phân tán?</h3>
+
+<p>Transaction = giao dịch có 4 thuộc tính ACID. Trong 1 DB, <strong>cùng một log WAL, cùng một lock manager, cùng một clock</strong> — atomicity được "miễn phí" nhờ hạ tầng chung. Khi data phân tán, <strong>không có đồng hồ/logic chung</strong> → atomicity bị phá vỡ. Mọi giao thức distributed transaction đều <em>mô phỏng</em> atomicity bằng message + log.</p>
+
+<h3 id="p4-2">Nội tại 2PC (Gray 1981; X/Open XA)</h3>
+
+<p><strong>Phase 1 — PREPARE (vote):</strong> coordinator gửi "có thể commit không?" → participant chuẩn bị (ghi undo-log, giữ lock), trả <code>VOTE_YES</code> hoặc <code>VOTE_NO</code>.</p>
+
+<p><strong>Phase 2 — COMMIT/ABORT (decision):</strong> nếu tất cả YES → coordinator broadcast <code>COMMIT</code>; nếu có bất kỳ NO → <code>ABORT</code>. Quyết định này là <strong>bất biến</strong> (irrevocable) sau khi đã log.</p>
+
+<p><strong>State machine:</strong></p>
+
+<pre><code class="language-text">Participant: ACTIVE → PREPARED → COMMITTED | ABORTED
+Coordinator: INIT → WAITING → COMMITTING | ABORTING</code></pre>
+
+<p><strong>Lifecycle &amp; data flow:</strong></p>
+<ol>
+<li>Participant phải <strong>fsync undo-log trước khi vote YES</strong> (write-ahead rule).</li>
+<li>Coordinator phải <strong>log quyết định bền trước khi gửi ra ngoài</strong>.</li>
+<li>Lock giữ từ prepare đến commit — khoảng thời gian "in-doubt" — mỗi participant tốn <strong>2 RTT</strong>.</li>
+</ol>
+
+<p><strong>Điểm yếu &amp; HA:</strong> coordinator là SPOF → cần replication (2PC + Paxos, liên hệ Lesson 22).</p>
+
+<h3 id="p4-3">Saga (Garcia-Molina &amp; Salem, SIGMOD 1987 — "Sagas")</h3>
+
+<p>Mỗi transaction local <code>Ti</code> có compensating transaction <code>Ci</code> tương ứng. Saga = chuỗi <code>T1..Tn</code>, nếu fail tại <code>Tk</code> thì chạy <code>Ck-1..C1</code>. <strong>Không có phase prepare, không giữ lock xuyên giai đoạn</strong> → non-blocking, nhưng consistency là eventual.</p>
+
+<h3 id="p4-4">Giả định của từng approach</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th></th><th>Giả định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>2PC</strong></td><td>Participant hỗ trợ prepare (XA); network/đồng hồ đủ tin cậy để <em>eventually</em> nhận quyết định; timeout <strong>không</strong> tự abort được khi chưa chắc coordinator chết (Gray's argument).</td></tr>
+<tr><td><strong>Saga</strong></td><td>Mỗi bước <strong>idempotent</strong>; compensations <strong>thiết kế được</strong> — bù trừ không phải lúc nào cũng ngược 1-1 (gửi email không thể "gửi ngược").</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p4-5">Hệ quả đối với CAP/FLP</h3>
+
+<ul>
+<li>2PC blocking = <strong>mất availability để giữ consistency</strong> khi partition.</li>
+<li>Saga chọn eventual consistency để <strong>giữ availability</strong>.</li>
+<li>3PC (thêm phase) vẫn split-brain trên partition — FLP/CAP không bỏ qua được.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture</h3>
+
+<ul>
+<li><strong>XA transaction manager:</strong> JTA (Java), Postgres <code>PREPARE TRANSACTION</code>/<code>COMMIT PREPARED</code>, MySQL XA (<code>XA START/END/PREPARE/COMMIT</code>).</li>
+<li><strong>Coordinator placement:</strong> app-embedded (đơn giản nhưng SPOF per-app) vs standalone TM (share được, bottleneck tập trung).</li>
+<li><strong>External transaction service</strong> (mô hình Google): TM nằm riêng, replica bằng consensus.</li>
+</ul>
+
+<h3 id="p5-2">Algorithms</h3>
+
+<ul>
+<li><strong>2PC vs 3PC:</strong> 3PC thêm phase "can commit" để participant tự quyết khi timeout — nhưng vẫn split-brain trên partition bất đồng bộ → <strong>rarely used</strong> trong thực tế.</li>
+<li><strong>Presumed abort:</strong> không log quyết định ABORT; recovery không tìm thấy log → abort. Giảm log khi phần lớn txn abort.</li>
+<li><strong>Presumed commit:</strong> ngược lại, thuận tiện khi phần lớn commit.</li>
+<li><strong>Presumed nothing:</strong> phải log mọi quyết định.</li>
+</ul>
+
+<h3 id="p5-3">Data structures</h3>
+
+<ul>
+<li>Participant: <strong>undo-log / prepare record</strong> (durable).</li>
+<li>Coordinator: <strong>transaction table</strong> + decision log.</li>
+<li>Saga: <strong>state machine</strong> (<code>PENDING/RUNNING/COMPENSATING/COMPENSATED/DONE</code>) + <strong>outbox/inbox table</strong>.</li>
+</ul>
+
+<h3 id="p5-4">Concurrency</h3>
+
+<ul>
+<li>Lock giữ lúc in-doubt → <strong>deadlock với transaction local</strong> khác; lock age metric là observability bắt buộc.</li>
+<li>Saga: <strong>lost update khi compensate</strong> (step sau đã ghi đè rồi mới bù trừ) — cần version check/optimistic concurrency.</li>
+<li>Isolation level áp dụng <em>trong mỗi local transaction</em>, không xuyên saga.</li>
+</ul>
+
+<h3 id="p5-5">Failure handling</h3>
+
+<ul>
+<li><strong>Crash recovery:</strong> participant replay log, hỏi lại coordinator — "in-doubt resolution". Không tìm thấy decision → presumed-abort.</li>
+<li><strong>Duplicate/lost messages:</strong> cần idempotency key; exactly-once <em>effect</em> (không phải exactly-once delivery).</li>
+<li><strong>Coordinator recovery</strong> qua replicated log (2PC + Raft — liên hệ Lesson 22).</li>
+</ul>
+
+<h3 id="p5-6">Scalability</h3>
+
+<ul>
+<li>2PC là điểm nghẽn: mỗi txn qua coordinator, 2 round-trips.</li>
+<li>Saga chain dài → độ trễ tích lũy; có thể <strong>DAG song song</strong> — bù trừ song song an toàn khi các branch độc lập (không write cùng record).</li>
+</ul>
+
+<h3 id="p5-7">Biến thể nhanh</h3>
+
+<ul>
+<li><strong>TCC (Try-Confirm/Cancel):</strong> giữ resource trước (reserve), không cần undo mạnh; tốn 3 RTT.</li>
+<li><strong>Outbox + CDC (Debezium):</strong> chống dual-write.</li>
+<li><strong>2PC-across-shards</strong> khi DB hỗ trợ XA (Spanner/CockroachDB dùng 2PC + Paxos ở tầng dưới).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="p6-1">Mermaid 1 — 2PC happy path</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant C as Coordinator
+    participant A as Participant A
+    participant B as Participant B
+    Note over A,B: Giữ row lock, ghi undo-log (fsync) — bắt đầu in-doubt
+    C-&gt;&gt;A: PREPARE(txn)
+    C-&gt;&gt;B: PREPARE(txn)
+    A--&gt;&gt;C: VOTE_YES
+    B--&gt;&gt;C: VOTE_YES
+    Note over C: fsync decision log (COMMIT) TRƯỚC khi broadcast
+    C-&gt;&gt;A: COMMIT
+    C-&gt;&gt;B: COMMIT
+    A--&gt;&gt;C: ACK
+    B--&gt;&gt;C: ACK
+    Note over A,B: Áp dụng thay đổi, giải phóng lock
+</pre>
+
+<p><strong>Chú thích từng mũi tên:</strong></p>
+<ul>
+<li><code>PREPARE</code> → participant ghi undo-log và <strong>fsync</strong> trước khi trả lời — nếu mất message ở đây, coordinator timeout và abort là an toàn (participant chưa hứa gì nếu chưa nhận PREPARE, hoặc đã hứa YES thì vẫn chờ — xem Mermaid 2).</li>
+<li><code>VOTE_YES</code> → participant <strong>đã</strong> durable, giờ không được tự ý abort.</li>
+<li><code>COMMIT</code> → quyết định bất biến; nếu mất message → participant treo in-doubt (blocking).</li>
+</ul>
+
+<h3 id="p6-2">Mermaid 2 — 2PC failure: coordinator chết sau vote, trước broadcast</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant C as Coordinator
+    participant A as Participant A
+    participant B as Participant B
+    C-&gt;&gt;A: PREPARE(txn)
+    C-&gt;&gt;B: PREPARE(txn)
+    A--&gt;&gt;C: VOTE_YES
+    B--&gt;&gt;C: VOTE_YES
+    Note over C: CRASH tại đây — chưa ghi/đã ghi decision,<br/>nhưng chưa broadcast COMMIT
+    Note over A,B: BLOCKED, holding row lock... (in-doubt)<br/>không tự quyết được — Gray's argument:<br/>timeout đơn phương không đủ an toàn
+    Note over C: Restart + recover(): đọc decision log<br/>→ COMMIT dở thì broadcast lại<br/>→ không có log → presumed-abort
+</pre>
+
+<p><strong>Chú thích:</strong> đây chính là <strong>blocking 2PC</strong>. Participant treo giữ lock cho đến khi coordinator hồi phục (hoặc operator can thiệp). Metric cần có: <code>in_doubt_transactions</code>, alert lock age.</p>
+
+<h3 id="p6-3">Mermaid 3 — State machines</h3>
+
+<pre class="mermaid">
+stateDiagram-v2
+    direction LR
+    %% Participant
+    state "Participant" as P {
+        [*] --&gt; ACTIVE
+        ACTIVE --&gt; PREPARED: nhận PREPARE, fsync undo-log, VOTE_YES
+        ACTIVE --&gt; ABORTED: VOTE_NO / abort
+        PREPARED --&gt; COMMITTED: nhận COMMIT
+        PREPARED --&gt; ABORTED: nhận ABORT
+        PREPARED --&gt; PREPARED: crash → recover() đọc log
+        COMMITTED --&gt; [*]
+        ABORTED --&gt; [*]
+    }
+
+    state "Coordinator" as Co {
+        [*] --&gt; INIT
+        INIT --&gt; WAITING: gửi PREPARE
+        WAITING --&gt; COMMITTING: tất cả YES, fsync decision
+        WAITING --&gt; ABORTING: có NO / timeout
+        COMMITTING --&gt; [*]: broadcast xong
+        ABORTING --&gt; [*]: broadcast xong
+        WAITING --&gt; WAITING: crash → recover → re-broadcast / presumed-abort
+    }
+</pre>
+
+<h3 id="p6-4">Mermaid 4 — Saga choreography: Order → Inventory → Payment → fail</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant O as OrderService
+    participant I as InventoryService
+    participant P as PaymentService
+    O-&gt;&gt;I: reserve(orderId) [idempotency key=orderId]
+    I--&gt;&gt;O: OK (stockReserved=true)
+    O-&gt;&gt;P: charge(orderId)
+    P--&gt;&gt;ERROR: gateway timeout / card declined
+    Note over O: Saga fail tại step 2 → bù trừ NGƯỢC
+    O-&gt;&gt;P: refund(orderId) [compensation]
+    P--&gt;&gt;O: OK (charged=false)
+    O-&gt;&gt;I: release(orderId) [compensation]
+    I--&gt;&gt;O: OK (stockReserved=false)
+    Note over O: Về trạng thái business hợp lệ:<br/>tiền không mất, stock không lệch
+</pre>
+
+<h3 id="p6-5">Mermaid 5 — Saga step lifecycle</h3>
+
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; PENDING
+    PENDING --&gt; RUNNING: start step
+    RUNNING --&gt; DONE: execute ok
+    RUNNING --&gt; FAILED: execute error
+    DONE --&gt; COMPENSATING: saga fail ở step sau
+    COMPENSATING --&gt; COMPENSATED: compensate ok
+    COMPENSATING --&gt; FAILED: compensate lỗi → retry → DLQ
+    FAILED --&gt; COMPENSATING: retry
+    COMPENSATED --&gt; [*]
+    DONE --&gt; [*]: saga thành công hết
+</pre>
+
+<h3 id="p6-6">Mermaid 6 — So sánh topology: 2PC star vs Saga chain</h3>
+
+<pre class="mermaid">
+graph LR
+    subgraph "2PC — star qua coordinator (blocking edges)"
+        C2[Coordinator] --&gt;|PREPARE/COMMIT| A2[Participant A]
+        C2 --&gt;|PREPARE/COMMIT| B2[Participant B]
+        C2 --&gt;|PREPARE/COMMIT| D2[Participant D]
+        A2 -.->|in-doubt chờ| C2
+    end
+    subgraph "Saga — chain + mũi tên compensating ngược"
+        S1[Order] --&gt;|reserve| S2[Inventory]
+        S2 --&gt;|charge| S3[Payment]
+        S3 -.->|refund| S2
+        S2 -.->|release| S1
+    end
+</pre>
+
+<h3 id="p6-7">HTML/CSS — Bảng timeline: availability during partition</h3>
+
+<table class="partition-timeline">
+  <tr><th>Thời điểm</th><th>2PC</th><th>Saga</th></tr>
+  <tr><td>T0: partition xảy ra</td><td style="color:var(--bad)">Participant treo in-doubt, giữ lock</td><td style="color:var(--ok)">Tiếp tục bước local tiếp theo</td></tr>
+  <tr><td>T1: client retry</td><td style="color:var(--bad)">Timeout — không có quyết định</td><td style="color:var(--ok)">Retry idempotent, tiến về trước</td></tr>
+  <tr><td>T2: partition hết</td><td style="color:var(--ok)">Recover → broadcast lại</td><td style="color:var(--ok)">Bù trừ chạy, reconcile</td></tr>
+  <tr><td>Kết quả</td><td>Consistency mạnh, availability hy sinh</td><td>Availability cao, eventual consistency</td></tr>
+</table>
+
+<p><strong>Cấu trúc log cần nhớ:</strong></p>
+<ul>
+<li><strong>2PC:</strong> undo-log (participant) + decision log (coordinator) — cả hai phải fsync.</li>
+<li><strong>Saga:</strong> saga log/step state + outbox (event) + business data — cùng transaction local.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">Tình huống 1 (payment, chính): Chuyển khoản / thanh toán thẻ qua gateway</h3>
+
+<p>Trong kiến trúc monolith cũ, ledger (DB) và message broker thường tham gia <strong>XA/2PC</strong> để đảm bảo "ghi sổ + gửi event" atomic. Fintech <strong>chuộng 2PC hơn</strong> vì compliance và chargeback cost: tiền sai lệch là lỗi pháp lý, không chỉ là lỗi UX. XA với Postgres/MySQL được dùng khi cả hai resource đều XA-capable.</p>
+
+<p><strong>Nhưng:</strong> khi tách microservice, XA cross-service rất đắt và blocking → phần lớn fintech chuyển sang <strong>saga + reconciliation</strong> cho luồng business, giữ 2PC <em>bên trong</em> mỗi service/DB.</p>
+
+<h3 id="p7-2">Tình huống 2 (e-commerce, chính): Order pipeline kiểu Amazon/Flipkart</h3>
+
+<p><code>CreateOrder → ReserveInventory → ChargePayment → ConfirmShipping</code> — <strong>Saga + outbox</strong>. Idempotency key <code>orderId</code> cho mọi call. Outbox ghi event cùng transaction với state change rồi CDC publish (Debezium) → chống dual-write.</p>
+
+<h3 id="p7-3">Tình huống 3 (distributed database): Spanner / CockroachDB</h3>
+
+<p>Google Spanner dùng <strong>2PC + TrueTime + Paxos</strong> cho cross-shard commit; CockroachDB dùng <strong>2PC + Raft</strong>. Đây là bằng chứng 2PC không "chết" — nó được <strong>hợp nhất vào DB layer</strong>, nơi coordinator đã replicated bằng consensus (đúng tinh thần Lesson 22). 2PC + consensus = không blocking trên partition vì quyết định đã được sao chép.</p>
+
+<h3 id="p7-4">Nguồn tham khảo gốc</h3>
+
+<ul>
+<li>J. Gray, <em>"The Transaction Concept: Characteristics and Behavior"</em> (1981) — gốc 2PC và transaction processing.</li>
+<li>X/Open XA spec — chuẩn interface prepare/commit.</li>
+<li>Garcia-Molina &amp; Salem, <em>"Sagas"</em> (SIGMOD 1987).</li>
+<li>Chris Richardson, <em>"Transactional Outbox pattern"</em> và <em>"Saga pattern"</em> (microservices.io).</li>
+<li>Waldo et al., <em>"A Note on Distributed Computing"</em> (Sun Microsystems, 1994) — tại sao distributed computing khó.</li>
+<li>Abadi et al., <em>"Consistency Tradeoffs in Modern Distributed Database System Design"</em> (IEEE Computer 2012); Google Spanner (OSDI'12).</li>
+</ul>
+
+<h3 id="p7-5">Ở Việt Nam</h3>
+
+<p>Ví điện tử / loan origination thường tách <strong>ledger</strong> (sổ cái, consistency cao) và <strong>risk engine</strong> (availability cao) → dùng <strong>saga với reconciliation job</strong> định kỳ đối chiếu ledger vs risk decisions, thay vì ép 2PC xuyên cả hai.</p>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<ol>
+<li><strong>Coordinator chết giữa 2 phase</strong> → participant in-doubt, lock treo, hệ thống "đóng băng" (blocking 2PC).
+<ul>
+<li><em>Phát hiện:</em> metric <code>in_doubt_transactions</code>, alert lock age.</li>
+<li><em>Xử lý:</em> coordinator replica (2PC+consensus), timeout + presumed-abort policy, manual resolution tool.</li>
+</ul>
+</li>
+<li><strong>Participant chết sau PREPARE trước khi commit</strong> → recovery từ undo-log; nếu log hỏng → mất dữ liệu (đó là lý do fsync bắt buộc).</li>
+<li><strong>Network partition / split-brain:</strong> participant không nhận được COMMIT, tự abort → divergence. <strong>Timeout đơn phương không đủ an toàn</strong> (Gray's argument): participant không biết coordinator chết hay chỉ là mất gói tin — tự abort có thể vi phạm atomicity nếu coordinator đã commit.</li>
+<li><strong>Saga compensation thất bại</strong> (refund lỗi, service chết) → cần retry + exponential backoff + dead-letter queue + <strong>reconciliation dashboard</strong>. Compensation fail kéo dài = tiền treo.</li>
+<li><strong>Non-idempotent step + retry</strong> → double charge. <em>Cách phòng:</em> idempotency key, inbox table, tách "at-least-once delivery" khỏi "exactly-once effect".</li>
+<li><strong>Dual write</strong> (ghi DB rồi gửi message, crash giữa 2 việc) → <strong>outbox pattern + CDC</strong>.</li>
+<li><strong>Saga divergence:</strong> saga log mất → business data lệch không khớp compensations → <strong>reconciliation job</strong> so sánh ledger với saga state.</li>
+<li><strong>Operational:</strong> XA coordinator là SPOF &amp; bottleneck; timeout cấu hình sai gây abort lan; <strong>retry storm</strong> khi toàn bộ payment fail cùng lúc → circuit breaker + jitter.</li>
+<li><strong>Observability:</strong> distributed tracing với <code>correlationId</code> xuyên mọi phase/step của 2PC và saga — không có trace thì không debug được failure đa hop.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng chính</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>2PC (blocking, XA)</strong></td><td>Nhất quán mạnh; giao thức dễ hiểu</td><td>Blocking; SPOF coordinator; lock contention; 2 RTT/txn</td><td>Medium</td><td>Chậm, throughput thấp</td><td>Coordinator HA + monitoring in-doubt</td><td>Consistency &gt; availability: finance, ledger, DB nội bộ</td></tr>
+<tr><td><strong>3PC</strong></td><td>Không blocking <em>giả định</em> mạng đồng bộ</td><td>Thêm 1 phase; vẫn split-brain trên partition</td><td>Cao</td><td>Chậm hơn</td><td>Cao</td><td>Hầu như không dùng thực tế</td></tr>
+<tr><td><strong>Saga (choreography)</strong></td><td>Không lock; decentralized; scale ngang</td><td>Logic rải rác, khó theo dõi; compensation khó thiết kế; eventual</td><td>Medium-low</td><td>Nhanh, từng step local</td><td>Observability cao (central log)</td><td>Microservice nhiều team, availability cao</td></tr>
+<tr><td><strong>Saga (orchestration)</strong></td><td>1 chỗ thấy state machine; dễ debug/test</td><td>Orchestrator thành SPOF logic; coupling</td><td>Medium</td><td>Nhanh</td><td>Orchestrator HA</td><td>Flow phức tạp nhiều step</td></tr>
+<tr><td><strong>TCC (Try-Confirm/Cancel)</strong></td><td>Giữ resource trước, không cần undo mạnh</td><td>3 RTT; reserve gây lãng phí resource</td><td>Cao</td><td>Trễ hơn</td><td>Cao</td><td>Compensation đảo ngược khó (giữ ghế máy bay)</td></tr>
+<tr><td><strong>2PC + consensus (Spanner-style)</strong></td><td>Không blocking trên partition (decision replicated)</td><td>Phức tạp nhất; cần đồng hồ/nhãn thời gian</td><td>Cao nhất</td><td>Chi phí lớn</td><td>Rất cao</td><td>Cả hai: database-layer, money-critical</td></tr>
+<tr><td><strong>Outbox + eventual</strong></td><td>Đơn giản, không cần XA</td><td>Eventual; cần reconciliation</td><td>Thấp</td><td>Nhanh nhất</td><td>Thấp</td><td>Default của hầu hết business system thông thường</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng phụ — Khi nào 2PC, khi nào Saga (checklist tình huống)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Câu hỏi</th><th>Câu trả lời nghiêng về</th></tr>
+</thead>
+<tbody>
+<tr><td>Số service tham gia transaction?</td><td>2 + cùng hạ tầng → 2PC; nhiều team/service → Saga</td></tr>
+<tr><td>Compensation có thiết kế được?</td><td>Không (gửi email, gọi external) → 2PC hoặc TCC</td></tr>
+<tr><td>Yêu cầu compliance/audit (ledger, tiền)?</td><td>2PC hoặc 2PC+consensus</td></tr>
+<tr><td>SLA availability yêu cầu cao khi partition?</td><td>Saga</td></tr>
+<tr><td>Participant có hỗ trợ prepare (XA)?</td><td>Có → 2PC khả thi; không → Saga/outbox</td></tr>
+<tr><td>Có tolerance cho eventual consistency?</td><td>Có → Saga; không → 2PC</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 (nền tảng): Viết 2PC mini từ đầu bằng Java 17</h3>
+
+<p><strong>Problem:</strong> mô phỏng coordinator + 2 participant (in-memory + file log), điều khiển qua CLI <code>prepare|commit|abort|crash</code>.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Participant phải ghi undo-log bền (file) trước khi vote.</li>
+<li>Hỗ trợ <code>recover()</code> đọc log sau khi "crash" và in trạng thái in-doubt.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">enum Vote { YES, NO }
+
+interface Participant {
+    Vote prepare(TxnId id);
+    void commit(TxnId id);
+    void abort(TxnId id);
+    Decision recover(TxnId id);   // đọc log, trả COMMIT/ABORT/null (in-doubt)
+}
+
+class Coordinator {
+    // Sinh viên tự viết: phase1 collect votes, phase2 fsync decision rồi broadcast
+    // Sinh viên tự viết: recover() đọc decision log → re-broadcast / presumed-abort
+}</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement vote protocol (undo-log fsync trước VOTE_YES).</li>
+<li>Implement crash recovery của coordinator (đọc decision log rồi broadcast lại).</li>
+<li>Test matrix 5 case: <code>all-yes</code>, <code>one-no</code>, <code>coordinator-crash-before-decision</code>, <code>participant-crash-after-prepare</code>, <code>network-delay-message-lost</code>.</li>
+</ol>
+
+<p><strong>Expected behavior:</strong> sau crash + restart, <code>recover()</code> trả về đúng kết quả cuối (COMMITTED/ABORTED), không rơi vào trạng thái không xác định.</p>
+
+<p><strong>Test cases (JUnit-style):</strong></p>
+
+<pre><code class="language-java">@Test void allYes_commits() { ... assert COMMITTED for both participants; }
+@Test void oneNo_aborts() { ... assert ABORTED, lock released; }
+@Test void coordCrashBeforeDecision_presumedAbort() {
+    // không có decision log → recover() = ABORT
+}
+@Test void participantCrashAfterPrepare_inDoubtThenResolve() { ... }
+@Test void messageLost_rebroadcastIsIdempotent() { ... }</code></pre>
+
+<p><strong>Hint:</strong> presumed-abort khi không tìm thấy decision log; re-broadcast an toàn vì quyết định bất biến.</p>
+
+<p><strong>Acceptance criteria:</strong> 100% test matrix pass; log đúng định dạng (PREPARE/COMMIT/ABORT + txnId); không participant nào treo vô hạn sau recovery.</p>
+
+<p><strong>Extension:</strong> thêm participant thứ 3 + majority vote (mô phỏng XA+Raft — liên hệ Lesson 22).</p>
+
+<h3 id="p10-2">Lab 2 (gần production — payment): Saga Orchestration cho Payment Flow (TypeScript/Node.js)</h3>
+
+<p><strong>Problem:</strong> flow <code>CreateOrder → ReserveInventory → ChargePayment → ConfirmOrder</code>; fail ở Charge phải refund + release stock; fail ở Reserve chỉ cancel order.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>State machine lưu bền (SQLite/JSON log), mỗi step idempotent (idempotency key).</li>
+<li>Compensation tự động retry với exponential backoff + DLQ.</li>
+<li>Crash recovery: restart orchestrator → resume từ step cuối cùng đã ghi.</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">interface Step {
+  name: string;
+  execute(ctx: Ctx): Promise&lt;void&gt;;
+  compensate(ctx: Ctx): Promise&lt;void&gt;;
+}
+
+class SagaOrchestrator {
+  constructor(private logStore: DurableLog) {}
+  async run(steps: Step[]): Promise&lt;void&gt; {
+    // Sinh viên tự viết: chạy step, ghi durable log, bù trừ Cn..C1 khi fail
+  }
+}
+
+// mock services có fault injection:
+inventoryService.failNextReserve();
+paymentService.failNextCharge();
+paymentService.failNextRefund();</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Implement orchestrator với durable saga log.</li>
+<li>Viết compensations đúng thứ tự (Cn..C1).</li>
+<li>Inject 6 lỗi và quan sát: step fail, compensation fail, crash giữa step, duplicate message, timeout, poison.</li>
+<li>Thêm reconciliation job quét saga stuck &gt; N phút.</li>
+</ol>
+
+<p><strong>Expected behavior:</strong> sau mọi fault, hệ thống về trạng thái business hợp lệ (tiền không mất, stock không lệch) — chứng minh bằng assertion sau mỗi test.</p>
+
+<p><strong>Invariant checks:</strong></p>
+
+<pre><code class="language-text">totalCharge == totalRefund + activeOrders
+stockReserved == confirmedOrders</code></pre>
+
+<p><strong>Acceptance criteria:</strong> mọi fault case đều converge về invariant; log trace đủ correlationId; không double-charge.</p>
+
+<p><strong>Extension:</strong> chuyển choreography → orchestration (hoặc ngược); thêm outbox để publish event sau khi state đổi.</p>
+
+<h3 id="p10-3">Lab 3 (nâng cao, optional): So sánh đo lường 2PC vs Saga</h3>
+
+<p>Benchmark nhỏ: 1000 giao dịch qua cả 2 cơ chế (in-memory, 2 participant), đo <strong>throughput, p99 latency, thời gian lock giữ</strong>; chạy với fault rate 0%, 1%, 5% → dựng bảng số liệu thực.</p>
+
+<p><strong>Problem:</strong> chọn cơ chế nào cho workload cụ thể của bạn dựa trên số liệu, không dựa trên cảm tính.</p>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// bench.ts — npx tsx bench.ts
+// TODO(sinh viên): chạy 1000 txn qua 2PC mock và Saga mock,
+// ghi {mechanism, faultRate, throughput, p99, lockHoldMs} vào CSV
+async function runMechanism(kind: "2pc" | "saga", faultRate: number) {
+  // Sinh viên tự viết: timer quanh toàn bộ txn, đo p99 từ mảng latency
+}</code></pre>
+
+<p><strong>Acceptance criteria:</strong> bảng đủ 2 cơ chế × 3 fault rate (6 dòng); số liệu reproducible khi chạy lại; recommendation memo 200 từ trích dẫn đúng số từ bảng.</p>
+
+<p><strong>Deliverable:</strong> bảng kết quả + 1 đoạn "recommendation memo" 200 từ cho team (workload nào nghiêng về cơ chế nào).</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần:</strong> implement được 2PC/saga đúng, biết lỗi thường gặp, đọc được XA docs, chạy được fault matrix.</p>
+
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li>Lựa chọn pattern <strong>theo business invariants</strong>: "invariant nào được bảo vệ tuyệt đối, invariant nào chấp nhận lệch rồi reconcile?"</li>
+<li>Design compensation đúng: <strong>compensation không phải inverse function</strong> — gửi email không thể "gửi ngược"; chỉ có thể gửi email đính chính. Do đó saga chỉ áp dụng được khi business cho phép bù trừ <em>thấp hơn</em> mức atomic.</li>
+<li>Capacity planning cho <strong>in-doubt window</strong>: lock giữ bao lâu thì acceptable? p99 của 2 RTT + lock time ảnh hưởng SLO thế nào?</li>
+<li>Khi nào <strong>ép tách service để <em>giảm</em> cần distributed transaction</strong> — locality: nếu 2 data luôn đi cùng nhau, có thể chúng nên ở cùng DB (sai khi tách quá mức).</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li>Quyết định "consistency vs availability" là <strong>quyết định kinh doanh</strong> (compliance, chargeback cost, SLA) — không phải chỉ kỹ thuật.</li>
+<li><strong>Standardized platform:</strong> team infra cung cấp saga framework/outbox thay vì mỗi team tự viết (mỗi team tự viết = mỗi team có bug khác nhau).</li>
+<li><strong>Multi-team contract:</strong> ai chịu trách nhiệm compensation khi step của team khác fail?</li>
+<li><strong>Build-vs-buy:</strong> Seata/Temporal/Camunda vs tự viết — chi phí sở hữu tổ chức.</li>
+<li><strong>Trade-off tổ chức:</strong> giao thức chặt chẽ (2PC) vs độc lập deployability (saga) — ảnh hưởng đến cấu trúc team (Conway's Law).</li>
+</ul>
+
+<p><strong>Câu thảo luận mở:</strong></p>
+<ol>
+<li>Bạn sẽ dùng 2PC hay Saga cho ledger của ngân hàng số? Vì sao?</li>
+<li>Bao giờ thì tách service là <em>sai</em> (tạo ra distributed transaction không cần thiết)?</li>
+<li>Nếu compensation của một step không thể thiết kế được, bạn làm gì — TCC, 2PC, hay thiết kế lại flow?</li>
+</ol>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<blockquote>
+<p><strong>Không hiện đáp án</strong> — tự chấm sau khi hoàn thành.</p>
+</blockquote>
+
+<p><strong>Câu hiểu biết (5):</strong></p>
+<ol>
+<li>Trong 2PC, tại sao participant phải fsync undo-log trước khi trả VOTE_YES? Điều gì xảy ra nếu vote YES mà log chưa bền và participant crash?</li>
+<li>Mô tả 3 trạng thái của coordinator và hệ quả khi coordinator chết ở từng trạng thái (đặc biệt: chết sau WAITING khi đã có vote).</li>
+<li>Khác biệt cốt lõi giữa choreography và orchestration trong Saga? Mỗi kiểu mạnh/yếu ở đâu?</li>
+<li>Tại sao compensation trong Saga không phải lúc nào cũng "hoàn tác" được đúng 1-1? Cho ví dụ.</li>
+<li>Outbox pattern giải quyết dual-write như thế nào, và vì sao nó liên quan trực tiếp đến distributed transaction?</li>
+</ol>
+
+<p><strong>Phân tích tình huống (3):</strong></p>
+<ol start="6">
+<li>Hệ thống có 2 service A, B; A trừ tiền rồi gọi B ghi sổ, B timeout nhưng thực ra đã ghi. Re-run bị double-entry. Phân tích lỗi thuộc loại gì (at-least-once + không idempotent) và thiết kế lại bằng saga + idempotency key — vẽ flow.</li>
+<li>Một coordinator của 2PC treo 30 phút, 500 transaction in-doubt giữ row locks, API bắt đầu timeout hàng loạt. Bạn xử lý tức thời và dài hạn thế nào?</li>
+<li>Team đổi từ 2PC sang Saga để tăng availability; sau 1 tháng có 12 trường hợp charge thành công nhưng inventory không giữ vì compensation lỗi. Phân tích root cause thuộc lớp nào (design/ops/observability) và đề xuất remedy.</li>
+</ol>
+
+<p><strong>Thiết kế hệ thống (2):</strong></p>
+<ol start="9">
+<li>Thiết kế distributed transaction cho <strong>chuyển tiền nội bộ + thanh toán qua external gateway</strong> (kiểu VNPay/Stripe) — chọn pattern, vẽ architecture, nêu failure modes &amp; reconciliation, giải thích tại sao chọn.</li>
+<li>Thiết kế saga cho <strong>flight booking</strong> (chọn ghế + thanh toán + issue ticket) với yêu cầu: ghế không được bán trùng dưới mọi fault, compensation seat-release phải an toàn, hỗ trợ multi-passenger chain song song — vẽ state machine và bảng trade-off với phương án 2PC.</li>
+</ol>
+
+<p><strong>Bài tổng hợp (1):</strong></p>
+<ol start="11">
+<li>Viết 1 trang "decision memo" cho CTO: khi nào nền tảng của công ty nên chuẩn hóa 2PC, khi nào nên chuẩn hóa Saga, và tiêu chí nào để một service mới được phép dùng cái nào.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard"><div class="q">Q1 — 2PC là gì?</div><div class="a">Giao thức atomic commit 2 giai đoạn prepare/commit qua coordinator; chuẩn X/Open XA (Gray 1981).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q2 — "In-doubt transaction" là gì?</div><div class="a">Participant đã PREPARE nhưng chưa nhận quyết định cuối → giữ lock, chờ.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q3 — Tại sao 2PC blocking?</div><div class="a">Participant không tự quyết định được khi mất liên lạc với coordinator (FLP/CAP; Gray's argument về timeout đơn phương).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q4 — Saga (1987) là gì?</div><div class="a">Chuỗi transaction local <code>T1..Tn</code> kèm compensating <code>Cn..C1</code>, không giữ lock xuyên phase (Garcia-Molina &amp; Salem).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q5 — Choreography vs Orchestration?</div><div class="a">Event-driven decentralized (mỗi service tự nghe event) vs central state machine (1 orchestrator điều phối).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q6 — Compensation = rollback?</div><div class="a">Không; compensation là hành động bù trừ <em>business</em>, không undo kỹ thuật; cần idempotent; không phải inverse function.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q7 — Outbox pattern giải quyết gì?</div><div class="a">Dual-write (DB + message) atomic: ghi cùng transaction rồi CDC/poll publish.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q8 — Presumed abort là gì?</div><div class="a">Optimization: không log quyết định abort; recovery không tìm thấy decision log → abort.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q9 — TCC khác Saga?</div><div class="a">Try giữ resource trước (reserve), Confirm/Cancel; không cần undo mạnh nhưng tốn 3 RTT.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Q10 — Bao giờ dùng 2PC thay vì Saga?</div><div class="a">Khi consistency là bắt buộc (ledger) và participant hỗ trợ prepare; availability hy sinh được.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts</h3>
+<ul>
+<li>Atomicity qua ranh giới service là <strong>giả lập</strong> bằng message + log — không có thứ gì miễn phí.</li>
+<li><strong>2PC</strong> = strong consistency + blocking + SPOF coordinator; cần log bền ở cả 2 phía.</li>
+<li><strong>Saga</strong> = eventual + non-blocking + compensation design burden; cần idempotency.</li>
+<li><strong>3PC thất bại</strong> vì vẫn split-brain trên partition bất đồng bộ.</li>
+<li><strong>Outbox / TCC</strong> là biến thể giải quyết dual-write và reserve-resource.</li>
+<li><strong>Spanner/CockroachDB chứng minh</strong> 2PC + consensus khả thi khi nằm dưới tầng database.</li>
+</ul>
+
+<h3 id="p14-2">Takeaways</h3>
+<ol>
+<li>Chọn pattern <strong>từ business invariant</strong>, không từ fashion.</li>
+<li><strong>Idempotency</strong> là điều kiện sống còn của mọi hệ thống phân tán (at-least-once delivery + idempotent effect = exactly-once effect).</li>
+<li><strong>Log bền + recovery</strong> là một nửa của distributed transaction, không phải phần phụ.</li>
+<li><strong>Observability</strong> (in-doubt metrics, saga state, reconciliation, correlationId tracing) quyết định hệ thống có vận hành được không.</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist-2">
+<li>Giải thích được failure matrix của 2PC (coordinator chết ở từng state, participant treo, partition).</li>
+<li>Chạy được 2 demo code và <strong>dự đoán output trước khi chạy</strong>.</li>
+<li>Viết được compensation đúng thứ tự (Cn..C1) cho 3-step saga.</li>
+<li>Trả lời được 10 assessment questions (tự chấm, không xem đáp án).</li>
+<li>Chọn được pattern + biện minh cho tình huống thanh toán của riêng mình.</li>
+</ul>
+
+<h3 id="p14-4">Liên kết tiếp</h3>
+<ul>
+<li>Ôn lại <strong>Lesson 22 (consensus)</strong> khi nói về replicated coordinator / 2PC+Raft.</li>
+<li>Nối sang <strong>Lesson 24 (Horizontal vs Vertical Scaling)</strong>: saga không khóa, 2PC tạo bottleneck — ảnh hưởng trực tiếp tới vertical/horizontal scaling.</li>
+</ul>
+
+<h3 id="p14-5">Nguồn tham khảo</h3>
+<ul>
+<li>J. Gray, <em>"The Transaction Concept: Characteristics and Behavior"</em> (1981).</li>
+<li>X/Open XA specification.</li>
+<li>M. Garcia-Molina, K. Salem, <em>"Sagas"</em> (SIGMOD 1987).</li>
+<li>C. Richardson, <em>"Transactional Outbox pattern"</em> và <em>"Saga pattern"</em> (microservices.io).</li>
+<li>D. Abadi et al., <em>"Consistency Tradeoffs in Modern Distributed Database System Design"</em> (IEEE Computer 2012).</li>
+<li>J. Corbett et al., <em>"Spanner: Google's Globally-Distributed Database"</em> (OSDI'12).</li>
+<li>J. Waldo et al., <em>"A Note on Distributed Computing"</em> (Sun Microsystems, 1994).</li>
+</ul>
+
+<hr>
+
+<p><strong>Bài trước:</strong> <a href="lesson_22.html">Lesson 22 — Consensus Algorithms: Paxos, Raft</a> — đồng thuận trong nhóm replica.<br>
+<strong>Bài sau:</strong> <a href="lesson_24.html">Lesson 24 — Horizontal vs Vertical Scaling Strategies</a> — khi service nhân lên, scaling strategy phải tính đến distributed transaction pattern.</p>
+
+<p><em>References: Gray (1981), X/Open XA, Garcia-Molina &amp; Salem (1987), Richardson (microservices.io), Abadi et al. (2012), Corbett et al. (OSDI'12), Waldo et al. (1994).</em></p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_22.html">
+    <span class="dir">← Bài trước</span>
+    Consensus Algorithms: Paxos, Raft
+  </a>
+  <a class="next" href="lesson_24.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Horizontal vs Vertical Scaling Strategies
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-23-done ===== */
+  var KEY = "lesson-23-done";
+  var cb = document.getElementById("lesson23done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

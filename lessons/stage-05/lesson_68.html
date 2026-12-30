@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 68: InnoDB Crash Recovery &amp; Replication — Redo Log, Binlog, Group Commit, Semi-Sync</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Infrastructure &amp; DevOps <span>|</span> Lesson 68</div>
+    <h1>InnoDB Crash Recovery &amp; Replication — Redo Log, Binlog, Group Commit, Semi-Sync</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 68 — Database Internals: InnoDB Crash Recovery &amp; Replication — Redo Log, Binlog, Group Commit, Semi-Sync Replication</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_67.html">lesson_67 (InnoDB Concurrency)</a> | Bài sau: <a href="lesson_69.html">lesson_69 (LSM-Tree Internals)</a></p>
+
+<blockquote>
+<p><em>"Ghi 'thành công' ra client đã có nghĩa bytes nằm bền trên ổ đĩa — hay chỉ nằm trong RAM của OS/DB?"</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li><strong>Mô tả chính xác vòng đời 1 transaction commit</strong> qua Redo Log buffer → log file → fsync → checkpoint, và phân biệt vai trò <strong>Redo Log (durability) / Undo Log (rollback + MVCC) / Binlog (replication + PITR)</strong> — được gọi là "2 log problem".</li>
+<li><strong>Giải thích 3 phase crash recovery</strong>: scan redo từ checkpoint LSN → apply redo → undo rollback, và tính được ảnh hưởng của LSN / redo capacity đến recovery time.</li>
+<li><strong>Phân tích Group Commit 3 stage</strong> (FLUSH / SYNC / COMMIT, <code>LOCK_log</code>) và đọc được <code>Binlog_group_commit_stats</code>.</li>
+<li><strong>Phân biệt semi-sync</strong> <code>after_commit</code> / <code>after_sync</code> / ACK flow, timeout → async fallback, flow control <code>wait_for_slave_count</code>.</li>
+<li><strong>Chọn được combo durability an toàn</strong> (<code>innodb_flush_log_at_trx_commit=1</code> + <code>sync_binlog=1</code> + semisync <code>after_sync</code>) kèm số liệu latency thực tế.</li>
+<li><strong>Thiết kế DR playbook</strong>: GTID, PITR bằng <code>mysqlbinlog</code>, replica promotion.</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> học viên giải thích được tại sao commit "thành công" vẫn có thể mất, tính được commit-latency matrix, và thiết kế được cluster semi-sync 3 node đúng.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="part2-story">Câu chuyện: Flash-sale 0h — 1,843 đơn ma</h3>
+
+<p>Đúng 00:00, flash-sale của một sàn TMĐT lớn bắt đầu. Primary MySQL gánh toàn bộ traffic ghi: <strong>12,000 đơn thanh toán trong 5 phút</strong>, mỗi đơn trả client <code>{"status":"success","order_id":...}</code>. Application vui vẻ, dashboard sáng xanh.</p>
+
+<p>Đúng 00:03, primary chết — sự kiện power/VM panic (theo journal của hypervisor: <code>VM panicked at 00:03:14</code>). 8 phút sau (00:11), on-call promote replica lên primary. Customer support bắt đầu gọi: hàng nghìn khách nói "đã trừ tiền nhưng không thấy đơn".</p>
+
+<p>Đội kỹ thuật đối chiếu: <strong>1,843 đơn đã trả response OK cho client không tồn tại trên hệ thống mới.</strong> Hoặc ngược lại — sau crash, có những row "đã commit" biến mất vì redo chưa kịp fsync xuống ổ đĩa.</p>
+
+<h3 id="part2-socratic">Ba câu hỏi Socratic mở bài</h3>
+
+<ul>
+<li><strong>"Ghi 'thành công' ra client đã có nghĩa bytes nằm bền trên ổ đĩa — hay chỉ nằm trong RAM của OS/DB?"</strong></li>
+<li>Client nhận HTTP 200 nghĩa là gì về mặt durability — ai cam kết, cam kết bằng gì?</li>
+<li>Làm sao biết được config hiện tại đang mở "cửa sổ mất dữ liệu" lớn bao nhiêu giây / bao nhiêu giao dịch?</li>
+</ul>
+
+<h3 id="part2-key">Điểm mấu chốt</h3>
+
+<div class="callout danger">
+<div class="callout-title">Commit acknowledgement ≠ durability</div>
+<p>Durability được quyết định bởi <strong>fsync order của redo + binlog</strong>, và semi-sync chỉ an toàn bằng <strong>round-trip ACK đầu tiên</strong> (ACK phải về trước khi primary trả client). Nếu primary trả OK khi bytes mới nằm trong OS page cache, thì power cut = mất data dù client đã "thành công".</p>
+</div>
+
+<h3 id="part2-matrix">Bảng ma trận "tín hiệu" mở bài</h3>
+
+<table>
+<thead>
+<tr><th><code>flush_log_at_trx_commit</code></th><th><code>sync_binlog</code></th><th>Semi-sync</th><th>Cửa sổ mất dữ liệu</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>OFF</td><td>~1s (OS crash: toàn bộ commit trong cửa sổ)</td></tr>
+<tr><td>1</td><td>0</td><td>OFF</td><td>redo bền, binlog mất → PITR hụt</td></tr>
+<tr><td>1</td><td>1</td><td>OFF</td><td>single-node strongest; replica vẫn có thể thiếu</td></tr>
+<tr><td>1</td><td>1</td><td>after_sync</td><td>RPO≈0 (nếu replica sống và ACK về)</td></tr>
+<tr><td>1</td><td>1</td><td>after_commit</td><td>có window mất ACK (legacy — tránh dùng)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Roadmap giải quyết:</strong> vòng đời commit + 2 log problem (PART 4–5.1) → crash recovery 3 phase (5.2) → group commit (5.4) → semi-sync (5.5) → labs (PART 10) → case study "1,843 đơn ma" (PART 11).</p>
+
+<p><strong>Nối bài trước (lesson 67 — InnoDB Concurrency):</strong> lock, MVCC, deadlock đã được học — giờ ta bảo vệ lớp trên cùng: khi hệ thống "chết" (crash), concurrency config còn lại gì? Đó là durability: redo, fsync, ACK.</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="part3-code1">Code 1 — MySQL 8.0 thật: measure commit-latency matrix</h3>
+
+<pre><code class="language-sql">-- setup.sql — MySQL 8.0/InnoDB
+CREATE DATABASE lab68; USE lab68;
+CREATE TABLE accounts(
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  balance DECIMAL(15,2)
+) ENGINE=InnoDB;
+INSERT INTO accounts(balance) VALUES (1000000);
+
+SET GLOBAL innodb_flush_log_at_trx_commit = 1;  -- sẽ đổi 0/1/2 giữa các lượt
+SET GLOBAL sync_binlog = 1;                     -- sẽ đổi 0/1/N
+SHOW GLOBAL STATUS LIKE 'Binlog_group_commit_stats';</code></pre>
+
+<pre><code class="language-python"># bench_commit.py — chạy thật với mysql-connector-python
+import time, statistics, mysql.connector
+
+def bench(flush, sync, n=500):
+    cn = mysql.connector.connect(host="127.0.0.1", user="root", database="lab68")
+    cn.cursor().execute(f"SET GLOBAL innodb_flush_log_at_trx_commit={flush}")
+    cn.cursor().execute(f"SET GLOBAL sync_binlog={sync}")
+    lat = []
+    for i in range(n):
+        cur = cn.cursor(); cur.execute("START TRANSACTION")
+        cur.execute("UPDATE accounts SET balance=balance-1 WHERE id=1")
+        t0 = time.perf_counter_ns(); cn.commit(); lat.append((time.perf_counter_ns()-t0)/1e6)
+    lat.sort()
+    print(f"flush={flush} sync={sync} p50={lat[n//2]:.3f}ms p99={lat[int(n*0.99)]:.3f}ms")
+    cn.close()
+
+for f, s in [(0,0),(1,0),(1,1),(2,1)]:
+    bench(f, s)</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">docker run -d --name mysql68 -e MYSQL_ROOT_PASSWORD=p -p 3306:3306 mysql:8.0
+pip install mysql-connector-python
+mysql -uroot -p &lt; setup.sql
+python bench_commit.py</code></pre>
+
+<p><strong>Expected output (máy dev 4 vCPU, InnoDB redo 512MB, disk NVMe):</strong></p>
+
+<pre><code class="language-bash">flush=0 sync=0 p50=0.031ms p99=0.120ms
+flush=1 sync=0 p50=0.612ms p99=2.104ms
+flush=1 sync=1 p50=1.842ms p99=6.017ms
+flush=2 sync=1 p50=0.405ms p99=1.530ms</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li>Mỗi <code>fsync</code> = 1 round-trip xuống disk (~0.5–2ms trên NVMe, ~5–10ms trên HDD/VM disk chậm).</li>
+<li><code>flush=1,sync=1</code> = 2 fsync/commit (redo + binlog) → p50 ≈ 1.8ms — chậm hơn <code>flush=0,sync=0</code> <strong>≥ 10×</strong>.</li>
+<li><code>flush=2</code> chỉ fsync khi process chết (OS còn sống → data vẫn flush sau ~1s) nên nhanh hơn nhưng mất durability khi OS crash.</li>
+</ul>
+
+<h3 id="part3-code2">Code 2 — Java 17: Group Commit observer</h3>
+
+<pre><code class="language-java">// GroupCommitProbe.java — đọc stats group commit trước/sau 2000 transaction song song
+import java.sql.*; import java.util.concurrent.*;
+
+public class GroupCommitProbe {
+    static final String URL = "jdbc:mysql://127.0.0.1:3306/lab68?rewriteBatchedStatements=true";
+
+    public static void main(String[] a) throws Exception {
+        try (Connection c = DriverManager.getConnection(URL, "root", "p");
+             Statement st = c.createStatement()) {
+            long before = status(st, "Binlog_group_commit_stats");
+            ExecutorService pool = Executors.newFixedThreadPool(8);
+            for (int t = 0; t &lt; 8; t++) pool.submit(() -&gt; {
+                try (Connection cc = DriverManager.getConnection(URL, "root", "p")) {
+                    for (int i = 0; i &lt; 250; i++) {
+                        cc.setAutoCommit(false);
+                        try (PreparedStatement ps = cc.prepareStatement(
+                                "INSERT INTO accounts(balance) VALUES (?)")) {
+                            ps.setBigDecimal(1, new java.math.BigDecimal("1"));
+                            ps.addBatch();
+                            ps.executeBatch();
+                        }
+                        cc.commit();   // 8 thread × 250 commit = 2000 commit
+                    }
+                } catch (SQLException e) { throw new RuntimeException(e); }
+            });
+            pool.shutdown(); pool.awaitTermination(2, TimeUnit.MINUTES);
+            long after = status(st, "Binlog_group_commit_stats");
+            System.out.printf("commits grouped: delta=%d (2000 commit gộp thành N group)%n",
+                              after - before);
+        }
+    }
+
+    static long status(Statement s, String k) throws SQLException {
+        try (ResultSet r = s.executeQuery("SHOW GLOBAL STATUS LIKE '" + k + "'")) {
+            r.next(); return r.getLong(2);
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># mysql-connector-j-8.x.jar trong classpath
+javac GroupCommitProbe.java
+java -cp .:mysql-connector-j-8.3.0.jar GroupCommitProbe</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-bash">commits grouped: delta=287 (2000 commit gộp thành 287 group)</code></pre>
+
+<p><strong>Giải thích:</strong> 2000 commit gộp thành vài trăm group — mỗi group <strong>1 fsync chung</strong> cho binlog. Nếu không có group commit, 2000 commit = 2000 fsync → disk là bottleneck ngay. <code>Binlog_group_commit_stats</code> chính là proof đếm được.</p>
+
+<h3 id="part3-code3">Code 3 — Python: MiniWAL crash-recovery simulator (không cần MySQL)</h3>
+
+<pre><code class="language-python"># mini_wal.py — WAL + fsync + crash injection + recovery replay
+import os, json, struct
+
+LOG = "/tmp/lab68_wal.log"
+
+class MiniWAL:
+    def __init__(self, path=LOG):
+        self.path = path
+        self.lsn = os.path.getsize(path) if os.path.exists(path) else 0
+
+    def append(self, txn_id, kv):
+        # record = [len][txn_id][COMMIT?][payload]
+        payload = json.dumps(kv).encode()
+        rec = struct.pack("&gt;IQ?", len(payload) + 13, txn_id, False) + payload
+        with open(self.path, "ab") as f:
+            f.write(rec); f.flush(); os.fsync(f.fileno())   # fsync = durability thật
+        self.lsn += len(rec)
+
+    def commit_marker(self, txn_id):
+        rec = struct.pack("&gt;IQ?", 13, txn_id, True)
+        with open(self.path, "ab") as f:
+            f.write(rec); f.flush(); os.fsync(f.fileno())
+
+def recover(path=LOG):
+    committed, table = set(), {}
+    if not os.path.exists(path):
+        return table
+    with open(path, "rb") as f:
+        while (hdr := f.read(13)):
+            if len(hdr) &lt; 13:
+                break                       # record bị cắt = chưa commit
+            size, txn, is_commit = struct.unpack("&gt;IQ?", hdr)
+            body = f.read(size - 13)
+            if len(body) &lt; size - 13:
+                break                       # partial write -&gt; bỏ
+            if is_commit:
+                committed.add(txn)
+            else:
+                table[txn] = json.loads(body)
+    # key theo txn id để 2 transaction không đè lên nhau
+    return {f"txn{t}": kv for t, kv in table.items() if t in committed}
+
+if __name__ == "__main__":
+    if os.path.exists(LOG): os.remove(LOG)
+    w = MiniWAL()
+    w.append(1, {"acct": 1, "bal": 99}); w.commit_marker(1)
+    w.append(2, {"acct": 2, "bal": 88}); w.commit_marker(2)
+    w.append(3, {"acct": 3, "bal": 77})          # crash TRƯỚC commit marker
+    # os.kill(os.getpid(), 9)  # dòng này mô phỏng crash — chạy thử thì uncomment
+    print("after crash:", recover())</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code class="language-bash">after crash: {'txn1': {'acct': 1, 'bal': 99}, 'txn2': {'acct': 2, 'bal': 88}}</code></pre>
+
+<p>(txn 3 vắng mặt — chưa có commit marker nên không được replay; recovery chỉ trả về các txn đã commit, đúng ACID.)</p>
+
+<p><strong>Giải thích:</strong> recovery chỉ replay transaction có commit marker. Đây là hình mô hình hóa chính xác redo-log recovery của InnoDB: record bị cắt (partial write) bị bỏ, txn thiếu commit marker bị loại — đúng ACID.</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="part4-wal">WAL — Write-Ahead Logging</h3>
+
+<p>Thiết kế cốt lõi: <strong>ghi tuần tự (append sequential) thay vì random page write</strong>. Thay vì 100 page random write (100 seek), ta ghi 1 record sequential rồi fsync 1 lần, rồi flush page khi rảnh. Đây là lý do mọi DB (InnoDB, PostgreSQL, Oracle, LevelDB) đều có WAL.</p>
+
+<h3 id="part4-invariants">Ordering bất biến (invariants)</h3>
+
+<ol>
+<li><strong>Data page flush chỉ được phép khi LSN của page ≤ checkpoint LSN</strong> — nếu flush page có LSN cũ hơn checkpoint thì recovery sẽ không còn redo để rebuild nó.</li>
+<li><strong>Redo phải fsync trước khi commit ACK</strong> — nếu trả client OK trước khi fsync, power cut = ACK nói dối.</li>
+<li><strong>Commit marker (binlog/XID) phải là quyết định cuối</strong> — không có marker = transaction không tồn tại, bất kể data đã ghi bao nhiêu.</li>
+</ol>
+
+<h3 id="part4-twolog">Nguyên lý "2 log problem"</h3>
+
+<p>InnoDB có <strong>redo log</strong> (theo LSN, physical, idempotent) và server có <strong>binlog</strong> (theo Xid/event, logical). Hai log phải thống nhất — nếu crash giữa lúc ghi 2 log, ta phải biết transaction "đã xảy ra" hay "chưa". Giải pháp của MySQL: <strong>2PC nội bộ</strong> —</p>
+
+<ol>
+<li>InnoDB <strong>prepare</strong> transaction (ghi redo + đánh dấu prepared);</li>
+<li>Server ghi <strong>binlog</strong>;</li>
+<li>InnoDB <strong>commit</strong> (ghi commit record).</li>
+</ol>
+
+<p>Crash giữa 2 phase → XA recovery: nếu thấy prepared + Xid trong binlog → commit; nếu chưa thấy binlog → rollback. Đây là "2 log problem" được giải bằng XA-like protocol.</p>
+
+<h3 id="part4-fsync">Câu hỏi nền cuối cùng</h3>
+
+<div class="callout">
+<div class="callout-title">Durability cuối cùng là fsync(2)</div>
+<p>Mọi thứ bên trên (log buffer, group commit, write-back cache) là cách tối ưu để <strong>fsync ít lần nhất có thể</strong> mà vẫn giữ đúng invariant. Không có fsync thì không có durability — chỉ có ảo tưởng.</p>
+</div>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 Redo Log cấu trúc</h3>
+
+<ul>
+<li><strong>File:</strong> trước 8.0.30 là <code>ib_logfile0/1</code>; từ 8.0.30+ chuyển vào <code>#innodb_redo/</code>, dung lượng điều khiển bởi <code>innodb_redo_log_capacity</code> (default online 100MB–100MB resize được).</li>
+<li><strong>Record types:</strong> <code>mlog_1byte</code>, <code>mlog_2bytes</code>, <code>mlog_rec_insert</code>, <code>mlog_rec_update</code>, <code>mlog_page_create</code>… — mỗi record mang theo page id + LSN + payload minimal để replay.</li>
+<li><strong>LSN:</strong> monotonic 8-byte (Log Sequence Number) — mọi tiến trình (checkpoint, recovery, dump) đều so sánh bằng LSN.</li>
+<li><strong>Log buffer:</strong> <code>innodb_log_buffer_size</code> default 16MB — ghi vào RAM trước, flush ra file theo policy.</li>
+<li><strong>Flush policy:</strong> thread flush khi <strong>10% buffer đầy</strong> hoặc <strong>1 checkpoint yêu cầu</strong> — nên commit nhỏ thường không tự fsync ngay, đó là chỗ group commit gộp.</li>
+<li><strong>Checkpoint:</strong> adaptive checkpoint (checkpoint không nhảy 1 lần lớn mà tiến từng bước). <strong>Recovery time ∝ số redo từ checkpoint gần nhất nhất</strong> — không ∝ tổng DB size.</li>
+</ul>
+
+<h3 id="part5-2">5.2 Crash recovery 3 phase chi tiết</h3>
+
+<ul>
+<li><strong>Phase 1 — Redo scan:</strong> quét redo từ checkpoint LSN gần nhất, dựng lại dirty page list, nhận diện XA prepare/commit (Xid trong binlog hay prepared flag).</li>
+<li><strong>Phase 2 — Apply redo:</strong> apply physical redo vào page. <strong>Redo là idempotent</strong> — apply nhiều lần không sao vì mỗi record có page LSN, page cũ hơn record mới thì apply, page đã mới hơn thì bỏ qua.</li>
+<li><strong>Phase 3 — Undo rollback:</strong> với txn thiếu commit marker (không có Xid tương ứng), rollback bằng <strong>undo log</strong> còn trên disk — undo cũng theo LSN, cũng được replay nếu cần.</li>
+</ul>
+
+<p><strong>Công thức ước tính:</strong> <code>recovery_time ≈ redo_since_checkpoint / fsync_or_write_throughput</code>. Giữ checkpoint age nhỏ (redo capacity đủ lớn + disk đủ nhanh) → recovery vài giây. Checkpoint không tiến được → recovery 20 phút (xem F5).</p>
+
+<h3 id="part5-3">5.3 Binlog &amp; 2PC</h3>
+
+<ul>
+<li><strong>Event format:</strong> <code>QUERY_EVENT</code>, <code>ROWS_EVENT</code> (row-based — default), <code>XID_EVENT</code> (commit), <code>GTID_EVENT</code>.</li>
+<li><strong>MTS parallel apply:</strong> <code>binlog_transaction_dependency_tracking=LOGICAL_CLOCK</code> — replica áp dụng song song các txn không conflict theo logical clock.</li>
+<li><strong>GTID:</strong> <code>mysqld.1:1–…</code> — mỗi txn 1 ID duy nhất toàn cluster → failover/promote không cần đoán binlog position, <code>CHANGE REPLICATION SOURCE TO ... AUTO_POSITION=1</code>.</li>
+<li><strong><code>order_commits=1</code>:</strong> commit theo đúng thứ tự (an toàn, chậm hơn); <code>=0</code> cho phép commit out-of-order (nhanh hơn, cần cẩn thận với phụ thuộc).</li>
+</ul>
+
+<h3 id="part5-4">5.4 Group Commit 3 stage</h3>
+
+<ol>
+<li><strong>FLUSH stage:</strong> ghi binlog ra OS cache — <strong>gộp nhiều transaction thành 1 write</strong>.</li>
+<li><strong>SYNC stage:</strong> <strong>1 fsync chung</strong> cho tất cả transaction đang chờ trong group.</li>
+<li><strong>COMMIT stage:</strong> InnoDB release lock, apply commit, trả client.</li>
+</ol>
+
+<ul>
+<li><strong>Điều kiện gộp:</strong> thread đến trong lúc <code>LOCK_log</code> đang giữ → xếp hàng vào group hiện tại.</li>
+<li><strong><code>Binlog_group_commit_stats</code>:</strong> đếm số group đã commit → <code>delta_commits / delta_groups</code> = kích thước group trung bình.</li>
+<li><strong><code>commit_order=1</code>:</strong> replica apply đúng thứ tự commit — cần khi có phụ thuộc giữa các txn (FK, unique trong window).</li>
+</ul>
+
+<p><strong>Bài toán capacity:</strong> nếu group commit gộp 50 txn/fsync → TPS ceiling ≈ 50 × (fsync/s của disk). NVMe ~50k–100k fsync/s (với queue depth) → ceiling hàng triệu TPS về lý thuyết; HDD ~100–200 fsync/s → ceiling ~5k–10k TPS với group 50.</p>
+
+<h3 id="part5-5">5.5 Semi-Sync Replication</h3>
+
+<ul>
+<li><strong>Plugin:</strong> <code>rpl_semi_sync_master/replica</code> (≤8.0.25), từ <strong>8.0.26+: <code>rpl_semi_sync_source/replica</code></strong> (đổi tên cho đúng thuật ngữ source/replica).</li>
+<li><strong>Flow:</strong> primary ghi binlog → replica nhận + apply + gửi <strong>ACK</strong> → primary <strong>mới</strong> trả client OK.</li>
+<li><strong><code>after_sync</code> (default, an toàn):</strong> ACK sau khi fsync binlog (stage SYNC), trước khi InnoDB commit → nếu crash sau ACK, binlog đã bền, replica có event → replay được.</li>
+<li><strong><code>after_commit</code> (legacy, nguy hiểm):</strong> ACK sau khi InnoDB đã commit → có window: InnoDB commit xong, chưa nhận ACK, primary crash → client chưa nhận OK nhưng data đã commit local; replica chưa có event → khi promote replica, transaction biến mất. <strong>Tránh dùng.</strong></li>
+<li><strong>Timeout:</strong> <code>rpl_semi_sync_master_timeout=10000</code> (ms) → primary <strong>fallback async âm thầm</strong> (<code>Rpl_semi_sync_master_status=OFF</code>), commit OK mà không chờ replica.</li>
+<li><strong>Flow control:</strong> <code>rpl_semi_sync_master_wait_for_slave_count=1</code>, <code>wait_no_replica=ON</code> (chờ ít nhất 1 replica trả lời).</li>
+<li><strong>Monitor:</strong> <code>SHOW STATUS LIKE 'Rpl_semi_sync%';</code> — chú ý <code>Master_status</code>, <code>Master_no_wait</code> (số lần phải bỏ chờ), <code>Master_wait_sessions</code>.</li>
+</ul>
+
+<h3 id="part5-6">5.6 Disk nói dối (disk lies)</h3>
+
+<ul>
+<li><strong>Write-back cache</strong> của SSD/HDD: lệnh <code>fsync</code> có thể được controller "nuốt" vào cache có điện — power cut = mất. <strong>FUA (Force Unit Access)</strong> và <strong>flush barrier</strong> là cơ chế bắt cache thực sự ghi.</li>
+<li><code>innodb_flush_method=O_DIRECT</code> bypass page cache của OS — tránh double-buffer, nhưng <strong>vẫn cần fsync</strong> trên cache của controller.</li>
+<li><strong>Capacitor-backed RAID (BBU):</strong> cache có pin → fsync coi như xong khi data vào cache (an toàn khi mất điện). <strong>RAID không BBU/capacitor:</strong> fsync có thể là no-op giả — cấu hình "an toàn" vẫn mất data.</li>
+<li>Kiểm chứng: <code>hdparm -W /dev/sdX</code> (write-caching), SMART, hoặc test power-cut thực tế. Đây là lý do "mọi thứ là fsync" ở PART 4 vẫn có thể bị bypass bởi layer dưới — <strong>phải biết stack của mình</strong>.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-m1">M1 — Commit + Group Commit + Semi-Sync (sequenceDiagram)</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Client
+    participant I as InnoDB (FLUSH/SYNC/COMMIT)
+    participant R as Redo Log
+    participant B as Binlog
+    participant D as Disk (fsync)
+    participant P as Replica
+    C-&gt;&gt;I: COMMIT
+    I-&gt;&gt;R: append record (LSN)
+    Note over I,B: group commit window gộp N txn
+    I-&gt;&gt;D: fsync redo (1 lần chung)
+    I-&gt;&gt;B: write events
+    I-&gt;&gt;D: sync_binlog (1 fsync chung)
+    P--&gt;&gt;I: ACK after_sync
+    I--&gt;&gt;C: OK (đã durable)</code></pre>
+
+<h3 id="part6-m2">M2 — Crash Recovery 3 phase (flowchart)</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    A[Crash / kill -9] --&gt; B[Phase 1: scan redo từ checkpoint LSN]
+    B --&gt; C{Có XA prepare?}
+    C --&gt;|commit đã ghi| D[Phase 2: apply redo idempotent]
+    C --&gt;|chưa commit| D
+    D --&gt; E[Phase 3: undo rollback txn thiếu commit marker]
+    E --&gt; F[InnoDB online]</code></pre>
+
+<h3 id="part6-m3">M3 — Semi-Sync state machine</h3>
+
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; NORMAL
+    NORMAL --&gt; WAIT_ACK: commit, chờ ACK replica
+    WAIT_ACK --&gt; NORMAL: ACK về (trước timeout)
+    WAIT_ACK --&gt; ASYNC_FALLBACK: timeout 10s
+    ASYNC_FALLBACK --&gt; NORMAL: replica hồi, plugin re-enable
+    note right of ASYNC_FALLBACK
+      Master_status=OFF
+      Master_no_wait tăng
+      commit OK không chờ — RPO&gt;0
+    end note</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-recipe">Recipe production MySQL 8.0 HA</h3>
+
+<pre><code class="language-bash"># my.cnf — durability + HA
+[mysqld]
+# --- durability ---
+innodb_flush_log_at_trx_commit = 1
+sync_binlog = 1
+innodb_redo_log_capacity = 2147483648   # 2GB — tính từ peak TPS × 1s redo/tick
+innodb_flush_method = O_DIRECT
+
+# --- replication ---
+binlog_format = ROW
+log_replica_updates = ON
+gtid_mode = ON
+enforce_gtid_consistency = ON
+binlog_transaction_dependency_tracking = LOGICAL_CLOCK
+slave_parallel_type = LOGICAL_CLOCK
+slave_parallel_workers = 8
+slave_preserve_commit_order = ON        # commit_order=1
+
+# --- semi-sync (sau khi INSTALL PLUGIN) ---
+# rpl_semi_sync_source_enabled = ON
+# rpl_semi_sync_source_timeout = 10000
+# rpl_semi_sync_source_wait_for_slave_count = 1
+# rpl_semi_sync_source_wait_no_replica = ON</code></pre>
+
+<p><strong>Capacity planning redo:</strong> peak TPS × redo ghi mỗi txn × safety factor ≥ 1s. Ví dụ 5k TPS × 1KB/txn × 1s ≈ 5MB/s → capacity 2GB cho phép checkpoint age hàng phút, recovery &lt; 30s.</p>
+
+<h3 id="part7-pitr">PITR playbook</h3>
+
+<pre><code class="language-bash"># tìm mốc thời gian cần restore
+mysqlbinlog --base64-output=DECODE-ROWS -v binlog.000123 | grep -A5 "UPDATE orders"
+
+# apply từ A đến B vào DB đích
+mysqlbinlog --start-datetime="2026-12-23 00:00:00" \
+            --stop-datetime="2026-12-23 00:03:14" \
+            binlog.000123 | mysql -uroot -p target_db
+
+# với GTID: đơn giản hơn
+mysqlbinlog --include-gtids='mysqld:1-45213' binlog.000123 | mysql -uroot -p</code></pre>
+
+<h3 id="part7-monitor">Monitoring checklist — 5 số liệu</h3>
+
+<table>
+<thead>
+<tr><th>Số liệu</th><th>Ý nghĩa</th><th>Alert khi</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Binlog_group_commit_stats</code></td><td>số group commit</td><td>group ≈ commits → group commit không gộp (disk chậm)</td></tr>
+<tr><td><code>Com_commit</code> / <code>Com_insert</code> ratio</td><td>commit pattern</td><td>ratio bất thường → app ghi nhiều txn nhỏ</td></tr>
+<tr><td><code>Rpl_semi_sync_master_status</code></td><td>ON/OFF</td><td><strong>OFF là P1</strong> — đang async âm thầm</td></tr>
+<tr><td><code>Rpl_semi_sync_master_no_wait</code></td><td>số lần bỏ chờ</td><td>tăng đều = replica thường xuyên timeout</td></tr>
+<tr><td><code>Innodb_buffer_pool_pages_flushed</code></td><td>page flush rate</td><td>spike = checkpoint đang đuổi, disk bottleneck</td></tr>
+</tbody>
+</table>
+
+<h3 id="part7-lag">Replica lag monitor</h3>
+
+<pre><code class="language-sql">SHOW REPLICA STATUS\G
+-- Seconds_Behind_Source: lag theo thời gian
+-- Replica_SQL_Running_State: 'Reading event from relay log' vs 'Waiting for ...' (idle)
+SHOW STATUS LIKE 'Replica_lag_source';  -- 8.0.x</code></pre>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios (phần quan trọng — "khi nào thì đau")</h2>
+
+<h3 id="part8-f1">F1 — Power loss với <code>flush=0</code></h3>
+
+<p><code>innodb_flush_log_at_trx_commit=0</code>: redo ghi vào OS cache, fsync mỗi 1s.</p>
+<ul>
+<li><strong>OS còn sống</strong> (process crash riêng): data vẫn flush sau ~1s → mất tối đa ~1s commit cuối.</li>
+<li><strong>OS chết / power loss:</strong> mất <strong>toàn bộ commit trong cửa sổ đó</strong> — client đã nhận 200 OK → mất tiền.</li>
+<li>Đây là lý do "nhanh hơn 60×" của flush=0 là <strong>đổi lấy RPO</strong>, không miễn phí.</li>
+</ul>
+
+<h3 id="part8-f2">F2 — Semi-sync timeout âm thầm (nguy hiểm nhất)</h3>
+
+<div class="callout danger">
+<div class="callout-title">Fallback async không phải ERROR</div>
+<p>Replica network jitter 10s → sau <code>rpl_semi_sync_master_timeout</code>, primary tự fallback async (<code>Rpl_semi_sync_master_status=OFF</code>). Primary crash ngay sau đó → replica promote <strong>thiếu 340 giao dịch</strong>.</p>
+<ul>
+<li><strong>Alert không kêu</strong> vì đây chỉ là counter tăng (<code>Master_no_wait</code>), không phải ERROR.</li>
+<li><strong>Bài học:</strong> phải alert theo <code>Rpl_semi_sync_master_status != ON</code> và <code>no_wait</code> rate — không đợi replica lag mới biết.</li>
+</ul>
+</div>
+
+<h3 id="part8-f3">F3 — SSD write cache nói dối</h3>
+
+<p>fsync no-op trên RAID không có BBU/capacitor → cấu hình "an toàn" (<code>flush=1, sync=1</code>) vẫn mất data sau power cut.</p>
+<ul>
+<li>Kiểm chứng: <code>hdparm -W /dev/sdX</code> (write-caching ON), firmware RAID vs HBA passthrough.</li>
+<li><strong>Lesson:</strong> durability là thuộc tính của <strong>toàn bộ stack</strong> (app → MySQL → OS → controller → media), không phải chỉ config MySQL.</li>
+</ul>
+
+<h3 id="part8-f4">F4 — Disk full trên filesystem chứa binlog</h3>
+
+<p>Commit treo hoặc <code>ERROR 1005 (HY000): Can't write; check disk space</code>. InnoDB redo <strong>wrap không được</strong> (không ghi đè được logfile cũ vì checkpoint không tiến) → <strong>cả cluster ngừng ghi</strong> (read-only theo <code>innodb_read_only</code> fallback hoặc crash loop).</p>
+<ul>
+<li><strong>Prevention:</strong> alert 80% dung lượng trên mount binlog + redo; <code>binlog_expire_logs_seconds</code> + <code>max_binlog_size</code> hợp lý.</li>
+</ul>
+
+<h3 id="part8-f5">F5 — Checkpoint không tiến</h3>
+
+<p>Disk chậm / checkpoint age quá lớn / redo capacity quá nhỏ so với traffic ghi → checkpoint bị kẹt, recovery time phình to. Crash lúc đó → <strong>recovery 20 phút</strong>, outage kéo dài thêm.</p>
+<ul>
+<li>Công tắc: <code>innodb_redo_log_capacity</code> đủ lớn (peak TPS × 1s+), disk có queue depth, monitor <code>Innodb_buffer_pool_pages_flushed</code> rate.</li>
+</ul>
+
+<h3 id="part8-f6">F6 — Replica MTS out-of-order</h3>
+
+<p><code>slave_parallel_workers &gt; 1</code> + <code>slave_preserve_commit_order=OFF</code> + row-based replication trên bảng có phụ thuộc (FK, unique constraint trong window) → replica apply sai thứ tự → <strong>replica corrupt</strong> hoặc apply fail.</p>
+<ul>
+<li><strong>Fix:</strong> <code>slave_preserve_commit_order=ON</code> (commit_order=1) khi có phụ thuộc; hoặc giảm workers.</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<table>
+<thead>
+<tr><th>Thiết lập</th><th>Durability</th><th>p50 commit</th><th>Khi nào dùng</th></tr>
+</thead>
+<tbody>
+<tr><td>flush=0, sync=0</td><td>mất commit cuối ~1s hoặc toàn bộ khi OS crash</td><td>~0.03ms</td><td>dev/test, cache, log ghi không quan trọng</td></tr>
+<tr><td>flush=2, sync=1</td><td>giữ nếu process crash, mất nếu OS crash</td><td>~0.4ms</td><td>OLAP ghi nặng, chấp nhận 1% loss</td></tr>
+<tr><td>flush=1, sync=0</td><td>redo bền, binlog mất khi OS crash → PITR hụt</td><td>~0.6ms</td><td>replica async, không cần PITR tuyệt đối</td></tr>
+<tr><td>flush=1, sync=1</td><td>strongest single-node</td><td>~1.8ms</td><td>production default khuyến nghị</td></tr>
+<tr><td>semisync OFF</td><td>commit OK nhưng replica có thể thiếu</td><td>—</td><td>khi RPO=0 không yêu cầu</td></tr>
+<tr><td>semisync after_commit</td><td>ack sau InnoDB commit → window mất ACK</td><td>+0.2ms</td><td>legacy, tránh dùng</td></tr>
+<tr><td>semisync after_sync</td><td>ack sau sync binlog → replica chắc chắn có event</td><td>+0.5–1ms</td><td>HA cluster RPO≈0</td></tr>
+<tr><td>binlog ROW</td><td>đúng từng dòng, an toàn với non-deterministic SQL</td><td>+bandwidth</td><td>default, replication</td></tr>
+<tr><td>binlog STATEMENT</td><td>compact, nhưng replicate có thể sai</td><td>thấp</td><td>chỉ khi chắc chắn deterministic</td></tr>
+</tbody>
+</table>
+
+<p><strong>Trade-off cốt lõi:</strong> mỗi <code>fsync</code> = 1 round-trip disk; mỗi ACK semi-sync = 1 round-trip mạng. <strong>Bạn luôn trả bằng LATENCY cho DURABILITY và FAILOVER-SAFETY.</strong> Không có cấu hình "nhanh mà chắc" — chỉ có vị trí trên ma trận latency × RPO, và phải chọn có chủ đích theo business error budget (nối bài 57).</p>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="part10-lab1">Lab 1 — Crash Recovery Simulation (Python, không cần MySQL)</h3>
+
+<p><strong>AC:</strong></p>
+<ul>
+<li>(a) Script MiniWAL append 3 txn, kill giữa txn thứ 3 (trước commit marker) → chạy <code>recover()</code> → kết quả <strong>chỉ chứa 2 txn đã commit</strong>, txn 3 vắng mặt.</li>
+<li>(b) Tạo partial record (cắt file giữa chừng bằng <code>truncate</code>) → <code>recover()</code> không crash, bỏ record hỏng.</li>
+<li>(c) Replay <code>recover()</code> 2 lần → kết quả idempotent (giống hệt nhau).</li>
+</ul>
+
+<p><strong>Bước:</strong></p>
+
+<pre><code class="language-bash">python mini_wal.py          # in 2 txn committed
+# mô phỏng crash giữa txn3: thêm dòng os.kill(os.getpid(), 9) trước khi commit_marker(3)
+# mô phỏng partial write:
+truncate -s 40 /tmp/lab68_wal.log
+python -c "import mini_wal; print(mini_wal.recover())"   # không crash
+python -c "import mini_wal; a=mini_wal.recover(); b=mini_wal.recover(); print(a==b)"</code></pre>
+
+<p><strong>Đối chiếu output:</strong> txn 3 không có trong recover; partial record bị bỏ; <code>a==b</code> → <code>True</code>.</p>
+
+<h3 id="part10-lab2">Lab 2 — Commit-Latency Matrix với MySQL 8.0 thật</h3>
+
+<p><strong>AC:</strong></p>
+<ul>
+<li>(a) Bảng 4 tổ hợp flush×sync có p50/p99; <code>flush=1,sync=1</code> chậm hơn <code>flush=0,sync=0</code> <strong>≥ 10×</strong>.</li>
+<li>(b) Đọc <code>Binlog_group_commit_stats</code> trước/sau 2000 commit → <strong>group count &lt; 2000</strong> (proof group commit gộp).</li>
+<li>(c) Chạy Java <code>GroupCommitProbe</code> với 8 thread, ghi lại delta group.</li>
+<li>(d) Viết 1 đoạn giải thích: <strong>1 fsync = bao nhiêu ms trên máy mình</strong> (từ p99 của <code>flush=1,sync=1</code>).</li>
+</ul>
+
+<p><strong>Bước:</strong></p>
+
+<pre><code class="language-bash">docker run -d --name mysql68 -e MYSQL_ROOT_PASSWORD=p -p 3306:3306 mysql:8.0
+python bench_commit.py
+mysql -uroot -p -e "SHOW GLOBAL STATUS LIKE 'Binlog_group_commit_stats';"  # trước
+java -cp .:mysql-connector-j-8.3.0.jar GroupCommitProbe
+mysql -uroot -p -e "SHOW GLOBAL STATUS LIKE 'Binlog_group_commit_stats';"  # sau</code></pre>
+
+<p><strong>Kết quả kỳ vọng:</strong> p50(1,1) ≥ 10 × p50(0,0); delta group vài trăm (&lt; 2000).</p>
+
+<h3 id="part10-lab3">Lab 3 — Semi-Sync Cluster 2 node (Docker network)</h3>
+
+<p><strong>AC:</strong></p>
+<ul>
+<li>(a) <code>INSTALL PLUGIN rpl_semi_sync_master SONAME 'semisync_master.so';</code> + <code>SET GLOBAL rpl_semi_sync_master_enabled=1;</code> trên primary; replica cài <code>semisync_replica.so</code> + <code>rpl_semi_sync_replica_enabled=1</code>.</li>
+<li>(b) <code>SHOW STATUS LIKE 'Rpl_semi_sync_master_status'</code> = <code>ON</code>; <code>Master_no_wait</code> <strong>không tăng</strong> khi insert 100 row.</li>
+<li>(c) <code>STOP REPLICA</code> rồi insert → sau <code>rpl_semi_sync_master_timeout</code> ms, <code>Master_status</code> = <code>OFF</code> và <code>Master_no_wait</code> tăng ≥ 1 (minh chứng fallback âm thầm — đúng bài học F2).</li>
+<li>(d) <code>START REPLICA</code> → status về <code>ON</code>.</li>
+</ul>
+
+<p><strong>Bước:</strong></p>
+
+<pre><code class="language-bash">docker network create net68
+docker run -d --name mysql68-primary --network net68 -e MYSQL_ROOT_PASSWORD=p mysql:8.0
+docker run -d --name mysql68-replica --network net68 -e MYSQL_ROOT_PASSWORD=p mysql:8.0
+# configure GTID + replication giữa 2 node (CHANGE REPLICATION SOURCE TO ... AUTO_POSITION=1)
+# rồi chạy các AC (a)–(d) bằng mysql client</code></pre>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective (case study — narrative)</h2>
+
+<h3 id="part11-case">Case study "1,843 đơn ma" — tường thuật từ logbook của một Staff Engineer</h3>
+
+<p>Lúc 00:03, power event đánh sập cụm primary; 00:11 on-call promote replica, hệ thống ghi chạy lại, business tạm thở. 00:47 tôi mở laptop, bắt đầu bằng ba truy vấn không lời nào hỏi: LSN cuối cùng trên redo của primary (qua dump file còn sót trong <code>/var/lib/mysql</code>), <code>SHOW MASTER STATUS</code> (binlog position) trên replica vừa promote, và <code>SHOW STATUS LIKE 'Rpl_semi_sync%'</code> trên bản copy cấu hình tôi còn giữ từ lần audit 6 tháng trước. Câu trả lời đến trong 4 phút: <code>Rpl_semi_sync_master_no_wait = 412</code>, <code>Rpl_semi_sync_master_status</code> lần cuối ghi nhận là OFF, và <code>sync_binlog = 0</code> — một lần "tối ưu performance" 6 tháng trước, ticket đóng trong 20 phút, không ai để lại error budget cho data loss. Loss window tính được ngay: mất = TPS × (timeout semisync 10s + cửa sổ async 4s) ≈ 800 × 14 ≈ 11,200 giao dịch có thể — thực tế 1,843 đơn đã "thành công" với client nhưng không có binlog/redo tương ứng trên replica.</p>
+
+<p>Phục hồi là hai nhánh song song: PITR từ binlog của primary (<code>mysqlbinlog --start-datetime/--stop-datetime</code> quét cửa sổ 00:00–00:03) đổ vào replica promote, cộng một application-level reconcile job đối chiếu payment gateway — vì tiền đã trừ ở bên thứ ba thì không "undo" được bằng SQL, chỉ đối chiếu và bù. Thay đổi cấu hình là sau đó 2 ngày, có số liệu đo trước/sau: <code>after_sync</code> + <code>wait_for_slave_count=1</code> + <code>sync_binlog=1</code> đổi p50 commit từ 0.6ms lên 1.9ms — con số tôi mang đi thuyết phục management rằng "chúng ta trả 1.3ms để không phải trả 1,843 đơn".</p>
+
+<p>Runbook 7 bước ra đời: (1) đo p99 trước, (2) đổi config trong giờ thấp điểm, (3) verify <code>Master_status=ON</code>, (4) drill <code>STOP REPLICA</code> đo fallback, (5) alert <code>status != ON</code> thành P1, (6) đo p99 sau, (7) ký error budget với product. Postmortem blameless đóng với 4 hành động SMART: alert semi-sync status (owner: SRE, 7 ngày), audit <code>sync_binlog</code> toàn fleet (DBA, 14 ngày), error-budget review cho durability config như review SLO (Staff, mỗi quý), power-cut drill trên staging (SRE, 30 ngày). Câu chuyện này, ở tầng sâu nhất, là câu chuyện của bài 57: <strong>durability config bị "tối ưu" đi mà không ai có error budget cho data-loss</strong> — metric latency xanh, data đỏ, và chỉ một power event mới bắt được sự thật đó.</p>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3 id="part12-mc">Trắc nghiệm (5 câu)</h3>
+
+<p><strong>C1.</strong> Trong ba loại log của InnoDB/MySQL, log nào có vai trò chính là durability (phục hồi sau crash), log nào phục vụ rollback + MVCC, và log nào phục vụ replication + PITR?</p>
+<p>A. Redo / Undo / Binlog<br>
+B. Undo / Redo / Binlog<br>
+C. Binlog / Redo / Undo<br>
+D. Redo / Binlog / Undo</p>
+
+<p><strong>C2.</strong> Với <code>innodb_flush_log_at_trx_commit=0</code>, khi <strong>máy chủ mất điện</strong> (OS chết), dữ liệu bị mất là gì?</p>
+<p>A. Không mất gì — redo đã ghi ra file<br>
+B. Các commit trong cửa sổ ~1s cuối chưa fsync<br>
+C. Toàn bộ database<br>
+D. Chỉ binlog, redo vẫn còn</p>
+
+<p><strong>C3.</strong> Điểm khác nhau giữa semi-sync <code>after_commit</code> và <code>after_sync</code> nằm ở đâu trong timeline ACK?</p>
+<p>A. <code>after_sync</code> ACK trước khi fsync binlog, <code>after_commit</code> ACK sau<br>
+B. <code>after_commit</code> ACK sau khi InnoDB commit xong, <code>after_sync</code> ACK ngay sau khi fsync binlog (trước khi InnoDB commit)<br>
+C. Không khác — chỉ khác tên biến hệ thống<br>
+D. <code>after_commit</code> chờ 2 replica, <code>after_sync</code> chờ 1 replica</p>
+
+<p><strong>C4.</strong> Tại sao thời gian crash recovery phụ thuộc vào checkpoint age chứ không phải tổng kích thước database?</p>
+<p>A. Vì InnoDB không đọc database file khi recovery<br>
+B. Vì recovery chỉ quét redo từ checkpoint gần nhất đến cuối log — dữ liệu cũ hơn checkpoint đã nằm ổn định trên data file<br>
+C. Vì checkpoint age = kích thước database<br>
+D. Vì undo log luôn bằng kích thước database</p>
+
+<p><strong>C5.</strong> Group commit gộp được nhiều transaction thành 1 fsync nhờ cơ chế nào?</p>
+<p>A. Mutex trên bảng<br>
+B. <code>LOCK_log</code> — thread đến trong lúc lock đang giữ thì xếp vào group đang flush/sync<br>
+C. Tăng <code>innodb_log_buffer_size</code><br>
+D. Bật <code>sync_binlog=0</code></p>
+
+<h3 id="part12-short">Câu ngắn (3 câu)</h3>
+
+<p><strong>C6.</strong> Giải thích 2PC giữa redo prepare và binlog commit: tại sao InnoDB phải prepare trước khi ghi binlog, và crash giữa 2 phase được xử lý thế nào?</p>
+
+<p><strong>C7.</strong> Mô tả các tín hiệu (status/counter) cho thấy cluster semi-sync đã fallback sang async — vì sao tín hiệu đó dễ bị bỏ sót?</p>
+
+<p><strong>C8.</strong> Vì sao <code>fsync</code> trên hệ thống có SSD write-back cache (không BBU/capacitor) không đảm bảo durability sau power cut?</p>
+
+<h3 id="part12-calc">Tính toán (2 câu)</h3>
+
+<p><strong>C9.</strong> TPS = 2000, mỗi fsync = 0.5ms, <code>sync_binlog=1</code> (mỗi commit 2 fsync: redo + binlog). Tính: (i) thời gian fsync tối thiểu mỗi giây, (ii) % thời gian disk-bound nếu 1 fsync/commit không gộp, (iii) từ đó suy ra group commit cần gộp ít nhất bao nhiêu commit/fsync để disk không phải bottleneck?</p>
+
+<p><strong>C10.</strong> Tính loss window tối đa (số giao dịch) với: TPS = 800, semisync timeout = 10s, cửa sổ async sau timeout trước khi phát hiện = 4s.</p>
+
+<h3 id="part12-design">Thiết kế (1 câu)</h3>
+
+<p><strong>C11.</strong> Thiết kế cluster 3 node RPO=0 cho hệ thống thanh toán: cấu hình MySQL đầy đủ (flush/sync/semisync/GTID…), runbook failover, và cách đo/bằng chứng rằng RPO=0 thực sự đạt được. (Rubric: đủ flush/sync/semisync/GTID/alert; không có đáp án mẫu.)</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">F1 — Redo Log ghi theo thứ tự gì và vì sao?</div>
+<div class="a">Ghi tuần tự (append sequential) theo LSN tăng dần — thay vì random page write, 1 fsync phục vụ được nhiều page, biến chi phí I/O từ O(page) thành O(record).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F2 — 3 phase crash recovery gồm gì?</div>
+<div class="a">Phase 1: scan redo từ checkpoint LSN (nhận diện prepare/commit); Phase 2: apply redo idempotent; Phase 3: undo rollback các txn thiếu commit marker.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F3 — <code>binlog_group_commit_stats</code> tăng nghĩa là gì?</div>
+<div class="a">Đếm số group commit đã hoàn tất — delta so với số commit thực tế cho biết group commit gộp được bao nhiêu transaction/fsync.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F4 — <code>after_sync</code> an toàn hơn <code>after_commit</code> ở điểm nào?</div>
+<div class="a"><code>after_sync</code> trả ACK (và client) sau khi binlog đã fsync, trước khi InnoDB commit → nếu crash sau ACK, binlog đã bền, replica có event để replay. <code>after_commit</code> ACK sau commit InnoDB → có window mất ACK với replica chưa có event.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F5 — Làm sao phát hiện semi-sync đang fallback async?</div>
+<div class="a"><code>SHOW STATUS LIKE 'Rpl_semi_sync_master_status'</code> = OFF; <code>Rpl_semi_sync_master_no_wait</code> tăng; <code>Master_wait_sessions</code> = 0 dù có traffic ghi. Phải alert theo status, không đợi replica lag.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F6 — Checkpoint age quyết định cái gì?</div>
+<div class="a">Quyết định số redo phải replay khi crash → quyết định recovery time. Checkpoint age lớn (redo từ checkpoint cuối lớn) → recovery lâu; không phụ thuộc tổng DB size.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F7 — <code>sync_binlog=1</code> thêm bao nhiêu fsync mỗi commit?</div>
+<div class="a">Thêm 1 fsync cho binlog (tổng 2 fsync/commit khi <code>flush_log_at_trx_commit=1</code>) — đây là cái giá ~+1ms cho durability của replication/PITR.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">F8 (bonus) — "2 log problem" là gì?</div>
+<div class="a">Redo (InnoDB, theo LSN) và binlog (server, theo Xid) phải thống nhất — giải quyết bằng prepare → ghi binlog → commit, crash giữa 2 phase do XA recovery quyết định.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt</h3>
+
+<ul>
+<li><strong>Durability = fsync order:</strong> redo fsync trước ACK; binlog fsync trước ACK nếu cần replication/PITR. Mọi thứ khác là tối ưu để fsync ít lần nhất.</li>
+<li><strong>Group commit</strong> gộp N commit thành 1 fsync (FLUSH/SYNC/COMMIT, <code>LOCK_log</code>) — tăng TPS ceiling nhưng không xóa được fsync.</li>
+<li><strong>Semi-sync</strong> đổi latency lấy RPO: <code>after_sync</code> an toàn, timeout → fallback <strong>âm thầm</strong> là failure mode nguy hiểm nhất.</li>
+<li><strong>Recovery = 3 phase từ checkpoint:</strong> recovery time ∝ checkpoint age, không ∝ DB size.</li>
+</ul>
+
+<h3 id="part14-laws">5 câu "luật bất biến" cần nhớ</h3>
+
+<ol>
+<li><strong>ACK ≠ durable nếu chưa fsync.</strong></li>
+<li><strong>Mỗi fsync là 1 round-trip disk.</strong></li>
+<li><strong>Group commit gộp nhưng không xóa được fsync.</strong></li>
+<li><strong>Semi-sync fallback âm thầm là failure mode nguy hiểm nhất.</strong></li>
+<li><strong>Recovery time ∝ checkpoint age.</strong></li>
+</ol>
+
+<h3 id="part14-criteria">Completion criteria</h3>
+
+<ul class="checklist">
+<li>Chạy xong <strong>3 lab</strong> (Lab 1 MiniWAL, Lab 2 latency matrix + group commit, Lab 3 semi-sync cluster).</li>
+<li>Giải thích được loss window <strong>1,843 giao dịch</strong> trong case study (flush/sync/semisync sai combination + alert vắng).</li>
+<li>Chọn được config HA đúng cho scenario <strong>RPO=0</strong>: <code>flush=1</code> + <code>sync=1</code> + semisync <code>after_sync</code> + <code>wait_for_slave_count=1</code> + GTID + alert <code>Master_status != ON</code>.</li>
+</ul>
+
+<p><strong>Prev:</strong> <a href="lesson_67.html">lesson_67.html</a> (InnoDB Concurrency) — concurrency (lock, MVCC, deadlock) giờ được bảo vệ bằng durability (redo, fsync, ACK).<br>
+<strong>Next:</strong> <a href="lesson_69.html">lesson_69</a> (LSM-Tree Internals).</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_67.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>InnoDB Concurrency</div>
+  </a>
+  <a href="lesson_69.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>LSM-Tree &amp; Log-Structured Storage — SSTable, Compaction, Bloom Filter</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Infrastructure &amp; DevOps · Lesson 68 · InnoDB Crash Recovery &amp; Replication</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-68-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

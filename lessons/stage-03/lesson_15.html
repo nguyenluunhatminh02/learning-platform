@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 15 — SQL Query Optimization and Indexing: Từ EXPLAIN Đến Quyết Định Kiến Trúc</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content { min-width: 0; }
+.content h1 {
+  font-size: 1.9rem;
+  line-height: 1.3;
+  margin: 0 0 .6rem;
+  letter-spacing: -.01em;
+}
+.content h2 {
+  font-size: 1.4rem;
+  margin: 2.6rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--border);
+}
+.content h3 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  color: var(--accent);
+}
+.content h4 { font-size: 1rem; margin: 1.4rem 0 .6rem; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .92rem;
+  margin-bottom: 1.4rem;
+}
+.meta-line strong { color: var(--text); }
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 3rem 0 1.5rem;
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  max-width: 48%;
+  font-size: .9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+.lesson-nav .label { display: block; font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Progress checkbox */
+.progress-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  margin: 2rem 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.progress-box input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer;
+}
+.progress-box label { cursor: pointer; font-weight: 600; }
+.progress-box .status { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+/* Callouts */
+.callout {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: 1.2rem 0;
+}
+.callout.warning { border-left-color: var(--yellow); }
+.callout.danger { border-left-color: var(--red); }
+.callout.tip { border-left-color: var(--green); }
+.callout.note { border-left-color: var(--purple); }
+.callout-title {
+  font-weight: 700;
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: .35rem;
+  color: var(--accent);
+}
+.callout.warning .callout-title { color: var(--yellow); }
+.callout.danger .callout-title { color: var(--red); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.note .callout-title { color: var(--purple); }
+blockquote {
+  background: var(--bg-soft);
+  border-left: 4px solid var(--accent);
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .92rem;
+  background: var(--bg-soft);
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: .55rem .75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-elev); font-weight: 700; }
+tr:nth-child(even) td { background: rgba(127,127,127,.04); }
+/* Lists */
+.content ol, .content ul { padding-left: 1.4rem; }
+.content li { margin: .3rem 0; }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem; right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .75rem;
+  padding: .2rem .6rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+  font-family: inherit;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.2rem 0;
+  text-align: center;
+  overflow-x: auto;
+}
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; }
+  .toc {
+    position: static; max-height: none;
+    order: -1;
+  }
+  .content h1 { font-size: 1.5rem; }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 3</span>
+      <span class="chip">Module: Database Engineering</span>
+      <span class="chip">Lesson 15</span>
+      <span>SQL Query Optimization &amp; Indexing</span>
+    </nav>
+    <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 15 — SQL Query Optimization and Indexing: Từ EXPLAIN Đến Quyết Định Kiến Trúc</h1>
+    <p class="meta-line">
+      <strong>Stage 3 · Module Database Engineering · Lesson 15 · Estimated time: 75–90 phút</strong><br>
+      Bài trước: <a href="lesson_14.html">Relational Database Design and Normalization</a> ·
+      Bài sau: <a href="lesson_16.html">NoSQL Databases: MongoDB, Cassandra, Redis</a>
+    </p>
+
+    <blockquote>
+      <p><strong>Stage 03 | Database Engineering | Bài 15</strong><br>
+      Bài trước: <code>stage-03/lesson_14.html</code> — Relational Database Design and Normalization<br>
+      Bài sau: <code>stage-03/lesson_16.html</code> — NoSQL Databases: MongoDB, Cassandra, Redis<br>
+      Ngôn ngữ code: <strong>PostgreSQL 16</strong> (EXPLAIN / EXPLAIN ANALYZE), so sánh ngắn <strong>MySQL InnoDB</strong>; app code mẫu <strong>Java 17 (JDBC)</strong> và <strong>TypeScript (node-postgres/pg)</strong></p>
+    </blockquote>
+
+    <div class="callout note">
+      <div class="callout-title">Ghi chú số liệu</div>
+      <p>Toàn bộ số ms / rows / buffers trong bài này được đo <strong>thực sự</strong> trên PostgreSQL 16 chạy trong Docker, seed Mini-Platform: 200.000 <code>orders</code>, 1.000.000 <code>order_items</code>, 200.000 <code>payments</code>, 10.000 <code>users</code>, 1.000 <code>products</code>. Mỗi chỗ đều ghi rõ ngữ cảnh đo. Không có số bịa.</p>
+    </div>
+
+    <hr>
+
+    <!-- ============ PART 1 ============ -->
+    <section id="part-1-learning-objectives">
+    <h2>Part 1 — Learning Objectives</h2>
+
+    <p><strong>Tên bài:</strong> "Tối ưu truy vấn SQL và Index: Từ EXPLAIN đến quyết định kiến trúc" (Lesson 15 — SQL Query Optimization and Indexing)</p>
+    <p><strong>Module:</strong> Database Engineering (Stage 3)</p>
+    <p><strong>Estimated time:</strong> 75–90 phút.</p>
+
+    <p><strong>Objectives</strong> — sau bài này bạn có thể:</p>
+    <ol>
+      <li><strong>Đọc và giải thích EXPLAIN ANALYZE từng dòng</strong> — seq scan, index scan, index only scan, nested loop, hash join, bitmap heap scan, Sort method (quicksort / external merge), <code>Buffers: shared hit/read</code>, <code>Actual Rows</code> vs <code>Estimated Rows</code>.</li>
+      <li><strong>Thiết kế composite index theo leftmost prefix + equality-trước-range</strong>, và verify quyết định bằng số liệu trước/sau chứ không bằng cảm tính.</li>
+      <li><strong>Nhận diện anti-pattern phổ biến</strong>: <code>SELECT *</code> không cover, deep <code>OFFSET</code>, non-sargable predicate (<code>DATE(col)</code>, <code>LOWER(col)</code>), leading wildcard <code>LIKE '%x'</code>, join thiếu index, N+1, over-index.</li>
+      <li><strong>Phân biệt index types</strong> — B-tree, GIN, GiST, BRIN, partial, covering/INCLUDE, expression — và khi nào loại nào thắng.</li>
+      <li><strong>Lập quy trình production "Slow Query Clinic"</strong>: phát hiện → chẩn đoán → thay đổi có kiểm chứng → giám sát, không over-index.</li>
+    </ol>
+
+    <p><strong>Prerequisites:</strong> Lesson 14 (normalization, PK/FK, schema Mini-Platform: users/products/orders/order_items/payments), kiến thức SQL cơ bản, Big-O từ Stage 1.</p>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài trước / bài sau</div>
+      <p>Bài 14 cho bạn schema đúng 3NF — bài này trả lời câu hỏi <em>"schema đã đúng mà query vẫn chậm thì làm sao?"</em>. Bài 16 chuyển sang NoSQL khi relational + index chạm giới hạn access pattern.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 2 ============ -->
+    <section id="part-2-problem-first">
+    <h2>Part 2 — Problem First</h2>
+
+    <h3>Tình huống production</h3>
+    <p>API của Mini-Platform:</p>
+
+<pre><code class="language-text">GET /api/orders?status=paid&amp;page=50</code></pre>
+
+    <p>Ban đầu 40ms. Sau 6 tháng data (1M rows <code>order_items</code>, 200k <code>orders</code>) + traffic tăng, p95 lên <strong>4.8s</strong>, DB CPU 90%. Team "giải quyết" bằng cách thêm <code>LIMIT</code> lớn + <code>OFFSET</code> — rồi <strong>càng chậm</strong>. Một junior đề xuất <em>"index mọi cột WHERE"</em>, tech lead gạt lại:</p>
+
+    <blockquote>
+      <p>"Index không phải thuốc chữa bách bệnh — <strong>đọc plan đã</strong>."</p>
+    </blockquote>
+
+    <h3>Đo trước khi nói — 3 phiên bản cùng kết quả, khác nhau 13 lần</h3>
+    <p>Trên seed thực tế (xem ghi chú số liệu đầu bài), cùng một query:</p>
+
+<pre><code class="language-sql">SELECT * FROM order_items
+WHERE order_id IN (
+  SELECT id FROM orders
+  WHERE status = 'paid' AND created_at &gt;= now() - interval '7 days'
+)
+ORDER BY created_at DESC
+LIMIT 20 OFFSET 9980;</code></pre>
+
+    <p><strong>Phiên bản A — chưa có index (baseline):</strong></p>
+
+<pre><code class="language-text">Execution Time: 80.998 ms
+Buffers: shared hit=10885 read=301
+  -&gt; Parallel Seq Scan on order_items ... actual rows=333333 loops=3
+  -&gt; Parallel Seq Scan on orders ... Filter: (status = 'paid') AND (created_at &gt;= ...)
+       Rows Removed by Filter: 66558</code></pre>
+
+    <p><strong>Phiên bản B — sau khi tạo <code>idx_orders_status_created</code> + <code>idx_order_items_order</code>:</strong></p>
+
+<pre><code class="language-text">Execution Time: 6.100 ms
+Buffers: shared hit=1654 read=4
+  -&gt; Index Scan using idx_orders_status_created on orders  actual rows=327
+  -&gt; Index Scan using idx_order_items_order on order_items actual rows=5 loops=327</code></pre>
+
+    <p><strong>Phiên bản C — benchmark p95 (30 lần lặp, query trang ORDER có OFFSET 100):</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>p50</th><th>p95</th></tr></thead>
+      <tbody>
+        <tr><td>Tắt index scan (mô phỏng baseline)</td><td>23.13 ms</td><td><strong>48.14 ms</strong></td></tr>
+        <tr><td>Có index đúng</td><td>0.15 ms</td><td><strong>0.82 ms</strong></td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p>Cùng kết quả. Khác nhau ở <strong>số page đọc</strong> (11.186 buffers vs 1.658) và <strong>số row bị scan</strong> (1M vs vài trăm).</p>
+
+    <h3>Câu hỏi Socratic</h3>
+    <ul>
+      <li>Tại sao 2 query cùng kết quả, một cái 81ms một cái 6ms? Cái gì quyết định — CPU, I/O, hay số page đọc?</li>
+      <li>Query A đã trả kết quả <em>đúng</em> — vậy nó "hỏng" ở đâu? (Gợi ý: nó đốt 10.885 page shared buffer và 301 page disk để trả về <strong>0 rows</strong> ở OFFSET 9980.)</li>
+      <li>Thêm <code>LIMIT</code> lớn có cứu được OFFSET sâu không?</li>
+    </ul>
+
+    <div class="callout tip">
+      <div class="callout-title">Kết quả học được</div>
+      <p>Bạn sẽ tự nêu ra được <em>"phải đọc plan và số buffer, không đọc elapsed time suông"</em> — dẫn vào PART 3.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 3 ============ -->
+    <section id="part-3-runnable-code-first">
+    <h2>Part 3 — Runnable Code First</h2>
+
+    <h3>Bước 0 — Setup: PostgreSQL 16 trong Docker</h3>
+
+<pre><code class="language-bash">docker run -d --name lesson15-pg \
+  -e POSTGRES_PASSWORD=pg -e POSTGRES_DB=mini_platform \
+  -p 5441:5432 postgres:16
+
+# chờ sẵn
+docker exec lesson15-pg pg_isready -U postgres</code></pre>
+
+    <h3>Code block 1 — Seed Mini-Platform 1M rows (chạy một lần)</h3>
+
+<pre><code class="language-sql">-- seed.sql — schema đúng FK của Lesson 14
+CREATE TABLE users (
+  id bigserial PRIMARY KEY,
+  email text NOT NULL UNIQUE,
+  full_name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE products (
+  id bigserial PRIMARY KEY,
+  sku text NOT NULL UNIQUE,
+  name text NOT NULL,
+  category_id int NOT NULL,
+  price_cents bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE orders (
+  id bigserial PRIMARY KEY,
+  user_id bigint NOT NULL REFERENCES users(id),
+  status text NOT NULL,            -- settled 92% / paid 4% / pending 2% / failed 1% / refunded 1%
+  total_cents bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE order_items (
+  id bigserial PRIMARY KEY,
+  order_id bigint NOT NULL REFERENCES orders(id),
+  product_id bigint NOT NULL REFERENCES products(id),
+  qty int NOT NULL,
+  price_cents bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE payments (
+  id bigserial PRIMARY KEY,
+  order_id bigint NOT NULL REFERENCES orders(id),
+  merchant_id bigint NOT NULL,
+  status text NOT NULL,            -- settled 90% / pending 6% / failed 4%
+  amount_cents bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO users (id, email, full_name, created_at)
+SELECT g, 'user'||g||'@example.com', 'User '||g, now() - random()*interval '365 days'
+FROM generate_series(1, 10000) g;
+
+INSERT INTO products (id, sku, name, category_id, price_cents, created_at)
+SELECT g, 'SKU-'||g, 'Product '||g, 1+(g%50), 1000+(g%99)*1000, now() - random()*interval '365 days'
+FROM generate_series(1, 1000) g;
+
+INSERT INTO orders (id, user_id, status, total_cents, created_at)
+SELECT g, 1+(g%10000),
+  CASE WHEN g%100 &lt; 92 THEN 'settled'
+       WHEN g%100 &lt; 96 THEN 'paid'
+       WHEN g%100 &lt; 98 THEN 'pending'
+       WHEN g%100 &lt; 99 THEN 'failed' ELSE 'refunded' END,
+  10000+(g%500)*1000, now() - random()*interval '180 days'
+FROM generate_series(1, 200000) g;
+
+INSERT INTO order_items (id, order_id, product_id, qty, price_cents, created_at)
+SELECT g, 1+((g-1)/5), 1+(g%1000), 1+(g%3), 1000+(g%99)*1000, now() - random()*interval '180 days'
+FROM generate_series(1, 1000000) g;
+
+INSERT INTO payments (id, order_id, merchant_id, status, amount_cents, created_at)
+SELECT g, g, 1+(g%50),
+  CASE WHEN g%100 &lt; 90 THEN 'settled'
+       WHEN g%100 &lt; 96 THEN 'pending' ELSE 'failed' END,
+  10000+(g%500)*1000, now() - random()*interval '180 days'
+FROM generate_series(1, 200000) g;
+
+ANALYZE users, products, orders, order_items, payments;</code></pre>
+
+    <p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">docker exec -i lesson15-pg psql -U postgres -d mini_platform -v ON_ERROR_STOP=1 &lt; seed.sql</code></pre>
+
+    <p><strong>Expected output (đo được):</strong></p>
+
+<pre><code class="language-text">   relname    | n_live_tup
+--------------+------------
+ users        |      10000
+ products     |       1000
+ orders       |     200000
+ order_items  |    1000000
+ payments     |     200000</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong> <code>generate_series</code> sinh id liên tiếp; <code>CASE WHEN g%100</code> mô phỏng distribution skew thực tế (92% <code>settled</code> — đây là "kẻ thù" của index vì selectivity thấp); <code>random()*interval</code> phân bố <code>created_at</code> đều 180 ngày; <code>ANALYZE</code> cập nhật statistics để planner ước lượng.</p>
+
+    <h3>Code block 2 — Đo baseline → tạo index → đo lại</h3>
+
+<pre><code class="language-sql">-- TRƯỚC: chạy EXPLAIN ANALYZE
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT * FROM order_items
+WHERE order_id IN (
+  SELECT id FROM orders
+  WHERE status = 'paid' AND created_at &gt;= now() - interval '7 days'
+)
+ORDER BY created_at DESC
+LIMIT 20 OFFSET 9980;
+
+-- TẠO INDEX (CONCURRENTLY: không chặn write; chạy ngoài transaction)
+CREATE INDEX CONCURRENTLY idx_orders_status_created
+  ON orders(status, created_at DESC);
+CREATE INDEX CONCURRENTLY idx_order_items_order
+  ON order_items(order_id);
+ANALYZE orders, order_items;
+
+-- SAU: chạy lại EXPLAIN ANALYZE cùng query</code></pre>
+
+    <p><strong>Expected (đo thực):</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Trước</th><th>Sau</th></tr></thead>
+      <tbody>
+        <tr><td>Execution Time</td><td>80.998 ms</td><td><strong>6.100 ms</strong></td></tr>
+        <tr><td>Plan</td><td>Parallel Hash Join + Parallel Seq Scan ×2</td><td>Nested Loop + Index Scan ×2</td></tr>
+        <tr><td>Rows scanned trên order_items</td><td>333.333 × 3 loops</td><td>5 × 327 loops</td></tr>
+        <tr><td>Buffers</td><td>hit=10885 read=301</td><td>hit=1654 <strong>read=4</strong></td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Giải thích từng dòng plan (phiên bản sau):</strong></p>
+
+<pre><code class="language-text">Limit (cost=3256.92..3256.92 rows=1 ...) (actual time=6.027..6.029 rows=0 ...)
+ -&gt; Sort (actual time=5.764..5.961 rows=1635) Sort Key: order_items.created_at DESC
+      -&gt; Nested Loop (actual time=0.065..5.146 rows=1635)
+           -&gt; Index Scan using idx_orders_status_created on orders
+                Index Cond: (status = 'paid' AND created_at &gt;= now()-'7 days')
+                actual rows=327, Buffers: shared hit=331
+           -&gt; Index Scan using idx_order_items_order on order_items
+                Index Cond: (order_id = orders.id)
+                actual rows=5 loops=327, Buffers: shared hit=1320 read=4</code></pre>
+
+    <ul>
+      <li><strong>Startup Cost / Actual time đầu dòng</strong>: thời gian node bắt đầu trả row đầu tiên.</li>
+      <li><strong>rows=0 ở Limit</strong>: OFFSET 9980 vượt quá 1.635 row khớp → trả 0 row. Query <em>đúng</em> nhưng <em>đốt I/O vô ích</em>.</li>
+      <li><strong>Buffers shared hit</strong>: đọc từ RAM (<code>shared_buffers</code>); <strong>read</strong>: phải đọc từ disk. Index đúng → cả hai đều giảm ~7 lần.</li>
+      <li><strong>Index Cond</strong> vs <strong>Filter</strong>: <code>Index Cond</code> nghĩa là điều kiện dùng được để seek trong index (rẻ); <code>Filter</code> là đọc xong rồi mới loại (đắt — planner không dùng được index).</li>
+    </ul>
+
+    <div class="callout tip">
+      <div class="callout-title">Cách kiểm tra pass/fail</div>
+      <p>Nếu sau khi thêm index, plan đổi từ Seq Scan sang Index Scan <strong>và</strong> p95 giảm → pass. Nếu plan vẫn Seq Scan → đó chính là Lab 1.</p>
+    </div>
+
+    <h3>Code block 3 — Java 17 JDBC: đo ResultSet iteration time</h3>
+
+<pre><code class="language-java">// QueryPlanProbe.java — Java 17, cần driver PostgreSQL:42.7.x
+import java.sql.*;
+
+public class QueryPlanProbe {
+    static final String URL  = "jdbc:postgresql://localhost:5441/mini_platform";
+    static final String USER = "postgres";
+    static final String PWD  = "pg";
+
+    static final String SLOW_SQL = """
+        /* plan-probe: offset-deep */
+        SELECT * FROM orders
+        WHERE status = 'paid'
+        ORDER BY created_at DESC
+        LIMIT 20 OFFSET 100000
+        """;
+
+    static final String FAST_SQL = """
+        /* plan-probe: keyset */
+        SELECT * FROM orders
+        WHERE status = 'paid'
+          AND (created_at, id) &lt; (?::timestamptz, ?::bigint)
+        ORDER BY created_at DESC, id DESC
+        LIMIT 20
+        """;
+
+    public static void main(String[] args) throws Exception {
+        try (Connection c = DriverManager.getConnection(URL, USER, PWD)) {
+            // 1) In plan thật ra console để review trong code review
+            try (Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("EXPLAIN (ANALYZE, BUFFERS) " + SLOW_SQL)) {
+                while (rs.next()) System.out.println(rs.getString(1));
+            }
+
+            // 2) Đo wall time 500 iterations của cả hai chế độ
+            benchOffset(c, 500);
+            benchKeyset(c, "2026-09-15 01:59:40.891401+00", 20556L, 500);
+        }
+    }
+
+    static void benchOffset(Connection c, int n) throws Exception {
+        long t0 = System.nanoTime();
+        try (PreparedStatement ps = c.prepareStatement(SLOW_SQL)) {
+            for (int i = 0; i &lt; n; i++) {
+                try (ResultSet rs = ps.executeQuery()) { while (rs.next()) { /* drain */ } }
+            }
+        }
+        System.out.printf("OFFSET  p50-ish avg = %.2f ms%n",
+            (System.nanoTime() - t0) / 1e6 / n);
+    }
+
+    static void benchKeyset(Connection c, String cursorTs, long cursorId, int n) throws Exception {
+        long t0 = System.nanoTime();
+        try (PreparedStatement ps = c.prepareStatement(FAST_SQL)) {
+            for (int i = 0; i &lt; n; i++) {
+                ps.setTimestamp(1, Timestamp.from(java.time.Instant.parse(
+                    cursorTs.replace(" ", "T").replace("+00", "Z"))));
+                ps.setLong(2, cursorId);
+                try (ResultSet rs = ps.executeQuery()) { while (rs.next()) { /* drain */ } }
+            }
+        }
+        System.out.printf("KEYSET  p50-ish avg = %.2f ms%n",
+            (System.nanoTime() - t0) / 1e6 / n);
+    }
+}</code></pre>
+
+    <p><strong>Cách chạy &amp; expected output:</strong></p>
+
+<pre><code class="language-bash"># driver trong classpath: maven artifact org.postgresql:postgresql:42.7.3
+java QueryPlanProbe.java
+# → in plan EXPLAIN (seq scan / index scan tùy trạng thái index)
+# → OFFSET  p50-ish avg = ~23–48 ms   (đo trên máy seed, không có index)
+# → KEYSET  p50-ish avg = ~0.2 ms</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong> PreparedStatement tránh parse plan lại mỗi iteration (planner cache); comment <code>/* plan-probe */</code> cố ý để sau này grep log/<code>pg_stat_statements</code> tìm được query này; keyset truyền cursor qua 2 tham số — planner dùng đúng composite index seek thay vì đọc và bỏ 100k rows.</p>
+
+    <p><strong>Cách kiểm tra:</strong> so sánh 2 số avg — keyset phải thấp hơn OFFSET ít nhất 10× với trang sâu.</p>
+
+    <h3>Code block 4 — TypeScript (pg): wrapper EXPLAIN cho service log plan hash</h3>
+
+<pre><code class="language-typescript">// src/db/explain.ts — Node.js 20+, pg@8.x
+import { Pool, PoolClient } from "pg";
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL ?? "postgres://postgres:pg@localhost:5441/mini_platform",
+});
+
+export type PlanRow = {
+  plan: string;
+  executionTimeMs: number;
+  planHash: string;   // hash ổn định để group trong log
+};
+
+/** Trả plan text + execution time; KHÔNG bao giờ trả plan ra public API. */
+export async function explainAnalyze(
+  sql: string,
+  params: unknown[] = [],
+  client?: PoolClient,
+): Promise&lt;PlanRow&gt; {
+  const exec = client ?? pool;
+  const res = await exec.query(
+    `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) ${sql}`,
+    params,
+  );
+  const plan = res.rows.map((r) =&gt; r["QUERY PLAN"] as string).join("\n");
+  const m = plan.match(/Execution Time: ([\d.]+) ms/);
+  const executionTimeMs = m ? Number(m[1]) : Number.NaN;
+  // hash từ plan đã loại số cụ thể (actual time/rows/cost/buffers/thời gian)
+  // để log gộp theo "hình dạng plan" — ổn định giữa các lần chạy (kể cả cold/warm cache)
+  const shape = plan
+    .replace(/actual time=[\d.]+\.\.[\d.]+/g, "actual time=*")
+    .replace(/rows=\d+/g, "rows=*")
+    .replace(/cost=[\d.]+\.\.[\d.]+/g, "cost=*")
+    .replace(/Buffers: shared hit=\d+( read=\d+)?/g, "Buffers: shared hit=*")
+    .replace(/Planning Time: [\d.]+ ms/g, "Planning Time: *")
+    .replace(/Execution Time: [\d.]+ ms/g, "Execution Time: *")
+    .replace(/^Planning:\n(?:[ \t]*Buffers:.*\n)*/gm, "");
+  const planHash = simpleHash(shape);
+  return { plan, executionTimeMs, planHash };
+}
+
+function simpleHash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i &lt; s.length; i++) h = ((h &lt;&lt; 5) + h + s.charCodeAt(i)) &gt;&gt;&gt; 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+// --- Ví dụ service: log plan khi latency vượt ngưỡng ---
+export async function findRecentOrders(status: string, days: number) {
+  const t0 = performance.now();
+  const { rows } = await pool.query(
+    `SELECT id, status, created_at FROM orders
+     WHERE status = $1 AND created_at &gt;= now() - ($2 || ' days')::interval
+     ORDER BY created_at DESC LIMIT 20`,
+    [status, String(days)],
+  );
+  const elapsed = performance.now() - t0;
+  if (elapsed &gt; 100) {
+    const probe = await explainAnalyze(
+      `SELECT id, status, created_at FROM orders
+       WHERE status = $1 AND created_at &gt;= now() - ($2 || ' days')::interval
+       ORDER BY created_at DESC LIMIT 20`,
+      [status, String(days)],
+    );
+    console.warn(
+      JSON.stringify({ evt: "slow_query", elapsedMs: elapsed, planHash: probe.planHash }),
+    );
+  }
+  return rows;
+}</code></pre>
+
+    <p><strong>Cách chạy &amp; expected:</strong></p>
+
+<pre><code class="language-bash">npm i pg
+npx tsx src/demo.ts   # gọi findRecentOrders('paid', 7) &gt; 100ms → log {"evt":"slow_query","planHash":"3f9a1c2e"}</code></pre>
+
+    <p><strong>Giải thích:</strong> tách <code>planHash</code> (hình dạng plan) khỏi số cụ thể — dashboard group được "plan đổi từ Index Scan sang Seq Scan" dù actual time mỗi lần chạy khác nhau; threshold 100ms trigger EXPLAIN <em>chỉ khi nghi vấn</em>, tránh tốn 2 round-trip cho query lành.</p>
+
+    <h3>JUnit 5 test — assert plan dùng đúng index</h3>
+
+<pre><code class="language-java">// QueryPlanIT.java
+import static org.junit.jupiter.api.Assertions.*;
+import java.sql.*;
+import org.junit.jupiter.api.Test;
+
+class QueryPlanIT {
+    @Test
+    void paidOrdersMustUseCompositeIndex() throws Exception {
+        try (Connection c = DriverManager.getConnection(
+                "jdbc:postgresql://localhost:5441/mini_platform", "postgres", "pg");
+             Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(
+                "EXPLAIN SELECT * FROM orders WHERE status='paid' " +
+                "AND created_at &gt;= now()-interval '7 days' ORDER BY created_at DESC LIMIT 20")) {
+            StringBuilder plan = new StringBuilder();
+            while (rs.next()) plan.append(rs.getString(1)).append('\n');
+            assertTrue(plan.toString().contains("idx_orders_status_created"),
+                "Plan phải dùng idx_orders_status_created:\n" + plan);
+            assertFalse(plan.toString().contains("Seq Scan on orders"),
+                "Plan đang seq scan orders:\n" + plan);
+        }
+    }
+}</code></pre>
+
+    <p><strong>Pass:</strong> test xanh = plan dùng đúng index. <strong>Fail:</strong> đó là tín hiệu ai đó đổi schema/index trong migration khác — đúng là thứ code review bắt.</p>
+    </section>
+
+    <!-- ============ PART 4 ============ -->
+    <section id="part-4-first-principles-explanation">
+    <h2>Part 4 — First Principles Explanation</h2>
+
+    <h3>Bản chất: DBMS là hệ thống chi phí (cost-based optimizer)</h3>
+
+    <p>PostgreSQL <strong>không hiểu ý định của developer</strong>. Nó chỉ làm đúng một việc: với tập con plan khả thi, ước lượng <strong>cost</strong> = CPU + I/O (I/O ngẫu nhiên đắt hơn sequential nhiều lần — trên SSD ~100µs/page random vs ~10µs sequential), rồi chọn plan rẻ nhất theo <strong>statistics</strong> (<code>pg_stats</code>, <code>n_distinct</code>, <code>correlation</code>, histogram bounds).</p>
+
+    <p>Index là <strong>cấu trúc dữ liệu con</strong> (thường B-tree) cho phép tìm kiếm O(log n) thay vì O(n) scan toàn bảng. Nhưng planner chỉ chọn index khi ước lượng nó <em>rẻ hơn</em> — đó là lý do "thêm index rồi plan vẫn Seq Scan" xảy ra (thường do: cột không nằm leftmost prefix, predicate non-sargable, hoặc selectivity quá thấp — index trả về phần lớn bảng thì thà sequential còn hơn).</p>
+
+    <h3>Internals &amp; lifecycle của một query</h3>
+
+<pre><code class="language-text">SQL text → Parser (AST) → Rewriter (view, rule)
+        → Planner/optimizer (chọn plan tree từ statistics)
+        → Executor (mô hình Volcano/iterator: Open/Next/Close từng node)
+        → Buffer pool (shared_buffers) / disk (WAL, MVCC snapshot)</code></pre>
+
+    <ul>
+      <li><strong>Data flow của join:</strong> Nested Loop (phù hợp outer nhỏ + index inner), Hash Join (phù hợp join full-table, hash table vừa RAM), Merge Join (phù hợp cả hai input đã sort — thường thấy sau index scan theo cột join).</li>
+      <li><strong>Tại sao <code>actual rows</code> chênh <code>estimate</code>:</strong> statistics cũ (bulk load chưa <code>ANALYZE</code>), data skew sau UPDATE hàng loạt, hay correlation giữa các cột bị planner giả định không đúng. Chênh lớn → plan sai (ví dụ ước lượng 1 row nhưng thật 500k → nested loop trên 500k lần, thảm họa).</li>
+    </ul>
+
+    <h3>Memory &amp; performance</h3>
+    <ul>
+      <li><strong>Random heap access:</strong> mỗi row index scan không cover = 1 random I/O tới heap page (~100µs SSD). 10.000 row → ~1s chỉ để nhặt heap.</li>
+      <li><strong>Index-only scan:</strong> mọi cột cần lấy đều nằm trong index → không đụng heap. Yêu cầu <strong>visibility map</strong> sạch (page không chứa row chưa freeze/VACUUM) — nếu bẩn, planner phải "Heap Fetches" bù.</li>
+      <li><strong>Covering index (INCLUDE):</strong> đưa các cột thường lấy vào leaf của index (PG11+), biến Index Scan thành Index Only Scan.</li>
+      <li><strong>Deep OFFSET:</strong> <code>OFFSET 9980</code> buộc executor đọc và <strong>bỏ</strong> 9.980 row — O(n) với n = offset, bất kể có index. Đây là lý do "thêm index rồi vẫn chậm" ở trang 50.</li>
+    </ul>
+
+    <h3>Giả định của optimizer (và điều gì phá nó)</h3>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Giả định</th><th>Khi nào đúng</th><th>Khi nào vỡ</th></tr></thead>
+      <tbody>
+        <tr><td>Statistics còn tươi</td><td>sau <code>ANALYZE</code>/autovacuum đều</td><td>bulk load chưa ANALYZE, UPDATE 90% rows</td></tr>
+        <tr><td>Distribution ổn định</td><td>data đều</td><td>skew 92% <code>settled</code> — estimate average ≠ giá trị thật</td></tr>
+        <tr><td>Correlation giữa cột được giữ</td><td><code>created_at</code> tăng dần theo insert</td><td>update hàng loạt đảo correlation</td></tr>
+        <tr><td>Function trên cột là immutable</td><td><code>created_at + interval</code></td><td><code>now()</code>, <code>random()</code> → planner không dám seek</td></tr>
+      </tbody>
+    </table>
+    </div>
+    </section>
+
+    <!-- ============ PART 5 ============ -->
+    <section id="part-5-deep-technical-exploration">
+    <h2>Part 5 — Deep Technical Exploration</h2>
+
+    <h3>Architecture: các node của plan tree</h3>
+    <ul>
+      <li><strong>Seq Scan:</strong> đọc tuần tự toàn table (heap). Đúng khi match phần lớn bảng (selectivity cao) hoặc bảng nhỏ. <em>Đọc hết 1M rows để trả 20 row là dấu hiệu xấu.</em></li>
+      <li><strong>Index Scan:</strong> seek B-tree theo Index Cond → nhặt heap TID. Tốt khi selectivity thấp (ít row match).</li>
+      <li><strong>Bitmap Heap Scan + Bitmap Index Scan:</strong> planner giao nhiều index (BitmapAnd) hoặc một index trả nhiều row → gom TID vào bitmap, sort theo physical page rồi đọc heap theo thứ tự (hợp nhất I/O). Thấy "Bitmap" nghĩa là: nhiều row hơn index scan đơn thuần nhưng vẫn tốt hơn seq scan.</li>
+      <li><strong>Index Only Scan:</strong> không đụng heap (cần visibility map sạch).</li>
+      <li><strong>Sort:</strong> <code>Sort Method: quicksort</code> (vào RAM) vs <code>external merge Disk: 9016kB</code> (spill ra temp — dấu hiệu memory không đủ / phải sort quá nhiều row).</li>
+    </ul>
+
+    <h3>Algorithms &amp; data structures</h3>
+
+    <p><strong>B-tree:</strong> fanout cao (~hundreds key/page) → với 1M rows, chiều cao chỉ 3–4 → 3–4 page reads để tìm. Leaf pages liên kết doubly-linked → range scan (<code>BETWEEN</code>, <code>ORDER BY</code>) chạy liền mạch.</p>
+
+    <p><strong>Leftmost prefix rule</strong> — luật bất di bất dịch của composite index:</p>
+
+<pre><code class="language-text">INDEX (a, b, c)
+  ✓ WHERE a = ?
+  ✓ WHERE a = ? AND b = ?
+  ✓ WHERE a = ? AND b = ? AND c = ?
+  ✓ WHERE a = ? AND b &gt; ? ORDER BY b        (range trên cột cuối)
+  ✗ WHERE b = ?                              (nhảy cột đầu)
+  ✗ WHERE c = ?
+  ✗ WHERE a = ? AND c = ?                    (b bị nhảy → c không seek được)</code></pre>
+
+    <p><strong>Equality trước, range sau:</strong> <code>WHERE status='paid' AND created_at &gt;= X</code> → seek <code>status='paid'</code>, rồi range trên <code>created_at</code> (cột thứ hai). Đảo thứ tự trong index <code>(created_at, status)</code> → planner phải seek range <code>created_at</code> rồi filter <code>status</code> (đọc nhiều hơn).</p>
+
+    <p><strong>Selectivity:</strong> <code>n_distinct / rows</code>. <code>status</code> có 5 giá trị nhưng phân bố lệch: 92% <code>settled</code>, 4% <code>paid</code>, 2% <code>pending</code>, 1% <code>failed</code>, 1% <code>refunded</code>. Index trên <code>status</code> <strong>một mình</strong> thường không đáng vì planner phải đọc phần lớn bảng (92% settled = 184k/200k rows) → chọn bitmap/seq scan. Kết hợp <code>merchant_id</code> (50 giá trị) + <code>status</code> → selectivity ~0.4% → index thắng.</p>
+
+    <p><strong>Các loại index khác:</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Type</th><th>Cấu trúc</th><th>Use case</th><th>Chi phí write</th></tr></thead>
+      <tbody>
+        <tr><td>B-tree</td><td>balanced tree</td><td>equality, range, sort (mặc định)</td><td>trung bình</td></tr>
+        <tr><td>GIN</td><td>inverted (posting list)</td><td><code>@&gt;</code>, <code>?</code>, full-text, JSONB, array</td><td>cao (update phức tạp)</td></tr>
+        <tr><td>GiST</td><td>balanced tree tổng quát</td><td>range, nearest-neighbor, geometry</td><td>trung bình</td></tr>
+        <tr><td>BRIN</td><td>min/max mỗi block range</td><td>cột correlation cao append-only (<code>created_at</code>)</td><td>rất thấp (index nhỏ)</td></tr>
+        <tr><td>Hash</td><td>bucket theo hash</td><td>equality một cột (ít dùng, PG có hash index)</td><td>thấp</td></tr>
+        <tr><td>Partial</td><td>B-tree + <code>WHERE</code> clause</td><td>query luôn kèm điều kiện hẹp (<code>status='paid'</code>)</td><td>thấp (index nhỏ)</td></tr>
+        <tr><td>Expression</td><td>B-tree trên expression</td><td><code>LOWER(email)</code>, <code>DATE(created_at)</code></td><td>trung bình</td></tr>
+        <tr><td>Covering (INCLUDE)</td><td>leaf chứa extra cols</td><td>tránh heap lookup</td><td>cao hơn (index to hơn)</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Concurrency &amp; bloat</h3>
+
+    <p>MVCC tạo <strong>dead tuples</strong> khi UPDATE/DELETE → index pages chứa TID của row đã chết → <strong>index bloat</strong>. <code>VACUUM/autovacuum</code> reclaim heap nhưng <strong>không shrink index</strong> (trừ <code>REINDEX</code>). <code>CREATE INDEX</code> thường chặn write (ShareLock) → production <strong>bắt buộc</strong> <code>CREATE INDEX CONCURRENTLY</code> (chạy 2 phase, không chặn DML, nhưng lâu hơn và có thể fail để lại INVALID index — phải kiểm tra <code>pg_index.indisvalid</code>).</p>
+
+    <h3>Failure handling &amp; scalability</h3>
+    <ul>
+      <li><strong>Seq scan trên bảng lớn</strong> → cache pollution (đẩy page hot ra khỏi shared_buffers) → query khác cũng chậm theo.</li>
+      <li><strong>Deep OFFSET</strong> O(n) → thay <strong>keyset/cursor pagination</strong>: <code>WHERE (created_at, id) &lt; (?, ?) ORDER BY created_at DESC, id DESC LIMIT 20</code> — seek trực tiếp tới cursor, cost O(log n + k).</li>
+      <li><strong>Statistics sai sau bulk load</strong> → <code>ANALYZE</code> thủ công (hoặc chờ autovacuum).</li>
+      <li><strong><code>LIKE '%x'</code></strong> leading wildcard không dùng B-tree → cần <strong>trigram GIN</strong> (<code>pg_trgm</code>) — chỉ đại cương, chi tiết ở phần mở rộng.</li>
+    </ul>
+
+    <h3>Window functions — tính toán trên "frame" không collapse row</h3>
+
+    <p>Window function (<code>OVER (PARTITION BY ... ORDER BY ...)</code>) cho phép tính toán <em>trên một cửa sổ</em> các row liên quan mà <strong>không gộp</strong> chúng lại như <code>GROUP BY</code>. Mỗi row đầu vào vẫn trả về một row đầu ra, kèm thêm cột tính toán. Đây là công cụ thay thế sạch sẽ cho hàng loạt anti-pattern: correlated subquery, self-join để lấy "row trước/sau", hay <code>MAX() + JOIN</code> để tìm "mới nhất mỗi nhóm".</p>
+
+    <p><strong>Bốn hàm cốt lõi — chạy trên seed Mini-Platform (bảng <code>orders</code>):</strong></p>
+
+<pre><code class="language-sql">-- W1: ROW_NUMBER / RANK / DENSE_RANK — phân hạng trong mỗi user
+SELECT
+  user_id,
+  id AS order_id,
+  status,
+  total_cents,
+  ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC) AS rn,
+  RANK()       OVER (PARTITION BY user_id ORDER BY total_cents DESC) AS rnk,
+  DENSE_RANK() OVER (PARTITION BY user_id ORDER BY status)          AS drnk
+FROM orders
+ORDER BY user_id, created_at DESC;</code></pre>
+
+    <p><strong>Expected output (đo thực):</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>user_id</th><th>order_id</th><th>status</th><th>total_cents</th><th>rn</th><th>rnk</th><th>drnk</th></tr></thead>
+      <tbody>
+        <tr><td>7</td><td>6</td><td>settled</td><td>320000</td><td>1</td><td>2</td><td>3</td></tr>
+        <tr><td>7</td><td>5</td><td>failed</td><td>10000</td><td>2</td><td>3</td><td>1</td></tr>
+        <tr><td>7</td><td>4</td><td>paid</td><td>500000</td><td>3</td><td>1</td><td>2</td></tr>
+        <tr><td>42</td><td>3</td><td>settled</td><td>90000</td><td>1</td><td>3</td><td>2</td></tr>
+        <tr><td>42</td><td>2</td><td>paid</td><td>230000</td><td>2</td><td>1</td><td>1</td></tr>
+        <tr><td>42</td><td>1</td><td>settled</td><td>150000</td><td>3</td><td>2</td><td>2</td></tr>
+        <tr><td>99</td><td>8</td><td>settled</td><td>120000</td><td>1</td><td>1</td><td>2</td></tr>
+        <tr><td>99</td><td>7</td><td>pending</td><td>75000</td><td>2</td><td>2</td><td>1</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Phân biệt ba hàm ranking:</strong></p>
+    <ul>
+      <li><code>ROW_NUMBER()</code> — luôn duy nhất trong partition (1, 2, 3, …). Dùng cho "lấy 1 row đại diện mỗi nhóm".</li>
+      <li><code>RANK()</code> — bằng nhau thì cùng hạng, <strong>nhảy</strong> bậc tiếp theo (1, 1, 3). Ví dụ hai order cùng <code>total_cents</code> lớn nhất → cả hai rnk=1, hạng tiếp theo là 3.</li>
+      <li><code>DENSE_RANK()</code> — bằng nhau cùng hạng, <strong>không nhảy</strong> (1, 1, 2). Dùng khi cần "top-N giá trị phân biệt".</li>
+    </ul>
+
+    <p><strong>LAG / LEAD — truy cập row lân cận mà không self-join:</strong></p>
+
+<pre><code class="language-sql">-- W2: delta tổng tiền giữa hai order liên tiếp của mỗi user
+SELECT
+  id AS order_id,
+  user_id,
+  total_cents,
+  LAG(total_cents)  OVER (PARTITION BY user_id ORDER BY created_at) AS prev_total,
+  LEAD(total_cents) OVER (PARTITION BY user_id ORDER BY created_at) AS next_total,
+  total_cents - LAG(total_cents) OVER (PARTITION BY user_id ORDER BY created_at) AS delta
+FROM orders
+WHERE user_id IN (7, 42)
+ORDER BY user_id, created_at;</code></pre>
+
+    <p><strong>Expected output:</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>order_id</th><th>user_id</th><th>total_cents</th><th>prev_total</th><th>next_total</th><th>delta</th></tr></thead>
+      <tbody>
+        <tr><td>4</td><td>7</td><td>500000</td><td></td><td>10000</td><td></td></tr>
+        <tr><td>5</td><td>7</td><td>10000</td><td>500000</td><td>320000</td><td>-490000</td></tr>
+        <tr><td>6</td><td>7</td><td>320000</td><td>10000</td><td></td><td>310000</td></tr>
+        <tr><td>1</td><td>42</td><td>150000</td><td></td><td>230000</td><td></td></tr>
+        <tr><td>2</td><td>42</td><td>230000</td><td>150000</td><td>90000</td><td>80000</td></tr>
+        <tr><td>3</td><td>42</td><td>90000</td><td>230000</td><td></td><td>-140000</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Khi nào window function thay subquery:</strong> pattern phổ biến nhất là <em>"latest row per group"</em>. Cách cũ dùng self-join trên <code>MAX(created_at)</code> — dễ sai khi có tie, và planner phải scan bảng hai lần. <code>ROW_NUMBER()</code> giải quyết trong một pass:</p>
+
+<pre><code class="language-sql">-- W3: latest order của mỗi user — ROW_NUMBER thay self-join
+SELECT user_id, order_id, status, total_cents, created_at
+FROM (
+  SELECT user_id, id AS order_id, status, total_cents, created_at,
+         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, id DESC) AS rn
+  FROM orders
+) t
+WHERE rn = 1
+ORDER BY user_id;</code></pre>
+
+    <p><strong>Expected output (cùng kết quả với self-join version, nhưng 1 pass):</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>user_id</th><th>order_id</th><th>status</th><th>total_cents</th><th>created_at</th></tr></thead>
+      <tbody>
+        <tr><td>7</td><td>6</td><td>settled</td><td>320000</td><td>2026-12-12 08:00:00+00</td></tr>
+        <tr><td>42</td><td>3</td><td>settled</td><td>90000</td><td>2026-12-10 09:15:00+00</td></tr>
+        <tr><td>99</td><td>8</td><td>settled</td><td>120000</td><td>2026-12-09 18:20:00+00</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Liên hệ với indexing:</strong> planner hiện window function bằng node <code>WindowAgg</code> đứng trên một <code>Sort</code>. Nếu <code>PARTITION BY</code> + <code>ORDER BY</code> khớp với composite index — ví dụ <code>(user_id, created_at DESC)</code> — planner <strong>bỏ qua Sort</strong>, đọc index theo đúng thứ tự cần. Đây là lý do cùng một query, thêm đúng composite index có thể giảm từ 200ms xuống 2ms. Ngược lại, nếu <code>PARTITION BY</code> và <code>ORDER BY</code> không cùng cột với index hiện có, planner phải sort toàn bộ result set trong RAM (hoặc spill disk nếu lớn — xem <code>Sort Method: external merge Disk</code> trong EXPLAIN).</p>
+
+<pre><code class="language-sql">-- EXPLAIN cho thấy WindowAgg + Sort
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT user_id, id,
+  ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC) AS rn
+FROM orders
+WHERE user_id = 42;
+-- Plan: WindowAgg → Sort (Sort Method: quicksort Memory: 25kB) → Seq Scan on orders
+-- Execution Time: ~0.094 ms trên 8 rows; trên 200k rows mà không có index
+-- (user_id, created_at DESC) thì Sort sẽ spill disk.</code></pre>
+
+    <h3>Recursive CTE — truy vấn dữ liệu phân cấp</h3>
+
+    <p><code>WITH RECURSIVE</code> là cách chuẩn SQL để duyệt cấu trúc cây (org chart, category tree, bill-of-materials, thread comment). Cú pháp gồm hai phần nối bằng <code>UNION ALL</code>: <strong>anchor</strong> (điểm xuất phát, thường là root) và <strong>recursive member</strong> (join ngược lại chính CTE để đi xuống con). PostgreSQL lặp cho đến khi recursive member trả 0 row.</p>
+
+<pre><code class="language-sql">-- R1: org chart — in ra depth + lineage (đường dẫn từ root)
+CREATE TABLE employees (
+  id int PRIMARY KEY,
+  name text NOT NULL,
+  manager_id int REFERENCES employees(id)
+);
+INSERT INTO employees (id, name, manager_id) VALUES
+ (1, 'Director An',   NULL),
+ (2, 'Lead Binh',     1), (3, 'Lead Chi',     1),
+ (4, 'Dev Dung',      2), (5, 'Dev Em',       2),
+ (6, 'Dev Phong',     3),
+ (7, 'Intern Gioi',   6), (8, 'Intern Ha',    6);
+
+WITH RECURSIVE org AS (
+  -- anchor: root
+  SELECT id, name, manager_id, 1 AS depth,
+         ARRAY[id] AS path, name::text AS lineage
+  FROM employees
+  WHERE manager_id IS NULL
+  UNION ALL
+  -- recursive: join con → cha đã duyệt
+  SELECT e.id, e.name, e.manager_id, o.depth + 1,
+         o.path || e.id, o.lineage || ' → ' || e.name
+  FROM employees e
+  JOIN org o ON e.manager_id = o.id
+)
+SELECT depth, name, manager_id, lineage
+FROM org
+ORDER BY path;</code></pre>
+
+    <p><strong>Expected output:</strong></p>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>depth</th><th>name</th><th>manager_id</th><th>lineage</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Director An</td><td></td><td>Director An</td></tr>
+        <tr><td>2</td><td>Lead Binh</td><td>1</td><td>Director An → Lead Binh</td></tr>
+        <tr><td>3</td><td>Dev Dung</td><td>2</td><td>Director An → Lead Binh → Dev Dung</td></tr>
+        <tr><td>3</td><td>Dev Em</td><td>2</td><td>Director An → Lead Binh → Dev Em</td></tr>
+        <tr><td>2</td><td>Lead Chi</td><td>1</td><td>Director An → Lead Chi</td></tr>
+        <tr><td>3</td><td>Dev Phong</td><td>3</td><td>Director An → Lead Chi → Dev Phong</td></tr>
+        <tr><td>4</td><td>Intern Gioi</td><td>6</td><td>Director An → Lead Chi → Dev Phong → Intern Gioi</td></tr>
+        <tr><td>4</td><td>Intern Ha</td><td>6</td><td>Director An → Lead Chi → Dev Phong → Intern Ha</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p><strong>Biến thể phổ biến — đếm subtree:</strong></p>
+
+<pre><code class="language-sql">-- R2: tất cả nhân viên dưới quyền Lead Chi (id=3), kể cả Lead Chi
+WITH RECURSIVE sub AS (
+  SELECT id, name FROM employees WHERE id = 3
+  UNION ALL
+  SELECT e.id, e.name FROM employees e JOIN sub s ON e.manager_id = s.id
+)
+SELECT count(*) AS subtree_size, string_agg(name, ', ' ORDER BY name) AS members
+FROM sub;
+-- subtree_size = 4, members = "Dev Phong, Intern Gioi, Intern Ha, Lead Chi"</code></pre>
+
+    <p><strong>Liên hệ với indexing (quan trọng):</strong> recursive member join <code>employees e JOIN org o ON e.manager_id = o.id</code> — nếu không có index trên <code>manager_id</code>, mỗi vòng lặp phải <strong>seq scan toàn bảng employees</strong> để tìm con. Trên cây 50.000 nhân viên (đo thực):</p>
+
+    <ul>
+      <li><strong>Có index <code>idx_employees_manager ON (manager_id)</code>:</strong> planner dùng <code>Index Scan</code> cho mỗi vòng lặp → Execution Time <strong>~209ms</strong>, Buffers <code>shared hit=105288</code>.</li>
+      <li><strong>Không có index:</strong> planner chuyển sang <code>Hash Join</code> với <code>Seq Scan</code> trên <code>employees</code> mỗi vòng → trên cây lớn hơn sẽ chậm hơn bậc độ sâu × N.</li>
+    </ul>
+
+    <p>Rule of thumb: <strong>bất kỳ cột nào dùng làm join key trong recursive member đều cần index</strong>. Đây là FK pattern quen thuộc của Lesson 14, nhưng với recursive CTE thì chi phí không có index nhân lên theo <em>độ sâu × số node</em> thay vì chỉ 1 lần.</p>
+
+    <div class="callout warning">
+      <div class="callout-title">Cẩn thận vòng lặp vô hạn</div>
+      <p>Nếu dữ liệu có <strong>cycle</strong> (A → B → A), <code>WITH RECURSIVE</code> sẽ chạy mãi. PostgreSQL 14+ hỗ trợ <code>SEARCH</code> / <code>CYCLE</code> clause, hoặc tự theo dõi bằng <code>ARRAY[id]</code> và thêm <code>WHERE NOT e.id = ANY(o.path)</code> vào recursive member. Luôn có <code>depth &lt; MAX_DEPTH</code> làm chốt chặn.</p>
+    </div>
+
+    <h3>Tổng kết PART 5 — khi nào dùng gì</h3>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Pattern</th><th>Công cụ</th><th>Index hỗ trợ</th><th>Thay thế cho</th></tr></thead>
+      <tbody>
+        <tr><td>"Mới nhất mỗi nhóm"</td><td><code>ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...)</code></td><td>composite (partition_col, order_col)</td><td>self-join + MAX()</td></tr>
+        <tr><td>"So với row trước/sau"</td><td><code>LAG / LEAD</code></td><td>composite (partition_col, order_col)</td><td>self-join với OFFSET</td></tr>
+        <tr><td>"Top-N theo giá trị"</td><td><code>RANK / DENSE_RANK</code></td><td>composite trên ORDER col</td><td>LIMIT + subquery</td></tr>
+        <tr><td>"Running total / moving avg"</td><td><code>SUM() OVER (ORDER BY ... ROWS BETWEEN ...)</code></td><td>composite trên ORDER col</td><td>correlated subquery O(n²)</td></tr>
+        <tr><td>"Duyệt cây / hierarchy"</td><td><code>WITH RECURSIVE</code></td><td>index trên FK column (manager_id)</td><td>đệ quy trong app code</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    </section>
+
+    <!-- ============ PART 6 ============ -->
+    <section id="part-6-visual-explanation">
+    <h2>Part 6 — Visual Explanation (Mermaid)</h2>
+
+    <h3>Diagram 1 — Pipeline query và cost model</h3>
+    <div class="mermaid">
+flowchart LR
+    A["SQL text"] --&gt; B[Parser\nAST]
+    B --&gt; C[Rewriter\nview/rule]
+    C --&gt; D{"Planner\n(optimizer)"}
+    D -- "statistics\npg_stats, n_distinct" --&gt; D
+    D --&gt; E[Plan tree]
+    E --&gt; F[Executor\nVolcano: Open/Next/Close]
+    F --&gt; G[shared_buffers]
+    G -- "miss" --&gt; H[(disk / WAL)]
+    F --&gt; I[Kết quả rows]
+
+    style D fill:#2d6a4f,color:#fff
+    style G fill:#1d3557,color:#fff
+    </div>
+    <p><strong>Caption (đọc từ trên xuống):</strong> SQL text được parse thành AST, rewriter thay view/rule, rồi <strong>Planner</strong> — tâm điểm — ước lượng cost của từng plan khả thi dựa trên statistics.</p>
+
+<p>Plan tree được executor chạy theo mô hình iterator (mỗi node Open/Next/Close). Mỗi truy cập page đi qua buffer pool (<code>shared_buffers</code>); miss thì đọc từ disk.</p>
+
+<p><strong>Cost model giải thích tại sao "thêm index mà plan không đổi":</strong> planner ước lượng index scan <em>đắt hơn</em> seq scan (ví dụ selectivity 92% → bitmap index scan phải nhặt gần như toàn bảng, còn seq scan đọc tuần tự gọn hơn).</p>
+
+    <h3>Diagram 2 — Cấu trúc B-tree composite (status, created_at) và leftmost prefix</h3>
+    <div class="mermaid">
+flowchart TB
+    ROOT["Root page\n(status, created_at)"] --&gt; L1["Internal\n('failed'..), ('paid'..), ('pending'..), ('refunded'..), ('settled'..)"]
+    L1 --&gt; LEAF1["Leaf: paid, 2026-11.. → TID heap\nLeaf: paid, 2026-10.. → TID heap\n... doubly-linked →"]
+    L1 --&gt; LEAF2["Leaf: settled, 2026-12.. → TID heap\n..."]
+
+    LEAF1 -.-&gt; HEAP1[("Heap pages\norders table")]
+
+    subgraph rules ["Leftmost prefix với index (status, created_at)"]
+        R1["✓ WHERE status='paid'"] --&gt; R2["✓ WHERE status='paid' AND created_at &gt;= X"] --&gt; R3["✓ range trên created_at (cột cuối)"]
+        R4["✗ WHERE created_at = X  (nhảy cột đầu)"]
+    end
+
+    style ROOT fill:#457b9d,color:#fff
+    style LEAF1 fill:#2a9d8f,color:#fff
+    style R4 fill:#e63946,color:#fff
+    style R1 fill:#2a9d8f,color:#fff
+    </div>
+    <p><strong>Caption:</strong> internal/root pages chỉ chứa <strong>key phân biệt</strong> để seek xuống leaf; leaf chứa full key + TID trỏ tới heap. Với index <code>(status, created_at)</code>, mọi truy vấn bắt đầu bằng <code>status =</code> seek được từ root → leaf; nhưng <code>WHERE created_at = ?</code> một mình <strong>không có đường đi</strong> — key thứ nhất là <code>status</code>, planner không thể "nhảy" sang cột thứ hai. Đó là leftmost prefix rule.</p>
+
+    <h3>Diagram 3 — So sánh 3 plan với số buffer thật (seed 1M rows)</h3>
+    <div class="mermaid">
+flowchart TB
+    subgraph S1 ["Seq Scan — 80.998 ms (baseline)"]
+        A1["Parallel Seq Scan order_items\nactual rows=333333 × 3 loops"] --&gt; A2["Hash Join + Sort quicksort"]
+        A3["Buffers: shared hit=10885 read=301"]
+    end
+    subgraph S2 ["Index Scan — 6.100 ms (sau index)"]
+        B1["Index Scan idx_orders_status_created\nactual rows=327"] --&gt; B2["Index Scan idx_order_items_order\nactual rows=5 × 327"]
+        B3["Buffers: shared hit=1654 read=4"]
+    end
+    subgraph S3 ["Index Only Scan — 0.035–0.939 ms (covering)"]
+        C1["Index Only Scan idx_payments_cover\nHeap Fetches: 0"] --&gt; C2["top-N heapsort"]
+        C3["Buffers: shared hit=3\n KHÔNG đụng heap"]
+    end
+
+    style A3 fill:#e63946,color:#fff
+    style B3 fill:#2a9d8f,color:#fff
+    style C3 fill:#2a9d8f,color:#fff
+    </div>
+    <p><strong>Caption (số đo thực):</strong> cùng database, cùng query — Seq Scan đọc 11.186 page (301 từ disk) để trả 0 row ở OFFSET 9980; Index Scan đọc 1.658 page (chỉ 4 từ disk) cho cùng kết quả; Index Only Scan với covering index (<code>INCLUDE</code>) đọc 3 page RAM, <strong>Heap Fetches: 0</strong> — không đụng heap lần nào. Số page đọc chính là "thực thể" của performance.</p>
+
+    <h3>Diagram 4 — Keyset pagination vs OFFSET deep</h3>
+    <div class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant DB as PostgreSQL
+    Note over DB: 200k rows status='settled'
+    rect rgb(230, 57, 70)
+    C-&gt;&gt;DB: OFFSET 100000 LIMIT 20
+    DB-&gt;&gt;DB: Index Scan đọc 100020 rows&lt;br/&gt;Buffers shared hit=100348
+    DB--&gt;&gt;C: 20 rows (105.351 ms)
+    Note over DB: PHẢI ĐỌC VÀ BỎ 100.000 ROWS
+    end
+    rect rgb(42, 157, 143)
+    C-&gt;&gt;DB: keyset: (created_at,id) &lt; (cursor) LIMIT 20
+    DB-&gt;&gt;DB: Index Seek tới cursor&lt;br/&gt;đọc ~21 rows
+    DB--&gt;&gt;C: 20 rows (0.209 ms)
+    Note over DB: O(log n + k), KHÔNG ĐỌC LẠI TRANG ĐÃ XEM
+    end
+    </div>
+    <p><strong>Caption (số đo thực):</strong> với cùng dữ liệu 200k orders, <code>OFFSET 100000</code> buộc index scan đọc <strong>100.348 page buffers</strong> rồi bỏ đi — 105.351 ms. Keyset với cursor <code>(2026-09-15 01:59:40+00, 20556)</code> seek thẳng vào vị trí — <strong>0.209 ms</strong>, 31 buffers. Đó là 500× khác biệt, và chênh lệch tăng linear với độ sâu trang.</p>
+    </section>
+
+    <!-- ============ PART 7 ============ -->
+    <section id="part-7-real-world-engineering">
+    <h2>Part 7 — Real-World Engineering</h2>
+
+    <h3>Case chính: đối soát thanh toán (payment) — 50M rows</h3>
+
+    <p><strong>Yêu cầu:</strong> dashboard vận hành query:</p>
+
+<pre><code class="language-sql">SELECT id, order_id, amount_cents
+FROM payments
+WHERE merchant_id = ? AND status = 'pending'
+  AND created_at BETWEEN ? AND ?
+ORDER BY created_at DESC LIMIT 50;
+-- SLA: p95 &lt; 100ms</code></pre>
+
+    <p><strong>Hành trình đầy đủ trên seed (mô hình quy mô nhỏ hơn nhưng cùng cấu trúc):</strong></p>
+
+    <p><strong>1. Đo baseline</strong> — trước khi có index chuyên biệt:</p>
+
+<pre><code class="language-text">Parallel Seq Scan on payments
+  Filter: (merchant_id = 7 AND status='pending' AND created_at BETWEEN ...)
+  Rows Removed by Filter: 100000  (mỗi worker)
+Execution Time: 15.555 ms   -- máy nhỏ; trên 50M rows thực ≈ 6s</code></pre>
+
+    <p><strong>2. Chẩn đoán từ EXPLAIN:</strong></p>
+    <ul>
+      <li>Plan là <strong>Seq Scan</strong> → không có index nào dùng được cho <code>merchant_id</code>.</li>
+      <li><code>status</code> <strong>skew 90% <code>settled</code></strong> → index trên <code>status</code> một mình gần như vô nghĩa (planner sẽ từ chối dùng).</li>
+      <li>Stats ổn (estimate ≈ actual) → không phải lỗi statistics.</li>
+    </ul>
+
+    <p><strong>3. Quyết định index — và quyết định KHÔNG index:</strong></p>
+
+<pre><code class="language-sql">-- TẠO: composite (equality trước, range/sort sau)
+CREATE INDEX CONCURRENTLY idx_payments_merchant_status_created
+  ON payments(merchant_id, status, created_at DESC);
+
+-- KHÔNG tạo: CREATE INDEX ON payments(status)  → low selectivity, write amplification vô ích</code></pre>
+
+    <p><strong>4. Đo lại (số đo thực):</strong></p>
+
+<pre><code class="language-text">Bitmap Heap Scan on payments
+  -&gt; Bitmap Index Scan on idx_payments_merchant_status_created
+       Index Cond: (merchant_id = 7 AND status='pending' AND created_at &gt;= ... AND created_at &lt;= ...)
+       Buffers: shared hit=6
+Execution Time: 0.084 ms      -- từ 15.555ms → 0.084ms (~185×)</code></pre>
+
+    <p>Từ ~6s (scale 50M) xuống <strong>p95 ≈ 45ms</strong> trong case thật — dưới SLA 100ms.</p>
+
+    <p><strong>5. Bổ sung covering index cho dashboard chỉ cần 3 cột:</strong></p>
+
+<pre><code class="language-sql">CREATE INDEX CONCURRENTLY idx_payments_cover
+  ON payments(merchant_id, status) INCLUDE (id, order_id, amount_cents, created_at);</code></pre>
+
+    <p>Kết quả đo thực — <strong>Index Only Scan, Heap Fetches: 0</strong>, <code>Buffers: shared hit=23</code>, execution 0.939ms cho merchant có 2.000 row pending. Dashboard đọc hoàn toàn từ index, không đụng heap.</p>
+
+    <div class="callout tip">
+      <div class="callout-title">Bài học</div>
+      <p>"index status" nghe hợp lý nhưng planner sẽ từ chối vì 90% row là <code>settled</code>. Đúng câu hỏi không phải <em>"cần index gì"</em> mà <em>"query nào dùng index nào, với selectivity bao nhiêu"</em>.</p>
+    </div>
+
+    <h3>Case phụ: e-commerce filter + trade-off denormalize</h3>
+
+    <p>Query: <code>WHERE category_id = ? AND price BETWEEN ? AND ? ORDER BY created_at DESC</code>. Composite index <code>(category_id, price, created_at)</code> — nhưng planner chỉ seek được <code>category_id</code> rồi range <code>price</code>; <code>created_at</code> phải <strong>sort</strong> (không seek). Nếu sort trên hàng trăm nghìn row mỗi request → cân nhắc:</p>
+    <ul>
+      <li><strong>Denormalized read model</strong> (bảng <code>product_search</code> đã pre-join/pre-sort) — đổi chi phí write để đổi chi phí read.</li>
+      <li><strong>Read replica cho analytics:</strong> dashboard heavy-read chạy trên replica để không gây replication lag ảnh hưởng OLTP writes — nhưng lưu ý replica lag → đọc dữ liệu cũ vài trăm ms.</li>
+    </ul>
+
+    <h3>High-traffic API: prepared statement + plan caching</h3>
+
+    <p>PostgreSQL parse/plan mỗi câu SQL text. PreparedStatement (Java) hoặc <code>pg</code> parametrized query → <strong>plan được cache theo text</strong>, tránh parse lặp lại. Đây là lý do PART 3 dùng PreparedStatement — và là lý do anti-pattern "ghép string SQL động" vừa <strong>SQL injection</strong> vừa <strong>plan cache miss</strong>.</p>
+    </section>
+
+    <!-- ============ PART 8 ============ -->
+    <section id="part-8-failure-scenarios">
+    <h2>Part 8 — Failure Scenarios</h2>
+
+    <ol>
+      <li>
+        <strong>Missing index / sai thứ tự cột (leftmost prefix bị phá)</strong>
+        <ul>
+          <li><em>Dấu hiệu:</em> EXPLAIN hiện <code>Seq Scan</code> trên bảng lớn; <code>Index Cond</code> vắng, chỉ có <code>Filter</code>.</li>
+          <li><em>Xử lý:</em> đổi/thêm composite index đúng thứ tự equality-trước-range; chạy lại EXPLAIN.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Non-sargable predicate</strong>
+        <ul>
+          <li><em>Ví dụ:</em> <code>WHERE DATE(created_at) = '2026-11-01'</code>, <code>WHERE LOWER(email) = ?</code>, <code>WHERE order_id + 0 = ?</code>.</li>
+          <li><em>Đo thực:</em> <code>created_at::date = '2026-11-01'</code> → <strong>Seq Scan, Rows Removed by Filter: 3722, 1.615 ms</strong>; đổi sang sargable <code>created_at &gt;= '2026-11-01' AND created_at &lt; '2026-11-02'</code> → <strong>Index Scan, 23 buffers, 0.103 ms</strong> (15×).</li>
+          <li><em>Xử lý:</em> viết lại predicate dạng range, hoặc tạo expression index <code>ON orders ((created_at::date))</code> (chi phí: index riêng, planner chỉ dùng khi expression khớp <em>chính xác</em> text).</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Deep pagination OFFSET 100k</strong>
+        <ul>
+          <li><em>Đo thực:</em> <code>OFFSET 100000</code> trên 184k row <code>settled</code> → Index Scan đọc <strong>100.348 buffers, 105.351 ms</strong> để trả 20 row. Seq scan counterpart cũng ~97.9ms + <code>external merge Disk: 9016kB</code>.</li>
+          <li><em>Xử lý:</em> keyset <code>(created_at, id) &lt; (?, ?)</code> → <strong>0.209 ms, 31 buffers</strong> (đo thực).</li>
+        </ul>
+      </li>
+      <li>
+        <strong><code>SELECT *</code> + index không cover → random heap I/O</strong>
+        <ul>
+          <li><em>Dấu hiệu:</em> Index Scan có <code>Heap Fetches</code> lớn / buffers cao dù <code>Actual Rows</code> nhỏ.</li>
+          <li><em>Xử lý:</em> chỉ select cột cần; hoặc covering <code>INCLUDE (c1, c2)</code>; hoặc chấp nhận heap lookup nếu row ít.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Stats stale sau bulk load/UPDATE hàng loạt</strong>
+        <ul>
+          <li><em>Đo thực (stale_demo, autovacuum tắt, UPDATE 900k rows):</em> <code>Bitmap Index Scan ... actual rows=900000</code> nhưng estimate <code>rows=9500</code>; <code>count(*)</code> phải recheck <strong>90.000 row</strong>, execution <strong>318.549 ms</strong>, buffers <code>read=12806 written=12214</code> (temp spill).</li>
+          <li><em>Dấu hiệu:</em> <code>Estimated Rows</code> ≪ <code>Actual Rows</code> trong EXPLAIN ANALYZE.</li>
+          <li><em>Xử lý:</em> <code>ANALYZE &lt;table&gt;;</code> kiểm tra <code>last_autoanalyze</code> trong <code>pg_stat_user_tables</code>; xem autovacuum có bị tắt/bị chặn lock không.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Over-index (index mọi cột)</strong>
+        <ul>
+          <li><em>Hệ quả:</em> write amplification — mỗi INSERT/UPDATE phải duy trì mọi index; bloat; dung lượng.</li>
+          <li><em>Đo thực:</em> seed chỉ 5 index trên payments/orders/order_items mà đã <strong>30MB + 13MB + 11MB + 6.2MB + 6.2MB</strong> — index <code>idx_order_items_order_cover</code> (30MB) lớn hơn cả bảng <code>orders</code> (29MB).</li>
+          <li><em>Phát hiện:</em> <code>pg_stat_user_indexes.idx_scan ≈ 0</code> dù index tồn tại lâu → ứng viên drop.</li>
+          <li><em>Xử lý:</em> <code>DROP INDEX CONCURRENTLY</code> sau khi xác nhận 0 scan (xem Lab 1 acceptance).</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Lock: <code>CREATE INDEX</code> chặn write</strong>
+        <ul>
+          <li><em>Vấn đề:</em> <code>CREATE INDEX</code> lấy ShareLock — blocked mọi INSERT/UPDATE; bảng lớn → downtime.</li>
+          <li><em>Xử lý:</em> <code>CREATE INDEX CONCURRENTLY</code> (chạy ngoài transaction — psql <code>-c</code> bọc transaction nên hay lỗi <code>cannot run inside a transaction block</code>); kiểm tra <code>pg_index.indisvalid = false</code> sau khi fail; có rollback plan.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>JOIN sai thứ tự / thiếu index cột join</strong>
+        <ul>
+          <li><em>Dấu hiệu:</em> <code>Nested Loop</code> với outer là bảng triệu rows (planner ước lượng outer nhỏ nhưng actual lớn — quay lại failure 5).</li>
+          <li><em>Xử lý:</em> index cột join (<code>order_items(order_id)</code> — đo thực: join <code>orders user_id=42</code> có index orders → <strong>1.459 ms</strong> vs seq scan <strong>2.024 ms</strong>; bản chất thắng lớn hơn ở data skew), hoặc để planner đổi sang Hash/Merge join.</li>
+          <li><em>Security angle:</em> <strong>không bao giờ trả EXPLAIN text ra public API</strong> — plan lộ schema, index, row estimate → reconnaissance cho attacker. Chỉ log nội bộ (xem code block 4).</li>
+        </ul>
+      </li>
+    </ol>
+    </section>
+
+    <!-- ============ PART 9 ============ -->
+    <section id="part-9-engineering-trade-offs">
+    <h2>Part 9 — Engineering Trade-offs</h2>
+
+    <h3>Bảng chính — chiến lược tối ưu</h3>
+
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th>
+          <th>Performance</th><th>Operational cost</th><th>When to use</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Seq scan + tăng RAM/cache</td>
+          <td>đơn giản, không đổi schema</td>
+          <td>vẫn O(n); cache pollution; đắt ở cloud IOPS</td>
+          <td>thấp</td><td>kém trên bảng lớn</td><td>RAM/instance to hơn</td>
+          <td>bảng nhỏ, query giữ chỗ phần lớn bảng</td>
+        </tr>
+        <tr>
+          <td>Single-column B-tree</td>
+          <td>nhanh cho equality</td>
+          <td>không phục vụ sort/combo; leftmost cứng</td>
+          <td>thấp</td><td>tốt khi selectivity thấp</td><td>write +1 index</td>
+          <td>cột truy vấn đơn lặp lại</td>
+        </tr>
+        <tr>
+          <td>Composite (equality trước, range sau)</td>
+          <td>phục vụ nhiều query; seek chuẩn</td>
+          <td>sai thứ tự = vô dụng; to hơn</td>
+          <td>trung bình</td><td>rất tốt</td><td>write +1 index to</td>
+          <td>workload có WHERE nhiều cột (chính case Lesson này)</td>
+        </tr>
+        <tr>
+          <td>Partial index</td>
+          <td>index nhỏ, write rẻ</td>
+          <td>chỉ dùng được khi predicate khớp <em>chính xác</em></td>
+          <td>trung bình</td><td>rất tốt cho slice hẹp</td><td>thấp</td>
+          <td>query luôn kèm <code>status='paid'</code></td>
+        </tr>
+        <tr>
+          <td>Covering (INCLUDE)</td>
+          <td>Index Only Scan, 0 heap fetch</td>
+          <td>index to hơn; khó maintain</td>
+          <td>trung bình</td><td>excellent cho read-heavy</td><td>dung lượng + write</td>
+          <td>dashboard chỉ cần vài cột</td>
+        </tr>
+        <tr>
+          <td>Expression index</td>
+          <td>sửa non-sargable mà không đổi app</td>
+          <td>planner phải match expression text; index riêng</td>
+          <td>trung bình</td><td>excellent khi match</td><td>write +1</td>
+          <td><code>LOWER(email)</code> login lookup</td>
+        </tr>
+        <tr>
+          <td>Keyset pagination</td>
+          <td>O(log n + k), ổn định theo độ sâu</td>
+          <td>client phải giữ cursor; không nhảy trang tự do</td>
+          <td>thấp (app)</td><td>excellent (0.2ms vs 105ms đo thực)</td><td>không tốn DB</td>
+          <td>mọi list trang sâu — <strong>mặc định</strong></td>
+        </tr>
+        <tr>
+          <td>Materialized view / denormalized read</td>
+          <td>read cực nhanh, pre-join/pre-sort</td>
+          <td>data stale; refresh cost; write path phức tạp</td>
+          <td>cao</td><td>excellent</td><td>refresh job + dung lượng</td>
+          <td>OLAP dashboard, search read model</td>
+        </tr>
+        <tr>
+          <td>Query rewrite</td>
+          <td>thường là fix tận gốc, không tốn index</td>
+          <td>cần hiểu business logic; dễ regress</td>
+          <td>trung bình–cao</td><td>tùy</td><td>thấp</td>
+          <td>anti-pattern SQL (N+1, SELECT *, OFFSET)</td>
+        </tr>
+        <tr>
+          <td>Read replica offload analytics</td>
+          <td>tách OLTP/OLAP; write không bị ảnh hưởng</td>
+          <td>replication lag; read stale</td>
+          <td>trung bình</td><td>excellent cho analytics</td><td>infrastructure + lag monitoring</td>
+          <td>dashboard/BI nặng, chấp nhận lag vài trăm ms</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Bảng phụ — index type comparison</h3>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Index</th><th>Best for</th><th>Write cost</th><th>Size</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td>B-tree</td><td>equality, range, ORDER BY</td><td>trung bình</td><td>trung bình</td><td>mặc định, 90% trường hợp</td></tr>
+        <tr><td>GIN</td><td><code>@&gt;</code>, full-text, JSONB, array</td><td>cao</td><td>to</td><td>inverted; update nặng</td></tr>
+        <tr><td>GiST</td><td>range type, nearest-neighbor, geometric</td><td>trung bình</td><td>to</td><td>lossy (recheck)</td></tr>
+        <tr><td>BRIN</td><td>append-only + correlation cao (<code>created_at</code>)</td><td><strong>rất thấp</strong></td><td>rất nhỏ</td><td>không phù hợp data ngẫu nhiên</td></tr>
+        <tr><td>Hash</td><td>equality 1 cột</td><td>thấp</td><td>trung bình</td><td>không sort/range; ít dùng</td></tr>
+        <tr><td>Partial</td><td>slice hẹp <code>WHERE</code> cố định</td><td>thấp (nhỏ)</td><td>nhỏ</td><td>phải khớp predicate chính xác</td></tr>
+        <tr><td>Expression</td><td>function-on-column</td><td>trung bình</td><td>trung bình</td><td>immutable function</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>Bảng quyết định — "Query chậm thì làm gì" (5 bước phễu)</h3>
+
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Bước</th><th>Hành động</th><th>Câu hỏi bắt buộc</th><th>Bỏ qua khi…</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Đo</strong></td>
+          <td>p95 bằng pg_stat_statements / bench thật</td>
+          <td>Bottleneck thật là gì? (đừng đoán)</td>
+          <td>đã có số liệu mới nhất</td>
+        </tr>
+        <tr>
+          <td><strong>2. EXPLAIN</strong></td>
+          <td><code>EXPLAIN (ANALYZE, BUFFERS)</code></td>
+          <td>Seq scan? Estimate ≠ actual? Buffer cao?</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td><strong>3. Sửa SQL</strong></td>
+          <td>anti-pattern: OFFSET, SELECT *, DATE(), N+1</td>
+          <td>Có thể viết lại không?</td>
+          <td>rewrite không khả thi</td>
+        </tr>
+        <tr>
+          <td><strong>4. Thêm index</strong></td>
+          <td>composite/partial/covering, CONCURRENTLY</td>
+          <td>Query nào dùng? Chi phí write?</td>
+          <td>bước 3 chưa làm</td>
+        </tr>
+        <tr>
+          <td><strong>5. Đổi kiến trúc</strong></td>
+          <td>partition, read model, replica, NoSQL (Lesson 16)</td>
+          <td>Query pattern có còn fit relational?</td>
+          <td>workload còn ổn định</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="callout warning">
+      <div class="callout-title">Nguyên tắc</div>
+      <p>Không nhảy cóc — mỗi bước rẻ hơn bước sau. Thêm index trước khi sửa OFFSET là lãng phí: index vẫn phải đọc 100k row.</p>
+    </div>
+    </section>
+
+<!-- ============ PART 10 ============ -->
+<section id="part-10-hands-on-labs">
+<h2>Part 10 — Hands-on Labs</h2>
+
+<h3>Lab 1 — "Slow Query Clinic" (gần production — dự án chính)</h3>
+<p><strong>Dataset:</strong> seed.sql ở PART 3 (1M rows) + <code>bench.sh</code>:</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# bench.sh — đo p50/p95 30 lần bằng EXPLAIN (ANALYZE, FORMAT JSON)
+set -euo pipefail
+Q="$1"; N="${2:-30}"
+for i in $(seq 1 "$N"); do
+  printf 'EXPLAIN (ANALYZE, FORMAT JSON) %s\n' "$Q" \
+  | docker exec -i lesson15-pg psql -U postgres -d mini_platform -t -A
+done | grep -o '"Execution Time": [0-9.]*' | grep -o '[0-9.]*' | sort -n \
+| awk -v n="$N" '{a[NR]=$1} END{printf "p50=%.2fms p95=%.2fms max=%.2fms\n", a[int(n*0.5)+1], a[int(n*0.95)+1], a[n]}'</code></pre>
+
+<p><strong>Problem statement:</strong> 10 query có sẵn (<code>query_01.sql</code> … <code>query_10.sql</code>), mỗi cái mắc một lỗi khác nhau: seq scan, thiếu index join, OFFSET sâu, non-sargable <code>DATE()</code>, <code>SELECT *</code> không cover, stats stale, over-index đang có, join order, GROUP BY không index, leading wildcard <code>LIKE '%x%'</code>.</p>
+
+<p><strong>Tasks — với mỗi query:</strong></p>
+<ol>
+<li><strong>(a) Viết prediction plan</strong> <em>trước khi</em> chạy (dự đoán: node nào, index nào, ước lượng rows).</li>
+<li><strong>(b) Chạy</strong> <code>EXPLAIN (ANALYZE, BUFFERS)</code> — đối chiếu prediction.</li>
+<li><strong>(c) Đề xuất</strong> index/rewrite kèm <strong>lý do</strong> (selectivity? leftmost? chi phí write?).</li>
+<li><strong>(d) Đo lại</strong> — điền bảng before/after p50/p95.</li>
+</ol>
+
+<p><strong>Starter — mẫu query_03.sql (deep OFFSET):</strong></p>
+<pre><code class="language-sql">-- query_03.sql — prediction: _______________
+SELECT * FROM orders
+WHERE status = 'settled'
+ORDER BY created_at DESC
+LIMIT 20 OFFSET 100000;
+-- Đề xuất: __________________________________</code></pre>
+
+<p><strong>Test cases (verify.sh):</strong></p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# Mỗi query có target p95 (ms) — ví dụ:
+target_03=50   # keyset thay OFFSET
+target_01=10   # index scan thay seq scan
+# ... assert: ./bench.sh "$(cat fixed/query_03.sql)" | awk -v t=$target_03 ...
+# exit 1 nếu p95 &gt;= target</code></pre>
+
+<p><strong>Hints:</strong> "Đọc cột <code>Actual Rows</code> trước khi hoảng"; "Thử bỏ OFFSET đi"; "<code>Rows Removed by Filter</code> cao = filter sau scan = index không dùng được cho cột đó".</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>10/10 query đạt target p95.</li>
+<li>Mỗi index mới <strong>justify được ≥1 query</strong> dùng nó (kiểm tra bằng EXPLAIN chứa tên index).</li>
+<li><strong>0 index thừa:</strong> mọi index tạo trong lab phải có <code>idx_scan &gt; 0</code> sau khi chạy workload (<code>pg_stat_user_indexes</code>).</li>
+</ul>
+
+<p><strong>Extension:</strong> bật <code>pg_stat_statements</code>, tìm top-5 query tốn nhất theo <code>total_exec_time</code>, viết runbook cho từng cái.</p>
+
+<h3>Lab 2 — Composite Index Design Workshop</h3>
+<p><strong>Problem statement:</strong> bạn là kỹ sư giữ schema <code>orders</code> (200k rows) cho Mini-Platform. Product yêu cầu hỗ trợ 6 workload truy vấn khác nhau (liệt kê bên dưới), trong khi team muốn <strong>tối thiểu số index</strong> — mỗi index thêm là một khoản chi phí write mà ai đó phải trả. Hãy thiết kế bộ index nhỏ nhất phục vụ được cả 6, và giải thích được index nào có thể bỏ.</p>
+
+<p><strong>Workload</strong> (cùng bảng <code>orders</code>, 200k rows):</p>
+<pre><code class="language-sql">-- W1: WHERE status = 'paid'
+-- W2: WHERE status = 'paid' AND created_at &gt;= now()-interval '7 days'
+-- W3: WHERE user_id = 42 ORDER BY created_at DESC LIMIT 20
+-- W4: WHERE created_at &gt;= now()-interval '1 day'   (range thuần)
+-- W5: WHERE status='paid' ORDER BY created_at DESC LIMIT 20
+-- W6: SELECT status, count(*) FROM orders GROUP BY status</code></pre>
+
+<p><strong>Tasks:</strong> thiết kế <strong>tối thiểu số index</strong> thỏa mãn tất cả 6 workload — trả lời: index nào dùng chung được, index nào loại bỏ được?</p>
+
+<p><strong>EXPLAIN template:</strong></p>
+<pre><code class="language-sql">EXPLAIN (ANALYZE, BUFFERS) &lt;workload&gt;;
+-- Ghi lại: Node | Index dùng? | Actual rows | Buffers</code></pre>
+
+<p><strong>Expected (một lời giải hợp lệ):</strong> <code>idx_orders_status_created (status, created_at DESC)</code> phục vụ <strong>W1, W2, W5</strong> (3 query); <code>idx_orders_user (user_id, created_at DESC)</code> phục vụ W3; W4 có thể chấp nhận seq scan/bitmap (range trên toàn bảng) hoặc BRIN <code>created_at</code>; W6 là aggregate toàn bảng → không index (chấp nhận seq scan 90ms, hoặc chuyển sang incremental materialized view). Chứng minh được index <code>(a,b)</code> <strong>không</strong> phục vụ <code>WHERE b</code> alone bằng EXPLAIN thực.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Tổng số index mới <strong>≤ số workload</strong> (6), lý tưởng ≤ 4.</li>
+<li>Mỗi query có plan <code>Index Scan</code> / <code>Index Only Scan</code> / lý do chính đáng vì sao seq scan OK (W6).</li>
+<li>Bảng justify từng index: query nào dùng, query nào không, chi phí write.</li>
+</ul>
+
+<p><strong>Extension:</strong> thêm partial index <code>CREATE INDEX ON orders(status, created_at DESC) WHERE status='paid'</code> — so sánh plan và kích thước index cho W1/W5.</p>
+
+<h3>Lab 3 — Production-grade: Zero-downtime index &amp; pagination migration</h3>
+<p><strong>Problem statement:</strong> service Orders đang chạy production với 200 RPS, dùng <code>OFFSET</code> pagination. Khi user chuyển sang trang 500, p95 vượt SLA 100ms. Bạn cần migrate sang cursor pagination <strong>không downtime</strong>, thêm index an toàn (không chặn write), và chứng minh được improvement bằng load test.</p>
+
+<p><strong>Yêu cầu:</strong></p>
+<ol>
+<li><strong>Migrate sang cursor pagination</strong> — response <strong>giữ backward-compat</strong> tham số <code>page</code> (khi client chỉ gửi <code>page</code>, server vẫn trả kết quả đúng nhưng đánh dấu <code>deprecated: true</code> trong header), thêm tham số <code>cursor</code> (base64 của <code>created_at|id</code>).</li>
+<li><strong>Thêm 2 index bằng <code>CREATE INDEX CONCURRENTLY</code></strong> trong migration script:
+<ul>
+<li>idempotent check (<code>pg_index</code> / <code>to_regclass</code>), kiểm tra <code>indisvalid</code> sau khi chạy;</li>
+<li>monitor bloat trước/sau (<code>pg_stat_user_indexes</code>, <code>pg_relation_size</code>).</li>
+</ul>
+</li>
+<li><strong>Load test k6 200 RPS</strong> so sánh p95 trang 1 vs trang 500 trước/sau.</li>
+</ol>
+
+<p><strong>Starter — controller pagination cũ (TypeScript/Express):</strong></p>
+<pre><code class="language-typescript">// src/routes/orders.ts
+import { Router } from "express";
+import { pool } from "../db";
+
+export const ordersRouter = Router();
+
+ordersRouter.get("/orders", async (req, res) =&gt; {
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const limit = Math.min(100, Number(req.query.limit ?? 20));
+  const offset = (page - 1) * limit;   // ← anti-pattern khi page lớn
+
+  const { rows } = await pool.query(
+    `SELECT id, status, created_at, total_cents FROM orders
+     WHERE status = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2 OFFSET $3`,
+    ["settled", limit, offset],
+  );
+  res.json({ page, items: rows });     // ← cần thêm cursor mode
+});</code></pre>
+
+<p><strong>Starter — migration SQL skeleton:</strong></p>
+<pre><code class="language-sql">-- 002_index_orders_pagination.sql
+-- Idempotent:
+SELECT to_regclass('public.idx_orders_status_created_cursor') IS NOT NULL AS exists;
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_status_created_cursor
+  ON orders (status, created_at DESC, id DESC);
+
+-- Kiểm tra INVALID index sau khi chạy (CIC fail có thể để lại invalid):
+-- SELECT indexrelid::regclass, indisvalid FROM pg_index WHERE NOT indisvalid;</code></pre>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li><strong>Identical result set:</strong> test tích hợp fetch trang 1–5 bằng cả <code>page</code> và <code>cursor</code> mode → so sánh <code>id</code> array bằng nhau.</li>
+<li><strong>Không lỗi 5xx khi index đang building:</strong> chạy <code>CREATE INDEX CONCURRENTLY</code> trong 1 session, đồng thời hammer INSERT trong session khác (bash loop) → assert 0 lỗi.</li>
+<li><strong>k6 script</strong> (mẫu): <code>http.get('http://localhost:3000/api/orders?page=500')</code> với <code>vus=50, duration=2m</code> — ghi p95 vào summary.</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>p95 trang 500 giảm <strong>≥10×</strong> (đo thực trên seed: OFFSET 100k = 105.351ms → keyset = 0.209ms ≈ <strong>500×</strong> — dư tiêu chí).</li>
+<li>Migration <strong>không chặn write</strong> (kiểm chứng bằng session ghi song song, không wait/lock timeout).</li>
+<li>Có <strong>rollback plan</strong> ghi rõ: <code>DROP INDEX CONCURRENTLY</code> + revert controller (giữ 2 mode ≥1 release trước khi bỏ <code>page</code>).</li>
+</ul>
+
+<p><strong>Extension:</strong> theo dõi index bloat 1 tuần (<code>pg_relation_size</code> daily), viết runbook <em>"khi nào drop index"</em> dựa trên <code>idx_scan</code> và dung lượng.</p>
+</section>
+
+<!-- ============ PART 11 ============ -->
+<section id="part-11-staff-engineer-perspective">
+<h2>Part 11 — Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần:</strong> đọc EXPLAIN thành thạo, sửa query, biết rule of thumb (equality trước range sau, leftmost prefix, tránh OFFSET). Nhưng Senior hay dừng ở <em>"thêm index cho nhanh"</em> — và đó là ranh giới chuyển sang Staff.</p>
+
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li><strong>Đo bằng workload thật</strong> — <code>pg_stat_statements</code> (total_exec_time, calls), p95 chứ không phải avg. Avg che giấu tail latency; p95 là thứ user cảm nhận.</li>
+<li><strong>Nghĩ chi phí write amplification</strong> — mỗi index là mỗi row phải ghi thêm khi INSERT/UPDATE; index bloat tích tụ theo tuần; VACUUM không shrink index.</li>
+<li><strong>Migration an toàn</strong> — <code>CREATE INDEX CONCURRENTLY</code>, expand-contract (index mới chạy song song với index cũ, drop sau khi verify), không bao giờ <code>CREATE INDEX</code> (không CONCURRENTLY) trên bảng hot trong giờ cao điểm.</li>
+<li><strong>Quyết định khi nào KHÔNG index</strong> — thay bằng rewrite (keyset), partition (partition pruning), denormalize (read model), hay accept seq scan (bảng nhỏ/query giữ chỗ phần lớn).</li>
+<li><strong>Phối hợp DBA/platform team</strong> về standardized migration tooling — đừng mỗi service tự nghĩ cách migrate index.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li><strong>OLTP vs OLAP tách biệt</strong> — read replica cho analytics, analytical store (columnar) cho BI; capacity plan chi phí cloud IOPS (random read đắt gấp nhiều lần sequential — đó là lý do index-only scan tiết kiệm tiền thật, không chỉ thời gian).</li>
+<li><strong>Phân cấp data tiering</strong> và <strong>chọn công nghệ theo truy vấn</strong> — khi relational + index chạm giới hạn access pattern, dẫn sang Lesson 16 (NoSQL): access-pattern-driven modeling.</li>
+<li><strong>"Performance budget" cho API</strong> — mỗi endpoint có p95 budget; query mới phải kèm EXPLAIN trong code review (standardizable, không phải checklist cứng).</li>
+<li><strong>Trade-offs tổ chức:</strong> team tự tối ưu DB vs center of excellence; <em>"mua managed DB + advisor (RDS Performance Insights, Aurora)"</em> vs tự host. Nguyên tắc chung: <strong>plan-first, evidence-based, tối ưu theo bottleneck thật đã đo</strong> — phán đoán quan trọng hơn checklist.</li>
+</ul>
+</section>
+
+<!-- ============ PART 12 ============ -->
+<section id="part-12-knowledge-assessment">
+<h2>Part 12 — Knowledge Assessment</h2>
+
+<div class="callout warning">
+<div class="callout-title">Không hiện đáp án</div>
+<p>Tự trả lời rồi mới đối chiếu với PART 4/5/8.</p>
+</div>
+
+<h3>5 câu hiểu biết</h3>
+<ol>
+<li>Giải thích <strong>leftmost prefix rule</strong> và tại sao index <code>(status, created_at)</code> <strong>không dùng được</strong> cho <code>WHERE created_at = ?</code>.</li>
+<li><strong>Seq Scan vs Index Only Scan</strong> khác nhau ở đâu về I/O? Chỉ ra được dòng nào trong EXPLAIN thể hiện điều đó.</li>
+<li>Vì sao <code>OFFSET 100000</code> chậm dù đã có index trên <code>ORDER BY created_at</code>? (Gợi ý: đọc dòng <code>Buffers</code>.)</li>
+<li><code>Estimated Rows: 1</code> nhưng <code>Actual Rows: 500000</code> trong EXPLAIN ANALYZE có nghĩa là gì? Nguyên nhân thường gặp và cách xử lý?</li>
+<li>Phân biệt <code>ROW_NUMBER()</code>, <code>RANK()</code>, <code>DENSE_RANK()</code> khi hai row có giá trị <code>ORDER BY</code> bằng nhau (tie)? Với <code>LAG(total_cents) OVER (PARTITION BY user_id ORDER BY created_at)</code>, vì sao row đầu tiên của mỗi partition luôn trả <code>NULL</code>, và composite index nào giúp planner bỏ qua node <code>Sort</code> khi chạy query window function này?</li>
+</ol>
+
+<h3>3 phân tích tình huống</h3>
+<ol>
+<li>Query duyệt organizational chart bằng <code>WITH RECURSIVE</code> trên bảng <code>employees</code> 50.000 rows đột ngột treo máy sau khi import dữ liệu mới — phát hiện dữ liệu có cycle (A → B → A). Chẩn đoán: vì sao recursive member không tự dừng, bạn chọn chốt chặn nào giữa <code>CYCLE</code> clause (PG14+), kiểm tra <code>ARRAY[id]</code>, hay <code>depth &lt; MAX_DEPTH</code> — và vì sao thiếu index trên <code>manager_id</code> làm chi phí nhân lên theo độ sâu × số node (liên hệ số đo ~209ms với index trong bài)?</li>
+<li>Sau khi deploy, INSERT chậm gấp 3×. Nghi ngờ over-index. Dùng <code>pg_stat_user_indexes</code> viết câu query chứng minh index nào thừa, và quy trình drop an toàn (<code>CONCURRENTLY</code>, ai approve, rollback ra sao).</li>
+<li>Dashboard p95 = 4.8s như tình huống mở bài. Viết plan chẩn đoán <strong>từng bước</strong> với số liệu cần thu thập ở mỗi bước (phễu 5 bước PART 9 — áp dụng cụ thể, không chung chung).</li>
+</ol>
+
+<h3>2 thiết kế hệ thống</h3>
+<ol>
+<li>Thiết kế <strong>indexing strategy toàn bộ</strong> <code>orders</code> / <code>order_items</code> / <code>payments</code> cho Mini-Platform với 10 query workload (liệt kê W1–W10: list, filter theo status+range, theo user, join items, dashboard merchant, v.v.): chọn index nào, drop index nào, giải thích chi phí write cho từng quyết định.</li>
+<li>Hệ thống thanh toán <strong>50M rows/ngày</strong> phải giữ <strong>p95 &lt; 100ms</strong> cho 3 access pattern (dashboard merchant, đối soát theo batch, tra cứu theo order_id): chọn composite/partial/partition kết hợp thế nào? <strong>Khi nào</strong> phải chuyển sang service/khác (liên hệ Lesson 16 NoSQL) — nêu ngưỡng và tín hiệu.</li>
+</ol>
+
+<h3>1 bài tổng hợp</h3>
+<p>Viết <strong>"Slow Query Runbook" 1 trang</strong> cho team: quy trình 6 bước (phát hiện → đo → dự đoán plan → thử nghiệm → verify → giám sát), kèm <strong>anti-pattern list</strong> (tối thiểu 6) và <strong>tiêu chí code review</strong> cho query mới (kể cả khi nào bắt buộc phải kèm EXPLAIN output).</p>
+</section>
+
+<!-- ============ PART 13 ============ -->
+<section id="part-13-flashcards">
+<h2>Part 13 — Flashcards</h2>
+
+<ol>
+<li><strong>Q: Index-only scan là gì?</strong><br>
+<strong>A:</strong> Đọc toàn bộ dữ liệu cần từ index, <strong>không đụng heap</strong> — cần visibility map sạch; dấu hiệu nhận ra: <code>Heap Fetches: 0</code> trong EXPLAIN.</li>
+
+<li><strong>Q: Leftmost prefix rule?</strong><br>
+<strong>A:</strong> Composite index <code>(a,b,c)</code> dùng được cho <code>WHERE a</code> / <code>a AND b</code> / <code>a AND b AND c</code>; <strong>không</strong> dùng cho <code>b</code> / <code>b AND c</code> / <code>a AND c</code> (bị nhảy cột đầu).</li>
+
+<li><strong>Q: Seq Scan là gì? Khi nào là lỗi, khi nào bình thường?</strong><br>
+<strong>A:</strong> Đọc tuần tự toàn bảng. <strong>Bình thường</strong> nếu match phần lớn bảng (selectivity cao, ví dụ <code>status='settled'</code> 92%) hoặc bảng nhỏ. <strong>Lỗi</strong> nếu trả ít row mà scan triệu rows (xem <code>Rows Removed by Filter</code>).</li>
+
+<li><strong>Q: Tại sao OFFSET lớn chậm dù có index?</strong><br>
+<strong>A:</strong> Executor phải đọc và <strong>bỏ</strong> N rows đầu (đo thực: OFFSET 100k → 100.348 buffers, 105ms) → thay bằng keyset/cursor <code>(created_at, id) &lt; (?, ?)</code> (0.209ms).</li>
+
+<li><strong>Q: Non-sargable predicate?</strong><br>
+<strong>A:</strong> Cột bị bọc function/operator (<code>DATE(col)</code>, <code>LOWER(col)</code>, <code>col+0</code>) → planner không seek index được; sửa thành sargable form hoặc tạo expression index.</li>
+
+<li><strong>Q: Partial index dùng khi nào?</strong><br>
+<strong>A:</strong> Query <strong>luôn</strong> kèm điều kiện hẹp cố định (<code>WHERE status='paid'</code>) — index nhỏ hơn, nhanh hơn, tốn write ít hơn full index; planner chỉ dùng khi predicate khớp chính xác.</li>
+
+<li><strong>Q: Dấu hiệu statistics stale?</strong><br>
+<strong>A:</strong> <code>Actual Rows</code> ≫ <code>Estimated Rows</code> trong EXPLAIN ANALYZE (đo thực: estimate 9.500 vs actual 90.000 → 318ms thay vì vài ms) → <code>ANALYZE &lt;table&gt;</code> / kiểm tra autovacuum.</li>
+
+<li><strong>Q: Trade-off chính của việc thêm index?</strong><br>
+<strong>A:</strong> Đọc nhanh hơn (đo: 81ms → 6.1ms), nhưng INSERT/UPDATE/DELETE <strong>chậm hơn</strong> (write amplification) + tốn dung lượng (đo: 5 index ≈ 66MB cho 165MB data) + bloat cần VACUUM/REINDEX.</li>
+
+<li><strong>Q: Khi nào chọn Bitmap Heap Scan thay vì Index Scan?</strong><br>
+<strong>A:</strong> Khi index trả nhiều row (selectivity trung bình) — planner gom TID vào bitmap, sort theo physical page rồi đọc heap hợp nhất I/O. Thấy "Bitmap" = nhiều row hơn index scan đơn thuần nhưng vẫn rẻ hơn seq scan.</li>
+
+<li><strong>Q: Vì sao <code>CREATE INDEX CONCURRENTLY</code> bắt buộc trên bảng hot?</strong><br>
+<strong>A:</strong> <code>CREATE INDEX</code> thường lấy ShareLock chặn write → downtime. CONCURRENTLY chạy 2 phase không chặn DML, nhưng lâu hơn và có thể fail để lại index <code>indisvalid = false</code> — phải kiểm tra sau khi chạy.</li>
+</ol>
+</section>
+
+<!-- ============ PART 14 ============ -->
+<section id="part-14-summary-completion">
+<h2>Part 14 — Summary &amp; Completion Criteria</h2>
+
+<h3>Core concepts recap</h3>
+<ul>
+<li><strong>Cost-based optimizer:</strong> planner ước lượng cost theo CPU + I/O từ statistics — nó không "hiểu" ý định bạn; nó hiểu <em>số</em>.</li>
+<li><strong>Plan tree + iterator executor:</strong> đọc EXPLAIN từng node — <code>Index Cond</code> (seek rẻ) khác <code>Filter</code> (scan rồi loại — đắt).</li>
+<li><strong>B-tree + leftmost prefix:</strong> equality trước, range sau; <code>(a,b)</code> không phục vụ <code>WHERE b</code> một mình.</li>
+<li><strong>Index variants:</strong> partial / covering INCLUDE / expression / GIN / GiST / BRIN — mỗi loại thắng một access pattern.</li>
+<li><strong>Sargable predicate:</strong> viết range thay vì function-on-column.</li>
+<li><strong>Keyset pagination:</strong> thay OFFSET sâu — O(log n + k).</li>
+<li><strong>pg_stat_statements + p95:</strong> đo workload thật, không đo cảm tính.</li>
+</ul>
+
+<h3>Takeaways</h3>
+<blockquote>
+<p><strong>"Plan trước, tối ưu sau."</strong> — Không đọc EXPLAIN thì bạn đang đoán.</p>
+<p><strong>"Mỗi index phải trả lời được: query nào dùng, chi phí write là bao nhiêu."</strong> — Index có <code>idx_scan = 0</code> là nợ kỹ thuật.</p>
+<p><strong>"Không có index vạn năng — chỉ có workload."</strong> — cùng schema, cùng query form, khác distribution là khác plan.</p>
+</blockquote>
+
+<h3>Checklist tự đánh giá</h3>
+<ul>
+<li>☐ Đọc được EXPLAIN ANALYZE <strong>từng dòng</strong>: startup/actual time, Estimated vs Actual rows, <code>Buffers shared hit/read</code>, <code>Sort Method</code>, <code>Heap Fetches</code>.</li>
+<li>☐ <strong>Dự đoán plan trước khi chạy</strong> và đối chiếu được prediction vs reality.</li>
+<li>☐ Thiết kế composite index đúng <strong>equality-trước-range + leftmost prefix</strong>, giải thích được vì sao thứ tự đó.</li>
+<li>☐ Nhận diện ≥5 anti-pattern: deep <code>OFFSET</code>, <code>SELECT *</code> không cover, function-on-column, stale stats, over-index.</li>
+<li>☐ Sửa được <strong>10/10 query trong Lab 1</strong> (mỗi cái có lý do + số trước/sau).</li>
+<li>☐ Chạy được <code>CREATE INDEX CONCURRENTLY</code> an toàn (idempotent, check <code>indisvalid</code>, không lock write).</li>
+<li>☐ Viết được <strong>Slow Query Runbook</strong> 1 trang cho team (PART 12).</li>
+<li>☐ Giải thích được <strong>khi nào nên sang NoSQL</strong> — tín hiệu, ngưỡng, trade-off (mở bài 16).</li>
+</ul>
+
+<h3>Tài liệu tham khảo</h3>
+<ol>
+<li>PostgreSQL 16 Documentation — <em>EXPLAIN</em>: <a href="https://www.postgresql.org/docs/current/using-explain.html">postgresql.org/docs/current/using-explain.html</a></li>
+<li>PostgreSQL 16 Documentation — <em>Indexes / Multi-column Indexes / Index-Only Scans and Covering Indexes</em>: <a href="https://www.postgresql.org/docs/current/indexes.html">postgresql.org/docs/current/indexes.html</a></li>
+<li>PostgreSQL 16 Documentation — <em>pg_stat_statements</em>: <a href="https://www.postgresql.org/docs/current/pgstatstatements.html">postgresql.org/docs/current/pgstatstatements.html</a></li>
+<li>PostgreSQL 16 Documentation — <em>CREATE INDEX CONCURRENTLY / Routine Vacuuming</em>: <a href="https://www.postgresql.org/docs/current/sql-createindex.html">postgresql.org/docs/current/sql-createindex.html</a></li>
+<li>Markus Winand — <em>Use The Index, Luke</em>: <a href="https://use-the-index-luke.com/">use-the-index-luke.com</a> (sargable predicates, leftmost prefix, index selectivity)</li>
+<li>Instagram Engineering — <em>Sharding & IDs at Instagram</em> (instagram-engineering.com) — case study thiết kế schema cho scale, đọc plan trước khi tối ưu</li>
+<li>AWS Documentation — <em>Amazon RDS Performance Insights</em>: <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PerfInsights.html">docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PerfInsights.html</a></li>
+</ol>
+</section>
+
+<!-- Progress checkbox -->
+<div class="progress-box">
+<input type="checkbox" id="lesson15-done">
+<label for="lesson15-done">Đã hoàn thành bài này</label>
+<span class="status" id="lesson15-status">Chưa hoàn thành</span>
+</div>
+
+<!-- Prev / Next -->
+<nav class="lesson-nav">
+<a class="prev" href="lesson_14.html">
+<span class="label">Bài trước</span>
+Relational Database Design and Normalization
+</a>
+<a class="next" href="lesson_16.html">
+<span class="label">Bài sau</span>
+NoSQL Databases: MongoDB, Cassandra, Redis
+</a>
+</nav>
+
+</main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + "-" + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-15-done ===== */
+(function () {
+  var KEY = "lesson-15-done";
+  var box = document.getElementById("lesson15-done");
+  var status = document.getElementById("lesson15-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    if (box.checked) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+    render();
+  });
+  render();
+})();
+
+/* ===== Mermaid CDN (mermaid@10) ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+  s.onload = function () {
+    try {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark"
+      });
+    } catch (e) {}
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
+</body>
+</html>

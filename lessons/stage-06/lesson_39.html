@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 39: Event-Driven Architecture & CQRS</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Header */
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Navigation */
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-hover);
+    }
+
+    /* TOC */
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .toc ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .toc li {
+      margin: 0.25rem 0;
+    }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-color);
+    }
+
+    .toc .toc-h3 {
+      padding-left: 1rem;
+      font-size: 0.85rem;
+    }
+
+    /* Content */
+    .lesson-content {
+      background: var(--bg-primary);
+      padding: 2rem 0;
+    }
+
+    .lesson-content h2 {
+      font-size: 1.75rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 {
+      font-size: 1.35rem;
+      margin: 2rem 0 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content h4 {
+      font-size: 1.15rem;
+      margin: 1.5rem 0 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content p {
+      margin: 1rem 0;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .lesson-content li {
+      margin: 0.5rem 0;
+    }
+
+    .lesson-content strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .lesson-content em {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    /* Code blocks */
+    .lesson-content pre {
+      position: relative;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lesson-content pre code {
+      display: block;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    .copy-btn.copied {
+      background: var(--success-color);
+      color: white;
+    }
+
+    .lesson-content code:not(pre code) {
+      background: var(--bg-tertiary);
+      padding: 0.125rem 0.375rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      color: var(--accent-color);
+    }
+
+    /* Tables */
+    .lesson-content table {
+      width: 100%;
+      margin: 1.5rem 0;
+      border-collapse: collapse;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lesson-content th {
+      background: var(--bg-tertiary);
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .lesson-content td {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .lesson-content tr:last-child td {
+      border-bottom: none;
+    }
+
+    .lesson-content tr:hover {
+      background: var(--bg-tertiary);
+    }
+
+    /* Callouts */
+    .callout {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid;
+      border-radius: 4px;
+      background: var(--bg-secondary);
+    }
+
+    .callout-info {
+      background: var(--callout-info-bg);
+      border-color: var(--callout-info-border);
+    }
+
+    .callout-warning {
+      background: var(--callout-warning-bg);
+      border-color: var(--callout-warning-border);
+    }
+
+    .callout-danger {
+      background: var(--callout-danger-bg);
+      border-color: var(--callout-danger-border);
+    }
+
+    .callout-success {
+      background: var(--callout-success-bg);
+      border-color: var(--callout-success-border);
+    }
+
+    .callout-title {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    /* Blockquote */
+    .lesson-content blockquote {
+      margin: 1.5rem 0;
+      padding: 1rem 1.5rem;
+      border-left: 4px solid var(--accent-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    /* Progress checkbox */
+    .progress-section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox input[type="checkbox"] {
+      width: 1.5rem;
+      height: 1.5rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox label {
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    /* Mermaid */
+    .mermaid {
+      margin: 2rem 0;
+      text-align: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .lesson-header h1 {
+        font-size: 1.5rem;
+      }
+
+      .lesson-content h2 {
+        font-size: 1.5rem;
+      }
+
+      .lesson-content h3 {
+        font-size: 1.25rem;
+      }
+
+      .toc {
+        position: static;
+        max-height: none;
+      }
+
+      .lesson-nav {
+        flex-direction: column;
+      }
+    }
+
+    /* Layout with TOC */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 39: Event-Driven Architecture & CQRS — Tách Write/Read Model cho hệ thống phân tán</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🏗️ Module: Architecture</span>
+        <span>📖 Lesson 39</span>
+        <span>⏱️ 90–120 phút</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="../stage-05/lesson_38.html">← Bài 38: Async Processing and Backpressure</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_40.html">Bài 40: Event Sourcing and Temporal Modeling →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+        <h2 id="part-1-learning-objectives">PART 1 — Learning Objectives</h2>
+<p><strong>Tên bài:</strong> "Event-Driven Architecture &amp; CQRS: Tách Write/Read Model cho hệ thống phân tán"</p>
+<p><strong>Module:</strong> Architecture (Stage 6) — Lesson 39.</p>
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+<ol>
+<li>Giải thích EDA bằng first principles — tại sao <em>temporal coupling</em> (coupling theo thời gian) là gốc rễ vấn đề của kiến trúc đồng bộ chặt.</li>
+<li>Phân biệt <strong>Command</strong> vs <strong>Event</strong>, và vì sao Command không phải là Event (từ ngữ nghĩa, tính bất biến, khả năng bị từ chối).</li>
+<li>Implement CQRS: tách <strong>Write model</strong> (normalized, transactional) khỏi <strong>Read model</strong> (denormalized, tối ưu cho view), với eventual consistency và projection.</li>
+<li>Chọn đúng pattern: sync request/response vs pub/sub vs CQRS — và khi nào <strong>không</strong> cần CQRS.</li>
+<li>Phát hiện &amp; xử lý các lỗi đặc thù: dual-write problem, ordering violation, poison message, read-model drift.</li>
+</ol>
+<p><strong>Điều kiện tiên quyết:</strong> Lesson 38 (Async Processing &amp; Backpressure — queue, consumer lag, ACK/NACK), kiến thức REST/DB cơ bản, module trước về messaging.</p>
+<p><strong>Thời gian ước tính:</strong> 90–120 phút (đọc 40', lab 50', assessment 30').</p>
+<p><strong>Liên hệ bài trước/sau:</strong> Bài 38 đã giới thiệu backpressure &amp; async queue — bài này dùng đúng các primitives đó để xây các pattern kiến trúc phía trên. Bài 40 mở rộng bằng Event Sourcing (event là nguồn sự thật duy nhất, thay vì chỉ là tín hiệu).</p>
+<hr>
+<h2 id="part-2-problem-first">PART 2 — Problem First</h2>
+<p><strong>Kịch bản production:</strong> Hệ thống thương mại điện tử (flash-sale, Black Friday):</p>
+<ul>
+<li>API <code>GET /products/{id}</code> phục vụ <strong>50k RPS</strong> để xem chi tiết + tồn kho, nhưng chỉ ~<strong>200 RPS</strong> là ghi (đặt hàng, chỉnh giá, cập nhật tồn kho).</li>
+<li>Database quan hệ duy nhất: mọi read-heavy query (<code>JOIN</code> 5 bảng, filter full-text, aggregate doanh thu theo giờ) phải chạy trên <strong>cùng connection pool</strong> với write transaction — lock contention, p99 read tăng từ 30ms lên <strong>2.5s</strong>.</li>
+<li>Đơn đặt hàng cần gọi đồng bộ <strong>8 service</strong> (inventory, payment, shipping, loyalty...) qua HTTP — một service down = toàn bộ checkout timeout. "Temporal coupling" buộc mọi thứ phải online cùng lúc.</li>
+</ul>
+<p><strong>Câu hỏi mở:</strong></p>
+<ol>
+<li>Làm sao tách "đọc" khỏi "ghi" mà không tạo dual-write inconsistency?</li>
+<li>Làm sao service A thông báo "đã đặt hàng" cho 7 service khác mà <strong>không cần biết chúng là ai</strong>, và không chết theo nếu chúng chết?</li>
+</ol>
+<p>Đó chính là hai câu hỏi mà Event-Driven Architecture (EDA) và CQRS trả lời.</p>
+<hr>
+<h2 id="part-3-runnable-code-first">PART 3 — Runnable Code First</h2>
+<h3 id="code-a-typescript-minimal-eda-pubsub-cqrs-read-model-projection">Code A — TypeScript: minimal EDA pub/sub + CQRS read-model projection</h3>
+<p>Không cần broker (in-memory EventEmitter để demo; trong production đổi sang Kafka/RabbitMQ — chỉ cần thay lớp <code>EventBus</code>).</p>
+<p><strong>File <code>cqrs_demo.ts</code>:</strong></p>
+<pre><code class="language-typescript">// cqrs_demo.ts — EDA + CQRS demo (TypeScript, Node.js)
+// Chạy: npx tsx cqrs_demo.ts   hoặc   node --experimental-strip-types cqrs_demo.ts
+
+// ---------- DomainEvent ----------
+interface DomainEvent {
+  id: string;            // unique — dùng làm idempotency key
+  type: string;          // "OrderPlaced" (past tense!)
+  aggregateId: string;   // partition key trong broker thật
+  payload: Record&lt;string, unknown&gt;;
+  occurredAt: number;
+  version: number;       // sequence trong aggregate — detect gap/reorder
+}
+
+// ---------- EventBus (in-memory; swap sang Kafka/RabbitMQ ở đây) ----------
+type Handler = (e: DomainEvent) =&gt; Promise&lt;void&gt; | void;
+
+class EventBus {
+  private handlers = new Map&lt;string, Handler[]&gt;();
+  private processed = new Set&lt;string&gt;(); // idempotency: dedup theo event.id
+
+  subscribe(type: string, h: Handler): void {
+    const list = this.handlers.get(type) ?? [];
+    list.push(h);
+    this.handlers.set(type, list);
+  }
+
+  async publish(e: DomainEvent): Promise&lt;void&gt; {
+    if (this.processed.has(e.id)) {
+      console.log(`  [bus] duplicate ${e.id} — skip (at-least-once demo)`);
+      return;
+    }
+    this.processed.add(e.id);
+    for (const h of this.handlers.get(e.type) ?? []) {
+      await h(e); // trong broker thật: publish xong là ACK, handler chạy ở consumer
+    }
+  }
+}
+
+// ---------- WRITE MODEL ----------
+class Order {
+  id: string;
+  productId: string;
+  qty: number;
+  status: "pending" | "placed";
+  version: number;
+
+  constructor(
+    id: string,
+    productId: string,
+    qty: number,
+    status: "pending" | "placed" = "pending",
+    version = 0,
+  ) {
+    this.id = id;
+    this.productId = productId;
+    this.qty = qty;
+    this.status = status;
+    this.version = version;
+  }
+}
+
+const writeModel = new Map&lt;string, Order&gt;(); // write store (transactional)
+
+class OrderService {
+  private bus: EventBus;
+
+  constructor(bus: EventBus) {
+    this.bus = bus;
+  }
+
+  placeOrder(cmd: { orderId: string; productId: string; qty: number }): DomainEvent {
+    // 1. validate command
+    if (cmd.qty &lt;= 0) throw new Error("INVALID_COMMAND: qty must be &gt; 0");
+    if (writeModel.has(cmd.orderId)) throw new Error("INVALID_COMMAND: order exists");
+
+    // 2. mutate aggregate
+    const order = new Order(cmd.orderId, cmd.productId, cmd.qty, "placed", 1);
+    writeModel.set(order.id, order); // commit state (demo: synchronous)
+
+    // 3. publish event SAU commit — production: ghi vào outbox cùng transaction
+    const event: DomainEvent = {
+      id: `evt_${cmd.orderId}_${order.version}`,
+      type: "OrderPlaced",
+      aggregateId: order.id,
+      payload: { productId: order.productId, qty: order.qty, status: order.status },
+      occurredAt: Date.now(),
+      version: order.version,
+    };
+    return event;
+  }
+}
+
+// ---------- READ MODEL (projection) ----------
+interface OrderSummary {
+  orderId: string;
+  productId: string;
+  qty: number;
+  status: string;
+  placedAt: number;
+}
+
+const readModel = new Map&lt;string, OrderSummary&gt;(); // denormalized read store
+
+class OrderSummaryProjector {
+  private lagMs: number;
+
+  constructor(lagMs = 500) {
+    this.lagMs = lagMs;
+  }
+
+  register(bus: EventBus): void {
+    bus.subscribe("OrderPlaced", async (e) =&gt; {
+      // giả lập projection chậm (I/O tới read store)
+      await new Promise((r) =&gt; setTimeout(r, this.lagMs));
+      const p = e.payload as { productId: string; qty: number; status: string };
+      readModel.set(e.aggregateId, {
+        orderId: e.aggregateId,
+        productId: p.productId,
+        qty: p.qty,
+        status: p.status,
+        placedAt: e.occurredAt,
+      });
+      console.log(`  [projector] projected ${e.aggregateId} (lag=${this.lagMs}ms)`);
+    });
+  }
+}
+
+// ---------- helpers ----------
+const sleep = (ms: number) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+
+async function eventually(
+  cond: () =&gt; boolean, tries = 20, intervalMs = 50,
+): Promise&lt;boolean&gt; {
+  for (let i = 0; i &lt; tries; i++) {
+    if (cond()) return true;
+    await sleep(intervalMs);
+  }
+  return cond();
+}
+
+// ---------- main ----------
+async function main() {
+  const bus = new EventBus();
+  const projector = new OrderSummaryProjector(500); // projection lag 500ms
+  projector.register(bus);
+  const orders = new OrderService(bus);
+
+  console.log("== 1. Write path ==");
+  const evt = orders.placeOrder({ orderId: "O-1001", productId: "P-42", qty: 2 });
+  console.log(`  write OK: order O-1001 committed, event ${evt.type}/${evt.id}`);
+
+  console.log("\n== 2. Read-your-write ngay sau write (chưa projection) ==");
+  const immediate = readModel.get("O-1001");
+  console.log(`  readModel.get(O-1001) = ${immediate ? JSON.stringify(immediate) : "undefined"} `);
+  console.log(`  -&gt; read-your-write: CHƯA sẵn sàng (eventual consistency window)`);
+
+  console.log("\n== 3. Publish → projector chạy async (500ms lag) ==");
+  await bus.publish(evt);
+  // publish() await handler → thực tế broker tách consumer; đây là demo
+  console.log(`  after publish await: readModel has O-1001 = ${readModel.has("O-1001")}`);
+
+  console.log("\n== 4. Poll đến khi read-model khớp write-model ==");
+  const synced = await eventually(
+    () =&gt; readModel.get("O-1001")?.status === writeModel.get("O-1001")?.status,
+    20, 50,
+  );
+  console.log(`  synced = ${synced}`);
+  console.log(`  read  : ${JSON.stringify(readModel.get("O-1001"))}`);
+  console.log(`  write : ${JSON.stringify({ id: "O-1001", status: writeModel.get("O-1001")?.status })}`);
+
+  console.log("\n== 5. Idempotency: publish lại cùng event ==");
+  await bus.publish(evt); // duplicate → handler không chạy lại
+  console.log(`  readModel size = ${readModel.size} (không nhân đôi)`);
+
+  // ASSERTION
+  const ok = synced &amp;&amp; readModel.size === 1
+    &amp;&amp; readModel.get("O-1001")?.qty === writeModel.get("O-1001")?.qty;
+  console.log(`\nASSERT: ${ok ? "PASS" : "FAIL"} — readModel === writeModel sau eventual sync`);
+  if (!ok) process.exit(1);
+}
+
+main();
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Node 22+ (strip types trực tiếp):
+node --experimental-strip-types cqrs_demo.ts
+# hoặc qua tsx (khuyên dùng):
+npx tsx cqrs_demo.ts
+</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code class="language-none">== 1. Write path ==
+  write OK: order O-1001 committed, event OrderPlaced/evt_O-1001_1
+
+== 2. Read-your-write ngay sau write (chưa projection) ==
+  readModel.get(O-1001) = undefined
+  -&gt; read-your-write: CHƯA sẵn sàng (eventual consistency window)
+
+== 3. Publish → projector chạy async (500ms lag) ==
+  [projector] projected O-1001 (lag=500ms)
+  after publish await: readModel has O-1001 = true
+
+== 4. Poll đến khi read-model khớp write-model ==
+  synced = true
+  read  : {"orderId":"O-1001","productId":"P-42","qty":2,"status":"placed","placedAt":...}
+  write : {"id":"O-1001","status":"placed"}
+
+== 5. Idempotency: publish lại cùng event ==
+  [bus] duplicate evt_O-1001_1 — skip (at-least-once demo)
+  readModel size = 1 (không nhân đôi)
+
+ASSERT: PASS — readModel === writeModel sau eventual sync
+</code></pre>
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Command validation</strong> — <code>placeOrder</code> kiểm tra command trước, từ chối nếu sai (command có thể bị reject; event thì không).</li>
+<li><strong>Aggregate state change</strong> — mutate <code>Order</code> rồi ghi vào write store (transaction commit trong production).</li>
+<li><strong>Event emit sau commit</strong> — event là <em>fact</em> đã xảy ra, chỉ được phát khi state đã thay đổi. Production: ghi event vào <strong>outbox table cùng transaction</strong> rồi relay sang broker (xem Part 4).</li>
+<li><strong>Projector</strong> — subscriber duy nhất, ghi read-model denormalized. Lag 500ms mô phỏng eventual consistency.</li>
+<li><strong>Query</strong> — <code>GET /orders/:id/summary</code> đọc từ read model, không đụng write DB.</li>
+<li><strong>Idempotency</strong> — <code>processed</code> set (inbox pattern) chặn duplicate; production dùng table/Redis SETNX có TTL.</li>
+</ol>
+<p><strong>Cách kiểm tra:</strong> assertion ở cuối tự poll (<code>eventually</code>, 20 lần × 50ms) và exit code 1 nếu fail — dùng được trong CI.</p>
+<h3 id="code-b-java-17-cùng-domain-2-model-benchmark">Code B — Java 17: cùng domain, 2 model, benchmark</h3>
+<p><strong>File <code>CqrsDemo.java</code></strong> (single-file source launch, Java 17+, dùng H2 in-memory):</p>
+<pre><code class="language-java">// CqrsDemo.java — Java 17 single-file source launch
+// Chạy: java -cp h2.jar CqrsDemo.java   (cần jar H2, vd h2-2.2.224.jar, trong cùng thư mục)
+// Benchmark: write-model (JOIN 2 bảng) vs read-model (denormalized, chỉ-đọc)
+
+import java.sql.*;
+import java.util.*;
+
+public class CqrsDemo {
+  // ---------- Command (write) model: normalized ----------
+  record ProductRow(long id, String name, long categoryId, long priceCents, int stock) {}
+
+  // ---------- Query (read) model: denormalized — category name đã JOIN sẵn ----------
+  record ProductView(long id, String name, String categoryName, long priceCents, int stock) {}
+
+  static Connection open() throws Exception {
+    return DriverManager.getConnection(
+      "jdbc:h2:mem:cqrs;DB_CLOSE_DELAY=-1", "sa", "");
+  }
+
+  static void seed(Connection c) throws Exception {
+    try (Statement s = c.createStatement()) {
+      s.execute("DROP ALL OBJECTS");
+      s.execute("CREATE TABLE category(id BIGINT PRIMARY KEY, name VARCHAR(100))");
+      s.execute("CREATE TABLE product(id BIGINT PRIMARY KEY, name VARCHAR(100)," +
+                " category_id BIGINT, price_cents BIGINT, stock INT)");
+      // read model: category đã JOIN sẵn → không cần JOIN khi query
+      s.execute("CREATE TABLE product_view(id BIGINT PRIMARY KEY, name VARCHAR(100)," +
+                " category_name VARCHAR(100), price_cents BIGINT, stock INT)");
+      s.execute("INSERT INTO category VALUES (1,'Electronics'),(2,'Books'),(3,'Home')");
+      String[] catNames = {"Electronics", "Books", "Home"};
+      for (int i = 1; i &lt;= 1000; i++) {
+        int cat = (i % 3) + 1;
+        s.execute("INSERT INTO product VALUES (" + i + ",'Product " + i + "'," +
+                  cat + "," + (1000 + i) + "," + (i % 50) + ")");
+        s.execute("INSERT INTO product_view VALUES (" + i + ",'Product " + i +
+                  "','" + catNames[cat - 1] + "'," + (1000 + i) + "," + (i % 50) + ")");
+      }
+    }
+  }
+
+  // Query 1 — write model: bắt buộc JOIN category
+  static long queryWriteModel(Connection c) throws Exception {
+    long sum = 0;
+    try (PreparedStatement p = c.prepareStatement(
+        "SELECT p.id, p.name, cat.name, p.price_cents FROM product p " +
+        "JOIN category cat ON cat.id = p.category_id WHERE p.stock &gt; 0 LIMIT 100");
+         ResultSet rs = p.executeQuery()) {
+      while (rs.next()) sum += rs.getLong(4);
+    }
+    return sum;
+  }
+
+  // Query 2 — read model: không JOIN, cột sẵn trong view
+  static long queryReadModel(Connection c) throws Exception {
+    long sum = 0;
+    try (PreparedStatement p = c.prepareStatement(
+        "SELECT id, name, category_name, price_cents FROM product_view WHERE stock &gt; 0 LIMIT 100");
+         ResultSet rs = p.executeQuery()) {
+      while (rs.next()) sum += rs.getLong(4);
+    }
+    return sum;
+  }
+
+  static double bench(java.util.function.Supplier&lt;Long&gt; q, int rounds) {
+    q.get(); // warmup JIT
+    long t0 = System.nanoTime();
+    long acc = 0;
+    for (int i = 0; i &lt; rounds; i++) acc += q.get();
+    long t1 = System.nanoTime();
+    if (acc == 0) throw new AssertionError("empty result");
+    return (t1 - t0) / 1_000_000.0 / rounds; // ms/query trung bình
+  }
+
+  public static void main(String[] args) throws Exception {
+    try (Connection c = open()) {
+      seed(c);
+      final Connection conn = c;
+      int ROUNDS = 1000;
+
+      double wMs = bench(() -&gt; { try { return queryWriteModel(conn); } catch (Exception e) { throw new RuntimeException(e); } }, ROUNDS);
+      double rMs = bench(() -&gt; { try { return queryReadModel(conn); } catch (Exception e) { throw new RuntimeException(e); } }, ROUNDS);
+
+      System.out.println("== CQRS demo: Write model vs Read model ==");
+      System.out.printf("Write model (JOIN category)   : %.3f ms/query  (1000 vòng)%n", wMs);
+      System.out.printf("Read  model (denormalized)    : %.3f ms/query  (1000 vòng)%n", rMs);
+      System.out.printf("Speedup                       : %.1fx%n", wMs / rMs);
+      System.out.println();
+      System.out.println("NOTE: đây là demo H2 in-memory — benchmark thực tế phụ thuộc");
+      System.out.println("workload, lock contention, cache, dữ liệu thật. Số liệu mang tính minh họa.");
+      System.out.println();
+      System.out.println("Trade-off: write model phải JOIN khi query (đúng dữ liệu nguồn),");
+      System.out.println("read model nhanh hơn nhưng phải thực hiện projection từ event để giữ nhất quán.");
+    }
+  }
+}
+</code></pre>
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash"># Cần jar H2 (vd h2-2.2.224.jar — tải từ https://www.h2database.com/html/download.html)
+java -cp h2.jar CqrsDemo.java   # Java 17+ (single-file source launch, không cần javac trước)
+</code></pre>
+<p><strong>Kết quả mong đợi (mang tính minh họa — số ms tùy máy):</strong></p>
+<pre><code class="language-none">== CQRS demo: Write model vs Read model ==
+Write model (JOIN category)   : 0.0xx ms/query  (1000 vòng)
+Read  model (denormalized)    : 0.0xx ms/query  (1000 vòng)
+Speedup                       : ~2–3x (tùy máy)
+
+NOTE: đây là demo H2 in-memory — benchmark thực tế phụ thuộc
+workload, lock contention, cache, dữ liệu thật. Số liệu mang tính minh họa.
+
+Trade-off: write model phải JOIN khi query (đúng dữ liệu nguồn),
+read model nhanh hơn nhưng phải thực hiện projection từ event để giữ nhất quán.
+</code></pre>
+<p><strong>Cách kiểm tra chung:</strong> mỗi code block có comment <code>EXPECT</code>/expected output khớp output thật; nút copy; hướng dẫn chạy đã liệt kê cho từng OS (bash/zsh; Windows dùng <code>npx tsx</code> hoặc <code>java -cp h2.jar CqrsDemo.java</code> trong PowerShell).</p>
+<hr>
+<h2 id="part-4-first-principles-explanation">PART 4 – First Principles Explanation</h2>
+<h3 id="bản-chất-2-trục-coupling">Bản chất: 2 trục coupling</h3>
+<ul>
+<li><strong>Spatial coupling</strong> — biết nhau (phải biết địa chỉ/endpoint của đối phương).</li>
+<li><strong>Temporal coupling</strong> — <em>phải cùng thời gian</em> (đối phương phải online đúng lúc mình gọi).</li>
+</ul>
+<p>RPC/HTTP đồng bộ bắt <strong>cả hai trục</strong>. Event chỉ giữ spatial (biết channel/topic) và <strong>bỏ temporal</strong>: người gửi không cần người nhận online. Đây là lợi ích gốc rễ, mọi thứ khác (retry, fan-out, resilience) đều suy ra từ đây.</p>
+<h3 id="what-why-how-internals">What / Why / How / Internals</h3>
+<ul>
+<li><strong>Event</strong> = "fact that happened" — bất biến, quá khứ: <code>OrderPlaced</code>, <code>StockReserved</code>. Không thể từ chối một sự thật đã xảy ra.</li>
+<li><strong>Command</strong> = "intent to do" — có thể bị từ chối (<code>PlaceOrder</code> → 409 nếu hết hàng).</li>
+<li><strong>EDA</strong> = hệ thống giao tiếp bằng việc phát/tiếp nhận sự kiện qua channel (broker): Kafka, RabbitMQ, SNS/SQS, EventBridge, NATS.</li>
+<li><strong>CQRS</strong> = tách <strong>command model</strong> (write: normalized, transactional, đúng business rules) khỏi <strong>query model</strong> (read: denormalized, tối ưu cho từng view).</li>
+</ul>
+<h3 id="lifecycle-data-flow">Lifecycle / data flow</h3>
+<pre><code class="language-none">Command → validate/aggregate → transaction commit (kèm outbox)
+  → outbox relay (poller/CDC) → broker
+  → subscribers (projectors) → read store → Query API
+</code></pre>
+<ul>
+<li><strong>At-least-once delivery</strong> → handler <strong>bắt buộc idempotent</strong>.</li>
+<li>Broker <strong>không</strong> là source of truth (khác Event Sourcing — Bài 40).</li>
+</ul>
+<h3 id="đảm-bảo-atomicity-dual-write-problem">Đảm bảo atomicity: Dual-write problem</h3>
+<p>Ghi DB rồi publish broker là <strong>2 thao tác không atomic</strong>: commit OK nhưng publish fail → event mất vĩnh viễn (event đã "hứa" nhưng không tới). Giải pháp:</p>
+<ul>
+<li><strong>Transactional Outbox</strong> — ghi event vào bảng <code>outbox</code> <strong>cùng transaction</strong> với state change; relay (poller hoặc CDC Debezium) đọc outbox rồi publish sang broker. Mọi thứ atomic ở tầng DB.</li>
+<li><strong>Inbox pattern</strong> — consumer ghi <code>eventId</code> vào bảng <code>inbox</code> trước khi xử lý; duplicate delivery bị skip.</li>
+</ul>
+<h3 id="memory-performance">Memory / performance</h3>
+<p>Read-model denormalization <strong>đổi</strong> write complexity + storage lấy read latency (không JOIN, cột sẵn). Projection lag = chi phí của eventual consistency — bạn luôn "trả" bằng một trong: latency, storage, hoặc độ phức tạp.</p>
+<h3 id="giả-định-assumptions">Giả định (assumptions)</h3>
+<ol>
+<li>Events không thay đổi sau khi phát (append-only, immutable).</li>
+<li>Mọi consumer tự xử lý được versioning của schema.</li>
+<li>Broker không là nguồn sự thật duy nhất — nguồn sự thật là write model (hoặc event store nếu là Event Sourcing).</li>
+</ol>
+<hr>
+<h2 id="part-5-deep-technical-exploration">PART 5 – Deep Technical Exploration</h2>
+<h3 id="architecture-patterns">Architecture patterns</h3>
+<ul>
+<li><strong>Pub/sub broker:</strong> Kafka (partition + consumer group), RabbitMQ (queue + exchange), SNS/SQS, EventBridge, NATS.</li>
+<li><strong>Topology:</strong> competing consumers (1 queue, N consumer — scale throughput) vs fan-out subscription (1 message → N queue — scale consumers độc lập).</li>
+<li><strong>Choreography vs orchestration:</strong> choreography = mỗi service tự react event (decoupled, khó trace); orchestration = saga orchestrator điều phối (dễ trace, thêm 1 component trung tâm).</li>
+</ul>
+<h3 id="ordering-partitioning">Ordering &amp; partitioning</h3>
+<ul>
+<li>Kafka <strong>partition key = <code>aggregateId</code></strong> → giữ thứ tự event trong cùng 1 aggregate.</li>
+<li>Global order (toàn hệ thống) <strong>hiếm khi cần và đắt</strong> (single partition = bottleneck).</li>
+<li>Event mang <code>version</code>/sequence → projector detect <strong>gap</strong> và reorder khi retry.</li>
+</ul>
+<h3 id="delivery-semantics">Delivery semantics</h3>
+<table>
+<thead>
+<tr>
+<th>Semantics</th>
+<th>Mô tả</th>
+<th>Chi phí</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>At-most-once</td>
+<td>Fire &amp; forget, có thể mất</td>
+<td>Rẻ nhất, mất data</td>
+</tr>
+<tr>
+<td>At-least-once</td>
+<td>Redelivery tới khi ACK</td>
+<td><strong>Phải idempotent</strong></td>
+</tr>
+<tr>
+<td>Exactly-once</td>
+<td>Idempotent producer + transactional consume (Kafka transactions)</td>
+<td>Đắt nhất, chỉ trong phạm vi broker</td>
+</tr>
+</tbody></table>
+<h3 id="cqrs-read-model-options">CQRS read model options</h3>
+<ul>
+<li><strong>Redis cache</strong> — đọc siêu nhanh, TTL, không query phức tạp.</li>
+<li><strong>Elasticsearch</strong> — full-text search, aggregate, nhưng rebuild index đắt.</li>
+<li><strong>Separate DB (Postgres read replica / document store)</strong> — query flexibility cao.</li>
+<li><strong>Materialized view / denormalized table cùng DB</strong> — ít ops nhất, ít gain nhất.</li>
+</ul>
+<h3 id="scalability">Scalability</h3>
+<ul>
+<li>Consumer group scale-out theo partition; số partition = giới hạn parallelism.</li>
+<li><strong>Projection rebuild:</strong> replay toàn bộ event stream → warm read model; blue/green index swap cho Elasticsearch (build index mới → alias switch).</li>
+</ul>
+<h3 id="failure-handling">Failure handling</h3>
+<ul>
+<li><strong>Poison message</strong> → retry giới hạn → <strong>DLQ</strong> (dead-letter queue) → alert → quarantine &amp; replay sau fix.</li>
+<li>Consumer crash → offset chưa commit → redelivery → cần idempotency.</li>
+<li><strong>Schema evolution:</strong> Avro/Protobuf + schema registry, backward/forward compatibility check trong CI, upcaster khi đọc event cũ.</li>
+</ul>
+<h3 id="concurrency">Concurrency</h3>
+<ul>
+<li><strong>Optimistic concurrency</strong> trên write aggregate (<code>version</code> check khi commit).</li>
+<li>Projector <strong>single-threaded per partition</strong> để tránh race giữa 2 event cùng aggregate.</li>
+<li><strong>Read-your-write session consistency:</strong> client chờ ack, sticky routing, hoặc poll với UX "pending".</li>
+</ul>
+<hr>
+<h2 id="part-6-visual-explanation">PART 6 – Visual Explanation</h2>
+<h3 id="sơ-đồ-1-sync-rpc-vs-event-driven-sequence">Sơ đồ 1 — Sync RPC vs Event-Driven (sequence)</h3>
+<div class="mermaid">
+sequenceDiagram
+  participant C as Checkout Service
+  participant B as Broker
+  participant I as Inventory
+  participant P as Payment
+  participant N as Notification
+
+  rect rgb(255, 230, 230)
+  Note over C,N: (a) SYNC RPC — 8 hop đồng bộ — temporal coupling
+  C-&gt;&gt;I: POST /reserve (HTTP, timeout 2s)
+  I--&gt;&gt;C: 200 OK
+  C-&gt;&gt;P: POST /charge
+  P--&gt;&gt;C: 500 ERROR  → checkout TIMEOUT toàn bộ
+  Note over C,P: Payment down = cascade failure, cả 8 service phải online cùng lúc
+  end
+
+  rect rgb(230, 255, 230)
+  Note over C,N: (b) EDA PUB/SUB — publish rồi đi việc khác
+  C-&gt;&gt;B: publish OrderPlaced (kèm StockReserved, PaymentRequested)
+  B--&gt;&gt;I: deliver event (retry nếu I offline)
+  B--&gt;&gt;P: deliver event
+  B--&gt;&gt;N: deliver event
+  Note over B,N: Decoupling: C không biết I/P/N là ai — N chết không ảnh hưởng C
+  end
+</div>
+<p><strong>Chú thích:</strong> (a) mỗi arrow là một điểm failure — một 5xx/timeout lan sang toàn chain. (b) sender chỉ cần broker online; receiver offline → broker giữ message, redelivery khi quay lại. Đây chính là "bỏ temporal coupling".</p>
+<h3 id="sơ-đồ-2-cqrs-architecture-flowchart">Sơ đồ 2 — CQRS Architecture flowchart</h3>
+<div class="mermaid">
+flowchart LR
+  Client[Client / Frontend]
+  subgraph WRITE_SIDE["Write side (normalized, transactional)"]
+    CmdAPI[Command API&lt;br/&gt;POST /orders]
+    WDB[(Write DB&lt;br/&gt;orders, order_items)]
+    Outbox[(Outbox table&lt;br/&gt;cùng transaction)]
+  end
+  Broker[(Message Broker&lt;br/&gt;Kafka / RabbitMQ)]
+  subgraph READ_SIDE["Read side (denormalized, optimized per view)"]
+    Proj[Projector]
+    RDB[(Read store&lt;br/&gt;order_summaries)]
+    ES[(Elasticsearch&lt;br/&gt;search)]
+    Cache[(Redis cache)]
+  end
+  QueryAPI[Query API&lt;br/&gt;GET /orders/:id/summary]
+
+  Client --&gt; CmdAPI --&gt; WDB
+  WDB -.same tx.-&gt; Outbox --&gt; Broker --&gt; Proj --&gt; RDB
+  Proj --&gt; ES
+  Proj --&gt; Cache
+  Client --&gt; QueryAPI --&gt; RDB
+  QueryAPI -.-&gt; ES
+  QueryAPI -.-&gt; Cache
+
+  style WRITE_SIDE fill:#1e3a5f,stroke:#4a90d9,color:#fff
+  style READ_SIDE fill:#3d1e5f,stroke:#9060d9,color:#fff
+</div>
+<p><strong>Chú thích:</strong> ranh giới write/read nằm giữa Outbox và Projector. <strong>Eventual consistency window</strong> = thời gian từ khi Outbox relay đến khi Projector ghi xong read store. Query API <strong>không bao giờ</strong> đọc write DB.</p>
+<h3 id="sơ-đồ-3-transactional-outbox-vs-dual-write-sai">Sơ đồ 3 — Transactional Outbox vs Dual-write sai</h3>
+<div class="mermaid">
+sequenceDiagram
+  participant App as App Service
+  participant DB as Database
+  participant O as Outbox / CDC
+  participant K as Broker
+
+  rect rgb(255, 230, 230)
+  Note over App,K: DUAL-WRITE SAI — 2 thao tác không atomic
+  App-&gt;&gt;DB: BEGIN · UPDATE order · COMMIT
+  App-&gt;&gt;K: publish event  ← CRASH tại đây
+  Note over App,DB: DB đã commit nhưng event MẤT vĩnh viễn&lt;br/&gt;subscribers không bao giờ biết
+  end
+
+  rect rgb(230, 255, 230)
+  Note over App,K: TRANSACTIONAL OUTBOX — atomic ở tầng DB
+  App-&gt;&gt;DB: BEGIN · UPDATE order · INSERT INTO outbox(event...) · COMMIT
+  Note over DB: 2 thao tác trong CÙNG transaction — hoặc cả 2 thành công, hoặc cả 2 rollback
+  O-&gt;&gt;DB: poll/CDC đọc outbox
+  O-&gt;&gt;K: publish event
+  K--&gt;&gt;O: ACK
+  O-&gt;&gt;DB: đánh dấu đã relay (xóa/flag)
+  end
+</div>
+<p><strong>Chú thích:</strong> điểm atomicity nằm ở DB transaction. Broker chỉ nhận event <strong>sau khi</strong> DB commit chắc chắn. Nếu relay chết giữa chừng → outbox row chưa flag → lần poll sau relay lại (at-least-once → consumer idempotent).</p>
+<h3 id="sơ-đồ-4-eventual-consistency-timeline-ux-strategy">Sơ đồ 4 — Eventual consistency timeline &amp; UX strategy</h3>
+<div class="mermaid">
+gantt
+  title Read-your-write: command OK → projection done
+  dateFormat x
+  axisFormat %S.%Ls
+  section Timeline
+  Command commit (write DB)          :done, t0, 0s, 0.1s
+  Outbox relay → Broker              :active, a1, after t0, 0.3s
+  Projector xử lý (lag Δ)            :crit, a2, after a1, 0.5s
+  Read store cập nhật                :milestone, m1, after a2, 0s
+</div>
+<p><strong>Scenario UX:</strong> user bấm "Đặt hàng" → server trả <code>202 Accepted</code> + <code>orderId</code> + status <code>pending</code>. User refresh ngay → đọc từ read-model chưa cập nhật → <strong>đừng</strong> hiện "không có đơn". Chiến lược:</p>
+<ol>
+<li><strong>Optimistic UI</strong> — hiển thị đơn hàng pending từ response của command (không chờ read-model).</li>
+<li><strong>Redirect đến trạng thái pending</strong> — trang <code>GET /orders/:id</code> (có thể đọc từ write model cho "own order" hoặc trả từ cache đã set ngay lúc command).</li>
+<li><strong>Client poll</strong> — <code>GET /orders/:id/summary?wait=true</code> hoặc poll mỗi 500ms tới khi <code>ready</code>.</li>
+<li><strong>Đo projection lag SLO</strong> — p99 lag &lt; 800ms (xem Part 7).</li>
+</ol>
+<h3 id="sơ-đồ-5-tùy-chọn-consumer-group-partition">Sơ đồ 5 (tùy chọn) — Consumer group + partition</h3>
+<div class="mermaid">
+flowchart LR
+  T[Topic: orders] --&gt; P0[Partition 0]
+  T --&gt; P1[Partition 1]
+  T --&gt; P2[Partition 2]
+  P0 --&gt; C1[Consumer 1]
+  P1 --&gt; C1
+  P2 --&gt; C2[Consumer 2]
+  C1 --&gt; H1[Handler idempotent]
+  C2 --&gt; H2[Handler idempotent]
+  C1 -.crash→rebalance.-&gt; C2
+  C2 -.nhận thêm partition.-&gt; P0
+</div>
+<p><strong>Chú thích:</strong> khi C1 chết, group protocol <strong>rebalance</strong> — C2 nhận cả partition 0. Số partition = giới hạn parallelism tối đa; thêm consumer vượt số partition thì không tăng throughput.</p>
+<hr>
+<h2 id="part-7-real-world-engineering">PART 7 – Real-World Engineering</h2>
+<h3 id="tình-huống-chính-flash-sale-order-flow-của-sàn-e-commerce">Tình huống chính — Flash-sale order flow của sàn e-commerce</h3>
+<p><strong>Write path:</strong></p>
+<ol>
+<li>Command <code>PlaceOrder</code> → Order aggregate validate tồn kho (optimistic lock trên <code>stock</code> version) → commit + ghi outbox 3 event: <code>OrderPlaced</code>, <code>StockReserved</code>, <code>PaymentRequested</code>.</li>
+<li>Outbox relay → Kafka topic <code>orders.events</code> (partition key = <code>orderId</code>).</li>
+</ol>
+<p><strong>Subscribers (choreography):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Subscriber</th>
+<th>Hành động</th>
+<th>Read store</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Inventory service</td>
+<td>Trừ kho (<code>stock = stock - qty</code>, idempotent theo <code>eventId</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Payment service</td>
+<td>Tạo invoice, gọi PSP</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Notification service</td>
+<td>Push Zalo/email</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Analytics projector</td>
+<td>Ghi <code>daily_sales</code> pre-aggregate theo giờ</td>
+<td>Read DB</td>
+</tr>
+<tr>
+<td>Search indexer</td>
+<td>Cập nhật <code>product.stock</code> trong Elasticsearch</td>
+<td>Elasticsearch</td>
+</tr>
+</tbody></table>
+<p><strong>Read path:</strong></p>
+<ul>
+<li>Homepage/listing/detail → <strong>Elasticsearch + Redis cache</strong> (không đụng primary DB).</li>
+<li>Dashboard doanh thu → read-model đã pre-aggregate theo giờ (không query <code>SUM</code> trên transaction log).</li>
+<li><code>GET /orders/:id/summary</code> → <code>order_summaries</code> table.</li>
+</ul>
+<p><strong>Số liệu minh họa (workload minh họa, không phải benchmark thực):</strong></p>
+<ul>
+<li>50k RPS read trên 3 node read-replica; 200 RPS write trên 1 primary.</li>
+<li>Projection lag p99 &lt; 800ms trong normal operation.</li>
+<li>Outbox relay throughput: 5k events/s (poll interval 100ms, batch 500).</li>
+</ul>
+<p><strong>Bài học rút ra:</strong> checkout không còn phụ thuộc 8 service online cùng lúc (choreography + retry + DLQ). Đổi lại phải đầu tư <strong>observability</strong>: projection lag, outbox age, DLQ depth, correlationId trace xuyên event.</p>
+<h3 id="tình-huống-phụ-bank-ledger-fintech">Tình huống phụ — Bank ledger / fintech</h3>
+<p>Ngân hàng dùng <strong>event</strong> cho statement: mỗi giao dịch là một event (<code>Debited</code>, <code>Credited</code>) append-only — không thể sửa lịch sử (compliance/audit trail). Nhưng <strong>balance check</strong> vẫn cần <strong>read-model riêng</strong>: một projection <code>account_balance</code> được cập nhật từ events, cho phép <code>GET /balance</code> O(1) mà không scan toàn bộ lịch sử giao dịch. Đây là CQRS + (gợi ý) Event Sourcing — chính là cầu nối sang Bài 40.</p>
+<hr>
+<h2 id="part-8-failure-scenarios">PART 8 – Failure Scenarios</h2>
+<p>Mỗi scenario: <strong>symptoms → root cause → detection → mitigation</strong>.</p>
+<h3 id="1-dual-write-inconsistency">1. Dual-write inconsistency</h3>
+<ul>
+<li><strong>Symptoms:</strong> subscriber không bao giờ nhận event; "đơn hàng đã đặt nhưng kho không trừ".</li>
+<li><strong>Root cause:</strong> commit DB thành công nhưng publish broker fail (hoặc ngược lại) — 2 thao tác không atomic.</li>
+<li><strong>Detection:</strong> monitor <strong>outbox table age</strong> (<code>SELECT now() - created_at FROM outbox WHERE NOT published</code> &gt; threshold → alert); metric "events published vs commands committed".</li>
+<li><strong>Mitigation:</strong> <strong>Transactional Outbox</strong> / CDC (Debezium); không bao giờ publish trực tiếp sau commit mà không qua outbox.</li>
+</ul>
+<h3 id="2-duplicate-delivery-at-least-once">2. Duplicate delivery (at-least-once)</h3>
+<ul>
+<li><strong>Symptoms:</strong> trừ kho 2 lần cho 1 đơn; số liệu analytics bị double-count.</li>
+<li><strong>Root cause:</strong> consumer crash sau khi xử lý nhưng trước khi ACK → broker redelivery.</li>
+<li><strong>Detection:</strong> log <code>eventId</code> trùng trong <code>processed_events</code>; đối chiếu "số event xử lý" vs "số thay đổi state".</li>
+<li><strong>Mitigation:</strong> <strong>idempotency key</strong> = <code>eventId</code>: bảng <code>processed_events</code> (inbox) insert trước khi xử lý (unique constraint), hoặc Redis <code>SETNX eventId 1 EX 86400</code>. Lưu ý: <code>UPDATE stock = stock - qty</code> <strong>không</strong> idempotent (chạy 2 lần = trừ 2 lần) — phải check inbox trước.</li>
+</ul>
+<h3 id="3-poison-message">3. Poison message</h3>
+<ul>
+<li><strong>Symptoms:</strong> consumer crash loop, lag phình nhanh, 1 partition đứng yên.</li>
+<li><strong>Root cause:</strong> message malformed (schema sai, null field bắt buộc) → handler throw mỗi lần retry.</li>
+<li><strong>Detection:</strong> crash loop alert; <code>retry_count</code> trên message vượt ngưỡng; lag spike đơn lẻ theo partition.</li>
+<li><strong>Mitigation:</strong> retry giới hạn (ví dụ 3 lần) → <strong>DLQ</strong> + alert; quarantine, fix code/schema, <code>replayDlq()</code> sau khi fix.</li>
+</ul>
+<h3 id="4-ordering-violation">4. Ordering violation</h3>
+<ul>
+<li><strong>Symptoms:</strong> projector crash khi thấy <code>OrderShipped</code> trước <code>OrderPlaced</code>; read-model dữ liệu sai (status nhảy loạn).</li>
+<li><strong>Root cause:</strong> retry làm event đến sai thứ tự; 2 consumer xử lý cùng partition song song (vi phạm nếu không giữ thứ tự).</li>
+<li><strong>Detection:</strong> version gap detector — <code>event.version &gt; lastVersion + 1</code> → log gap; metrics "out-of-order events".</li>
+<li><strong>Mitigation:</strong> per-aggregate version check (bỏ qua hoặc buffer nếu version ≤ đã xử lý); partition key = aggregateId; retry với backoff; projector single-threaded per partition.</li>
+</ul>
+<h3 id="5-read-your-write-violation">5. Read-your-write violation</h3>
+<ul>
+<li><strong>Symptoms:</strong> user đặt hàng xong refresh thấy "chưa có" → support ticket.</li>
+<li><strong>Root cause:</strong> projection lag — read-model chưa nhận event.</li>
+<li><strong>Detection:</strong> đo <strong>projection lag SLO</strong> (event.occurredAt vs projector appliedAt); alert khi p99 &gt; 1s.</li>
+<li><strong>Mitigation:</strong> UX strategy (Part 6.4): optimistic UI, pending state, client poll; session stickiness nếu cần strong-ish consistency; giảm lag bằng cách scale projector.</li>
+</ul>
+<h3 id="6-event-schema-breaking-change">6. Event schema breaking change</h3>
+<ul>
+<li><strong>Symptoms:</strong> team B crash lúc 2 giờ sáng sau khi team A thêm field bắt buộc / đổi kiểu.</li>
+<li><strong>Root cause:</strong> không có compatibility contract giữa producer và consumer.</li>
+<li><strong>Detection:</strong> schema registry compatibility check trong CI; consumer crash rate sau deploy.</li>
+<li><strong>Mitigation:</strong> Avro/Protobuf + schema registry (BACKWARD/FORWARD compatibility); quy trình RFC cho breaking change; <strong>upcaster</strong> khi đọc event version cũ; thêm field optional trước, migrate dần.</li>
+</ul>
+<h3 id="7-consumer-lag-broker-overload-kết-nối-lesson-38">7. Consumer lag / broker overload (kết nối Lesson 38)</h3>
+<ul>
+<li><strong>Symptoms:</strong> reads stale (dashboard doanh thu cũ 10 phút), lag dashboard đỏ.</li>
+<li><strong>Root cause:</strong> traffic spike → throughput consumer &lt; arrival rate (Lesson 38: backpressure).</li>
+<li><strong>Detection:</strong> consumer lag depth metric; alert theo rate of change (lag đang tăng không giảm).</li>
+<li><strong>Mitigation:</strong> autoscale consumer theo lag (scale-out tới số partition); backpressure upstream; DLQ policy để chặn poison giữ chân partition; alert trên lag depth — đây là <strong>SLO sống còn</strong> của EDA.</li>
+</ul>
+<h3 id="8-security-pii-trong-event-payload">8. Security — PII trong event payload</h3>
+<ul>
+<li><strong>Symptoms:</strong> log toàn bộ broker chứa CMND/số thẻ; violation GDPR/PCI.</li>
+<li><strong>Root cause:</strong> event payload copy nhạy cảm "cho tiện".</li>
+<li><strong>Detection:</strong> scan payload schema cho PII field; audit log access topic.</li>
+<li><strong>Mitigation:</strong> <strong>redaction/pseudonymization</strong> khi publish (chỉ giữ <code>customerId</code> hash); encrypted topics; IAM/RBAC cho từng topic; retention ngắn cho topic chứa PII.</li>
+</ul>
+<hr>
+<h2 id="part-9-engineering-trade-offs">PART 9 – Engineering Trade-offs</h2>
+<h3 id="bảng-1-pattern-lựa-chọn">Bảng 1 — Pattern lựa chọn</h3>
+<table>
+<thead>
+<tr>
+<th>Solution</th>
+<th>Advantages</th>
+<th>Disadvantages</th>
+<th>Complexity</th>
+<th>Performance</th>
+<th>Operational cost</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sync REST/RPC</td>
+<td>Đơn giản, dễ debug, read-your-write ngay</td>
+<td>Temporal coupling, cascade failure, khó scale read/write riêng</td>
+<td>Thấp</td>
+<td>Tốt cho read nhẹ; tệ khi lock contention</td>
+<td>Thấp</td>
+<td>CRUD đơn giản, 1 service, workload cân bằng</td>
+</tr>
+<tr>
+<td>Event-Driven pub/sub (choreography)</td>
+<td>Decoupled, resilient, fan-out tự nhiên</td>
+<td>Khó trace causality, "event spaghetti", eventual consistency</td>
+<td>Trung bình</td>
+<td>Throughput cao, retry free</td>
+<td>Trung bình (broker + observability)</td>
+<td>Side-effects đa subscriber, tách service</td>
+</tr>
+<tr>
+<td>Orchestration (saga)</td>
+<td>Dễ trace, có compensation rõ ràng, control flow tập trung</td>
+<td>Bottleneck trung tâm, thêm 1 component phải vận hành</td>
+<td>Trung bình–cao</td>
+<td>Giảm một hop so với choreography? — phụ thuộc engine</td>
+<td>Trung bình (workflow engine)</td>
+<td>Multi-step business cần rollback rõ</td>
+</tr>
+<tr>
+<td>CQRS (write + read model)</td>
+<td>Read nhanh, scale read/write riêng, query patterns đa dạng</td>
+<td>Eventual consistency, 2 model phải giữ đồng bộ, ops phức tạp</td>
+<td>Cao</td>
+<td>Read rất nhanh; write tăng chi phí projection</td>
+<td>Cao (read store + projector + lag monitoring)</td>
+<td>Read/write lệch mạnh (50k read vs 200 write)</td>
+</tr>
+<tr>
+<td>CQRS + Event Sourcing</td>
+<td>Audit trail đầy đủ, replay được, temporal query</td>
+<td>Model phức tạp nhất, learning curve cao, event schema evolve khó</td>
+<td>Rất cao</td>
+<td>Replay/build lâu khi stream lớn</td>
+<td>Rất cao</td>
+<td>Fintech/audit cần lịch sử bất biến (Bài 40)</td>
+</tr>
+<tr>
+<td>Hybrid (sync cho read-your-write, async cho side-effects)</td>
+<td>Cân bằng UX và decoupling</td>
+<td>Phức tạp hơn mỗi kiểu riêng</td>
+<td>Trung bình</td>
+<td>Tốt tổng thể</td>
+<td>Trung bình</td>
+<td><strong>Mặc định an toàn</strong> cho đa số hệ thống</td>
+</tr>
+</tbody></table>
+<h3 id="bảng-2-read-model-storage-cho-cqrs">Bảng 2 — Read-model storage cho CQRS</h3>
+<table>
+<thead>
+<tr>
+<th>Read store</th>
+<th>Consistency</th>
+<th>Read latency</th>
+<th>Query flexibility</th>
+<th>Rebuild cost</th>
+<th>Ops burden</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Postgres read replica</td>
+<td>Eventual (replication lag ms)</td>
+<td>~ms, JOIN được</td>
+<td>Cao (SQL đầy đủ)</td>
+<td>Thấp (copy)</td>
+<td>Thấp</td>
+<td>Query phức tạp, data strong consistency tương đối</td>
+</tr>
+<tr>
+<td>Redis cache</td>
+<td>Eventual (TTL + invalidation)</td>
+<td>Sub-ms</td>
+<td>Thấp (key-value, ít query)</td>
+<td>Trung bình (warm cache)</td>
+<td>Trung bình</td>
+<td>Hot key, session, counters</td>
+</tr>
+<tr>
+<td>Elasticsearch</td>
+<td>Eventual (refresh interval ~1s)</td>
+<td>Ms với full-text</td>
+<td>Cao (search, aggregate)</td>
+<td><strong>Cao</strong> (rebuild index, blue/green)</td>
+<td>Cao</td>
+<td>Full-text search, faceted listing</td>
+</tr>
+<tr>
+<td>Materialized view cùng DB</td>
+<td>Xấp xỉ sync (trigger/CDC)</td>
+<td>~ms, bỏ JOIN được</td>
+<td>Trung bình</td>
+<td>Thấp</td>
+<td>Thấp</td>
+<td>Đơn giản hóa query, ít gain nhất</td>
+</tr>
+<tr>
+<td>Denormalized table cùng DB</td>
+<td>Xấp xỉ sync (cùng transaction)</td>
+<td>Nhanh nhất (no JOIN)</td>
+<td>Trung bình</td>
+<td>Thấp</td>
+<td>Thấp–trung bình</td>
+<td>Read-heavy trong cùng DB, tránh lock</td>
+</tr>
+</tbody></table>
+<h3 id="ghi-chú-quyết-định">Ghi chú quyết định</h3>
+<blockquote>
+<p><strong>"Không phải mọi API cần CQRS."</strong> Chỉ tách khi:</p>
+<ol>
+<li>Read/write workload <strong>lệch mạnh</strong> (ví dụ 250:1);</li>
+<li>Query patterns <strong>đa dạng</strong> (list, search, aggregate — 1 model không tối ưu được);</li>
+<li>Đội sẵn sàng trả chi phí: eventual consistency UX, 2 pipeline deploy, observability lag/DLQ.</li>
+</ol>
+<p>Nếu không — 1 model + index tốt + cache vẫn là lựa chọn đúng. CQRS là <strong>tối ưu hóa truy vấn</strong>, không phải default cho mọi service.</p>
+</blockquote>
+<hr>
+<h2 id="part-10-hands-on-labs">PART 10 – Hands-on Labs</h2>
+<h3 id="lab-1-đơn-hàng-eventual-consistency-typescript-gần-production">Lab 1 — "Đơn hàng &amp; eventual consistency" (TypeScript, gần production)</h3>
+<p><strong>Vấn đề:</strong> Xây mini checkout: command <code>PlaceOrder</code> publish <code>OrderPlaced</code>, projector ghi read-model, query endpoint trả summary.</p>
+<p><strong>Yêu cầu:</strong></p>
+<ul>
+<li>Outbox in-memory nhưng <strong>transactional</strong> (cùng "commit" với state change — mô phỏng DB transaction bằng hàm <code>withTx</code>).</li>
+<li>Idempotent projector: xử lý lại event 2 lần <strong>không đổi kết quả</strong>.</li>
+<li>Poll-based read-your-write.</li>
+</ul>
+<p><strong>Code khung (skeleton — hoàn thiện phần <code>// TODO</code>):</strong></p>
+<pre><code class="language-typescript">// lab1_starter.ts — chạy: npx tsx lab1_starter.ts
+interface DomainEvent {
+  id: string; type: string; aggregateId: string;
+  payload: Record&lt;string, unknown&gt;; occurredAt: number; version: number;
+}
+
+// Outbox: ghi event CÙNG lúc commit state — mô phỏng transaction
+class Outbox {
+  rows: DomainEvent[] = [];
+  publishFail = false; // để mô phỏng broker down
+
+  // TODO(1): withTx(fn) — chạy fn, nếu throw thì rollback cả state lẫn outbox;
+  // nếu publishFail thì KHÔNG commit (ném lỗi) — chứng minh không dual-write
+  async withTx(fn: () =&gt; void): Promise&lt;void&gt; {
+    // YOUR CODE
+    throw new Error("TODO");
+  }
+
+  relay(bus: { publish: (e: DomainEvent) =&gt; Promise&lt;void&gt; }): Promise&lt;void&gt; {
+    // TODO(1): publish từng row rồi đánh dấu đã relay (xóa khỏi outbox)
+    throw new Error("TODO");
+  }
+}
+
+class OrderService {
+  state = new Map&lt;string, { id: string; status: string; version: number }&gt;();
+  constructor(private outbox: Outbox) {}
+
+  placeOrder(orderId: string): void {
+    // TODO(1): với outbox.withTx — mutate state + outbox.rows.push(event OrderPlaced)
+    throw new Error("TODO");
+  }
+}
+
+// TODO(2): inbox dedup — bảng processed_events
+class IdempotentProjector {
+  processed = new Set&lt;string&gt;();
+  readModel = new Map&lt;string, { status: string }&gt;();
+
+  handle(e: DomainEvent): void {
+    // TODO(2): if (this.processed.has(e.id)) return; trước khi ghi readModel
+    //           sau khi ghi → this.processed.add(e.id)
+    throw new Error("TODO");
+  }
+}
+
+// ===== Test harness — KHÔNG cần sửa =====
+async function run() {
+  let pass = 0, fail = 0;
+  const check = (name: string, cond: boolean) =&gt; {
+    console.log(`${cond ? "PASS" : "FAIL"}: ${name}`);
+    cond ? pass++ : fail++;
+  };
+
+  // Test A: duplicate publish → read-model không đổi
+  // Test B: publish fail (outbox.publishFail=true) → state rollback, outbox rỗng
+  // Test C: projection lag 500ms → poll eventually đồng bộ
+
+  console.log(`\n${pass}/5 assertions xanh`);
+  process.exit(fail === 0 ? 0 : 1);
+}
+run();
+</code></pre>
+<p><strong>Nhiệm vụ:</strong></p>
+<ol>
+<li>Implement <code>withTx</code> commit-then-publish đúng thứ tự: state change + outbox rows trong 1 "transaction"; nếu publish fail → rollback.</li>
+<li>Thêm <code>processed_events</code> inbox vào projector.</li>
+<li>Chạy script mô phỏng consumer crash giữa chừng (throw sau khi ghi readModel nhưng chưa add inbox → chạy lại → dedup hoạt động) → chứng minh không mất/duplicate.</li>
+</ol>
+<p><strong>Test cases:</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Case</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>Publish cùng event 2 lần</td>
+<td>read-model không đổi, <code>processed</code> size = 1</td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>publishFail=true</code> khi placeOrder</td>
+<td>exception ném, state KHÔNG có order, outbox rỗng</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Projection lag 500ms</td>
+<td>poll 20×50ms → eventually khớp</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Crash giữa handle (trước inbox add) → retry</td>
+<td>lần 2 skip do inbox, state không double-count</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Outbox relay 2 lần (relay lặp)</td>
+<td>consumer chỉ xử lý 1 lần (inbox)</td>
+</tr>
+</tbody></table>
+<p><strong>Tiêu chí nghiệm thu:</strong> 5/5 assertion xanh; log chứng minh eventual consistency (dòng "CHƯA sẵn sàng" → "synced = true").</p>
+<p><strong>Mở rộng:</strong> swap in-memory bus sang Redis Streams (<code>XADD</code>/<code>XREADGROUP</code>); thêm DLQ: handler throw 3 lần → ghi <code>dlq</code> array + alert log.</p>
+<h3 id="lab-2-tách-read-model-cho-catalog-50k-rps-java-17">Lab 2 — "Tách Read model cho catalog 50k RPS" (Java 17)</h3>
+<p><strong>Vấn đề:</strong> cùng 1 DB, read query chậm do write lock; tách thành write repo + denormalized read store.</p>
+<p><strong>Yêu cầu:</strong> 2 repository interface (<code>ProductWriteRepository</code>, <code>ProductReadRepository</code>), projection từ <code>ProductUpdated</code> event, benchmark 1000 read trước/sau bằng <code>System.nanoTime()</code>.</p>
+<p><strong>Nhiệm vụ:</strong></p>
+<ol>
+<li>Thiết kế schema read-model: denormalize <code>category_name</code> vào <code>product_view</code> row (bỏ JOIN).</li>
+<li>Implement projector: <code>ProductUpdated</code> → <code>UPDATE product_view SET ...</code> (idempotent theo <code>eventId</code>).</li>
+<li>Đo benchmark &amp; giải thích: tại sao nhanh hơn (bỏ JOIN, bỏ lock read trên write table, query plan đơn giản hơn).</li>
+</ol>
+<p><strong>Code mẫu:</strong></p>
+<pre><code class="language-java">// TODO: 2 interface + projector + benchmark như Code B ở Part 3
+interface ProductWriteRepository {
+  void updatePrice(long id, long priceCents, long eventId) throws Exception;
+}
+interface ProductReadRepository {
+  List&lt;ProductView&gt; listInStock(int limit) throws Exception;
+}
+// ProductUpdatedProjector.handle(Event e): update product_view idempotent
+// Benchmark: System.nanoTime() 1000 vòng truy vấn read trước (JOIN) và sau (view)
+</code></pre>
+<p><strong>Tiêu chí nghiệm thu:</strong> in bảng benchmark (ms/query trước/sau) + viết 3 dòng giải thích trade-off: write phải cập nhật nhiều chỗ hơn → projector giữ nhất quán.</p>
+<p><strong>Mở rộng:</strong> thêm full-text search bằng SQLite FTS5 (<code>CREATE VIRTUAL TABLE ... USING fts5</code>) và so sánh với <code>LIKE '%...%'</code>.</p>
+<h3 id="lab-3-sự-cố-production-dlq-schema-evolution-ops-focused-gần-production">Lab 3 — "Sự cố production: DLQ &amp; schema evolution" (ops-focused, gần production)</h3>
+<p><strong>Vấn đề:</strong> mô phỏng consumer nhận event version 2 có field mới → crash; và 1 event malformed rơi vào vòng lặp retry.</p>
+<p><strong>Yêu cầu:</strong> script Node mô phỏng broker với retry + DLQ; consumer fail → NACK → retry 3 lần → DLQ; alert log có <code>correlationId</code>.</p>
+<p><strong>Nhiệm vụ:</strong></p>
+<ol>
+<li>Viết <strong>schema validation</strong> trước khi handle (zod/manual check; reject → throw <code>SchemaError</code>).</li>
+<li>Implement <strong>DLQ + <code>replayDlq()</code></strong>: retry 3 lần với backoff (100ms, 200ms, 400ms) → đẩy sang <code>dlq[]</code>; <code>replayDlq()</code> cho phép re-feed sau fix.</li>
+<li>Viết <strong>runbook 5 dòng cho on-call</strong>:</li>
+</ol>
+<p><strong>Code khung (starter — hoàn thiện phần <code>// TODO</code>):</strong></p>
+<pre><code class="language-typescript">// lab3_starter.ts — chạy: npx tsx lab3_starter.ts
+interface DomainEvent {
+  id: string; type: string; aggregateId: string;
+  payload: Record&lt;string, unknown&gt;; correlationId: string;
+}
+
+class SchemaError extends Error {}
+
+// TODO(1): validateEvent(e) — check payload theo schema v2
+//           (vd: qty bắt buộc là number); fail → throw SchemaError
+function validateEvent(e: DomainEvent): void {
+  // YOUR CODE
+  throw new Error("TODO");
+}
+
+class BrokerSim {
+  queue: DomainEvent[] = [];
+  dlq: { e: DomainEvent; attempts: number; reason: string }[] = [];
+
+  async consume(handle: (e: DomainEvent) =&gt; void): Promise&lt;void&gt; {
+    while (this.queue.length) {
+      const e = this.queue.shift()!;
+      let attempts = 0;
+      // TODO(2): retry loop 3 lần với backoff 100/200/400ms;
+      //           mỗi lần: validateEvent → handle;
+      //           throw (SchemaError hay runtime) → attempts++;
+      //           quá 3 lần → push vào this.dlq + log correlationId
+      // YOUR CODE
+      throw new Error("TODO");
+    }
+  }
+
+  // TODO(3): replayDlq() — re-feed các row đã fix vào queue (xóa khỏi dlq)
+  replayDlq(): void {
+    // YOUR CODE
+    throw new Error("TODO");
+  }
+}
+
+// ===== Test harness — KHÔNG cần sửa =====
+async function run() {
+  const b = new BrokerSim();
+  // Case A: event schema sai → không crash loop, rơi DLQ sau 3 retry
+  // Case B: 2 event lành phía sau vẫn được xử lý (poison không chặn partition)
+  // Case C: sau fix schema + replayDlq() → event xử lý lại thành công
+  console.log("TODO: chạy 3 case trên, log correlationId xuyên retry → DLQ → replay");
+}
+run();
+</code></pre>
+<pre><code class="language-none">Runbook: consumer crash / lag tăng
+1. Kiểm tra DLQ depth và correlationId của message lỗi gần nhất.
+2. Xác định: poison (schema) hay code bug — xem stack trace trong log.
+3. Nếu poison: deploy fix/upcaster, KHÔNG restart mù quáng.
+4. Gọi replayDlq() — quan sát lag giảm và không crash lại.
+5. Nếu lặp lại lần 3: escalate, giữ partition, mở incident.
+</code></pre>
+<p><strong>Tiêu chí nghiệm thu:</strong> poison message <strong>không chặn partition</strong> (các message sau vẫn xử lý được); replay sau fix thành công; log có <code>correlationId</code> xuyên retry → DLQ → replay.</p>
+<hr>
+<h2 id="part-11-staff-engineer-perspective">PART 11 – Staff Engineer Perspective</h2>
+<blockquote>
+<p>Thảo luận theo level — không phải checklist cứng.</p>
+</blockquote>
+<p><strong>Senior cần gì:</strong></p>
+<ul>
+<li>Implement được 1 pipeline event end-to-end với <strong>outbox + idempotency</strong> — không phải chỉ "gửi message vào queue".</li>
+<li>Biết chọn sync vs async cho từng use-case: "trang này cần read-your-write không? Side-effect này cần biết kết quả ngay không?"</li>
+<li>Debug được <strong>consumer lag</strong>: đọc lag metric, xác định do throughput hay poison, biết khi nào scale-out không cứu được (partition đã max).</li>
+</ul>
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li>Design hệ thống multi-service: <strong>choreography vs orchestration</strong> cho dòng tiền/đơn hàng — khi nào cần áp dụng <strong>saga</strong> để giữ consistency xuyên service (compensation: <code>OrderCancelled</code> khi payment fail).</li>
+<li><strong>Capacity planning</strong> cho broker: số partition = parallelism tối đa; retention policy (event lưu bao lâu?); throughput budget (producer rate vs consumer group capacity).</li>
+<li><strong>Migration strategy</strong> kiểu strangler: thêm read-model song song → dual-read với <strong>shadow traffic</strong> (đọc 2 nơi, log diff, chỉ serve 1) → cutover → gỡ read cũ. Tránh big-bang đổi model giữa production.</li>
+</ul>
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li>Event-driven như <strong>contract giữa các team</strong>: ownership domain (ai sở hữu topic <code>orders.events</code>?), schema governance (ai được phép đổi event schema? quy trình RFC?), tránh <strong>"event spaghetti"</strong> — event không rõ nguồn, hard-to-trace causality → bắt buộc <strong>correlationId + distributed tracing</strong> xuyên các event chain.</li>
+<li><strong>Trade-off tổ chức:</strong> decentralized autonomy (mỗi team tự topic, tự deploy) vs operational burden (mỗi team tự lo DLQ, monitoring → có team nào làm đúng không?). Có khi "2 topics dùng chung 1 consumer group" là vấn đề political, không phải technical.</li>
+<li><strong>Build-vs-manage:</strong> self-host Kafka (kiểm soát, nhưng cần team SRE lo cluster, partition rebalance, upgrade) vs managed (Confluent/EventBridge — trả tiền, bớt on-call).</li>
+<li><strong>TCO:</strong> read-model storage (3× data), rebuild infra (index blue/green), on-call cho lag/DLQ — tất cả phải nằm trong business case.</li>
+</ul>
+<p><strong>Quyết định kiến trúc tiêu biểu:</strong> <em>"Chúng ta có cần CQRS không, hay chỉ cần async side-effects?"</em> — CQRS chỉ win khi read model <strong>khác hẳn</strong> query pattern của write model. Phân tích <strong>chi phí tổ chức và on-call</strong>, không chỉ kỹ thuật: team có sẵn người hiểu projector replay không? SLO projection lag ai chịu trách nhiệm?</p>
+<h3 id="case-study-da-team-tach-read-model-don-hang-novamart">Case study đa-team: tách read model cho "Đơn hàng của tôi" — NovaMart</h3>
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): NovaMart — e-commerce Việt Nam, 45 kỹ sư, 6 team, monolith PostgreSQL duy nhất (write + read cùng connection pool — đúng vấn đề PART 2). Black Friday 11.11 <strong>còn 6 tuần</strong>. Trong flash sale quý trước, <code>GET /orders/:id/summary</code> ("Đơn hàng của tôi") p99 = <strong>2.5 giây</strong>; support nhận <strong>340 ticket/tháng</strong> về "trang đơn hàng chậm / hiển thị sai". Câu hỏi đặt lên bàn: <em>"CQRS cho order history, hay chỉ cache thêm?"</em> — thuộc về Principal vì nó ràng buộc 5 team với deadline, budget và risk tolerance khác nhau.</p>
+<p><strong>Các team liên quan:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Team</th>
+<th>Quy mô</th>
+<th>Quan tâm chính</th>
+<th>Vị trí ban đầu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Checkout / Orders</strong></td>
+<td>9 eng</td>
+<td>p99 2.5s → &lt;300ms trước 11.11</td>
+<td>"Không tách thì 11.11 burn"</td>
+</tr>
+<tr>
+<td><strong>Search &amp; Catalog</strong></td>
+<td>7 eng</td>
+<td>Elasticsearch + cache đang chạy tốt</td>
+<td>"Đủ rồi, thêm CQRS làm gì"</td>
+</tr>
+<tr>
+<td><strong>Platform / Infra</strong></td>
+<td>8 eng</td>
+<td>Thêm read store = thêm on-call surface</td>
+<td>"Mỗi component mới = 1 page lúc 3 giờ sáng"</td>
+</tr>
+<tr>
+<td><strong>Data / Analytics</strong></td>
+<td>5 eng</td>
+<td>Pre-aggregate doanh thu real-time</td>
+<td>"SUM trên transaction log không scale"</td>
+</tr>
+<tr>
+<td><strong>Mobile BFF</strong></td>
+<td>6 eng</td>
+<td>Read-your-write cho app đặt hàng</td>
+<td>"Đặt xong refresh chưa thấy đơn = refund ticket"</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>—</td>
+<td>Storage 3× data, kiểm soát chi phí</td>
+<td>"Ai trả tiền read store?"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Xung đột ưu tiên (4 deadlock cụ thể):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Xung đột</th>
+<th>Đội A</th>
+<th>Đội B</th>
+<th>Nguyên nhân gốc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scope</td>
+<td>Checkout: CQRS cho toàn read path</td>
+<td>Search: chỉ cần cache thêm</td>
+<td>Chưa ai measure query pattern nào <em>thật sự</em> đau — mỗi team nhìn metric của mình</td>
+</tr>
+<tr>
+<td>Managed vs self-host</td>
+<td>Data: cần control query</td>
+<td>Platform: managed, ít việc</td>
+<td>Khác cost center — Platform trả opex, Data không trả</td>
+</tr>
+<tr>
+<td>Timeline</td>
+<td>Checkout: phải xong trước 11.11</td>
+<td>Platform: freeze sau 11.11 mới rảnh</td>
+<td>Deadline business vs bandwidth vận hành</td>
+</tr>
+<tr>
+<td>Consistency UX</td>
+<td>Mobile: read-your-write ngay</td>
+<td>Checkout: eventual 800ms là đủ</td>
+<td>Chưa ai định nghĩa <strong>SLO projection lag</strong> — ai chịu trách nhiệm?</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team → bắt buộc RFC, Principal làm decider-facilitator (không team nào tự chốt).</li>
+<li><strong>Measure trước khi bàn (Phase 0, 1 tuần):</strong> instrument p99 từng read endpoint, phân rã 340 ticket theo nguyên nhân, baseline lag nếu đã có — thay cảm nhận bằng <strong>số chung</strong>. Chi phí ~$2K; insurance cho $84K migration.</li>
+<li><strong>Tách quyết định theo reversibility</strong> — bước phá deadlock:
+<ul>
+<li>(a) <strong>Read-model <code>order_summaries</code> cho "Đơn hàng của tôi"</strong> — reversible (dual-read + shadow traffic), chốt trong 2 tuần;</li>
+<li>(b) <strong>Pre-aggregate doanh thu cho Data</strong> — cần capacity riêng, lên Q1;</li>
+<li>(c) <strong>Managed vs self-host read store</strong> — quyết định tài chính, cần TCO.</li>
+</ul>
+Gộp 3 quyết định có reversibility khác nhau thành 1 = deadlock. Tách ra: Checkout thắng ở (a), Data có lịch rõ ở (b), Platform thắng ở (c).</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Read p99 30% · TCO 3 năm 25% · Ops burden 20% · UX consistency 15% · Exit cost 10%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>CQRS <strong>chỉ cho order history</strong>: read store = Postgres read replica + Redis hot path — <em>không</em> CQRS toàn hệ thống (scorecard gray zone, xem framework bên dưới).</li>
+<li>Data lấy analytics projector riêng, không đụng order read store.</li>
+<li>Mobile nhận optimistic UI + poll với <strong>SLO projection lag p99 &lt; 800ms</strong> (đúng budget PART 7) — read-your-write không phải bằng cách đọc write DB.</li>
+<li><strong>Shadow traffic 14 ngày</strong>, diff = 0 mới cutover. Revisit sau 6 tháng; <strong>kill criteria</strong>: TCO vượt $220K/3 năm HOẶC lag p99 &gt; 1.2s trong 2 tuần liên tiếp → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trọng số</th>
+<th>A: Giữ 1 DB</th>
+<th>B: CQRS managed (chọn)</th>
+<th>C: CQRS self-host</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read p99</td>
+<td>30%</td>
+<td>1/5</td>
+<td>5/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td>TCO 3 năm</td>
+<td>25%</td>
+<td>4/5</td>
+<td>4/5</td>
+<td>3/5</td>
+</tr>
+<tr>
+<td>Ops burden</td>
+<td>20%</td>
+<td>5/5</td>
+<td>4/5</td>
+<td>2/5</td>
+</tr>
+<tr>
+<td>UX consistency (lag SLO)</td>
+<td>15%</td>
+<td>5/5</td>
+<td>3/5</td>
+<td>3/5</td>
+</tr>
+<tr>
+<td>Exit cost</td>
+<td>10%</td>
+<td>5/5</td>
+<td>3/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td><strong>Weighted total</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>3.55</strong></td>
+<td><strong>4.05</strong></td>
+<td><strong>3.50</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="mermaid">
+flowchart TD
+    A["340 ticket/tháng<br/>p99 2.5s"] --> B[Phase 0: measure<br/>1 tuần, ~$2K]
+    B --> C{Scorecard<br/>tổng điểm?}
+    C -- "≥18" --> D["RFC đa-team<br/>+ TCO 3 năm"]
+    C -- "12–17" --> E["Read replica/cache<br/>trước — scope hẹp"]
+    C -- "<12" --> F["KHÔNG CQRS<br/>ghi ADR nửa trang"]
+    D --> G["Agree tiêu chí<br/>+ weighted scoring"]
+    G --> H["Shadow traffic 14 ngày<br/>diff = 0"]
+    H --> I["Cutover + SLO lag<br/>p99 < 800ms"]
+    I --> J["Measure → Revisit<br/>hoặc Kill criteria"]
+</div>
+<p><strong>Kết quả (mô phỏng, 90 ngày):</strong></p>
+<ul>
+<li>p99 "Đơn hàng của tôi": <strong>2.5s → 280ms</strong> (flash sale 11.11: 310ms — vẫn dưới SLO).</li>
+<li>Support ticket trang đơn hàng: <strong>340 → 42/tháng (−88%)</strong>.</li>
+<li>Projection lag p99: <strong>640ms</strong> (SLO &lt; 800ms — đúng budget PART 7).</li>
+<li>Shadow traffic 14 ngày: <strong>0 diff</strong> → cutover <strong>0 incident</strong>.</li>
+<li>Chi phí thực tế <strong>$600/tháng</strong> (dự toán $750 — dưới budget).</li>
+<li>Tránh hiring 0.25 FTE DBA tune monolith: <strong>≈ $45K/năm</strong> fully-loaded.</li>
+</ul>
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>CQRS không phải quyết định <em>có/không</em> mà là quyết định <em><strong>scope</strong></em>: NovaMart thắng vì chỉ tách order history, không tách cả hệ thống. Scorecard 17/25 (gray zone) → <strong>cắt scope thay vì từ chối hay làm trọn</strong>.</li>
+<li><strong>Số chung thắng cảm nhận:</strong> Phase 0 (1 tuần instrument, ~$2K) rẻ hơn nhiều so với 6 eng-months sai chỗ ($84K) — tham vấn 6 team × 1.5h × $100 = $900 chỉ bằng 5% CoD của 2 tuần trì hoãn.</li>
+<li><strong>Shadow traffic + kill criteria</strong> biến one-way door thành "one-way door có cửa thoát có plan" — cutover không cần niềm tin, chỉ cần diff = 0.</li>
+</ul>
+<h3 id="phan-tich-dinh-luong-tco-cod-sensitivity-roi">Phân tích định lượng: TCO · Cost of delay · Sensitivity · ROI</h3>
+<p>Quyết định đa-team không defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Số liệu NovaMart (mô phỏng; FTE fully-loaded $180K/năm, eng-month $14K, ticket xử lý $8, GMV flash $3.1M/sự kiện). Lưu ý phương pháp: mọi ước lượng ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+<p><strong>1. Cost of delay (CoD) — giá của mỗi tuần KHÔNG quyết định:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Thành phần CoD/tuần</th>
+<th>Số tiền</th>
+<th>Cách tính (giả định ghi rõ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Burn từ support ticket</td>
+<td><strong>$630</strong></td>
+<td>340 ticket/tháng × $8 ÷ 4.33 tuần</td>
+</tr>
+<tr>
+<td>Mất doanh thu từ page chậm (trung bình năm)</td>
+<td><strong>$1,900</strong></td>
+<td>4 sự kiện flash/năm × 0.35% drop × $3.1M = $43.4K/năm ÷ 52</td>
+</tr>
+<tr>
+<td>Incident do chưa ai sở hữu lag SLO</td>
+<td><strong>$480</strong></td>
+<td>3 incident/tháng × 2h triage × $100 ÷ 4.33</td>
+</tr>
+<tr>
+<td><strong>Tổng CoD</strong></td>
+<td><strong>≈ $3,000/tuần</strong></td>
+<td>confidence: medium — cả 3 thành phần là ước lượng đã publicize</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Còn <strong>6 tuần</strong> tới 11.11 → delay tối đa của việc <em>không quyết</em> ≈ <strong>$18K</strong>.</li>
+<li>Toàn bộ consultation (6 team × 1.5h × $100) chỉ tốn <strong>$900</strong> = 5% CoD của 2 tuần trì hoãn → <em>tham vấn là khoản đầu tư rẻ nhất trong quyết định này</em>.</li>
+</ul>
+<p><strong>2. TCO 3 năm cho 3 phương án</strong> (discount rate bỏ qua vì &lt; 3 năm):</p>
+<table>
+<thead>
+<tr>
+<th>Hạng mục (3 năm)</th>
+<th>A: Giữ 1 DB (status quo)</th>
+<th>B: CQRS managed (chọn)</th>
+<th>C: CQRS self-host</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infra / license</td>
+<td>$0 (đã có)</td>
+<td>$21,600 ($600/tháng)</td>
+<td>$10,800 ($300/tháng)</td>
+</tr>
+<tr>
+<td>Nhân sự vận hành</td>
+<td>$108,000 (0.2 FTE — DBA tuning + on-call read)</td>
+<td>$54,000 (0.1 FTE)</td>
+<td>$216,000 (0.4 FTE — lag/DLQ/replay on-call)</td>
+</tr>
+<tr>
+<td>Migration / training</td>
+<td>—</td>
+<td>$84,000 (6 eng-months dual-read + shadow)</td>
+<td>$105,000 (7.5 eng-months + Kafka ops training)</td>
+</tr>
+<tr>
+<td>Chi phí ẩn <em>(confidence thấp)</em></td>
+<td>$228,000 (support $98K + flash loss $130K)</td>
+<td>$12,000 (exit provision)</td>
+<td>$40,000 (replay tooling)</td>
+</tr>
+<tr>
+<td><strong>TCO 3 năm</strong></td>
+<td><strong>$336,000</strong></td>
+<td><strong>$171,600</strong></td>
+<td><strong>$371,800</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>3. Sensitivity — nếu giả định sai thì recommendation có đổi không?</strong></p>
+<table>
+<thead>
+<tr>
+<th>Trục xoay</th>
+<th>TCO A</th>
+<th>TCO B</th>
+<th>Recommendation đổi?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base case</td>
+<td>$336,000</td>
+<td>$171,600</td>
+<td><strong>B</strong> thắng (+$164,400)</td>
+</tr>
+<tr>
+<td>Flash loss = $0 (giả định lớn nhất sai)</td>
+<td>$206,000</td>
+<td>$171,600</td>
+<td><strong>Không</strong> — B vẫn thắng (+$34,400)</td>
+</tr>
+<tr>
+<td>Flash loss = $0 <strong>VA</strong> support burn chỉ bằng ½</td>
+<td>$157,000</td>
+<td>$171,600</td>
+<td><strong>Có</strong> — A thắng (+$14,600): đây là điểm break của quyết định</td>
+</tr>
+<tr>
+<td>Migration overrun ×1.5 (9 eng-months)</td>
+<td>$336,000</td>
+<td>$199,600</td>
+<td>Không — B thắng (+$136,400)</td>
+</tr>
+<tr>
+<td>Read infra ×2 ($1,200/tháng)</td>
+<td>$336,000</td>
+<td>$192,800</td>
+<td>Không — B thắng (+$143,200)</td>
+</tr>
+<tr>
+<td>A labor +50% (0.3 FTE)</td>
+<td>$390,000</td>
+<td>$171,600</td>
+<td>Không — B thắng (+$218,400)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Break-even:</strong> B chỉ thua A khi <strong>cả hai</strong> chi phí ẩn của A bị overestimate ≥50% <em>cùng lúc</em>. Xác suất không phải 0 — đó là lý do <strong>Phase 0 (instrument 1 tuần, ~$2K) bắt buộc</strong> trước khi approve $84K migration. Kết luận đưa vào ADR: <em>"Phương án B robust với mọi sai lệch đơn lẻ; chỉ thua khi cả 2 biến số ẩn cùng sai — revisit date sẽ bắt."</em></p>
+<p><strong>4. ROI của chính observability investment</strong> (Principal phải defend cả "tại sao phải đầu tư dashboard lag/DLQ + tracing"):</p>
+<table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Ước tính/năm</th>
+<th>Giả định</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chi phí:</strong> setup dashboard lag/DLQ + correlationId tracing</td>
+<td>−$9,600</td>
+<td>120h × $80/h</td>
+</tr>
+<tr>
+<td>Incident RCA nhanh hơn (biết "vì sao lag")</td>
+<td>+$6,000</td>
+<td>30 incident × 1h × $200</td>
+</tr>
+<tr>
+<td>Support burn giảm (340 → 42 ticket)</td>
+<td>+$7,560</td>
+<td>298 ticket × $8 × 12 tháng</td>
+</tr>
+<tr>
+<td>Tránh flash incident nhờ alert lag sớm</td>
+<td>+$15,500</td>
+<td>2 sự kiện × $7.75K mỗi sự kiện</td>
+</tr>
+<tr>
+<td><strong>Net benefit / ROI</strong></td>
+<td><strong>+$19,460/năm · ROI ≈ 2.0×</strong></td>
+<td>Payback ≈ 6 tháng</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Nguyên tắc phân tích tài chính ở cấp Principal:</strong> Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 30–40%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date — cùng khung TCO → sensitivity → break-even → kill criteria như Lesson 44 (ADR) và Lesson 49 (Tech Debt ROI).</p>
+</blockquote>
+<h3 id="org-governance-metrics">Org governance metrics — đo gì để defend quyết định sau khi ship</h3>
+<p>ADR / CQRS chỉ là paperwork nếu không measure. Baseline lấy từ trước khi standardized; "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả quyết định lẫn practice:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Baseline (trước)</th>
+<th>Target 6 tháng</th>
+<th>Thực tế 6 tháng</th>
+<th>Cách đo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Projection lag p99</strong> (<code>order_summaries</code>)</td>
+<td>không track (dùng ticket làm proxy)</td>
+<td>&lt; 800ms</td>
+<td><strong>640ms</strong></td>
+<td><code>event.occurredAt</code> vs <code>projector.appliedAt</code></td>
+</tr>
+<tr>
+<td><strong>% event có correlationId</strong> xuyên ≥2 hop</td>
+<td>12%</td>
+<td>100%</td>
+<td><strong>96%</strong></td>
+<td>Trace sampling 10% traffic</td>
+</tr>
+<tr>
+<td><strong>DLQ depth</strong> (p95, 7 ngày)</td>
+<td>burst tới 4K, không alert</td>
+<td>&lt; 50 + có alert</td>
+<td><strong>18</strong></td>
+<td>Broker metric</td>
+</tr>
+<tr>
+<td><strong>Dual-read diff rate</strong> (trước cutover)</td>
+<td>—</td>
+<td>0 trong 14 ngày</td>
+<td><strong>0</strong></td>
+<td>Shadow compare job chạy mỗi 5 phút</td>
+</tr>
+<tr>
+<td><strong>Schema change đa-team có RFC</strong></td>
+<td>0%</td>
+<td>100%</td>
+<td><strong>100%</strong></td>
+<td>Audit RFC vs deploy log hàng quý</td>
+</tr>
+<tr>
+<td><strong>On-call page/tuần</strong> do event pipeline</td>
+<td>3.5</td>
+<td>&lt; 1</td>
+<td><strong>0.8</strong></td>
+<td>PagerDuty</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số lượng event</em> (khuyến khích event rác) — thưởng theo lag ↓ và page ↓. Chất lượng đo bằng <em>incident RCA không cần hỏi owner</em>, không bằng độ dài trace.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+<h3 id="framework-cqrs-readiness-scorecard">Framework: CQRS Readiness Scorecard (5 tiêu chí, thang 1–25)</h3>
+<p>Scorecard trả lời <em>"có nên CQRS không, ở scope nào"</em> — trước cả khi viết RFC. Điền được cho mọi service (dán vào issue/spreadsheet):</p>
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Câu hỏi</th>
+<th>1 điểm</th>
+<th>5 điểm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Workload lệch</strong></td>
+<td>read:write ratio đo được?</td>
+<td>&lt; 10:1</td>
+<td>&gt; 100:1</td>
+</tr>
+<tr>
+<td><strong>Query pattern đa dạng</strong></td>
+<td>bao nhiêu view cần model riêng?</td>
+<td>1 view</td>
+<td>&gt; 5 views</td>
+</tr>
+<tr>
+<td><strong>Consistency tolerance</strong></td>
+<td>user chấp nhận lag bao nhiêu?</td>
+<td>cần read-your-write ngay</td>
+<td>eventual vài giây OK</td>
+</tr>
+<tr>
+<td><strong>Ops readiness</strong></td>
+<td>có người hiểu projector replay?</td>
+<td>0 người</td>
+<td>≥ 2 người</td>
+</tr>
+<tr>
+<td><strong>Data volume</strong></td>
+<td>read store lớn cỡ nào?</td>
+<td>&lt; 50GB</td>
+<td>&gt; 1TB (query 1 model không ổn)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ngưỡng quyết định:</strong></p>
+<ul>
+<li><strong>Tổng ≥ 18</strong> → CQRS justified — viết RFC đa-team + TCO/sensitivity (mục trên).</li>
+<li><strong>Tổng 12–17</strong> → gray zone — thử <strong>read replica / cache / materialized view trước</strong> (một model + index); chỉ tách scope hẹp nếu pain vẫn còn.</li>
+<li><strong>Tổng &lt; 12</strong> → <strong>KHÔNG CQRS</strong> — ADR nửa trang ghi "đã cân nhắc, từ chối", để lần sau cùng câu hỏi xuất hiện, lịch sử trả lời thay.</li>
+</ul>
+<p><strong>Áp dụng cho NovaMart (case study trên):</strong> Workload 50k:200 = 250:1 → 5 · Query pattern (history, search, dashboard) → 3 · Consistency (Mobile muốn read-your-write) → 3 · Ops readiness (0 người biết replay) → 2 · Data (~200GB) → 4 = <strong>17/25 → gray zone</strong> — đúng kết quả: CQRS <strong>chỉ cho order history</strong>, không toàn hệ thống, kèm training replay cho 2 engineer.</p>
+<blockquote>
+<p><strong>Ba công cụ, ba câu hỏi:</strong> <strong>Scorecard</strong> trả lời "CQRS ở scope nào?" (tổng điểm). <strong>TCO + sensitivity + CoD</strong> trả lời "trả bao nhiêu, khẩn cấp bao nhiêu, quyết định có vững không?" (mục phân tích định lượng). <strong>RFC checklist + ADR</strong> trả lời "ai approve, cam kết gì, đảo ngược thế nào?" (templates dưới). Senior chạy scorecard trên service của mình; Staff chuẩn hoá template cho công ty; Principal viết policy một lần để mọi team tự resolve nhất quán — đúng mục "Quyết định kiến trúc tiêu biểu" ở đầu PART.</p>
+</blockquote>
+<h3 id="templates-adr-1-trang-rfc-event-contract">Templates: ADR 1 trang cho quyết định EDA/CQRS · RFC event contract checklist</h3>
+<p>Bullet chung chung không scale — Principal cần <strong>artifact cụ thể</strong> team copy-paste được ngay.</p>
+<p><strong>Template A — ADR 1 trang cho quyết định EDA/CQRS</strong> (≤ 600 từ; vượt = chưa đủ chín, cắt chứ không thêm trang):</p>
+<pre><code class="language-text">ADR — [CQRS / EDA decision]  · Status: Draft/Review/Accepted
+Deciders: [...] · Date · Affected teams: [...]
+
+1. PROBLEM      2–3 câu. BẮT BUỘC có số:
+                p99 = __ms · CoD = $__/tuần
+2. SCORECARD    CQRS Readiness 5 tiêu chí → tổng __/25
+                (ngưỡng: ≥18 RFC · 12–17 scope hẹp · &lt;12 từ chối)
+3. OPTIONS      ĐÚNG 3. Mỗi option: 1 strength + 1 weakness
+                + TCO 3 năm. (status quo / managed / self-host
+                — hoặc sync side-effects / choreography / saga)
+4. SENSITIVITY  2 biến số xấu nhất + điểm break của quyết định
+5. SHADOW PLAN  dual-read N ngày → diff = 0 thì cutover
+                (không cutover bằng niềm tin)
+6. SLO          projection lag p99 &lt; __ms · alert __
+                owner: __ (tên team, không phải "cảm chung")
+7. KILL         điều kiện đảo ngược + revisit date (≤ 6 tháng)
+8. REFERENCES    link RFC, dashboard, spreadsheet TCO
+────────────────────────────────────────────────────────
+Pre-read ≥ 24h; meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+<p><strong>Template B — RFC checklist cho event contract / schema change</strong> (mọi thay đổi schema topic đa-team; tick hết mới gửi review):</p>
+<pre><code class="language-text">RFC EVENT CONTRACT — đổi schema topic [tên]
+□ Ownership: topic thuộc team nào? — ai APPROVE?
+□ Compatibility: BACKWARD / FORWARD / FULL —
+  schema registry check CHẠY TRONG CI (không bằng miệng)
+□ Consumers liệt kê ĐỦ TÊN (ai đang subscribe?)
+□ Migration: thêm field optional TRƯỚC → migrate consumers
+  → remove field cũ (không big-bang — bài học PART 8.6)
+□ Rollback: producer revert; consumers đã upgrade
+  đọc được schema cũ không?
+□ Replay: event trong retention window có cần upcaster?
+□ Review window 5 ngày — silence = dissent, KHÔNG phải approve
+□ ADR link + revisit date
+</code></pre>
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Phân loại quyết định</th>
+<th>Artifact</th>
+<th>Thời gian</th>
+<th>Ai approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-way · 1 team (vd: thêm cache TTL)</td>
+<td>ADR nửa trang (3–5 câu)</td>
+<td>1 ngày</td>
+<td>Tech Lead</td>
+</tr>
+<tr>
+<td>Two-way · nhiều team (vd: đổi partition key)</td>
+<td>ADR đầy đủ + RFC-lite</td>
+<td>3–5 ngày</td>
+<td>Staff Engineer</td>
+</tr>
+<tr>
+<td>One-way · 1 team (vd: thêm read replica)</td>
+<td>ADR + scorecard</td>
+<td>1 tuần</td>
+<td>Staff + affected lead</td>
+</tr>
+<tr>
+<td>One-way · nhiều team (vd: CQRS toàn hệ thống)</td>
+<td>Scorecard + RFC + TCO/sensitivity + shadow plan + ADR</td>
+<td>2–3 tuần (review 5 ngày)</td>
+<td>Principal (facilitator)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-12-knowledge-assessment">PART 12 – Knowledge Assessment</h2>
+<blockquote>
+<p><strong>KHÔNG hiện đáp án.</strong> Trả lời trước khi đối chiếu.</p>
+</blockquote>
+<h3 id="5-câu-hiểu-biết">5 câu hiểu biết</h3>
+<ol>
+<li>Phân biệt <strong>Command</strong> và <strong>Event</strong>; tại sao tên event phải ở quá khứ (<code>OrderPlaced</code> chứ không phải <code>PlaceOrder</code>)?</li>
+<li><strong>Dual-write problem</strong> là gì? <strong>Outbox pattern</strong> giải quyết vấn đề đó như thế nào?</li>
+<li>Delivery semantics <strong>at-least-once</strong> đòi hỏi gì ở consumer handler? Vì sao <code>UPDATE stock = stock - qty</code> không đủ an toàn?</li>
+<li>CQRS tách gì khỏi gì? Khi nào <strong>KHÔNG</strong> nên dùng CQRS?</li>
+<li>Phân biệt <strong>CQRS thuần</strong> với <strong>Event Sourcing</strong> (câu hỏi cầu nối sang Bài 40).</li>
+</ol>
+<h3 id="3-phân-tích-tình-huống">3 phân tích tình huống</h3>
+<ol>
+<li>Trang "Đơn hàng của tôi" hiển thị sai sau khi khách đặt hàng <strong>30 giây</strong> — chẩn đoán từ projection lag → DLQ → schema bug. Đề xuất quy trình debug <strong>4 bước</strong> với <strong>metric cần xem</strong>.</li>
+<li>Consumer xử lý trùng <strong>2 lần</strong> làm trừ kho sai <strong>100 đơn</strong> — root-cause qua log; thiết kế <strong>idempotency key</strong> &amp; cơ chế <strong>replay an toàn</strong> (không double-count khi replay).</li>
+<li>Đội A đổi payload event làm team B crash lúc <strong>2 giờ sáng</strong> — phân tích governance, propose <strong>schema registry + compatibility policy</strong> (ai approve, backward/forward compatible thế nào, migration plan).</li>
+</ol>
+<h3 id="2-bài-thiết-kế-hệ-thống">2 bài thiết kế hệ thống</h3>
+<ol>
+<li>Thiết kế <strong>CQRS cho flash-sale 100k RPS read / 1k RPS write</strong>: chọn read store (lý do), partition key, cách xử lý tồn kho (write model) nhất quán, chiến lược rebuild index, <strong>SLO cho projection lag</strong> (số cụ thể + alert threshold).</li>
+<li>Thiết kế hệ thống <strong>đặt hàng đa-bước</strong> (inventory → payment → shipping) bằng event-driven: chọn <strong>choreography vs orchestration</strong> (lý do), <strong>compensation/rollback</strong> khi payment fail, <strong>idempotency</strong> tại từng step, <strong>observability</strong> (tracing correlationId qua các event).</li>
+</ol>
+<h3 id="1-bài-tổng-hợp">1 bài tổng hợp</h3>
+<p>Viết <strong>ADR (Architecture Decision Record) 1 trang</strong>: <em>"Áp dụng CQRS cho payment service"</em> — bối cảnh, quyết định, alternatives đã cân nhắc, trade-offs, hậu quả vận hành (on-call, SLO, chi phí).</p>
+<hr>
+<h2 id="part-13-flashcards">PART 13 – Flashcards</h2>
+<ol>
+<li><p><strong>Q:</strong> Event vs Command khác gì về semantic &amp; khả năng bị từ chối?<br>
+<strong>A:</strong> Command = intent, có thể reject; Event = fact đã xảy ra, immutable.</p>
+</li>
+<li><p><strong>Q:</strong> Temporal coupling là gì và event loại bỏ nó thế nào?<br>
+<strong>A:</strong> RPC bắt 2 bên cùng online; event lưu channel, người gửi không chờ người nhận.</p>
+</li>
+<li><p><strong>Q:</strong> Dual-write problem?<br>
+<strong>A:</strong> Ghi DB + publish broker không atomic → event mất/sai; giải bằng transactional outbox/CDC.</p>
+</li>
+<li><p><strong>Q:</strong> Inbox pattern dùng để làm gì?<br>
+<strong>A:</strong> Dedup event đã xử lý (idempotency) khi delivery at-least-once.</p>
+</li>
+<li><p><strong>Q:</strong> Tại sao partition key = aggregateId?<br>
+<strong>A:</strong> Giữ thứ tự event trong cùng 1 aggregate; global order đắt và thường không cần.</p>
+</li>
+<li><p><strong>Q:</strong> Poison message &amp; DLQ?<br>
+<strong>A:</strong> Message lỗi làm crash consumer lặp vô hạn → retry giới hạn rồi chuyển DLQ để alert/replay.</p>
+</li>
+<li><p><strong>Q:</strong> Read-your-write consistency trong CQRS?<br>
+<strong>A:</strong> Sau khi write, read có thể chưa thấy ngay → UX/poll/sticky session; đo projection lag.</p>
+</li>
+<li><p><strong>Q:</strong> Khi nào chọn CQRS hơn REST 1 model?<br>
+<strong>A:</strong> Khi read/write workload lệch mạnh hoặc query patterns đa dạng, chấp nhận eventual consistency &amp; chi phí ops.</p>
+</li>
+</ol>
+<hr>
+<h2 id="part-14-summary-completion-criteria">PART 14 – Summary &amp; Completion Criteria</h2>
+<h3 id="core-concepts-recap">Tóm tắt khái niệm cốt lõi</h3>
+<ul>
+<li><strong>Temporal coupling</strong> — gốc rễ vấn đề của RPC đồng bộ; event loại bỏ nó.</li>
+<li><strong>Pub/sub</strong> — broadcast decoupled qua broker.</li>
+<li><strong>Command vs Event</strong> — intent vs fact; reject vs immutable.</li>
+<li><strong>CQRS</strong> — write model (normalized, transactional) + read model (denormalized, per-view).</li>
+<li><strong>Eventual consistency</strong> — chi phí thực sự của decoupling.</li>
+<li><strong>Transactional outbox</strong> — atomicity giữa DB và broker.</li>
+<li><strong>Idempotency / inbox</strong> — bắt buộc với at-least-once.</li>
+<li><strong>DLQ</strong> — isolation cho poison message.</li>
+<li><strong>Projection &amp; rebuild</strong> — lifecycle của read model.</li>
+<li><strong>Partition / ordering</strong> — aggregateId làm key, version detect gap.</li>
+<li><strong>Choreography vs orchestration</strong> — decentralized react vs central saga.</li>
+</ul>
+<h3 id="key-takeaways">Điểm rút ra chính</h3>
+<ol>
+<li>Event <strong>mua decoupling bằng eventual consistency</strong> — không miễn phí.</li>
+<li><strong>Atomicity giữa DB và broker</strong> là bài toán trung tâm → outbox.</li>
+<li>Handler <strong>phải idempotent</strong> vì at-least-once.</li>
+<li>CQRS là <strong>tối ưu hóa truy vấn</strong>, không phải mặc định cho mọi service.</li>
+<li><strong>Observability</strong> (lag, DLQ depth, correlationId) là điều kiện sống còn — không có nó thì EDA là black box.</li>
+</ol>
+<h3 id="checklist-tự-đánh-giá">Checklist tự đánh giá</h3>
+<ul>
+<li>[ ] Giải thích được <strong>dual-write problem</strong> cho người khác (kèm sơ đồ outbox).</li>
+<li>[ ] Chạy được <strong>Lab 1</strong> pass toàn bộ assertions.</li>
+<li>[ ] Thiết kế được 1 <strong>read-model + projection pipeline</strong> với idempotency.</li>
+<li>[ ] Nêu được <strong>3 lý do KHÔNG nên dùng CQRS</strong> trong 1 case cụ thể.</li>
+<li>[ ] Viết xong <strong>ADR mẫu</strong> (payment service + CQRS).</li>
+<li>[ ] Trả lời đúng <strong>9/11 câu assessment</strong> trước khi mở đáp án/đối chiếu.</li>
+</ul>
+<h3 id="chuyển-tiếp">Chuyển tiếp</h3>
+<p><strong>Bài 40 — Event Sourcing &amp; Temporal Modeling:</strong> biến event thành <strong>nguồn sự thật duy nhất</strong> (thay vì chỉ là tín hiệu như bài này), replay để build lại state, và temporal query — "state tại thời điểm T".</p>
+<hr>
+<p><em>Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Senior to Staff to Principal Engineer. Stage 6 | Architecture | Lesson 39.</em></p>
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="../stage-05/lesson_38.html">← Bài 38: Async Processing and Backpressure</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="lesson_40.html">Bài 40: Event Sourcing and Temporal Modeling →</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-39-done';
+
+      // Load state
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      // Save state
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    // Initialize everything
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+    });
+  </script>
+</body>
+</html>

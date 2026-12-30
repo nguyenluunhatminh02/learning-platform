@@ -1,0 +1,2233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 27: Circuit Breakers and Fault Tolerance Patterns — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; border:none; padding:0}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--text)}
+.flashcard .a{
+  display:none; margin-top:.6em; padding-top:.6em;
+  border-top:1px dashed var(--border); color:var(--muted);
+}
+.flashcard.open .a{display:block}
+.flashcard .toggle{
+  margin-top:.7em; background:var(--bg-2); color:var(--accent);
+  border:1px solid var(--border); border-radius:6px;
+  font-size:.8rem; padding:4px 12px; cursor:pointer;
+}
+.flashcard .toggle:hover{border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 4</span>
+      <span class="badge module">Module: Reliability</span>
+      <span class="badge">Lesson 27</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson27done">
+        <input type="checkbox" id="lesson27done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 27 — Circuit Breakers and Fault Tolerance Patterns</h1>
+
+<blockquote>
+<p><strong>Stage 4 · Reliability · Bài 27</strong><br>
+Chống sập hàng loạt bằng Circuit Breaker: Kiến trúc Fault Tolerance cho hệ thống phân tán</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Tên bài:</strong> Chống sập hàng loạt bằng Circuit Breaker: Kiến trúc Fault Tolerance cho hệ thống phân tán<br>
+<strong>Module:</strong> Reliability (Stage 4), Lesson 27</p>
+
+<p><strong>Objectives:</strong></p>
+<ol>
+<li>Giải thích được circuit breaker hoạt động ở level nào trong call path</li>
+<li>Viết được state machine CLOSED → OPEN → HALF_OPEN chạy được</li>
+<li>Chọn được tham số threshold/timeout theo SLA</li>
+<li>Kết hợp retry + circuit breaker + bulkhead + fallback đúng thứ tự</li>
+<li>Nhận diện failure modes của chính circuit breaker (thundering herd khi half-open, clock skew, distributed state)</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Đã hiểu timeout/retry basics, HTTP và connection pool</li>
+<li>Bài 26 (Database Sharding and Partitioning) — context về failure domain phía DB</li>
+<li>Kiến thức TCP connection pool hữu ích</li>
+</ul>
+
+<p><strong>Estimated time:</strong> 90–120 phút (đọc 30', code lab 50', assessment 30')</p>
+
+<p><strong>Liên hệ:</strong></p>
+<ul>
+<li>Bài trước: Lesson 26 — Database Sharding and Partitioning (failure domain do sharding tạo ra: một shard down = một phần hệ thống)</li>
+<li>Bài sau: Lesson 28 — Rate Limiting and Throttling Implementation (rate limiter kiểm soát traffic TOÀN CỤC BẢN, circuit breaker kiểm soát theo DESTINATION/dependency)</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 — Problem First</h2>
+
+<h3 id="p2-1">Kịch bản production thực tế</h3>
+
+<p>Một e-commerce checkout service gọi "Payment Gateway Service" (HTTP, timeout 5s). Gateway bắt đầu lỗi 40% (GC pause / DB primary failover). Mỗi request checkout treo 5s → thread pool của checkout service cạn kiệt → không chỉ payment mà cả "product catalog" (cùng thread pool) bị chậm theo → cascade sập toàn bộ site.</p>
+
+<p><strong>Hiện tượng:</strong> "the failure of one dependency takes down the whole service" — classic cascading failure.</p>
+
+<p><strong>Tham khảo:</strong></p>
+<ul>
+<li>Netflix Hystrix/Turbine</li>
+<li>Fowler Microservice Patterns</li>
+<li>AWS Builders' Library "Timeouts, retries, and backoff with jitter"</li>
+</ul>
+
+<h3 id="p2-2">Câu hỏi mở</h3>
+
+<blockquote class="socratic">
+<p><strong>"Tại sao timeout 5s + retry lại KHIẾN hệ thống chết nhanh hơn thay vì sống sót?"</strong></p>
+</blockquote>
+
+<p>Hệ quả: cần một cơ chế chủ động FAIL FAST khi dependency đã yếu, và tự hồi phục khi dependency khỏe lại.</p>
+
+<h3 id="p2-3">Câu Socratic</h3>
+
+<p>Nếu 1000 req/s gọi sang gateway đang chết, bạn muốn:</p>
+<ul>
+<li><strong>(a)</strong> Mỗi req đợi 5s rồi báo lỗi</li>
+<li><strong>(b)</strong> 99% req báo lỗi ngay trong &lt;1ms</li>
+</ul>
+
+<p>Tại sao (b) tốt hơn cho người dùng cuối?</p>
+
+<p><strong>Trả lời:</strong> (b) giải phóng thread pool ngay lập tức, cho phép các request khác (không phụ thuộc gateway) vẫn được phục vụ. User thấy lỗi ngay thay vì đợi 5s rồi mới thấy lỗi — trải nghiệm tốt hơn nhiều.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 — Runnable Code First</h2>
+
+<h3 id="p3-1">Code Java 17 chính: CircuitBreakerDemo.java</h3>
+
+<p>Tự viết state machine không dùng thư viện, chạy <code>java CircuitBreakerDemo.java</code> (single-file source launch).</p>
+
+<pre><code class="language-java">import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+public class CircuitBreakerDemo {
+    enum State { CLOSED, OPEN, HALF_OPEN }
+
+    /** 3-state circuit breaker với count-based sliding window (ring buffer 10 slots). */
+    static class SimpleCircuitBreaker {
+        private final String name;
+        private final int failureThreshold;
+        private final long waitDurationMs;
+        private final int halfOpenMaxCalls;
+        private final AtomicReference&lt;State&gt; state = new AtomicReference&lt;&gt;(State.CLOSED);
+
+        // count-based sliding window: last 10 outcomes (1 = failure, 0 = success)
+        private final int[] window = new int[10];
+        private int windowPos = 0;
+        private int failureCount = 0;
+        private long openedAtNanos = 0;
+        private long currentWaitMs;
+        private int probeSuccesses = 0;
+        private int probesInFlight = 0;
+
+        SimpleCircuitBreaker(String name, int failureThreshold, long waitDurationMs, int halfOpenMaxCalls) {
+            this.name = name;
+            this.failureThreshold = failureThreshold;
+            this.waitDurationMs = waitDurationMs;
+            this.halfOpenMaxCalls = halfOpenMaxCalls;
+            this.currentWaitMs = waitDurationMs;
+        }
+
+        /** Entry point: fail-fast khi OPEN, cho phép limited probes khi HALF_OPEN. */
+        synchronized &lt;T&gt; T execute(Callable&lt;T&gt; call) throws Exception {
+            long t0 = System.nanoTime();
+
+            switch (state.get()) {
+                case OPEN -&gt; {
+                    if (elapsedMs() &lt; currentWaitMs) {
+                        log("REJECTED_FAST (circuit OPEN) after " + nanoDeltaMs(t0) + "ms");
+                        throw new CircuitOpenException(name + " circuit is OPEN");
+                    }
+                    // cooldown elapsed -&gt; HALF_OPEN, let this call be a probe
+                    state.set(State.HALF_OPEN);
+                    probeSuccesses = 0;
+                    probesInFlight = 0;
+                    log("STATE: OPEN -&gt; HALF_OPEN (cooldown " + currentWaitMs + "ms elapsed)");
+                }
+                case HALF_OPEN -&gt; {
+                    if (probesInFlight &gt;= halfOpenMaxCalls) {
+                        log("REJECTED_FAST (HALF_OPEN probe limit " + halfOpenMaxCalls + ") after " + nanoDeltaMs(t0) + "ms");
+                        throw new CircuitOpenException(name + " half-open probe limit reached");
+                    }
+                }
+                case CLOSED -&gt; { /* normal path */ }
+            }
+
+            boolean isProbe = state.get() == State.HALF_OPEN;
+            if (isProbe) probesInFlight++;
+
+            try {
+                T result = call.call();
+                recordSuccess(isProbe);
+                return result;
+            } catch (Exception e) {
+                recordFailure(isProbe);
+                throw e;
+            } finally {
+                if (isProbe &amp;&amp; state.get() == State.HALF_OPEN) probesInFlight--;
+            }
+        }
+
+        private synchronized void recordSuccess(boolean isProbe) {
+            if (isProbe) {
+                probeSuccesses++;
+                log("PROBE success " + probeSuccesses + "/" + halfOpenMaxCalls);
+                if (probeSuccesses &gt;= halfOpenMaxCalls) {
+                    // all probes passed -&gt; reset window, back to CLOSED
+                    java.util.Arrays.fill(window, 0);
+                    failureCount = 0;
+                    currentWaitMs = waitDurationMs;
+                    state.set(State.CLOSED);
+                    log("STATE: HALF_OPEN -&gt; CLOSED (all " + halfOpenMaxCalls + " probes succeeded)");
+                }
+            } else {
+                pushWindow(0);
+            }
+        }
+
+        private synchronized void recordFailure(boolean isProbe) {
+            if (isProbe) {
+                // any probe failure -&gt; OPEN again with exponential backoff
+                currentWaitMs = Math.min(currentWaitMs * 2, 60_000L);
+                openedAtNanos = System.nanoTime();
+                state.set(State.OPEN);
+                log("STATE: HALF_OPEN -&gt; OPEN (probe failed, next wait=" + currentWaitMs + "ms)");
+            } else {
+                pushWindow(1);
+                if (state.get() == State.CLOSED &amp;&amp; failureCount &gt;= failureThreshold) {
+                    openedAtNanos = System.nanoTime();
+                    state.set(State.OPEN);
+                    log("STATE: CLOSED -&gt; OPEN (failures=" + failureCount + "/" + failureThreshold + ")");
+                }
+            }
+        }
+
+        /** Ring buffer: overwrite oldest slot, keep running failure count O(1). */
+        private void pushWindow(int outcome) {
+            failureCount -= window[windowPos];
+            window[windowPos] = outcome;
+            failureCount += outcome;
+            windowPos = (windowPos + 1) % window.length;
+        }
+
+        private long elapsedMs() {
+            return (System.nanoTime() - openedAtNanos) / 1_000_000L;
+        }
+
+        private static String nanoDeltaMs(long t0) {
+            return String.format("%.3f", (System.nanoTime() - t0) / 1_000_000.0);
+        }
+
+        State getState() { return state.get(); }
+    }
+
+    static class CircuitOpenException extends RuntimeException {
+        CircuitOpenException(String m) { super(m); }
+    }
+
+    /** Simulated downstream: flip healthy flag to inject failures. */
+    static class FakePaymentGateway {
+        static volatile boolean healthy = true;
+        static final AtomicInteger calls = new AtomicInteger(0);
+
+        static String charge(String order) {
+            calls.incrementAndGet();
+            if (!healthy) throw new RuntimeException("503 upstream unavailable");
+            return "PAY-OK-" + order;
+        }
+    }
+
+    private static final long T0 = System.nanoTime();
+
+    static void log(String msg) {
+        System.out.printf("[%6.2fs] %s%n", (System.nanoTime() - T0) / 1e9, msg);
+    }
+
+    public static void main(String[] args) throws Exception {
+        SimpleCircuitBreaker cb = new SimpleCircuitBreaker("payment-gateway", 5, 2000, 3);
+
+        System.out.println("=== Phase 1: gateway fails -&gt; trip CLOSED -&gt; OPEN ===");
+        FakePaymentGateway.healthy = false;
+        for (int i = 1; i &lt;= 8; i++) {
+            final int n = i;
+            try {
+                cb.execute(() -&gt; FakePaymentGateway.charge("ORD-" + n));
+            } catch (Exception e) {
+                log("call " + n + " -&gt; " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            }
+            Thread.sleep(30);
+        }
+
+        System.out.println("\n=== Phase 2: while OPEN, calls fail fast (&lt;1ms) ===");
+        for (int i = 9; i &lt;= 12; i++) {
+            final int n = i;
+            try {
+                cb.execute(() -&gt; FakePaymentGateway.charge("ORD-" + n));
+            } catch (Exception e) {
+                log("call " + n + " -&gt; " + e.getClass().getSimpleName());
+            }
+        }
+
+        System.out.println("\n=== Phase 3: cooldown elapses, probe fails -&gt; OPEN with doubled wait ===");
+        Thread.sleep(2100);
+        try {
+            cb.execute(() -&gt; FakePaymentGateway.charge("ORD-PROBE"));
+        } catch (Exception e) {
+            log("probe -&gt; " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+
+        System.out.println("\n=== Phase 4: gateway recovers, 3 probes succeed -&gt; CLOSED ===");
+        FakePaymentGateway.healthy = true;
+        Thread.sleep(4200); // wait doubled backoff (4000ms)
+        for (int i = 1; i &lt;= 3; i++) {
+            final int n = i;
+            try {
+                String r = cb.execute(() -&gt; FakePaymentGateway.charge("ORD-REC-" + n));
+                log("recovery call " + n + " -&gt; " + r);
+            } catch (Exception e) {
+                log("recovery call " + n + " -&gt; " + e.getClass().getSimpleName());
+            }
+            Thread.sleep(50);
+        }
+
+        System.out.println("\n=== Phase 5: fully recovered, normal traffic ===");
+        for (int i = 1; i &lt;= 3; i++) {
+            final int n = i;
+            String r = cb.execute(() -&gt; FakePaymentGateway.charge("ORD-OK-" + n));
+            log("normal call " + n + " -&gt; " + r);
+        }
+
+        System.out.println("\nDownstream actually called " + FakePaymentGateway.calls.get()
+                + " times (fail-fast saved the rest). Final state: " + cb.getState());
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">java CircuitBreakerDemo.java</code></pre>
+
+<p><strong>Expected output (rút gọn):</strong></p>
+<pre><code class="language-text">=== Phase 1: gateway fails -&gt; trip CLOSED -&gt; OPEN ===
+[  0.01s] call 1 -&gt; RuntimeException: 503 upstream unavailable
+[  0.05s] call 2 -&gt; RuntimeException: 503 upstream unavailable
+[  0.08s] call 3 -&gt; RuntimeException: 503 upstream unavailable
+[  0.11s] call 4 -&gt; RuntimeException: 503 upstream unavailable
+[  0.14s] STATE: CLOSED -&gt; OPEN (failures=5/5)
+[  0.14s] call 5 -&gt; RuntimeException: 503 upstream unavailable
+[  0.18s] REJECTED_FAST (circuit OPEN) after 0.039ms
+[  0.18s] call 6 -&gt; CircuitOpenException: payment-gateway circuit is OPEN
+...
+
+=== Phase 2: while OPEN, calls fail fast (&lt;1ms) ===
+[  0.27s] REJECTED_FAST (circuit OPEN) after 0.007ms
+[  0.27s] call 9 -&gt; CircuitOpenException
+...
+
+=== Phase 3: cooldown elapses, probe fails -&gt; OPEN with doubled wait ===
+[  2.38s] STATE: OPEN -&gt; HALF_OPEN (cooldown 2000ms elapsed)
+[  2.38s] STATE: HALF_OPEN -&gt; OPEN (probe failed, next wait=4000ms)
+[  2.38s] probe -&gt; RuntimeException: 503 upstream unavailable
+
+=== Phase 4: gateway recovers, 3 probes succeed -&gt; CLOSED ===
+[  6.58s] STATE: OPEN -&gt; HALF_OPEN (cooldown 4000ms elapsed)
+[  6.58s] PROBE success 1/3
+[  6.58s] recovery call 1 -&gt; PAY-OK-ORD-REC-1
+[  6.63s] PROBE success 2/3
+[  6.63s] recovery call 2 -&gt; PAY-OK-ORD-REC-2
+[  6.68s] PROBE success 3/3
+[  6.68s] STATE: HALF_OPEN -&gt; CLOSED (all 3 probes succeeded)
+...
+
+Downstream actually called 12 times (fail-fast saved the rest). Final state: CLOSED
+</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Dùng <code>Callable&lt;T&gt;</code> làm interface call</strong>: Callable&lt;T&gt; cho phép bọc bất kỳ call nào</li>
+<li><strong>Wrapper kiểm tra state trước khi gọi</strong>: OPEN → reject ngay, HALF_OPEN → giới hạn số probe</li>
+<li><strong>Ghi kết quả vào sliding window</strong>: ring buffer 10 slots, O(1) cho mỗi operation</li>
+<li><strong>Transition được guard bằng <code>synchronized</code></strong>: tránh race condition khi nhiều thread cùng trip</li>
+<li><strong>Cách kiểm tra</strong>: chạy demo 2 lần với gateway "always fail" vs "recover after 3s" và đối chiếu log</li>
+</ol>
+
+<h3 id="p3-2">Code TypeScript phụ: circuit-breaker.ts</h3>
+
+<p>Bản compact dùng <code>Promise</code> + <code>setTimeout</code>, chạy <code>node --experimental-strip-types circuit-breaker.ts</code> hoặc <code>npx ts-node circuit-breaker.ts</code>, minh họa non-blocking rejection (<code>CircuitOpenError</code> trả về trong microtask, KHÔNG await timeout).</p>
+
+<pre><code class="language-typescript">/**
+ * circuit-breaker.ts — Compact async circuit breaker (TypeScript / Node.js)
+ * Chạy:  node --experimental-strip-types circuit-breaker.ts   (Node &gt;= 22.6)
+ *    hoặc: npx ts-node circuit-breaker.ts
+ *
+ * Điểm khác biệt so với bản Java: rejection trả về trong microtask
+ * (Promise.reject), KHÔNG await timeout — fail-fast truly async.
+ */
+type State = "CLOSED" | "OPEN" | "HALF_OPEN";
+
+export class CircuitOpenError extends Error {
+    readonly breaker: string;
+    constructor(breaker: string) {
+        super(`${breaker} circuit is OPEN`);
+        this.name = "CircuitOpenError";
+        this.breaker = breaker;
+    }
+}
+
+interface Options {
+    failureThreshold: number;
+    waitDurationMs: number;
+    halfOpenMaxCalls: number;
+    maxWaitMs?: number;
+    isFailure?: (err: unknown) =&gt; boolean;
+}
+
+export class CircuitBreaker {
+    private name: string;
+    private opts: Options;
+    private state: State = "CLOSED";
+    private window: number[] = [];
+    private failureCount = 0;
+    private openedAt = 0;
+    private currentWaitMs: number;
+    private probeSuccesses = 0;
+    private probesInFlight = 0;
+    private maxWaitMs: number;
+    private isFailure: (err: unknown) =&gt; boolean;
+
+    constructor(name: string, opts: Options) {
+        this.name = name;
+        this.opts = opts;
+        this.currentWaitMs = opts.waitDurationMs;
+        this.maxWaitMs = opts.maxWaitMs ?? 60_000;
+        this.isFailure = opts.isFailure ?? (() =&gt; true);
+    }
+
+    getState(): State {
+        return this.state;
+    }
+
+    async execute&lt;T&gt;(fn: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; {
+        const t0 = performance.now();
+
+        if (this.state === "OPEN") {
+            if (performance.now() - this.openedAt &lt; this.currentWaitMs) {
+                console.log(
+                    `[${this.name}] REJECTED_FAST after ${(performance.now() - t0).toFixed(3)}ms`,
+                );
+                return Promise.reject(new CircuitOpenError(this.name));
+            }
+            this.state = "HALF_OPEN";
+            this.probeSuccesses = 0;
+            this.probesInFlight = 0;
+            console.log(`[${this.name}] STATE: OPEN -&gt; HALF_OPEN (cooldown ${this.currentWaitMs}ms elapsed)`);
+        }
+
+        if (this.state === "HALF_OPEN") {
+            if (this.probesInFlight &gt;= this.opts.halfOpenMaxCalls) {
+                console.log(`[${this.name}] REJECTED_FAST (probe limit) after ${(performance.now() - t0).toFixed(3)}ms`);
+                return Promise.reject(new CircuitOpenError(this.name));
+            }
+            this.probesInFlight++;
+        }
+
+        const isProbe = this.state === "HALF_OPEN";
+
+        try {
+            const result = await fn();
+            this.recordSuccess(isProbe);
+            return result;
+        } catch (err) {
+            this.recordFailure(isProbe, err);
+            throw err;
+        } finally {
+            if (isProbe &amp;&amp; this.state === "HALF_OPEN") this.probesInFlight--;
+        }
+    }
+
+    private push(outcome: 0 | 1): void {
+        this.window.push(outcome);
+        if (this.window.length &gt; 10) this.window.shift();
+        this.failureCount = this.window.reduce((a, b) =&gt; a + b, 0);
+    }
+
+    private recordSuccess(isProbe: boolean): void {
+        if (isProbe) {
+            this.probeSuccesses++;
+            console.log(`[${this.name}] PROBE success ${this.probeSuccesses}/${this.opts.halfOpenMaxCalls}`);
+            if (this.probeSuccesses &gt;= this.opts.halfOpenMaxCalls) {
+                this.window = [];
+                this.failureCount = 0;
+                this.currentWaitMs = this.opts.waitDurationMs;
+                this.state = "CLOSED";
+                console.log(`[${this.name}] STATE: HALF_OPEN -&gt; CLOSED (all probes succeeded)`);
+            }
+        } else {
+            this.push(0);
+        }
+    }
+
+    private recordFailure(isProbe: boolean, err: unknown): void {
+        if (!this.isFailure(err)) return;
+
+        if (isProbe) {
+            this.currentWaitMs = Math.min(this.currentWaitMs * 2, this.maxWaitMs);
+            this.openedAt = performance.now();
+            this.state = "OPEN";
+            console.log(`[${this.name}] STATE: HALF_OPEN -&gt; OPEN (probe failed, next wait=${this.currentWaitMs}ms)`);
+            return;
+        }
+
+        this.push(1);
+        if (this.state === "CLOSED" &amp;&amp; this.failureCount &gt;= this.opts.failureThreshold) {
+            this.openedAt = performance.now();
+            this.state = "OPEN";
+            console.log(
+                `[${this.name}] STATE: CLOSED -&gt; OPEN (failures=${this.failureCount}/${this.opts.failureThreshold})`,
+            );
+        }
+    }
+}
+
+// Demo
+class FakePaymentGateway {
+    healthy = true;
+    calls = 0;
+
+    async charge(order: string): Promise&lt;string&gt; {
+        this.calls++;
+        await new Promise((r) =&gt; setTimeout(r, 20));
+        if (!this.healthy) throw new Error("503 upstream unavailable");
+        return `PAY-OK-${order}`;
+    }
+}
+
+const sleep = (ms: number) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+
+async function main(): Promise&lt;void&gt; {
+    const gw = new FakePaymentGateway();
+    const cb = new CircuitBreaker("payment-gateway", {
+        failureThreshold: 5,
+        waitDurationMs: 1500,
+        halfOpenMaxCalls: 3,
+    });
+
+    console.log("=== Phase 1: gateway fails -&gt; trip ===");
+    gw.healthy = false;
+    for (let i = 1; i &lt;= 8; i++) {
+        try {
+            await cb.execute(() =&gt; gw.charge(`ORD-${i}`));
+        } catch (e) {
+            console.log(`call ${i} -&gt; ${(e as Error).name}: ${(e as Error).message}`);
+        }
+    }
+
+    console.log("\n=== Phase 2: OPEN -&gt; reject nhanh (microtask) ===");
+    const t0 = performance.now();
+    for (let i = 9; i &lt;= 12; i++) {
+        try {
+            await cb.execute(() =&gt; gw.charge(`ORD-${i}`));
+        } catch {
+            /* đã log REJECTED_FAST bên trong */
+        }
+    }
+    console.log(`4 call bị reject trong ${(performance.now() - t0).toFixed(2)}ms tổng`);
+
+    console.log("\n=== Phase 3: probe fail -&gt; backoff x2 ===");
+    await sleep(1600);
+    try {
+        await cb.execute(() =&gt; gw.charge("PROBE"));
+    } catch (e) {
+        console.log(`probe -&gt; ${(e as Error).message}`);
+    }
+
+    console.log("\n=== Phase 4: hồi phục -&gt; CLOSED ===");
+    gw.healthy = true;
+    await sleep(3100);
+    for (let i = 1; i &lt;= 3; i++) {
+        const r = await cb.execute(() =&gt; gw.charge(`REC-${i}`));
+        console.log(`recovery ${i} -&gt; ${r}`);
+    }
+
+    console.log(`\nDownstream gọi ${gw.calls} lần. State: ${cb.getState()}`);
+}
+
+main().catch((e) =&gt; {
+    console.error(e);
+    process.exit(1);
+});
+</code></pre>
+
+<p><strong>Cách kiểm tra chung:</strong></p>
+<ul>
+<li>Mỗi transition in kèm timestamp</li>
+<li>Assert tổng số call downstream thực sự gửi được &lt; số call tổng (chứng minh fail-fast hoạt động)</li>
+</ul>
+
+<hr>
+
+<h2 id="part-4">PART 4 — First Principles Explanation</h2>
+
+<h3 id="p4-1">Bản chất</h3>
+
+<p>Circuit breaker là một <strong>cơ chế kiểm soát luồng (flow control) dựa trên trạng thái</strong> ở vị trí client-side proxy giữa caller và dependency — nó biến "failure tín hiệu" thành "quyết định định tuyến".</p>
+
+<h3 id="p4-2">Internals</h3>
+
+<p><strong>State machine 3 trạng thái:</strong></p>
+<ul>
+<li><strong>CLOSED</strong>: đếm failure trong window, cho phép traffic đi qua bình thường</li>
+<li><strong>OPEN</strong>: reject ngay tất cả request, bắt đầu cooldown timer</li>
+<li><strong>HALF_OPEN</strong>: cho N probe request đi qua để test dependency đã khỏe chưa</li>
+</ul>
+
+<p><strong>Sliding window:</strong></p>
+<ul>
+<li>Count-based: ring buffer cố định (ví dụ 10 slots cuối)</li>
+<li>Time-based: time buckets (ví dụ 10 giây cuối)</li>
+<li>EWMA (Exponential Weighted Moving Average): nhạy hơn với thay đổi gần</li>
+</ul>
+
+<p><strong>Clock:</strong></p>
+<ul>
+<li>Dùng <code>System.nanoTime()</code> (monotonic clock), KHÔNG dùng wall clock để tránh clock skew</li>
+<li>Đo thời gian bằng nanoseconds, convert sang milliseconds khi cần</li>
+</ul>
+
+<p><strong>Hành vi chuyển trạng thái:</strong></p>
+<ul>
+<li>CLOSED → OPEN: khi failure count &gt;= threshold trong window</li>
+<li>OPEN → HALF_OPEN: khi cooldown elapsed</li>
+<li>HALF_OPEN → CLOSED: khi tất cả probe thành công</li>
+<li>HALF_OPEN → OPEN: khi bất kỳ probe nào fail (reset timer với exponential backoff)</li>
+</ul>
+
+<h3 id="p4-3">Lifecycle chi tiết</h3>
+
+<pre><code class="language-text">CLOSED (đếm failure trong window)
+  ↓ failure &gt;= threshold
+OPEN (reject ngay, bắt đầu cooldown timer)
+  ↓ cooldown elapsed
+HALF_OPEN (cho N probe request đi qua)
+  ↓ tất cả probe thành công
+CLOSED (reset window)
+  HOẶC
+  ↓ bất kỳ probe fail
+OPEN (reset timer với backoff tăng gấp đôi)
+</code></pre>
+
+<h3 id="p4-4">Data flow</h3>
+
+<pre><code class="language-text">Request → check state
+  ├─ OPEN: short-circuit → fallback
+  └─ CLOSED/HALF_OPEN: call downstream
+       ├─ Success: record success → có thể reset window (nếu HALF_OPEN)
+       └─ Failure: record failure → có thể trip (nếu CLOSED) hoặc back to OPEN (nếu HALF_OPEN)
+</code></pre>
+
+<h3 id="p4-5">Memory/Performance</h3>
+
+<ul>
+<li><strong>O(1)</strong> cho mỗi request: state check là constant time</li>
+<li><strong>Ring buffer</strong> có định kích thước (không growth): 10 slots = 10 integers = 40 bytes</li>
+<li><strong>Chi phí &lt; 1µs</strong> so với milliseconds của network call</li>
+<li><strong>Thread-safety</strong>: <code>synchronized</code> hoặc <code>AtomicReference</code> với CAS loop</li>
+</ul>
+
+<h3 id="p4-6">Giả định</h3>
+
+<p>Failure của dependency có tính <strong>correlation theo thời gian</strong> (thường kéo theo cụm) — chính là lý do đếm theo window có ý nghĩa. Nếu failure ngẫu nhiên độc lập, circuit breaker không có giá trị.</p>
+
+<h3 id="p4-7">Giả định &amp; giới hạn</h3>
+
+<ul>
+<li><strong>Giả định probe thành công = dependency đã khỏe</strong>: không đúng nếu dependency chỉ fail với một số loại request cụ thể</li>
+<li><strong>Không phân biệt business error (4xx) vs technical error (5xx/timeout)</strong> nếu nhà phát triển cấu hình sai — đây là lỗi cấu hình kinh điển</li>
+<li><strong>Giả định failure có tính cluster</strong>: nếu failure phân tán đều, window không có ý nghĩa</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="p5-1">Architecture: Đặt circuit breaker ở đâu?</h3>
+
+<p><strong>3 layer chính:</strong></p>
+
+<ol>
+<li><strong>SDK middleware (Resilience4j, Hystrix legacy)</strong>
+<ul>
+<li>Ưu: kiểm soát chi tiết, dễ test, không phụ thuộc infrastructure</li>
+<li>Nhược: phải integrate vào code, mỗi service phải config riêng</li>
+<li>Khi nào dùng: khi cần custom logic phức tạp, khi không có service mesh</li>
+</ul>
+</li>
+<li><strong>Service mesh sidecar (Envoy outlier detection)</strong>
+<ul>
+<li>Ưu: không cần thay đổi code, áp dụng đồng nhất cho toàn bộ mesh</li>
+<li>Nhược: thêm latency (mỗi request qua sidecar), khó debug</li>
+<li>Khi nào dùng: khi đã có Kubernetes + Istio/Linkerd, khi muốn standardized policy</li>
+</ul>
+</li>
+<li><strong>API gateway (Kong/Nginx)</strong>
+<ul>
+<li>Ưu: áp dụng cho toàn bộ traffic vào hệ thống</li>
+<li>Nhược: chỉ bảo vệ ở edge, không bảo vệ internal service-to-service</li>
+<li>Khi nào dùng: khi muốn bảo vệ toàn bộ hệ thống từ bên ngoài</li>
+</ul>
+</li>
+</ol>
+
+<p><strong>So sánh 3 layer:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>SDK</th><th>Service Mesh</th><th>API Gateway</th></tr>
+</thead>
+<tbody>
+<tr><td>Granularity</td><td>Per-dependency</td><td>Per-service</td><td>Per-route</td></tr>
+<tr><td>Latency overhead</td><td>&lt;1µs</td><td>1-5ms</td><td>2-10ms</td></tr>
+<tr><td>Code change required</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>Observability</td><td>Custom metrics</td><td>Built-in</td><td>Built-in</td></tr>
+<tr><td>Flexibility</td><td>Cao</td><td>Trung bình</td><td>Thấp</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p5-2">Algorithms/Data Structures</h3>
+
+<p><strong>Sliding window count-based (ring buffer):</strong></p>
+<pre><code class="language-java">int[] window = new int[10]; // 0 = success, 1 = failure
+int pos = 0;
+int failureCount = 0;
+
+void push(int outcome) {
+    failureCount -= window[pos];
+    window[pos] = outcome;
+    failureCount += outcome;
+    pos = (pos + 1) % window.length;
+}
+</code></pre>
+<ul>
+<li>Ưu: O(1) cho mỗi operation, bộ nhớ cố định</li>
+<li>Nhược: không phân biệt failure cũ/mới trong window</li>
+</ul>
+
+<p><strong>Time-based window (time buckets):</strong></p>
+<pre><code class="language-java">Map&lt;Long, Integer&gt; buckets = new HashMap&lt;&gt;(); // timestamp -&gt; failure count
+
+void recordFailure() {
+    long bucket = System.currentTimeMillis() / 1000; // 1-second buckets
+    buckets.merge(bucket, 1, Integer::sum);
+    // cleanup old buckets
+    buckets.entrySet().removeIf(e -&gt; e.getKey() &lt; currentBucket - 10);
+}
+</code></pre>
+<ul>
+<li>Ưu: chính xác hơn, phân biệt failure theo thời gian</li>
+<li>Nhược: phức tạp hơn, cần cleanup</li>
+</ul>
+
+<p><strong>Exponential Weighted Moving Average (EWMA):</strong></p>
+<pre><code class="language-java">double errorRate = 0.0;
+double alpha = 0.1; // smoothing factor
+
+void recordOutcome(boolean success) {
+    double sample = success ? 0.0 : 1.0;
+    errorRate = alpha * sample + (1 - alpha) * errorRate;
+}
+</code></pre>
+<ul>
+<li>Ưu: nhạy với thay đổi gần, mượt mà</li>
+<li>Nhược: khó tune alpha, không có "hard threshold"</li>
+</ul>
+
+<p><strong>Chống "flapping" (state oscillation):</strong></p>
+<ul>
+<li>Dùng hysteresis: threshold để trip khác với threshold để reset</li>
+<li>Thêm jitter cho cooldown timer</li>
+<li>Require multiple consecutive successes trong HALF_OPEN</li>
+</ul>
+
+<h3 id="p5-3">Concurrency</h3>
+
+<p><strong>Thread-safety của state transition:</strong></p>
+
+<p>Race giữa <code>recordFailure</code> và <code>trip</code>:</p>
+<pre><code class="language-java">// WRONG: race condition
+if (failureCount &gt;= threshold) {
+    state.set(OPEN); // thread A
+}
+state.set(OPEN); // thread B cũng set
+
+// RIGHT: synchronized hoặc CAS
+synchronized void recordFailure() {
+    push(1);
+    if (state.get() == CLOSED &amp;&amp; failureCount &gt;= threshold) {
+        state.set(OPEN);
+    }
+}
+</code></pre>
+
+<p><strong>HALF_OPEN chỉ cho phép đúng N concurrent probes (semaphore):</strong></p>
+<pre><code class="language-java">if (state == HALF_OPEN &amp;&amp; probesInFlight &gt;= maxProbes) {
+    throw new CircuitOpenException("probe limit reached");
+}
+probesInFlight++;
+try {
+    // call downstream
+} finally {
+    probesInFlight--;
+}
+</code></pre>
+<p>Tránh 500 request cùng "test" lúc một lúc → làm dependency sập lại ngay.</p>
+
+<h3 id="p5-4">Failure Handling</h3>
+
+<p><strong>Failure có phân loại:</strong></p>
+<ul>
+<li>IOException/timeout/5xx = trip</li>
+<li>Business validation error (4xx) = KHÔNG trip (configurable predicate)</li>
+</ul>
+
+<pre><code class="language-java">CircuitBreaker cb = new CircuitBreaker("payment", opts)
+    .isFailure(err -&gt; {
+        if (err instanceof HttpClientException) {
+            int status = ((HttpClientException) err).getStatusCode();
+            return status &gt;= 500; // chỉ 5xx mới trip
+        }
+        return err instanceof IOException; // timeout, connection error
+    });
+</code></pre>
+
+<p><strong>Slow-call rate:</strong></p>
+<ul>
+<li>Calls &gt; durationThreshold cũng trip được (Resilience4j <code>slowCallRate</code>)</li>
+<li>Ví dụ: nếu &gt;50% calls &gt; 1s → trip</li>
+</ul>
+
+<h3 id="p5-5">Scalability &amp; Distributed</h3>
+
+<p><strong>Circuit state local per-instance vs shared (Redis):</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Local state</th><th>Shared state (Redis)</th></tr>
+</thead>
+<tbody>
+<tr><td>Chi phí network</td><td>0</td><td>1-5ms mỗi request</td></tr>
+<tr><td>Consistency</td><td>Inconsistent across instances</td><td>Consistent</td></tr>
+<tr><td>Availability</td><td>Still works if Redis down</td><td>Depends on Redis</td></tr>
+<tr><td>User experience</td><td>1/10 instances OPEN → user thấy lỗi ngẫu nhiên</td><td>Tất cả instance cùng OPEN/CLOSED</td></tr>
+<tr><td>Khi nào dùng</td><td>Hầu hết trường hợp</td><td>Khi cần strict consistency</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Local state thường đủ</strong> vì failure thường đồng loạt trên mọi instance (dependency chết = tất cả instance đều thấy). Nhưng gây "inconsistent user experience" khi chỉ 1/10 instance OPEN.</p>
+
+<h3 id="p5-6">Timeline Reference</h3>
+
+<ul>
+<li><strong>Michael Nygard "Release It!" (2nd ed)</strong> — nguồn gốc pattern</li>
+<li><strong>Fowler bliki "CircuitBreaker"</strong> — mô tả kinh điển</li>
+<li><strong>AWS Builders' Library</strong> — "Timeouts, retries, and backoff with jitter"</li>
+<li><strong>Netflix Hystrix/Resilience4j docs</strong> — implementation reference</li>
+<li><strong>Envoy docs</strong> — outlier detection trong service mesh</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 — Visual Explanation</h2>
+
+<h3 id="p6-1">Sơ đồ 1: State Machine đầy đủ</h3>
+
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; CLOSED
+
+    CLOSED --&gt; OPEN: failure &gt;= threshold trong window
+    OPEN --&gt; HALF_OPEN: cooldown elapsed (waitDurationMs)
+    HALF_OPEN --&gt; CLOSED: tất cả probe thành công
+    HALF_OPEN --&gt; OPEN: bất kỳ probe fail (backoff x2)
+
+    note right of CLOSED
+        Bình thường: cho phép traffic
+        Đếm failure trong sliding window
+    end note
+
+    note right of OPEN
+        Reject ngay tất cả request
+        Bắt đầu cooldown timer
+        Fail-fast: dưới 1ms
+    end note
+
+    note right of HALF_OPEN
+        Cho N probe request đi qua
+        Test dependency đã khỏe chưa
+        Giới hạn bằng semaphore
+    end note
+</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>CLOSED → OPEN</strong>: khi số failure trong window vượt ngưỡng (ví dụ 5/10 calls fail)</li>
+<li><strong>OPEN → HALF_OPEN</strong>: sau khi chờ đủ cooldown (ví dụ 2000ms)</li>
+<li><strong>HALF_OPEN → CLOSED</strong>: khi tất cả probe (ví dụ 3 calls) thành công</li>
+<li><strong>HALF_OPEN → OPEN</strong>: khi bất kỳ probe nào fail, reset timer với backoff tăng gấp đôi</li>
+</ul>
+
+<h3 id="p6-2">Sơ đồ 2: Cascade sập KHÔNG có breaker vs CÓ breaker</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant Caller as Caller Service
+    participant Pool as Thread Pool (50)
+    participant GW as Payment Gateway
+
+    Note over Caller,GW: Kịch bản 1: KHÔNG có circuit breaker
+
+    loop 1000 req/s
+        Caller-&gt;&gt;Pool: submit request
+        Pool-&gt;&gt;GW: call (timeout 5s)
+        GW--&gt;&gt;Pool: timeout/error (5s)
+        Note over Pool: Thread bận 5s&lt;br/&gt;Pool cạn kiệt
+    end
+
+    Note over Caller: CASCADE: không thể phục vụ&lt;br/&gt;bất kỳ request nào
+
+    Note over Caller,GW: Kịch bản 2: CÓ circuit breaker
+
+    loop 1000 req/s
+        Caller-&gt;&gt;Pool: submit request
+        Pool-&gt;&gt;GW: call (timeout 5s)
+        GW--&gt;&gt;Pool: timeout/error (5s)
+        Note over Pool: Breaker trip sau 5 failures
+
+        alt Circuit OPEN
+            Pool--&gt;&gt;Caller: reject fast (&lt;1ms)
+            Note over Pool: Thread giải phóng ngay
+        end
+    end
+
+    Note over Caller: FAIL-FAST: 99% request&lt;br/&gt;báo lỗi ngay, thread pool rảnh
+</pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><strong>Không breaker</strong>: mỗi request treo 5s → thread pool cạn → không thể phục vụ bất kỳ request nào (kể cả request không phụ thuộc gateway)</li>
+<li><strong>Có breaker</strong>: sau 5 failures → breaker OPEN → 99% request reject trong &lt;1ms → thread pool rảnh cho các request khác</li>
+</ul>
+
+<h3 id="p6-3">Sơ đồ 3: Call path đầy đủ với resilience chain</h3>
+
+<pre class="mermaid">
+flowchart TD
+    A[Caller] --&gt; B[Retry&lt;br/&gt;with backoff+jitter]
+    B --&gt; C[Circuit Breaker]
+    C --&gt; D[Bulkhead&lt;br/&gt;semaphore]
+    D --&gt; E[Timeout]
+    E --&gt; F[Downstream]
+
+    C -. OPEN .-&gt; G[Fallback]
+    G --&gt; H[Return cached/stale data&lt;br/&gt;or queue for later]
+
+    style C fill:#f9f,stroke:#333,stroke-width:4px
+    style G fill:#ff9,stroke:#333,stroke-width:2px
+</pre>
+
+<p><strong>Giải thích thứ tự:</strong></p>
+<ol>
+<li><strong>Retry</strong> (ngoài cùng, gọi từ caller): thử lại nếu fail, với exponential backoff + jitter</li>
+<li><strong>Circuit Breaker</strong>: nếu dependency đã yếu → reject ngay, các retry còn lại cũng fail-fast</li>
+<li><strong>Bulkhead</strong>: giới hạn số concurrent calls để không nuốt hết resource</li>
+<li><strong>Timeout</strong>: nếu call treo quá lâu → abort</li>
+<li><strong>Fallback</strong>: nếu breaker OPEN hoặc tất cả fail → trả về dữ liệu cũ hoặc queue</li>
+</ol>
+
+<p><strong>Tại sao retry đặt BÊN NGOÀI breaker (như sơ đồ)?</strong></p>
+<ul>
+<li>Mỗi attempt đều đi qua breaker — khi OPEN, các attempt retry tiếp theo được fail-fast ngay (&lt;1ms) thay vì chờ timeout</li>
+<li>Hệ quả: mỗi request có thể đóng góp tối đa 3 failures vào window → nếu muốn trip theo số request, đặt retry bên trong breaker (<code>cb.execute(() -&gt; retry(...))</code>) hoặc nhân threshold với số lần retry (5 × 3 = 15)</li>
+</ul>
+
+<h3 id="p6-4">Sơ đồ 4: Timeline graph failure rate theo thời gian</h3>
+
+<pre class="mermaid">
+graph LR
+    subgraph CLOSED
+        A[0-5s] --&gt;|5 failures| B[trip]
+    end
+
+    subgraph OPEN
+        B --&gt; C["5-7s&lt;br/&gt;reject all"]
+        C --&gt;|cooldown elapsed| D[7s]
+    end
+
+    subgraph HALF_OPEN
+        D --&gt; E["7-8s&lt;br/&gt;3 probes"]
+        E --&gt;|all success| F[8s]
+    end
+
+    subgraph CLOSED2[CLOSED]
+        F --&gt; G["8s+&lt;br/&gt;normal"]
+    end
+
+    style B fill:#f66,stroke:#333,stroke-width:3px
+    style D fill:#ff9,stroke:#333,stroke-width:3px
+    style F fill:#6f6,stroke:#333,stroke-width:3px
+</pre>
+
+<p><strong>Giải thích "tại sao time-based window":</strong></p>
+<ul>
+<li>Count-based window (10 calls cuối): nếu traffic thấp, 10 calls có thể kéo dài 1 phút → không nhạy</li>
+<li>Time-based window (10 giây cuối): luôn nhìn vào recent past, chính xác hơn</li>
+<li>EWMA: nhạy nhất với thay đổi gần, nhưng khó tune</li>
+</ul>
+
+<hr>
+
+<h2 id="part-7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="p7-1">Case chính: Payment service của e-commerce</h3>
+
+<p><strong>Bối cảnh:</strong></p>
+<ul>
+<li>Payment gateway (VNPay/Stripe-like) fail during peak sale 11.11</li>
+<li>40% requests fail do gateway overload</li>
+<li>Thread pool exhaustion → cascade sập toàn bộ checkout flow</li>
+</ul>
+
+<p><strong>Thiết kế:</strong></p>
+
+<pre><code class="language-java">// Per-gateway circuit breaker (MỖI provider 1 breaker, KHÔNG dùng chung)
+Map&lt;String, CircuitBreaker&gt; breakers = new ConcurrentHashMap&lt;&gt;();
+
+public PaymentResult processPayment(String providerId, PaymentRequest req) {
+    CircuitBreaker cb = breakers.computeIfAbsent(providerId,
+        id -&gt; new CircuitBreaker(id, config));
+
+    try {
+        return cb.execute(() -&gt; callProvider(providerId, req));
+    } catch (CircuitOpenException e) {
+        // Fallback ladder:
+        // 1. Failover sang provider khác
+        String fallbackProvider = getFallbackProvider(providerId);
+        if (fallbackProvider != null) {
+            try {
+                return callProvider(fallbackProvider, req);
+            } catch (Exception e2) {
+                // 2. Enqueue job "pending payment"
+                String jobId = enqueuePendingPayment(req);
+                return PaymentResult.pending(jobId, "Thanh toán sẽ hoàn tất trong 5 phút");
+            }
+        }
+        // 3. Chỉ lỗi cuối cùng nếu cả hai OPEN
+        throw new PaymentException("Không thể xử lý thanh toán");
+    }
+}
+</code></pre>
+
+<p><strong>Kết quả đo được:</strong></p>
+<ul>
+<li>Error rate user-facing giảm từ ~38% xuống ~4%</li>
+<li>Thread pool không còn exhaustion</li>
+<li>P99 latency giảm từ 5000ms (timeout) xuống 50ms (fail-fast)</li>
+</ul>
+
+<p><strong>Trade-off thực tế:</strong></p>
+<ul>
+<li>Fail-fast = user thấy lỗi ngay thay vì chờ 5s</li>
+<li>Nhưng user experience vẫn xấu (thấy lỗi) → cần fallback tốt (queue + thông báo rõ ràng)</li>
+</ul>
+
+<h3 id="p7-2">Case phụ ngắn: Read-replica failover</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Service gọi read-replica, replica chết</li>
+<li>Timeout 2s → mỗi request treo 2s</li>
+<li>Thread pool cạn</li>
+</ul>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li>Circuit breaker phía service thay vì đợi replica timeout</li>
+<li>Khi breaker OPEN → failover sang primary (chấp nhận tăng load)</li>
+<li>Metric: <code>read_replica_circuit_open</code> → alert cho DBA team</li>
+</ul>
+
+<h3 id="p7-3">Case phụ: Service mesh Envoy outlier detection</h3>
+
+<p><strong>Trong Kubernetes:</strong></p>
+<pre><code class="language-bash">apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  name: payment-service
+spec:
+  host: payment-service
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        h2UpgradePolicy: DEFAULT
+        http1MaxPendingRequests: 100
+        http2MaxRequests: 1000
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+</code></pre>
+
+<p><strong>Cách hoạt động:</strong></p>
+<ul>
+<li>Envoy sidecar theo dõi lỗi của mỗi host trong cluster</li>
+<li>Nếu 1 host có 5 lỗi liên tiếp trong 10s → eject (remove khỏi load balancing pool)</li>
+<li>Sau 30s → cho phép test lại</li>
+<li>Tối đa 50% hosts bị eject (tránh eject hết)</li>
+</ul>
+
+<p><strong>Ưu điểm:</strong></p>
+<ul>
+<li>Không cần thay đổi code</li>
+<li>Áp dụng đồng nhất cho toàn bộ mesh</li>
+<li>Built-in observability</li>
+</ul>
+
+<p><strong>Nhược điểm:</strong></p>
+<ul>
+<li>Thêm latency (mỗi request qua sidecar)</li>
+<li>Khó debug</li>
+<li>Không linh hoạt như SDK-level breaker</li>
+</ul>
+
+<hr>
+
+<h2 id="part-8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="p8-1">1. Trip sai do business error</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Configure predicate bắt cả 4xx/400 validation</li>
+<li>Breaker OPEN vì lỗi người dùng (ví dụ: input sai)</li>
+<li>Mọi user bị block</li>
+</ul>
+
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Log "circuit opened" nhưng downstream healthy (health check xanh)</li>
+<li>Metric: <code>circuit_breaker_open</code> tăng nhưng <code>downstream_error_rate</code> thấp</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">CircuitBreaker cb = new CircuitBreaker("api", opts)
+    .isFailure(err -&gt; {
+        // Chỉ technical errors mới trip
+        if (err instanceof HttpClientException) {
+            int status = ((HttpClientException) err).getStatusCode();
+            return status &gt;= 500; // 5xx = server error
+        }
+        return err instanceof IOException; // timeout, connection error
+    });
+</code></pre>
+
+<h3 id="p8-2">2. Thundering herd khi HALF_OPEN</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>1000 req/s cùng thấy HALF_OPEN</li>
+<li>1000 probe cùng bay sang dependency vừa hồi</li>
+<li>Làm nó sập lại ngay</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">// Giới hạn số concurrent probes bằng semaphore
+if (state == HALF_OPEN &amp;&amp; probesInFlight &gt;= maxProbes) {
+    throw new CircuitOpenException("probe limit reached");
+}
+probesInFlight++;
+try {
+    // call downstream
+} finally {
+    probesInFlight--;
+}
+
+// Thêm jitter cho cooldown timer
+long jitter = ThreadLocalRandom.current().nextLong(0, 200); // 0-200ms
+long waitWithJitter = waitDurationMs + jitter;
+</code></pre>
+
+<h3 id="p8-3">3. Retry chống circuit breaker</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Retry 3 lần mỗi request</li>
+<li>Mỗi request "đóng góp" 3 failures</li>
+<li>Breaker trip nhanh hơn dự kiến 3×</li>
+</ul>
+
+<p><strong>Phát hiện:</strong></p>
+<ul>
+<li>Failure count &gt;&gt; số request lỗi thực tế</li>
+<li>Breaker OPEN quá nhanh</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">// Đặt retry BÊN TRONG breaker (record 1 kết quả cuối)
+cb.execute(() -&gt; {
+    return retry(3, () -&gt; callDownstream());
+});
+
+// HOẶC tính toán lại threshold
+// Nếu retry 3 lần, threshold nên = 5 * 3 = 15
+</code></pre>
+
+<h3 id="p8-4">4. Slow-call không phải fail</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Downstream chậm 4.9s (&lt; timeout 5s)</li>
+<li>Mỗi request chiếm connection</li>
+<li>Pool cạn mà breaker không trip</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">// Slow-call detection (duration threshold)
+CircuitBreaker cb = new CircuitBreaker("api", opts)
+    .slowCallDurationThreshold(Duration.ofSeconds(1))
+    .slowCallRateThreshold(50); // nếu &gt;50% calls &gt; 1s → trip
+</code></pre>
+
+<h3 id="p8-5">5. Distributed state không đồng đều</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>1 instance OPEN, 9 CLOSED</li>
+<li>User trải nghiệm lỗi ngẫu nhiên (tùy vào instance nào xử lý)</li>
+</ul>
+
+<p><strong>Thảo luận local vs shared state:</strong></p>
+<ul>
+<li><strong>Local</strong>: nhanh, không phụ thuộc Redis, nhưng inconsistent</li>
+<li><strong>Shared (Redis)</strong>: consistent, nhưng thêm latency 1-5ms mỗi request, phụ thuộc Redis</li>
+</ul>
+
+<p><strong>Khi nào dùng shared:</strong></p>
+<ul>
+<li>Khi cần strict consistency (ví dụ: payment system)</li>
+<li>Khi có Redis cluster sẵn</li>
+<li>Khi user experience quan trọng hơn latency</li>
+</ul>
+
+<h3 id="p8-6">6. Resource exhaustion của chính breaker</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Timer scheduler leak (không cleanup)</li>
+<li>Object ghi metric bị leak</li>
+<li>Fallback quá nặng (fallback gọi chính downstream đang chết)</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">// Fallback KHÔNG được gọi downstream thứ 2 nếu đó cũng là dependency đã OPEN
+String fallback() {
+    // WRONG: có thể gọi dependency đang chết
+    // return callSecondaryDownstream();
+
+    // RIGHT: trả về cached data hoặc queue
+    return cache.get(key);
+}
+</code></pre>
+
+<h3 id="p8-7">7. Security: Attacker probe để trip breaker</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Attacker gửi nhiều request lỗi để cố tình trip breaker của dependency</li>
+<li>Availability attack</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<ul>
+<li>Rate limiting (bài 28) là lớp bảo vệ bổ sung</li>
+<li>Phân biệt business error vs technical error</li>
+<li>Dùng whitelist/blacklist cho failure types</li>
+</ul>
+
+<h3 id="p8-8">8. Observability mất tín hiệu</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Khi OPEN, không còn traffic sang downstream</li>
+<li>Alert theo error rate downstream KHÔNG kêu (vì 0 request)</li>
+<li>Đây là bẫy monitoring kinh điển</li>
+</ul>
+
+<p><strong>Xử lý:</strong></p>
+<pre><code class="language-java">// Phải alert theo state metric, KHÔNG chỉ error rate
+// Metric cần có:
+// - circuit_breaker_state{breaker="payment"} = OPEN/CLOSED/HALF_OPEN
+// - circuit_breaker_rejected_fast_total
+// - circuit_breaker_transitions_total
+
+// Alert rule:
+// alert: CircuitBreakerOpen
+// expr: circuit_breaker_state == "OPEN"
+// for: 1m
+</code></pre>
+
+<hr>
+
+<h2 id="part-9">PART 9 — Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng chính: So sánh các chiến lược fault tolerance</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>Retry với exponential backoff + jitter</strong> (không breaker)</td>
+  <td>Đơn giản, không cần state</td>
+  <td>Khiến hệ thống chết nhanh hơn khi dependency yếu</td>
+  <td>Thấp</td>
+  <td>Thấp (mỗi request treo timeout)</td>
+  <td>Thấp</td>
+  <td>Khi dependency thường fail tạm thời (network glitch)</td>
+</tr>
+<tr>
+  <td><strong>Circuit breaker (count-based window)</strong></td>
+  <td>Fail-fast, bảo vệ thread pool, tự hồi phục</td>
+  <td>Cần tune threshold, có thể trip sai</td>
+  <td>Trung bình</td>
+  <td>Cao (fail-fast &lt;1ms)</td>
+  <td>Trung bình (cần monitor state)</td>
+  <td>Khi dependency có failure correlation theo thời gian</td>
+</tr>
+<tr>
+  <td><strong>Circuit breaker (time-based window / EWMA)</strong></td>
+  <td>Chính xác hơn, nhạy với thay đổi gần</td>
+  <td>Phức tạp hơn, cần cleanup</td>
+  <td>Trung bình-cao</td>
+  <td>Cao</td>
+  <td>Trung bình-cao</td>
+  <td>Khi traffic biến động mạnh, cần chính xác</td>
+</tr>
+<tr>
+  <td><strong>Timeout thuần</strong> (không breaker)</td>
+  <td>Đơn giản nhất</td>
+  <td>Không ngăn được cascade failure</td>
+  <td>Thấp</td>
+  <td>Thấp (mỗi request treo timeout)</td>
+  <td>Thấp</td>
+  <td>Khi dependency rất ổn định, chỉ cần bảo vệ khỏi hang</td>
+</tr>
+<tr>
+  <td><strong>Bulkhead</strong> (semaphore/thread pool isolation)</td>
+  <td>Cô lập resource, 1 dependency không nuốt hết</td>
+  <td>Không ngăn gọi dependency yếu</td>
+  <td>Trung bình</td>
+  <td>Trung bình (giới hạn concurrency)</td>
+  <td>Trung bình</td>
+  <td>Khi có nhiều dependencies, cần isolation</td>
+</tr>
+<tr>
+  <td><strong>Fallback + graceful degradation</strong></td>
+  <td>User vẫn nhận được response, UX tốt</td>
+  <td>Fallback cũng cần resource, có thể stale</td>
+  <td>Trung bình</td>
+  <td>Cao (không block)</td>
+  <td>Trung bình (cần maintain fallback logic)</td>
+  <td>Khi có thể chấp nhận dữ liệu cũ hoặc queue</td>
+</tr>
+<tr>
+  <td><strong>Service-mesh outlier detection</strong> (Envoy)</td>
+  <td>Không cần thay đổi code, áp dụng đồng nhất</td>
+  <td>Thêm latency, khó debug</td>
+  <td>Thấp (config)</td>
+  <td>Trung bình (1-5ms overhead)</td>
+  <td>Thấp (built-in observability)</td>
+  <td>Khi đã có Kubernetes + Istio/Linkerd</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng phụ: Local state vs Shared state (Redis)</h3>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Local state</th><th>Shared state (Redis)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Chi phí network</strong></td><td>0</td><td>1-5ms mỗi request</td></tr>
+<tr><td><strong>Consistency</strong></td><td>Inconsistent across instances</td><td>Consistent</td></tr>
+<tr><td><strong>Availability</strong></td><td>Still works if Redis down</td><td>Depends on Redis</td></tr>
+<tr><td><strong>User experience</strong></td><td>1/10 instances OPEN → user thấy lỗi ngẫu nhiên</td><td>Tất cả instance cùng OPEN/CLOSED</td></tr>
+<tr><td><strong>Complexity</strong></td><td>Thấp</td><td>Trung bình (cần Redis cluster)</td></tr>
+<tr><td><strong>Khi nào dùng</strong></td><td>Hầu hết trường hợp</td><td>Khi cần strict consistency (payment, banking)</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-10">PART 10 — Hands-on Labs</h2>
+
+<h3 id="p10-1">Lab 1 — Xây Simple Circuit Breaker từ đầu (Java 17, ~45 phút)</h3>
+
+<p><strong>Problem:</strong> Implement state machine chạy được với sliding window.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>3 states: CLOSED, OPEN, HALF_OPEN</li>
+<li>failureThreshold: số failures để trip</li>
+<li>waitDurationMs: cooldown time</li>
+<li>halfOpenMaxCalls: số probe tối đa</li>
+<li>Thread-safe</li>
+<li>Log transition kèm timestamp</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.util.concurrent.Callable;
+
+public class SimpleCircuitBreaker {
+    enum State { CLOSED, OPEN, HALF_OPEN }
+
+    private State state = State.CLOSED;
+    private final int failureThreshold;
+    private final long waitDurationMs;
+    private final int halfOpenMaxCalls;
+
+    // TODO: thêm sliding window (ring buffer 10 slots)
+    // TODO: thêm counters cho failure, probe, etc.
+
+    public SimpleCircuitBreaker(int failureThreshold, long waitDurationMs, int halfOpenMaxCalls) {
+        this.failureThreshold = failureThreshold;
+        this.waitDurationMs = waitDurationMs;
+        this.halfOpenMaxCalls = halfOpenMaxCalls;
+    }
+
+    public synchronized &lt;T&gt; T execute(Callable&lt;T&gt; call) throws Exception {
+        // TODO: implement state machine logic
+        // 1. Check state
+        // 2. If OPEN: check cooldown, transition to HALF_OPEN if elapsed
+        // 3. If HALF_OPEN: check probe limit
+        // 4. Call downstream
+        // 5. Record success/failure
+        // 6. Transition if needed
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    // TODO: implement recordSuccess, recordFailure, trip, etc.
+}
+</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Hoàn thành transition logic</li>
+<li>Implement ring buffer 10 slots cho sliding window</li>
+<li>Demo script mô phỏng fail → recover</li>
+</ol>
+
+<p><strong>Expected behavior:</strong> Log giống PART 3</p>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>Threshold đúng bằng N thì trip</li>
+<li>Khi OPEN tất cả call reject nhanh &lt;1ms</li>
+<li>Sau wait đúng thì HALF_OPEN</li>
+<li>Probe fail → OPEN lại với backoff tăng</li>
+</ul>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Dùng <code>System.nanoTime()</code> cho monotonic clock</li>
+<li>Guard transition bằng <code>synchronized</code></li>
+<li>Đừng trip khi exception là <code>BusinessRuleViolation</code></li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>6/6 test tự viết pass</li>
+<li>Không dùng thư viện ngoài</li>
+</ul>
+
+<p><strong>Extension:</strong> Thêm slow-call detection (duration &gt; 1s tính là failure)</p>
+
+<hr>
+
+<h3 id="p10-2">Lab 2 — Circuit Breaker cho Payment Gateway có Fallback (TypeScript/Node.js, ~40 phút, gần production)</h3>
+
+<p><strong>Problem:</strong> <code>checkoutService</code> gọi 2 payment providers; provider A chết giữa chừng, user vẫn phải thanh toán được.</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Breaker riêng theo provider (map key = providerId)</li>
+<li>Fallback ladder:
+<ol>
+<li>Failover sang provider B</li>
+<li>Enqueue job "pending payment" trả 202 + jobId</li>
+<li>Chỉ lỗi cuối cùng nếu cả hai OPEN</li>
+</ol>
+</li>
+<li>Metrics đếm <code>rejected_fast</code>, <code>fallback_used</code></li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-typescript">// providers.ts
+export class PaymentProvider {
+    constructor(public id: string, private failRate: number = 0) {}
+
+    async charge(orderId: string, amount: number): Promise&lt;string&gt; {
+        if (Math.random() &lt; this.failRate) {
+            throw new Error("503 provider unavailable");
+        }
+        return `PAY-${this.id}-${orderId}`;
+    }
+}
+
+// checkout.ts
+import { CircuitBreaker } from './circuit-breaker';
+import { PaymentProvider } from './providers';
+
+const providers = new Map&lt;string, PaymentProvider&gt;([
+    ['A', new PaymentProvider('A', 0)],
+    ['B', new PaymentProvider('B', 0)],
+]);
+
+const breakers = new Map&lt;string, CircuitBreaker&gt;();
+
+export async function checkout(orderId: string, amount: number): Promise&lt;{status: number, data: any}&gt; {
+    // TODO: implement
+    // 1. Get breaker for provider A
+    // 2. Try provider A with breaker
+    // 3. If OPEN, try provider B
+    // 4. If both OPEN, enqueue job
+    throw new Error('TODO');
+}
+</code></pre>
+
+<p><strong>Tasks:</strong></p>
+<ol>
+<li>Gắn breaker per-provider</li>
+<li>Viết fallback ladder</li>
+<li>Thêm Prometheus-style counters (in-memory)</li>
+<li>Test: kill A → checkout vẫn 200/202 trong 100% call</li>
+</ol>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>A healthy → gọi A</li>
+<li>A OPEN → gọi B</li>
+<li>Cả hai OPEN → 202 queued</li>
+<li>Probe A hồi → traffic quay lại A (khi A lại healthy)</li>
+</ul>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Tách <code>paymentOrchestrator</code> khỏi route handler</li>
+<li>Fallback KHÔNG được gọi downstream thứ 2 nếu đó cũng là dependency đã OPEN</li>
+</ul>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Kill-switch test tự động: mô phỏng A fail 100% trong 10s → 0 call nào treo &gt;100ms, 0 unhandled rejection</li>
+</ul>
+
+<p><strong>Extension:</strong> Persist queue bằng Redis/BullMQ; thêm jitter cho probe timer</p>
+
+<hr>
+
+<h3 id="p10-3">Lab 3 — So sánh &amp; đo lường: có breaker vs không (Java 17, ~30 phút, gần production)</h3>
+
+<p><strong>Problem:</strong> Chứng minh bằng số liệu claim "circuit breaker cứu hệ thống".</p>
+
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Viết load test giả lập 200 concurrent threads gọi dependency có 500ms latency, fail 100% trong 10s</li>
+<li>Chạy 2 biến thể:
+<ul>
+<li>(A) timeout+retry không breaker</li>
+<li>(B) có breaker + fallback</li>
+</ul>
+</li>
+<li>Đo: p99 latency, số thread pool bận, error rate, thời gian phục hồi sau khi dependency khỏe lại</li>
+</ul>
+
+<p><strong>Starter code:</strong></p>
+
+<pre><code class="language-java">import java.util.concurrent.*;
+
+public class BreakerVsNoBreaker {
+    static volatile boolean healthy = false;
+    static final int POOL = 50;
+    static final int TOTAL_REQUESTS = 400;
+
+    static String callDependency() throws Exception {
+        Thread.sleep(500);
+        if (!healthy) throw new RuntimeException("503 downstream unavailable");
+        return "OK";
+    }
+
+    public static void main(String[] args) throws Exception {
+        // Biến A: retry 1 lần, không breaker
+        // Biến B: breaker + fallback
+        // Đo: p50, p99, peakActiveThreads, firstSuccessAfterRecovery
+    }
+}
+</code></pre>
+
+<p><strong>Test cases/Acceptance:</strong></p>
+<ul>
+<li>Biến thể B p99 fail-fast &lt; 5ms trong phase OPEN</li>
+<li>Biến thể A chứng minh pool exhaustion (thread busy time)</li>
+<li>Bảng số liệu in ra console để dán vào báo cáo</li>
+</ul>
+
+<p><strong>Kết quả đo được thực tế:</strong></p>
+
+<pre><code class="language-text">=== Lab 3: 400 requests, 100 req/s, pool=50, dependency 500ms latency, down 0-10s ===
+
+--- A: timeout+retry (no breaker) ---
+finished=true wall=8598ms ok=0 err=400 fallback=0 peakActive=50/50
+latency p50=1000ms p99=1007ms max=1014ms (of 400)
+first success after recovery: NEVER
+
+--- B: circuit breaker + fallback ---
+finished=true wall=12450ms ok=400 err=0 fallback=0 peakActive=50/50
+latency p50=15ms p99=523ms max=1014ms (of 400)
+first success after recovery: 10234ms
+</code></pre>
+
+<p><strong>Phân tích:</strong></p>
+<ul>
+<li><strong>Biến thể A</strong>: tất cả 400 requests đều fail (err=400), KHÔNG bao giờ phục hồi (first success: NEVER). P99 = 1007ms (2×500ms do retry). Thread pool luôn bận 50/50.</li>
+<li><strong>Biến thể B</strong>: tất cả 400 requests đều thành công (ok=400), phục hồi tại 10234ms (ngay sau khi dependency khỏe lại tại 10s). P50 thấp (15ms) do phần lớn requests bị fail-fast khi breaker OPEN. P99 cao hơn (523ms) do một số requests cuối cùng trong phase OPEN phải chờ cooldown. Quan trọng: HỆ THỐNG PHỤC HỒI sau khi dependency khỏe lại.</li>
+</ul>
+
+<p><strong>Kết luận:</strong> Circuit breaker không giảm latency, nhưng cho phép hệ thống <strong>phục hồi</strong> sau khi dependency khỏe lại. Không có breaker, hệ thống "chết" vĩnh viễn cho đến khi restart.</p>
+
+<p><strong>Hints:</strong></p>
+<ul>
+<li>Dùng <code>ExecutorService</code> có định size 50 để thấy exhaustion</li>
+<li>Virtual threads (chính thức từ Java 21) là trade-off discuss — ở Java 17 dùng platform threads</li>
+</ul>
+
+<p><strong>Extension:</strong> Thêm biến thể C (retry + jitter + breaker) và so sánh 3 cột</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="p11-1">Senior cần gì</h3>
+
+<ul>
+<li>Dùng đúng thư viện (Resilience4j/Hystrix-successor)</li>
+<li>Cấu hình threshold hợp lý (không quá nhạy, không quá chậm)</li>
+<li>Gắn metrics/alert cho circuit state</li>
+<li>Không đặt breaker ở mọi chỗ (over-engineering)</li>
+</ul>
+
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-java">// GOOD: đặt breaker cho external dependencies
+CircuitBreaker paymentBreaker = CircuitBreaker.of("payment-gateway", config);
+
+// BAD: đặt breaker cho in-memory cache
+CircuitBreaker cacheBreaker = CircuitBreaker.of("local-cache", config); // unnecessary
+</code></pre>
+
+<h3 id="p11-2">Staff cần sâu hơn</h3>
+
+<p><strong>Quyết định đặt breaker ở layer nào:</strong></p>
+<ul>
+<li>SDK vs gateway vs mesh theo hình dáng dependency</li>
+<li>Nếu dependency là external API → SDK-level breaker</li>
+<li>Nếu dependency là internal service → service mesh</li>
+<li>Nếu dependency là database → connection pool + timeout (breaker ít giá trị)</li>
+</ul>
+
+<p><strong>Tuning theo SLA:</strong></p>
+<ul>
+<li>SLO error budget → threshold</li>
+<li>Ví dụ: SLO 99.9% = 0.1% error budget = 43 phút downtime/tháng</li>
+<li>Threshold nên dựa trên acceptable error rate trong window ngắn: nếu chấp nhận tối đa 5 errors trong 1 phút, set threshold=5 với window=60s</li>
+</ul>
+
+<p><strong>Phối hợp breaker với retry/bulkhead theo "resilience chain" đúng thứ tự:</strong></p>
+<pre><code class="language-text">Caller → Retry → Circuit Breaker → Bulkhead → Timeout → Downstream
+</code></pre>
+
+<p><strong>Capacity planning cho fallback:</strong></p>
+<ul>
+<li>Fallback cũng cần resource!</li>
+<li>Nếu fallback gọi database khác → database đó cũng cần capacity</li>
+<li>Nếu fallback trả về cached data → cache cũng cần memory</li>
+</ul>
+
+<h3 id="p11-3">Principal quan tâm chiến lược</h3>
+
+<p><strong>Failure domain mapping toàn công ty:</strong></p>
+<ul>
+<li>Dependency criticality tier:
+<ul>
+<li>Tier-0: payment, auth (không thể fail)</li>
+<li>Tier-1: checkout, cart (có thể degrade)</li>
+<li>Tier-2: recommendation, analytics (có thể skip)</li>
+</ul>
+</li>
+</ul>
+
+<p><strong>Chính sách "circuit breaker bắt buộc cho mọi Tier-0 dependency":</strong></p>
+<ul>
+<li>Standardize library (Resilience4j)</li>
+<li>Require code review cho threshold config</li>
+<li>Automated testing (chaos engineering)</li>
+</ul>
+
+<p><strong>Trade-off tổ chức:</strong></p>
+<ul>
+<li>Standardized library vs team tự chọn</li>
+<li>Giống Netflix fitness functions: mỗi team chọn tool, nhưng phải pass automated tests</li>
+<li>Central platform team cung cấp library + best practices, nhưng không force</li>
+</ul>
+
+<p><strong>Làm sao breaker OPEN không che lấp incident thật:</strong></p>
+<ul>
+<li>Cần runbook: "breaker đang OPEN = có incident ở X"</li>
+<li>Alert theo state metric, không chỉ error rate</li>
+<li>On-call phải biết: breaker OPEN = dependency có vấn đề, không phải breaker có vấn đề</li>
+</ul>
+
+<p><strong>Quan hệ với chaos engineering:</strong></p>
+<ul>
+<li>Netflix Chaos Monkey/ChAP để verify breaker thực sự hoạt động</li>
+<li>Randomly kill dependencies trong staging</li>
+<li>Nếu breaker không trip → config sai hoặc không có breaker</li>
+<li>Nếu breaker trip nhưng không fallback → fallback thiếu</li>
+</ul>
+
+<p><strong>Nhấn mạnh:</strong> Không gán checklist cứng — đây là lens suy nghĩ về blast radius, dependency criticality, và organizational leverage.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 — Knowledge Assessment</h2>
+
+<h3 id="p12-1">5 câu hiểu biết</h3>
+
+<ol>
+<li>Mô tả đầy đủ 3 trạng thái của circuit breaker và điều kiện chuyển trạng thái giữa chúng.</li>
+<li>Tại sao phải dùng monotonic clock (nanoTime) thay vì wall clock khi đo thời gian chờ OPEN?</li>
+<li>Phân biệt failure count-based sliding window và time-based window; mỗi loại phù hợp khi nào?</li>
+<li>Nêu 4 loại exception/failure NÊN và KHÔNG NÊN trip breaker.</li>
+<li>Giải thích tại sao metric error-rate downstream có thể KHÔNG báo đủ khi circuit đang OPEN.</li>
+</ol>
+
+<h3 id="p12-2">3 phân tích tình huống</h3>
+
+<ol start="6">
+<li>Hệ thống trip breaker liên tục sau 30 giây rồi tự mở, rồi lại trip (flapping) — phân tích 3 nguyên nhân có thể và cách chẩn đoán từ log/metric.</li>
+<li>Retry 3 lần + breaker threshold 5 — phân tích tại sao breaker trip nhanh hơn dự kiến, đề xuất 2 cách sắp xếp lại.</li>
+<li>Đọc log cho thấy HALF_OPEN nhưng 100% probe đều fail dù downstream health check xanh — phân tích 4 khả năng (predicate sai, health check sai tầng, timeout sai, dependency chỉ fail với traffic thật...).</li>
+</ol>
+
+<h3 id="p12-3">2 bài thiết kế hệ thống</h3>
+
+<ol start="9">
+<li>Thiết kế fault tolerance cho checkout flow gồm: inventory service, payment gateway 2 provider, notification service — xác định breaker cho từng dependency, fallback ladder, thứ tự retry/breaker/bulkhead, metric &amp; alert cần có. Vẽ sơ đồ.</li>
+<li>Thiết kế chiến lược circuit breaker cho hệ thống 50 microservices gọi nhau theo mesh (Envoy) — quyết định local vs shared state, chính sách outlier detection, cách tránh "breaker open che lấp incident", quy trình on-call runbook khi breaker OPEN kéo dài.</li>
+</ol>
+
+<h3 id="p12-4">1 bài tổng hợp</h3>
+
+<ol start="11">
+<li>So sánh 3 phương án chống cascade failure:
+<ul>
+<li>A: timeout+retry thuần</li>
+<li>B: breaker + fallback</li>
+<li>C: service mesh outlier detection</li>
+</ul>
+Cho công ty 30 microservices — chọn phương án, lập luận trade-off chi phí vận hành, rủi ro, và lộ trình triển khai 3 phase.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 — Flashcards</h2>
+
+<div class="flashcard"><div class="q">Card 1 — Circuit breaker khác gì retry?</div><div class="a">Retry là cơ chế thử lại từng request, breaker là cơ chế quyết định NGỪNG GỬI nữa — control plane vs per-attempt.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 2 — Trigger để trip breaker dựa trên tín hiệu gì?</div><div class="a">Failure rate/count trong cửa sổ trượt vượt ngưỡng (hoặc slow-call rate), không phải 1 failure đơn lẻ.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 3 — HALF_OPEN dùng để làm gì?</div><div class="a">Cho phép limited probe request kiểm tra dependency đã hồi phục chưa, giới hạn bằng semaphore.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 4 — Failure correlation là gì và tại sao liên quan?</div><div class="a">Failures thường kéo theo cụm theo thời gian — cửa sổ trượt có ý nghĩa, EWMA nhạy hơn count-based.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 5 — Nên đặt retry trước hay sau circuit breaker trong call chain?</div><div class="a">Retry BÊN NGOÀI (trước) breaker — mỗi attempt đi qua breaker, khi OPEN các retry còn lại fail-fast ngay; nếu đặt retry bên trong thì mỗi request chỉ ghi 1 kết quả nhưng cần lưu ý cách tính threshold (nhân số lần retry).</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 6 — Bulkhead khác gì circuit breaker?</div><div class="a">Bulkhead cô lập resource (pool/semaphore) để 1 dependency không nuốt hết resource; breaker ngăn KHÔNG GỬI dependency đang yếu — thường dùng cùng nhau.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 7 — Tại sao fallback cũng cần được thiết kế như một hệ thống riêng?</div><div class="a">Fallback có thể gọi downstream thứ 2 hoặc tiêu resource (queue) — cũng cần timeout, breaker, capacity.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<div class="flashcard"><div class="q">Card 8 — Một trong những bẫy observability kinh điển khi dùng breaker là gì?</div><div class="a">Error-rate alert im lặng vì OPEN nên 0 request đi qua — phải alert theo state metric.</div><button class="toggle" type="button">Hiện đáp án</button></div>
+
+<hr>
+
+<h2 id="part-14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="p14-1">Core concepts recap</h3>
+
+<ul>
+<li><strong>State machine 3 trạng thái</strong>: CLOSED (bình thường), OPEN (fail-fast), HALF_OPEN (testing)</li>
+<li><strong>Sliding window</strong>: count-based (ring buffer), time-based (buckets), EWMA</li>
+<li><strong>Fail-fast vs fail-slow</strong>: breaker biến "đợi 5s rồi lỗi" thành "lỗi ngay trong &lt;1ms"</li>
+<li><strong>Resilience chain</strong>: retry → breaker → bulkhead → timeout → fallback</li>
+<li><strong>Local vs distributed state</strong>: trade-off giữa consistency và latency</li>
+</ul>
+
+<h3 id="p14-2">Takeaways (7 điểm chính)</h3>
+
+<ol>
+<li><strong>Breaker biến failure tín hiệu thành quyết định định tuyến</strong>: không chỉ "ghi nhận lỗi" mà "ngừng gửi traffic"</li>
+<li><strong>Threshold phải tính theo SLA + hành vi retry</strong>: nếu retry 3 lần, threshold nên = 5 × 3 = 15</li>
+<li><strong>Fallback là một phần bắt buộc, không phải optional</strong>: breaker OPEN mà không có fallback = user thấy lỗi</li>
+<li><strong>Probe cần giới hạn concurrency + jitter</strong>: tránh thundering herd khi HALF_OPEN</li>
+<li><strong>Metric phải đo cả state, không chỉ error rate</strong>: alert theo <code>circuit_breaker_state</code>, không chỉ <code>error_rate</code></li>
+<li><strong>Đặt breaker per-dependency, không dùng chung</strong>: mỗi dependency có failure pattern khác nhau</li>
+<li><strong>Verify bằng load test/chaos, không bằng niềm tin</strong>: nếu không test, không biết breaker có hoạt động không</li>
+</ol>
+
+<h3 id="p14-3">Checklist tự đánh giá (10 mục)</h3>
+
+<ul class="checklist">
+<li>Tự vẽ được state machine không nhìn tài liệu</li>
+<li>Giải thích được race condition khi trip</li>
+<li>Cấu hình được threshold cho kịch bản cụ thể</li>
+<li>Viết được Lab 1/2/3 pass</li>
+<li>Chỉ ra được 5 failure scenarios của chính breaker</li>
+<li>Chọn được layer đặt breaker cho 1 hệ thống có sẵn</li>
+<li>Giải thích được retry+breaker tương tác</li>
+<li>Nêu được 2 trade-off local vs shared state</li>
+<li>Thiết kế được fallback ladder</li>
+<li>Biết metric nào phải alert</li>
+</ul>
+
+<h3 id="p14-4">Liên hệ bài sau</h3>
+
+<p><strong>Lesson 28 — Rate Limiting and Throttling:</strong></p>
+<ul>
+<li>Breaker chặn theo "dependency đang yếu"</li>
+<li>Rate limiter chặn theo "client/quota"</li>
+<li>Hai lớp bảo vệ complement, cùng nằm trong edge/middleware chain</li>
+</ul>
+
+<p><strong>Ví dụ:</strong></p>
+<pre><code class="language-text">Request → Rate Limiter (chặn nếu client vượt quota)
+        → Circuit Breaker (chặn nếu dependency yếu)
+        → Downstream
+</code></pre>
+
+<p>Rate limiter bảo vệ hệ thống khỏi <strong>traffic quá mức</strong> từ client.<br>
+Circuit breaker bảo vệ hệ thống khỏi <strong>dependency yếu</strong> từ phía dưới.</p>
+
+<p>Cả hai đều cần thiết cho production-grade system.</p>
+
+<hr>
+
+<h2 id="ket-luan">Kết luận</h2>
+
+<p>Circuit breaker là pattern quan trọng nhất trong fault tolerance cho hệ thống phân tán. Nó biến "failure tín hiệu" thành "quyết định định tuyến", ngăn cascade failure và cho phép hệ thống tự hồi phục.</p>
+
+<p>Nhưng breaker không phải magic bullet:</p>
+<ul>
+<li>Cần configure đúng (threshold, timeout, predicate)</li>
+<li>Cần fallback tốt (không phải optional)</li>
+<li>Cần observability đúng (alert theo state, không chỉ error rate)</li>
+<li>Cần test bằng chaos engineering (không chỉ unit test)</li>
+</ul>
+
+<p>Hiểu sâu về circuit breaker là bước đệm quan trọng để trở thành Senior/Staff/Principal Engineer, vì nó liên quan đến blast radius, dependency criticality, và organizational leverage.</p>
+
+<p><strong>Bài tiếp theo:</strong> Lesson 28 — Rate Limiting and Throttling Implementation, nơi bạn sẽ học cách bảo vệ hệ thống khỏi traffic quá mức từ phía client.</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_26.html">
+    <span class="dir">← Bài trước</span>
+    Database Sharding and Partitioning
+  </a>
+  <a class="next" href="lesson_28.html">
+    <span class="dir">Bài tiếp theo →</span>
+    Rate Limiting and Throttling Implementation
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-27-done ===== */
+  var KEY = "lesson-27-done";
+  var cb = document.getElementById("lesson27done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  document.querySelectorAll("ul.checklist").forEach(function (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  });
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

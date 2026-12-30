@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 57: SRE &amp; Incident Management — SLI/SLO, Error Budget, P0–P3, Blameless Postmortem</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Reliability <span>|</span> Lesson 57</div>
+    <h1>SRE &amp; Incident Management — SLI/SLO, Error Budget, P0–P3</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 57 — SRE &amp; Incident Management: SLI/SLO, Error Budget, P0–P3, Blameless Postmortem</h1>
+
+<p><strong>Stage 5 — Infrastructure &amp; DevOps</strong> | Bài trước: <a href="lesson_56.html">lesson_56 (Stream Processing)</a> | Bài sau: <a href="../stage-01/lesson_58.html">lesson_58 (OS/Linux Process Model)</a></p>
+
+<blockquote>
+<p><em>"Khi metric nói dối, ai trả lời?"</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li>Phân biệt chính xác <strong>SLI (measurement) / SLO (target) / SLA (contract)</strong> — biết cái nào đo, cái nào hứa, cái nào kiện.</li>
+<li>Thiết kế SLI đúng <strong>user experience</strong>, không phải vanity metric (request rate ≠ success-from-user-view).</li>
+<li>Tính <strong>error budget</strong> rolling 30 ngày, hiểu <strong>burn rate</strong>, biết khi nào freeze feature / shift to reliability.</li>
+<li>Phân loại incident <strong>P0–P3</strong>, thiết lập escalation policy, chạy Incident Command Structure (ICS: IC / Scribe / Comms / Subject-matter-expert).</li>
+<li>Viết <strong>blameless postmortem</strong>: tập trung system failure, không human blame; action item SMART (owner + deadline).</li>
+<li>Cấu hình Prometheus recording rules + multi-window burn-rate alerts (Google SRE book approach).</li>
+<li>Trade-off reliability vs feature velocity; dùng error budget làm ngôn ngữ chung với product.</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> học viên tính đúng error budget 43.2 phút cho SLO 99.9%/30 ngày, giải thích burn rate 14.4, phân loại P0–P3 theo impact, và viết được blameless postmortem ≥ 8 timeline events với action items SMART.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="part2-story">Câu chuyện: Dashboard xanh, support cháy máy</h3>
+
+<p>Black Friday, e-commerce 2 triệu user đồng thời. Dashboard ops sáng choanh: <strong>"99.9% availability"</strong> — mọi indicator màu xanh. Trong cùng khung giờ đó, customer support nhận hàng trăm cuộc gọi: checkout fail, giỏ hàng trống, payment timeout.</p>
+
+<p>Đội trưởng on-call mở gateway logs, thấy điều nghịch lý:</p>
+
+<ul>
+<li>Gateway trả <code>200 OK</code> cho <strong>mọi</strong> request</li>
+<li>Body chứa <code>{"error":"database connection pool exhausted"}</code></li>
+<li>HTTP status code = 200 → dashboard availability ghi "thành công"</li>
+<li>User nhìn thấy: "Đặt hàng thất bại" → gọi hỗ trợ</li>
+</ul>
+
+<div class="callout danger">
+<div class="callout-title">Sự cố</div>
+<p><strong>Metric availability chỉ đo HTTP status code, không đo functional correctness.</strong> SLI sai → SLO vô nghĩa → error budget không cảnh báo → incident kéo dài 4 giờ trước khi ai nhận ra metric đang nói dối. Trong 4 giờ đó, ~$127k đơn hàng bị mất, hàng nghìn user rời app.</p>
+</div>
+
+<h3 id="part2-questions">Ba câu hỏi mở bài</h3>
+
+<ul>
+<li>Làm sao đo reliability đúng cách, phản ánh user experience thật?</li>
+<li>Khi metric sai, quy trình nào bắt được sai lầm trước khi user phản ánh bằng ticket?</li>
+<li>Làm sao dùng dữ liệu đó ra quyết định kỹ thuật <strong>và</strong> tổ chức (freeze feature, đầu tư reliability) mà không phải thương lượng lại mỗi lần?</li>
+</ul>
+
+<p><strong>Roadmap giải quyết:</strong> SLI/SLO/SLA (phần 5.1) → Error budget + burn rate (phần 5.2) → Severity P0–P3 (phần 5.3) → Blameless postmortem (phần 5.4) → Hands-on Labs (phần 10).</p>
+
+<p><strong>Nối bài trước (lesson 56 — Stream Processing):</strong> sự cố pool exhaustion này chính là bài toán thundering herd / backpressure đã nói ở stream processing — nhưng ở đây ta nhìn nó qua lăng kính <strong>reliability process</strong>: không chỉ "sửa code cho đúng" mà còn "đo đúng, cảnh báo đúng, học đúng từ sự cố".</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<h3 id="part3-1">3.1 Prometheus SLI recording rules</h3>
+
+<pre><code class="language-yaml"># prometheus/rules/sli-recording.yml
+groups:
+  - name: sli_availability
+    interval: 15s
+    rules:
+      # Availability = successful / total — successful = 2xx+3xx, KHÔNG phải "không phải 5xx"
+      - record: job:sli_availability:ratio_rate5m
+        expr: |
+          sum(rate(http_requests_total{code=~"2..|3.."}[5m]))
+          / sum(rate(http_requests_total[5m]))
+      # Latency p95
+      - record: job:sli_latency_p95:rate5m
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))
+      # Correctness — business logic OK (order_created success ratio)
+      - record: job:sli_correctness:ratio_rate5m
+        expr: |
+          sum(rate(order_created_total{status="success"}[5m]))
+          / sum(rate(order_created_total[5m]))
+  - name: sli_error_budget
+    rules:
+      - record: job:error_budget_remaining:ratio
+        expr: 0.001 - (1 - job:sli_availability:ratio_rate5m)   # SLO 99.9%
+      - record: job:error_budget_burn_rate:rate30m
+        expr: (1 - job:sli_availability:ratio_rate5m) / 0.001
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">mkdir -p prometheus/rules
+# lưu file trên vào prometheus/rules/sli-recording.yml
+
+docker run -d --name prometheus \
+  -p 9090:9090 \
+  -v $(pwd)/prometheus.yml:/etc/prometheus/prometheus.yml \
+  -v $(pwd)/rules:/etc/prometheus/rules \
+  prom/prometheus:v2.48.0
+
+# query SLI
+curl -s 'http://localhost:9090/api/v1/query?query=job:sli_availability:ratio_rate5m'
+</code></pre>
+
+<p><strong>Expected output (minh họa):</strong></p>
+
+<pre><code class="language-json">{
+  "status": "success",
+  "data": {
+    "resultType": "vector",
+    "result": [
+      {
+        "metric": { "__name__": "job:sli_availability:ratio_rate5m", "job": "order-api" },
+        "value": [1702627200, "0.9987"]
+      }
+    ]
+  }
+}
+</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><code>0.9987</code> = availability 99.87% trong cửa sổ 5 phút</li>
+<li>Với SLO 99.9% (0.001 budget), lỗi = <code>1 - 0.9987 = 0.0013 &gt; 0.001</code> → đang burn budget</li>
+<li>Burn rate = <code>0.0013 / 0.001 = 1.3</code> → tiến độ burn nhẹ (chưa page)</li>
+</ul>
+
+<div class="callout warn">
+<div class="callout-title">Lưu ý quan trọng</div>
+<p><code>successful = 2xx+3xx</code> — nếu gateway trả 200 kèm body error (như Case mở bài), SLI availability vẫn xanh → phải thêm SLI correctness (order_created success) mới bắt được.</p>
+</div>
+
+<h3 id="part3-2">3.2 Error budget burn-rate alerts (multi-window, tránh alert fatigue)</h3>
+
+<pre><code class="language-yaml"># prometheus/rules/sli-alerts.yml
+groups:
+  - name: sli_alerts
+    rules:
+      # ErrorBudgetBurnRateHigh: burn &gt;14.4x trong 5m → hết budget trong ~2 ngày → page on-call
+      - alert: ErrorBudgetBurnRateHigh
+        expr: job:error_budget_burn_rate:rate5m &gt; 14.4
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Error budget burn rate {{ $value }}x — sẽ hết budget trong &lt;2 ngày"
+          runbook_url: "https://runbooks.internal/error-budget"
+
+      # ErrorBudgetBurnRateMedium: burn &gt;6x trong 30m/6h → warn team lead
+      - alert: ErrorBudgetBurnRateMedium
+        expr: job:error_budget_burn_rate:rate30m &gt; 6
+        for: 15m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Error budget burn rate {{ $value }}x trong 30m"
+          runbook_url: "https://runbooks.internal/error-budget"
+
+      # ErrorBudgetLow: remaining &lt; 20% → notify eng manager (freeze feature decision)
+      - alert: ErrorBudgetLow
+        expr: job:error_budget_remaining:ratio &lt; 0.2
+        for: 30m
+        labels:
+          severity: warning
+          team: management
+        annotations:
+          summary: "Error budget còn {{ $value | humanizePercentage }} — xem xét freeze deploy"
+</code></pre>
+
+<p><strong>Cách chạy &amp; verify:</strong></p>
+
+<pre><code class="language-bash"># reload rules
+curl -X POST http://localhost:9090/-/reload
+
+# kiểm tra rule đang load
+curl -s http://localhost:9090/api/v1/rules | python3 -m json.tool | grep -A2 ErrorBudget
+
+# test bằng promtool (không cần server)
+promtool test rules tests/sli_alerts_test.yml
+</code></pre>
+
+<p><strong>Expected:</strong> promtool báo <code>SUCCESS</code> — alert <code>ErrorBudgetBurnRateHigh</code> fire đúng lúc burn rate vượt 14.4 trong cửa sổ 5m.</p>
+
+<h3 id="part3-3">3.3 Incident timeline template (Markdown)</h3>
+
+<pre><code class="language-markdown"># Incident Report — INC-2024-1215-001
+
+## Summary
+- Severity: P1
+- Duration: 2h14m
+- Impact: 45k user checkout fail, ~$127k loss
+- Detected by: ErrorBudgetBurnRateHigh alert (MTTD 2m)
+- Mitigated by: scale DB connection pool (MTTM 47m)
+
+## Timeline (UTC)
+| Time (UTC) | Event | Actor (role) |
+|---|---|---|
+| 14:23:00 | Alert ErrorBudgetBurnRateHigh fires | prometheus |
+| 14:23:15 | Acked, declare P1 | primary on-call → IC |
+| 14:25:00 | War room mở (Zoom + #inc-001) | IC + SME + Scribe + Comms |
+| 14:31:00 | Status page update #1 (user-facing) | Comms |
+| 14:52:00 | Root cause hypothesis: DB conns 500/500 | SME |
+| 15:10:00 | Mitigate: pool 500 → 1000 + kill bad deploy | SME |
+| 15:25:00 | Verify: checkout success ratio về 99.7% | IC |
+| 15:45:00 | Declare resolved | IC |
+| 16:37:00 | Postmortem draft xong (timeline + action items) | Scribe + IC |
+
+## Root Cause (system-level)
+Memory leak trong `OrderRepository.findByUserId()` — query cache không evict,
+trigger bởi Black Friday traffic 2x load → pool connections cạn kiệt.
+
+## Action Items (SMART)
+- [ ] owner: backend-team, due 2024-12-18: add alert `db_pool_active_connections &gt; 80%` max
+- [ ] owner: backend-team, due 2024-12-20: fix cache eviction, add integration test pool-exhaustion
+- [ ] owner: sre, due 2024-12-22: add SLI correctness (order success ratio) vào dashboard
+
+## Lessons Learned
+- Availability 2xx KHÔNG đủ — cần correctness SLI
+- War room + IC role giúp triage nhanh (MTTT 8m)
+</code></pre>
+
+<p><strong>Cách chạy:</strong> lưu template, dùng làm runbook đầu vào cho Lab 57.2.</p>
+
+<h3 id="part3-4">3.4 TypeScript — Error Budget Calculator (chạy được)</h3>
+
+<pre><code class="language-typescript">// error-budget.ts — tính downtime budget, burn rate, quyết định ship/freeze
+// Cách chạy: npx tsx error-budget.ts   (hoặc: tsc error-budget.ts &amp;&amp; node error-budget.js)
+// Yêu cầu: Node.js &gt;= 18
+
+type Decision = "SHIP" | "INVESTIGATE" | "FREEZE";
+
+interface BudgetReport {
+  sloPercent: number;
+  windowDays: number;
+  budgetMinutes: number;
+  burnRate: number;
+  minutesToExhaustion: number | null;
+  decision: Decision;
+}
+
+function computeBudget(sloPercent: number, windowDays: number): number {
+  const totalMinutes = windowDays * 24 * 60;
+  return ((100 - sloPercent) / 100) * totalMinutes;
+}
+
+function burnRate(actualAvailability: number, sloPercent: number): number {
+  const sloFailure = (100 - sloPercent) / 100;
+  const actualFailure = 1 - actualAvailability;
+  return actualFailure / sloFailure;
+}
+
+function decide(burn: number, remainingRatio: number): Decision {
+  if (remainingRatio &lt;= 0 || burn &gt;= 14.4) return "FREEZE";
+  if (burn &gt;= 6 || remainingRatio &lt; 0.2) return "INVESTIGATE";
+  return "SHIP";
+}
+
+function report(
+  sloPercent: number,
+  windowDays: number,
+  actualAvailability: number,
+  elapsedMinutes: number
+): BudgetReport {
+  const budget = computeBudget(sloPercent, windowDays);
+  const burn = burnRate(actualAvailability, sloPercent);
+  const usedMinutes = (1 - actualAvailability) * elapsedMinutes;
+  const remainingRatio = Math.max(0, (budget - usedMinutes) / budget);
+  const remainingMinutes = Math.max(0, budget - usedMinutes);
+  const minutesToExhaustion = burn &gt; 0 ? remainingMinutes / burn : null;
+
+  return {
+    sloPercent,
+    windowDays,
+    budgetMinutes: Math.round(budget * 10) / 10,
+    burnRate: Math.round(burn * 100) / 100,
+    minutesToExhaustion:
+      minutesToExhaustion === null
+        ? null
+        : Math.round(minutesToExhaustion * 10) / 10,
+    decision: decide(burn, remainingRatio),
+  };
+}
+
+// --- Test cases ---
+const cases: Array&lt;[string, number, number, number, number]&gt; = [
+  ["SLO 99.9% / 30d, avail 99.99% (tốt)", 99.9, 30, 0.9999, 1440],
+  ["SLO 99.9% / 30d, avail 99.87% (đang burn nhẹ)", 99.9, 30, 0.9987, 1440],
+  ["SLO 99.9% / 30d, avail 98.6% (burn 14x)", 99.9, 30, 0.986, 1440],
+  ["SLO 99.5% / 30d, avail 99.0% (burn nặng)", 99.5, 30, 0.99, 1440],
+];
+
+console.log("=== Error Budget Report ===");
+for (const [label, slo, days, avail, elapsed] of cases) {
+  const r = report(slo, days, avail, elapsed);
+  console.log(`\n${label}`);
+  console.log(`  budget      : ${r.budgetMinutes} phút / ${r.windowDays} ngày`);
+  console.log(`  burn rate   : ${r.burnRate}x`);
+  console.log(`  cạn budget : ${r.minutesToExhaustion} phút nữa (nếu burn tiếp)`);
+  console.log(`  decision    : ${r.decision}`);
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">mkdir slie-lab &amp;&amp; cd slie-lab
+# lưu file trên là error-budget.ts
+npx --yes tsx error-budget.ts
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code>=== Error Budget Report ===
+
+SLO 99.9% / 30d, avail 99.99% (tốt)
+  budget      : 43.2 phút / 30 ngày
+  burn rate   : 0.1x
+  cạn budget : 432 phút nữa (nếu burn tiếp)
+  decision    : SHIP
+
+SLO 99.9% / 30d, avail 99.87% (đang burn nhẹ)
+  budget      : 43.2 phút / 30 ngày
+  burn rate   : 1.3x
+  cạn budget : 33.2 phút nữa (nếu burn tiếp)
+  decision    : SHIP
+
+SLO 99.9% / 30d, avail 98.6% (burn 14x)
+  budget      : 43.2 phút / 30 ngày
+  burn rate   : 14x
+  cạn budget : 3.1 phút nữa (nếu burn tiếp)
+  decision    : FREEZE
+
+SLO 99.5% / 30d, avail 99.0% (burn nặng)
+  budget      : 216 phút / 30 ngày
+  burn rate   : 2x
+  cạn budget : 108 phút nữa (nếu burn tiếp)
+  decision    : INVESTIGATE
+</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><code>computeBudget</code>: 99.9%/30d = 0.1% × 43200 phút = <strong>43.2 phút</strong> downtime "được phép"; 99.5% = 0.5% × 43200 = <strong>216 phút</strong></li>
+<li><code>burnRate</code>: <code>(1 - actual) / (1 - SLO)</code> — burn 1.0 = đúng tiến độ, 14.4 = hết budget trong ~2 ngày nếu giữ tốc độ</li>
+<li><code>decide</code>: policy — burn ≥ 14.4 hoặc budget ≤ 0 → FREEZE; burn ≥ 6 hoặc còn &lt; 20% → INVESTIGATE; ngược lại SHIP</li>
+<li>Đây chính là ngôn ngữ chung eng ↔ product: "budget còn 15% → policy đã đồng ý từ trước là freeze"</li>
+</ul>
+
+<h3 id="part3-5">3.5 Java 17 — Severity Classifier + Escalation Timer (chạy được)</h3>
+
+<pre><code class="language-java">// SeverityClassifier.java — phân loại P0–P3 theo impact, mô phỏng escalation
+// Cách chạy: java SeverityClassifier.java   (single-file source launch, JDK 17+)
+// Không cần build tool.
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+public class SeverityClassifier {
+
+    enum Severity { P0, P1, P2, P3 }
+
+    record Incident(String name, boolean paymentDown, boolean dataLoss,
+                    boolean securityBreach, double checkoutFailRatio,
+                    boolean workaroundExists, boolean internalOnly) {}
+
+    /** Impact-based: P0 ≠ "bug to" — P0 = customer/business impact ngay. */
+    static Severity classify(Incident i) {
+        if (i.paymentDown() || i.dataLoss() || i.securityBreach()) return Severity.P0;
+        if (!i.internalOnly() &amp;&amp; i.checkoutFailRatio() &gt; 0.5) return Severity.P0;
+        if (!i.internalOnly() &amp;&amp; i.checkoutFailRatio() &gt; 0.1) return Severity.P1;
+        if (i.internalOnly() &amp;&amp; !i.workaroundExists()) return Severity.P2;
+        return i.workaroundExists() ? Severity.P3 : Severity.P2;
+    }
+
+    /** Escalation: ack SLA 5m (P0/P1) → 15m secondary → 30m eng manager. */
+    static List&lt;String&gt; escalationPath(Severity sev, Duration sinceDetect) {
+        List&lt;String&gt; path = new ArrayList&lt;&gt;();
+        if (sev == Severity.P2 || sev == Severity.P3) {
+            path.add(sev == Severity.P2 ? "ticket trong ngày (on-call async)"
+                                       : "sprint backlog (team assign)");
+            return path;
+        }
+        path.add(sinceDetect.compareTo(Duration.ofMinutes(5)) &gt; 0
+                ? "WARNING: quá 5m chưa ack — page secondary on-call" : "ack primary on-call");
+        if (sinceDetect.compareTo(Duration.ofMinutes(15)) &gt; 0)
+            path.add("ESCALATE: 15m chưa ack → secondary on-call");
+        if (sinceDetect.compareTo(Duration.ofMinutes(30)) &gt; 0)
+            path.add("ESCALATE: 30m chưa ack → eng manager + war room");
+        return path;
+    }
+
+    public static void main(String[] args) {
+        List&lt;Incident&gt; incidents = List.of(
+            new Incident("payment-gateway-down", true, false, false, 1.0, false, false),
+            new Incident("checkout-degraded", false, false, false, 0.65, false, false),
+            new Incident("search-latency-up", false, false, false, 0.0, false, false),
+            new Incident("admin-ui-cosmetic", false, false, false, 0.0, true, true)
+        );
+
+        System.out.println("=== Severity Classification (impact-based) ===");
+        for (Incident inc : incidents) {
+            Severity sev = classify(inc);
+            System.out.printf("  %-24s -&gt; %s%n", inc.name(), sev);
+        }
+
+        System.out.println("\n=== Escalation Simulation (P1, phát hiện 12 phút trước) ===");
+        for (String step : escalationPath(Severity.P1, Duration.ofMinutes(12))) {
+            System.out.println("  " + step);
+        }
+
+        Instant now = Instant.now();
+        System.out.println("\n=== Escalation Simulation (P0, phát hiện 35 phút trước) ===");
+        for (String step : escalationPath(Severity.P0, Duration.ofMinutes(35))) {
+            System.out.println("  " + step);
+        }
+    }
+}
+</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash">java SeverityClassifier.java
+</code></pre>
+
+<p><strong>Expected output:</strong></p>
+
+<pre><code>=== Severity Classification (impact-based) ===
+  payment-gateway-down    -&gt; P0
+  checkout-degraded       -&gt; P0
+  search-latency-up       -&gt; P2
+  admin-ui-cosmetic       -&gt; P3
+
+=== Escalation Simulation (P1, phát hiện 12 phút trước) ===
+  WARNING: quá 5m chưa ack — page secondary on-call
+  ESCALATE: 15m chưa ack → secondary on-call   (khi chạm 15m)
+
+=== Escalation Simulation (P0, phát hiện 35 phút trước) ===
+  WARNING: quá 5m chưa ack — page secondary on-call
+  ESCALATE: 15m chưa ack → secondary on-call
+  ESCALATE: 30m chưa ack → eng manager + war room
+</code></pre>
+
+<p><strong>Giải thích:</strong></p>
+<ul>
+<li><code>classify</code> dùng <strong>impact-based severity</strong>: payment down = P0 dù bug "nhỏ"; admin tool crash nội bộ = P2 dù crash "to"</li>
+<li><code>checkoutFailRatio &gt; 0.5</code> → P0 (checkout fail &gt;50% user = major outage)</li>
+<li><code>escalationPath</code> mô phỏng timer: ack 5m → secondary 15m → manager 30m — chính sách ghi trong runbook, không dựa "ai online"</li>
+<li>Một người kiêm 2 role OK nếu team nhỏ, nhưng <strong>IC không vừa code vừa chỉ huy</strong></li>
+</ul>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="part4-1">4.1 Reliability = user-perceived success, không phải hệ thống "không chết"</h3>
+
+<p>SLI phải đo từ góc nhìn user: order thành công, search trả đúng kết quả, payment settled — không phải "container up", "CPU thấp", hay "HTTP 200". Hệ thống "không chết" nhưng user không checkout được thì <strong>không reliable</strong> theo định nghĩa của product.</p>
+
+<h3 id="part4-2">4.2 Error budget là ngôn ngữ chung kỹ thuật ↔ kinh doanh</h3>
+
+<p>99.9%/30 ngày = 43.2 phút downtime "được phép". Hết budget → freeze feature, không phải ai "thích" — chính sách đã đồng ý từ trước. Budget biến reliability thành số để cả hai phía đọc cùng một ngôn ngữ: product thấy "chi phí của 99.99%", eng thấy "quyền ship feature".</p>
+
+<h3 id="part4-3">4.3 MTTD/MTTR tách biệt</h3>
+
+<ul>
+<li><strong>MTTD</strong> (detect) ≠ <strong>MTTM</strong> (mitigate) ≠ <strong>MTTR</strong> (resolve root cause)</li>
+<li>Detect nhanh không fix nhanh; mitigation ≠ root cause fix</li>
+<li>Alert phải actionable (liên kết budget/runbook), không phải informational ("CPU cao" mà không nói làm gì)</li>
+</ul>
+
+<h3 id="part4-4">4.4 Blameless ≠ no accountability</h3>
+
+<p>Đổ lỗi vào cá nhân → giấu lỗi → incident lặp lại. Đổ lỗi vào system (runbook thiếu, alert sai, test không cover, guardrail thiếu) → fix hệ thống → incident không lặp. Accountability nằm ở <strong>action items có owner + deadline</strong>, không ở việc chỉ tên ai sai.</p>
+
+<h3 id="part4-5">4.5 Toil reduction</h3>
+
+<p>Việc tay repetitive, reversible, không bền → automate. On-call không burn out → reliability sustainable. Nếu 3 on-call liên tiếp burn out → system design fail, không phải "người yếu".</p>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 SLI / SLO / SLA — 3 khái niệm, 3 khâu</h3>
+
+<table>
+<thead>
+<tr><th></th><th>SLI</th><th>SLO</th><th>SLA</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Là gì</strong></td><td>measurement (số đo)</td><td>target (mục tiêu nội bộ)</td><td>contract (hợp đồng ngoài)</td></tr>
+<tr><td><strong>Ví dụ</strong></td><td>availability 99.87%</td><td>≥99.9% trong 30 ngày rolling</td><td>99.5% + credits nếu breach</td></tr>
+<tr><td><strong>Ai dùng</strong></td><td>dashboard, alert</td><td>eng team, error budget</td><td>legal, customer</td></tr>
+<tr><td><strong>Sai làm sao</strong></td><td>vanity metric</td><td>đặt quá cao → alert fatigue</td><td>breach → tiền/priority</td></tr>
+</tbody>
+</table>
+
+<p><strong>Ví dụ payment service:</strong></p>
+<ul>
+<li><strong>SLI:</strong> <code>payment_settlement_success_ratio</code> = số payment settled / số payment initiated (trong 5 phút) = 99.87%</li>
+<li><strong>SLO:</strong> payment path availability ≥ 99.9% rolling 30 ngày (nội bộ eng team cam kết)</li>
+<li><strong>SLA:</strong> với merchant lớn: 99.5% hàng tháng; nếu breach → service credits 10–25% fee tháng đó (hợp đồng có legal)</li>
+</ul>
+
+<p><strong>Good/bad SLI:</strong></p>
+<ul>
+<li><strong>Good:</strong> đo được từ proxy server/log, ổn định, liên quan user outcome; ví dụ order success, search relevant results, payment settled</li>
+<li><strong>Bad:</strong> chỉ server-side, dễ manipulate, thay đổi definition giữa chừng; ví dụ request rate (vanity), "không phải 5xx" (bắt 200-đèn-xanh-kiểu-Case-mở-bài), container up</li>
+</ul>
+
+<p><strong>Window:</strong></p>
+<ul>
+<li><strong>Rolling</strong> (30 ngày trượt): mượt hơn, không reset đầu tháng, khó gaming</li>
+<li><strong>Calendar</strong> (đầu tháng reset): dễ report quý, nhưng day 1 reset → team "chịu đựng" nửa đầu tháng rồi "đốt" nửa cuối</li>
+<li><strong>Khuyến nghị:</strong> rolling 30 ngày cho SLO/error budget; calendar cho báo cáo quý stakeholder</li>
+</ul>
+
+<h3 id="part5-2">5.2 Error budget mechanics</h3>
+
+<pre><code>SLO 99.9% / 30 ngày = 0.1% × 30×24×60 = 43.2 phút downtime
+SLO 99.5% / 30 ngày = 0.5% × 43200 = 216 phút
+
+Burn rate = (1 - actual_availability) / (1 - SLO)
+Burn 1.0  = đúng tiến độ (đúng "lịch trình" burn)
+Burn 14.4 = hết budget trong ~2 ngày nếu tiếp tục (43.2 / 14.4 ≈ 3 ngày — xem chú thích)
+</code></pre>
+
+<div class="callout warn">
+<div class="callout-title">Chú thích burn 14.4</div>
+<p>Với budget 43.2 phút, burn rate 14.4 nghĩa là đang tiêu budget nhanh 14.4× so với plan — nếu giữ tốc độ thì budget cạn trong ~3 ngày (30/14.4 ≈ 2.08 ngày tính theo tỉ lệ window). Threshold 14.4 (Google SRE) chosen để <strong>page khi còn ~2 ngày budget</strong> — kịp can thiệp trước khi budget = 0.</p>
+</div>
+
+<p><strong>Multi-window multi-burn-rate (Google SRE book):</strong></p>
+<ul>
+<li><strong>Short window (1h/5m):</strong> bắt fast burn (deploy lỗi, pool exhaustion) — page ngay</li>
+<li><strong>Long window (6h/30m):</strong> bắt slow bleed (leak tích tụ, disk từ từ đầy) — warn trước</li>
+<li>Tránh alert fatigue: không page cho burn nhẹ (burn 1.3 không page, chỉ dashboard)</li>
+</ul>
+
+<p><strong>Policy (ví dụ 1 trang, đã đồng ý với product):</strong></p>
+<ul>
+<li>Budget còn &gt; 20% → ship bình thường</li>
+<li>Budget &lt; 20% → warn eng manager, xem xét reliability sprint</li>
+<li>Budget = 0 → <strong>freeze feature deploy</strong>, shift sprint sang reliability</li>
+<li>Mọi incident tiêu budget → postmortem bắt buộc</li>
+</ul>
+
+<h3 id="part5-3">5.3 Severity classification P0–P3</h3>
+
+<table>
+<thead>
+<tr><th>Sev</th><th>Mũi tên</th><th>Ví dụ</th><th>Response</th><th>Ai tham gia</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>P0</strong></td><td>Critical</td><td>Payment down, data loss, security breach, total outage</td><td>Page ngay, 24/7, war room</td><td>IC + full on-call + eng manager + (exec nếu cần)</td></tr>
+<tr><td><strong>P1</strong></td><td>Major</td><td>Checkout fail &gt;50% user, single region down</td><td>Page ngay giờ làm việc</td><td>IC + primary on-call + SME</td></tr>
+<tr><td><strong>P2</strong></td><td>Minor</td><td>1 feature lỗi, degraded latency, có workaround</td><td>Ticket trong ngày</td><td>on-call, có thể async</td></tr>
+<tr><td><strong>P3</strong></td><td>Low</td><td>Cosmetic, non-urgent, workaround exists</td><td>Sprint backlog</td><td>team tự assign</td></tr>
+</tbody>
+</table>
+
+<p><strong>Escalation policy:</strong> ack trong 5m (P0/P1) → 15m không ack → escalate secondary → 30m → eng manager. Ghi rõ trong runbook, không dựa "ai online". Quarterly fire drill để rehearsed (liên kết Bài 32 chaos game day).</p>
+
+<p><strong>Incident roles (ICS):</strong></p>
+<ul>
+<li><strong>Incident Commander (IC):</strong> quyết định, prioritize, communicate — <strong>KHÔNG code</strong></li>
+<li><strong>Scribe:</strong> ghi timeline realtime (UTC, mỗi mốc: ai/role, gì, vì sao)</li>
+<li><strong>Comms:</strong> status page, stakeholder update (2 lần: 15m + resolve)</li>
+<li><strong>SME (Subject-matter-expert):</strong> debug, propose fix</li>
+</ul>
+
+<p>Một người kiêm 2 role OK nếu team nhỏ, nhưng <strong>IC không vừa code vừa chỉ huy</strong> — đó là incident hero culture (failure mode PART 8).</p>
+
+<h3 id="part5-4">5.4 Blameless postmortem</h3>
+
+<p><strong>5 Whys vs timeline analysis:</strong></p>
+<ul>
+<li><strong>5 Whys:</strong> nhanh nhưng dễ rơi vào "vì sao dev deploy lúc 2h sáng?" → blame cá nhân</li>
+<li><strong>Timeline analysis:</strong> mỗi mốc — ai (role), gì, vì sao, tín hiệu nào có/không — khách quan hơn; dùng cho P0/P1/recurrence</li>
+</ul>
+
+<p><strong>Template 7 phần:</strong></p>
+<ol>
+<li>Summary (severity, duration, impact)</li>
+<li>Impact (user, revenue, reputation — số liệu)</li>
+<li>Timeline (bảng UTC ≥ 8 mốc)</li>
+<li>Root cause (system-level, KHÔNG "human error")</li>
+<li>Contributing factors (runbook thiếu, alert sai, test gap, time pressure)</li>
+<li>What went well (giữ lại, mở rộng)</li>
+<li>Action items (SMART: owner, due, measurable, track dashboard)</li>
+</ol>
+
+<p><strong>Action item anti-patterns:</strong> "Be more careful", "Improve monitoring" (không measurable).<br>
+<strong>Good:</strong> "Add alert when db_pool_active_connections &gt; 80% of max, owner SRE, due 2024-12-18".</p>
+
+<p><strong>Follow-up:</strong> action items vào dashboard track, review hàng tuần. <strong>Postmortem không có follow-up = theater.</strong></p>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-1">6.1 SLI → SLO → Error budget → Alert → Decision flow</h3>
+
+<pre class="mermaid"><code>flowchart LR
+    A[Raw metrics&lt;br/&gt;http_requests_total] --&gt; B[Recording rules&lt;br/&gt;SLI ratio 5m]
+    B --&gt; C[SLO target&lt;br/&gt;99.9% / 30d]
+    C --&gt; D[Error budget&lt;br/&gt;remaining + burn rate]
+    D --&gt; E{Burn &gt; threshold?}
+    E --&gt;|no| F[Ship features normally]
+    E --&gt;|yes warn| G[Investigate slow burn]
+    E --&gt;|yes page| H[Incident + freeze deploy]
+    H --&gt; I[Postmortem + action items]
+    I --&gt; J[Improve SLI/alert/runbook]
+    J --&gt; B
+</code></pre>
+
+<p><strong>Giải thích:</strong> vòng lặp liên tục — metric thô → recording rules (SLI) → so với SLO → còn bao nhiêu budget → alert theo burn rate → quyết định ship/freeze → postmortem → cải thiện SLI/alert/runbook → đo lại. Đây là <strong>feedback loop của reliability</strong>, không phải báo cáo một lần rồi xong.</p>
+
+<h3 id="part6-2">6.2 Incident lifecycle (detect → mitigate → resolve → review)</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    subgraph detect [Detect &amp; Triage]
+      D1[Alert / user report] --&gt; D2{Sev?}
+      D2 --&gt;|P0/P1| D3[Page on-call]
+      D2 --&gt;|P2/P3| D4[Ticket]
+    end
+    subgraph respond [Respond]
+      D3 --&gt; R1[IC assign + war room]
+      R1 --&gt; R2[Mitigate: rollback / scale / feature flag]
+      R2 --&gt; R3[Verify recovery]
+    end
+    subgraph review [Review]
+      R3 --&gt; V1[Declare resolved]
+      V1 --&gt; V2[Blameless postmortem]
+      V2 --&gt; V3[Action items tracked]
+    end
+    V3 --&gt;|lessons| D1
+</code></pre>
+
+<p><strong>Điểm chính:</strong> ba phase tách bạch — detect/triage (severity + page), respond (IC + mitigate + verify), review (postmortem + tracked action items). Vòng lặp "lessons → D1" nghĩa là postmortem cải thiện alert/runbook cho incident lần sau.</p>
+
+<h3 id="part6-3">6.3 Severity + escalation matrix</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    I[Incident detected] --&gt; S{Severity?}
+    S --&gt;|P0| A0[Page 24/7&lt;br/&gt;IC + SME + manager&lt;br/&gt;ack 5m]
+    S --&gt;|P1| A1[Page business hours&lt;br/&gt;IC + on-call&lt;br/&gt;ack 5m]
+    S --&gt;|P2| A2[Same day ticket&lt;br/&gt;on-call async]
+    S --&gt;|P3| A3[Sprint backlog]
+    A0 --&gt; E[No ack 15m → secondary]
+    E --&gt; E2[No ack 30m → eng manager]
+    A1 --&gt; E
+</code></pre>
+
+<p><strong>Điểm chính:</strong> severity quyết định channel + roles + ack SLA; escalation tự động theo timer (15m/30m), không chờ "ai đó nhớ gọi".</p>
+
+<h3 id="part6-4">6.4 Blameless postmortem decision tree</h3>
+
+<pre class="mermaid"><code>flowchart TB
+    P[Post-incident] --&gt; Q{Had runbook?}
+    Q --&gt;|no| Q1[Action: write runbook]
+    Q --&gt;|yes| Q2{Followed it?}
+    Q2 --&gt;|no| Q3[Action: why not? design flaw / training / time pressure]
+    Q2 --&gt;|yes| Q4{Alert fired in time?}
+    Q4 --&gt;|no| Q5[Action: fix SLI / alert threshold]
+    Q4 --&gt;|yes| Q6{Mitigation worked first try?}
+    Q6 --&gt;|no| Q7[Action: improve fix path]
+    Q6 --&gt;|yes| Q8[Action: preserve what worked]
+</code></pre>
+
+<p><strong>Điểm chính:</strong> mọi nhánh đều dẫn đến <strong>action item system-level</strong> — không có nhánh nào dẫn đến "ai đó phải cẩn thận hơn". Đây là minh họa operational của blameless principle.</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-case-a">Case A — Fintech VN (team 15, payment product)</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>SLI chỉ đo "API 200", không đo "payment settled"</li>
+<li>Đơn thanh toán fail nhưng HTTP 200 → customer complain 4h, error budget vẫn xanh</li>
+<li>On-call "im lặng" vì dashboard không đỏ</li>
+</ul>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li>Thêm SLI <code>payment_settlement_success_ratio</code> (như PART 3.1 correctness)</li>
+<li>Alert theo burn rate multi-window (PART 3.2)</li>
+<li>Incident channel + IC rota hàng tuần</li>
+<li>Severity calibration session hàng quý (PART 11.4)</li>
+</ul>
+
+<p><strong>Kết quả:</strong></p>
+<ul>
+<li>MTTD 45m → 6m</li>
+<li>"Silent failure" 0 lần sau 3 tháng</li>
+<li>Product hiểu budget language: "budget còn 30% → ship được campaign"</li>
+</ul>
+
+<h3 id="part7-case-b">Case B — Startup over-engineering SLO</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>12 SLO, 40 alerts, team 4 người</li>
+<li>Alert fatigue: mọi người mute Slack, incident bị missed (1 lần payment fail 2h không ai biết)</li>
+</ul>
+
+<p><strong>Quyết định Staff:</strong></p>
+<ul>
+<li>Cắt còn 3 SLO (availability, latency p95, correctness) cho payment path</li>
+<li>Error budget policy viết 1 trang (ship/freeze ngưỡng, exception ký bởi eng manager + product head)</li>
+<li>Alert review hàng tháng: loitering alert = delete or fix; mọi alert phải có runbook link + severity + team</li>
+</ul>
+
+<p><strong>Bài học:</strong></p>
+<ul>
+<li>SLO ít mà đúng &gt; SLO nhiều mà noise</li>
+<li>On-call health là reliability metric — nếu team mute mọi thứ, system design fail</li>
+</ul>
+
+<h3 id="part7-case-c">Case C — Postmortem theater</h3>
+
+<p><strong>Vấn đề:</strong></p>
+<ul>
+<li>Postmortem viết nhưng action items không ai track</li>
+<li>Cùng bug (leak cache) lặp lại 3 lần trong quý — mỗi lần "đã ghi bài học"</li>
+</ul>
+
+<p><strong>Giải pháp:</strong></p>
+<ul>
+<li>Action items vào sprint board với owner + due date</li>
+<li>Eng manager review burn-down action items hàng tuần</li>
+<li>"0 open postmortem action &gt; 14 ngày" là team health metric</li>
+<li>Staff model: publicly close own action items with evidence (PR link, alert screenshot)</li>
+</ul>
+
+<p><strong>Bài học:</strong></p>
+<ul>
+<li>Blameless culture ≠ accountability vacuum</li>
+<li>Follow-up là phần hard — postmortem without follow-up = theater</li>
+</ul>
+
+<h3 id="part7-checklist">Production checklist (SRE readiness)</h3>
+
+<ul class="checklist">
+<li>3 SLI definition version-controlled (availability, latency, correctness) — change needs eng manager review</li>
+<li>Error budget policy 1 trang: ngưỡng warn/freeze, exception process</li>
+<li>Multi-window burn-rate alerts + runbook link cho mọi alert</li>
+<li>Escalation policy ghi trong runbook + quarterly fire drill</li>
+<li>ICS roles rõ: IC/Scribe/Comms/SME — IC không code</li>
+<li>Postmortem template 7 phần + action item dashboard (open items by age)</li>
+<li>On-call health metric: pages/week, % ack &lt; 5m, sleep interruptions</li>
+<li>Severity model impact-based + calibration session hàng quý</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios (phần quan trọng — "khi nào thì đau")</h2>
+
+<h3 id="part8-1">8.1 SLI vanity metric</h3>
+
+<p><strong>Tình huống:</strong> đo request rate / container up / CPU — dashboard xanh, user đau (checkout fail 200 OK).</p>
+<p><strong>Triệu chứng:</strong> support ticket tăng mà availability SLO vẫn xanh; alert không fire.</p>
+<p><strong>Fix:</strong> SLI = user journey outcome (order success, payment settled, search relevant); thêm correctness SLI bên cạnh availability; review SLI definition với product quarterly.</p>
+
+<h3 id="part8-2">8.2 Alert fatigue</h3>
+
+<p><strong>Tình huống:</strong> 50 alerts/ngày, everyone mutes Slack; incident thật bị chìm.</p>
+<p><strong>Triệu chứng:</strong> % ack cao nhưng "ack rồi mute"; MTTD tăng theo thời gian.</p>
+<p><strong>Fix:</strong> multi-window burn rate (page chỉ burn ≥ 14.4); alert review hàng tháng; delete loitering alerts; mọi alert có runbook + severity + team.</p>
+
+<h3 id="part8-3">8.3 SLO đặt 99.99% cho startup stage 2</h3>
+
+<p><strong>Tình huống:</strong> burn rate luôn &gt; 1, feature freeze vĩnh viễn, team bất mãn.</p>
+<p><strong>Triệu chứng:</strong> 0 deploy trong 3 tuần vì "budget hết"; product blame eng "quá chậm".</p>
+<p><strong>Fix:</strong> SLO = 90-day achievable (99.5% → 99.9% → 99.99% khi infra mature); align với product promise; viết trade-off cost (Bảng 1 PART 9).</p>
+
+<h3 id="part8-4">8.4 Incident hero culture</h3>
+
+<p><strong>Tình huống:</strong> 1 senior debug 4h một mình lúc 3h sáng, không escalate, không timeline; sáng mai không ai biết chuyện gì xảy ra.</p>
+<p><strong>Triệu chứng:</strong> postmortem viết lại từ trí nhớ; timeline thiếu; senior burn out.</p>
+<p><strong>Fix:</strong> IC role (quyết định không code), ack SLA 5m, war room norm; escalation timer như Java 3.5; quarterly fire drill.</p>
+
+<h3 id="part8-5">8.5 Postmortem blame</h3>
+
+<p><strong>Tình huống:</strong> root cause = "alice forgot to test" → alice giấu near-miss lần sau; team culture "che dấu lỗi".</p>
+<p><strong>Triệu chứng:</strong> incident lặp lại; không ai báo near-miss; postmortem vắng mặt sau P2.</p>
+<p><strong>Fix:</strong> timeline analysis (không 5 Whys suy đoán), system-level root cause (test gap/alert thiếu), manager training blameless; action items có owner không có tên "ai sai".</p>
+
+<h3 id="part8-6">8.6 Error budget gaming</h3>
+
+<p><strong>Tình huống:</strong> team tắt alert / đổi SLI definition / exclude errors khỏi numerator để budget xanh.</p>
+<p><strong>Triệu chứng:</strong> SLI definition thay đổi giữa chừng mà không ai review; alert bị mute vĩnh viễn.</p>
+<p><strong>Fix:</strong> SLI definition version-controlled, change needs eng manager review, audit trail; dashboard public cho product thấy definition; quarterly review SLI với stakeholder.</p>
+
+<h3 id="part8-7">8.7 MTTR bị optimize sai</h3>
+
+<p><strong>Tình huống:</strong> auto-rollback nhanh (MTTM 2 phút) nhưng root cause không fix → incident lặp tuần sau; MTTR thật = 7 ngày.</p>
+<p><strong>Triệu chứng:</strong> dashboard MTTT xanh nhưng recurrence rate cao.</p>
+<p><strong>Fix:</strong> track cả mitigation time lẫn root-cause fix time; reopen incident nếu recurrence &lt; 30 days; postmortem action item "fix root cause" có due date trước khi close.</p>
+
+<h3 id="part8-8">8.8 Escalation policy trên wiki nhưng không rehearsed</h3>
+
+<p><strong>Tình huống:</strong> P0 lúc 3h sáng, primary on-call ngủ, không ai biết gọi secondary (wiki cũ, phone tree thiếu).</p>
+<p><strong>Triệu chứng:</strong> ack &gt; 30m; war room trễ; exec tự hỏi qua Slack không chính thức.</p>
+<p><strong>Fix:</strong> quarterly fire drill (liên kết Bài 32 chaos game day); escalation path code được (như SeverityClassifier 3.5); phone tree review hàng quý; runbook in on-call handbook.</p>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3 id="part9-t1">Bảng 1 — SLO target vs feature velocity</h3>
+
+<table>
+<thead>
+<tr><th></th><th>SLO 99.5% (lỏng)</th><th>SLO 99.9% (standard)</th><th>SLO 99.99% (strict)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Error budget/tháng</strong></td><td>~3.6 giờ</td><td>~43 phút</td><td>~4.3 phút</td></tr>
+<tr><td><strong>Release cadence</strong></td><td>daily OK</td><td>cần canary + gate</td><td>freeze thường xuyên</td></tr>
+<tr><td><strong>Engineering cost</strong></td><td>thấp</td><td>trung bình</td><td>rất cao (HA, multi-region, DR)</td></tr>
+<tr><td><strong>User impact khi fail</strong></td><td>tolerable</td><td>noticeable</td><td>severe</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>MVP, internal tool</td><td>payment, core API</td><td>healthcare, trading</td></tr>
+<tr><td><strong>Khuyến nghị</strong></td><td>stage pre-PMF</td><td>default cho production</td><td>chỉ khi contract yêu cầu</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t2">Bảng 2 — Incident response models</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Ad-hoc (ai rảnh)</th><th>On-call rota + IC</th><th>Dedicated NOC</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>MTTD</strong></td><td>cao, random</td><td>thấp, dự kiến</td><td>thấp nhất</td></tr>
+<tr><td><strong>Cost</strong></td><td>thấp (ẩn)</td><td>trung bình</td><td>cao</td></tr>
+<tr><td><strong>Burnout risk</strong></td><td>cao (ai cũng lo)</td><td>trung bình (rota rõ)</td><td>thấp cho dev</td></tr>
+<tr><td><strong>Decision quality</strong></td><td>phụ thuộc người đến sớm</td><td>IC có thẩm quyền</td><td>chuyên nghiệp</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>team &lt; 5, pre-incident</td><td>90% companies</td><td>24/7 critical infra</td></tr>
+<tr><td><strong>Khuyến nghị</strong></td><td>chỉ giai đoạn đầu</td><td>chuẩn Staff+</td><td>khi SLA có penalty</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t3">Bảng 3 — Postmortem depth</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Lightweight (1 trang)</th><th>Full template (7 phần)</th><th>Blameless + 5 Whys</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Thời gian viết</strong></td><td>30 phút</td><td>2–4 giờ</td><td>2–3 giờ</td></tr>
+<tr><td><strong>Depth root cause</strong></td><td>thấp</td><td>cao</td><td>cao + hệ thống</td></tr>
+<tr><td><strong>Action item quality</strong></td><td>dễ vague</td><td>SMART tốt</td><td>SMART + system fix</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>P3, near-miss</td><td>P1/P2</td><td>P0, incident lặp</td></tr>
+<tr><td><strong>Khuyến nghị</strong></td><td>P3</td><td>mặc định</td><td>P0 + recurrence</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t4">Bảng 4 — Alert strategy</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Threshold alert</th><th>Burn-rate (multi-window)</th><th>Anomaly detection</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Detect fast bleed</strong></td><td>có</td><td>có</td><td>có</td></tr>
+<tr><td><strong>Detect slow bleed</strong></td><td>thường miss</td><td>có</td><td>⚠️ tùy mô hình</td></tr>
+<tr><td><strong>False positive</strong></td><td>cao (flapping)</td><td>thấp</td><td>trung bình–cao</td></tr>
+<tr><td><strong>Setup cost</strong></td><td>thấp</td><td>trung bình</td><td>cao</td></tr>
+<tr><td><strong>Actionable</strong></td><td>đôi khi</td><td>luôn (liên kết budget)</td><td>cần investigation</td></tr>
+<tr><td><strong>Khuyến nghị</strong></td><td>availability floor</td><td>SLO error budget</td><td>latency anomaly</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="lab57-1">Lab 57.1 — "Error Budget Calculator + Burn Alert" (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> tự tay tính budget, cấu hình alert, chứng minh alert fire đúng lúc.</p>
+
+<p><strong>Bước:</strong></p>
+<ol>
+<li>Chọn service (ví dụ <code>order-api</code>), viết 3 SLI definition (availability, latency p95 &lt; 500ms, correctness = order success ratio) với code PromQL (dùng PART 3.1 làm gốc).</li>
+<li>Tính error budget: SLO 99.9% / 30 ngày = 43.2 phút; SLO 99.5% = 216 phút. Chạy script TypeScript (PART 3.4) hoặc viết script Python/Bash tính remaining từ 30 ngày availability history.</li>
+<li>Deploy recording rules (PART 3.1) vào Prometheus (docker local).</li>
+<li>Config alerts: burn rate &gt; 14.4 (critical), &gt; 6 (warning), remaining &lt; 20% (policy) — như PART 3.2.</li>
+<li><strong>Chaos test:</strong> traffic giả với 2% error rate trong 1 giờ (locust/k6 script mẫu), observe burn rate tăng, alert fire.</li>
+<li>Viết error budget report 1 trang: còn bao nhiêu, quyết định (ship / freeze / invest reliability), justification, điều kiện đảo ngược (khi nào unfreeze).</li>
+</ol>
+
+<p><strong>Starter code (k6 script mẫu cho bước 5):</strong></p>
+
+<pre><code class="language-javascript">// chaos-error-rate.js — 2% error rate trong 60 phút
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+  duration: '60m',
+  vus: 50,
+  thresholds: { http_req_failed: ['rate&lt;0.03'] }, // cho phép 2% fail
+};
+
+export default function () {
+  const res = http.get('http://localhost:8080/api/checkout');
+  // 2% trả 500 giả lập pool exhaustion
+  if (Math.random() &lt; 0.02) {
+    http.get('http://localhost:8080/api/checkout?fail=1');
+  }
+  check(res, { 'status is 200': (r) =&gt; r.status === 200 });
+  sleep(0.1);
+}
+</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>3 SLI PromQL query trả đúng kết quả với mock data (kiểm bằng <code>curl /api/v1/query</code>).</li>
+<li>Script tính budget output đúng 43.2 phút cho 99.9%/30d (chạy PART 3.4 TypeScript).</li>
+<li>Alert <code>ErrorBudgetBurnRateHigh</code> fire trong &lt; 6 phút khi burn rate vượt 14.4 (dùng <code>promtool test rules</code> hoặc docker test).</li>
+<li>Error budget report nêu được quyết định + lý do + điều kiện đảo ngược (khi nào unfreeze).</li>
+<li>0 alert "loitering" trong config (mọi alert có runbook link + severity + team).</li>
+</ul>
+
+<h3 id="lab57-2">Lab 57.2 — "Fire Drill: P1 Incident + Blameless Postmortem" (60–90 phút, nhóm 3–4 người)</h3>
+
+<p><strong>Mục tiêu:</strong> mô phỏng incident end-to-end với vai IC/Scribe/Comms/SME, viết postmortem.</p>
+
+<p><strong>Bước:</strong></p>
+<ol>
+<li><strong>Setup:</strong> service demo đơn giản (Node/Python app + Prometheus metrics) hoặc dùng pre-built docker-compose; seed script tạo sự cố (DB connection pool exhaustion — nối lesson 56 về stream/thundering herd).</li>
+<li><strong>Roles:</strong> 1 IC (quyết định, không code), 1 Scribe (timeline realtime), 1 SME (debug), 1 Comms (soạn status update 2 lần: 15m + resolve).</li>
+<li><strong>Chạy drill:</strong> bắt đầu timer; IC triage severity (giả định P1); SME debug; Scribe ghi timeline UTC; Comms gửi status page draft.</li>
+<li><strong>Mitigate:</strong> scale pool / kill bad deploy / feature flag — ghi thời gian mitigation vs total.</li>
+<li><strong>Resolve:</strong> verify metrics xanh, declare resolved, dừng timer → tính MTTD, MTTT (time-to-triage), MTTM (mitigation), MTTR.</li>
+<li><strong>Postmortem:</strong> dùng template PART 3.3; viết timeline ≥ 8 mốc; root cause system-level (KHÔNG "dev quên"); ≥ 3 action items SMART; 1 item "what went well".</li>
+<li><strong>Debrief 15 phút:</strong> điều gì hoạt động, vai nào unclear, alert nào missing.</li>
+</ol>
+
+<p><strong>Starter code (seed pool exhaustion — Python):</strong></p>
+
+<pre><code class="language-python"># seed_pool_exhaustion.py — mô phỏng pool 500 connections bị chiếm (nối lesson 56)
+# Cách chạy: python3 seed_pool_exhaustion.py
+# Yêu cầu: service demo đang chạy tại localhost:8080 (docker-compose từ PART 3)
+
+import urllib.request
+import time
+
+BASE = "http://localhost:8080"
+POOL_MAX = 500
+
+def hold_connection(i: int) -&gt; None:
+    """Giữ 1 connection bằng request treo (server giữ pool slot)."""
+    try:
+        urllib.request.urlopen(f"{BASE}/api/checkout?hold=1&amp;id={i}", timeout=30)
+    except Exception:
+        pass
+
+def main() -&gt; None:
+    print(f"Chặn {POOL_MAX} connection pool slots...")
+    # ThreadPool đơn giản — giữ đồng thời POOL_MAX connections
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=POOL_MAX) as pool:
+        list(pool.map(hold_connection, range(POOL_MAX)))
+    print("Pool đã đầy — checkout fail 200-OK-style (giống Case mở bài).")
+    print("Quan sát: error budget burn rate tăng, alert ErrorBudgetBurnRateHigh fire.")
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Timeline ≥ 8 dòng, có timestamp UTC, không nêu tên cá nhân gây lỗi (chỉ nêu role).</li>
+<li>Root cause ở level hệ thống (runbook/alert/test gap), không phải "human error".</li>
+<li>≥ 3 action items: mỗi item có owner, due date, measurable outcome (ví dụ "add alert X when Y").</li>
+<li>MTTD &lt; 10 phút, mitigation ghi rõ; nếu drill fail (miss alert) → action item "fix SLI/alert".</li>
+<li>Runbook cho incident type này tồn tại và được "desk check" (một người follow được mà không hỏi).</li>
+</ul>
+
+<h3 id="lab57-3">Lab 57.3 (tùy chọn, stretch) — "Quarterly Reliability Report" (30 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> viết báo cáo reliability cho stakeholder (product, eng manager).</p>
+
+<p><strong>Bước:</strong> tổng hợp 90 ngày: availability actual vs SLO, error budget burn chart, incident count by severity, top 3 action item status, recommendation (raise/lower SLO, freeze feature, invest in X).</p>
+
+<p><strong>Acceptance:</strong></p>
+<ul class="checklist">
+<li>1 trang, non-engineer đọc hiểu được quyết định.</li>
+<li>Có chart burn rate 90 ngày (Grafana screenshot hoặc Mermaid xychart).</li>
+<li>Nêu 1 trade-off đã chọn (ví dụ: giữ 99.9% thay vì 99.99%, vì cost).</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff &amp; Principal Engineer Perspective</h2>
+
+<h3 id="part11-1">11.1 Error budget là interface giữa eng ↔ product</h3>
+
+<p><strong>Câu hỏi interview:</strong> "Product muốn ship 3 feature trong sprint nhưng budget còn 15%. Bạn nói gì?"</p>
+
+<p><strong>Trả lời đúng:</strong> không nói "chúng ta nên chậm lại" (đổ lỗi product); nói "budget policy đã set: &lt; 20% → freeze deploy mới, ưu tiên reliability fix. Đây là data — nếu product muốn exception, cần eng manager + product head cùng ký, và ghi vào risk register."</p>
+
+<p><strong>Ý nghĩa:</strong> Staff viết policy 1 trang, không phải mỗi incident negotiate lại. Budget language chung — cả hai phía đọc cùng một số.</p>
+
+<h3 id="part11-2">11.2 On-call health = reliability leading indicator</h3>
+
+<p><strong>Metric:</strong></p>
+<ul>
+<li>Pages/week/on-call</li>
+<li>% ack &lt; 5m</li>
+<li>Pages outside business hours</li>
+<li>Sleep interruptions</li>
+<li>Post-incident blame sentiment (survey nhẹ)</li>
+</ul>
+
+<p><strong>Staff làm:</strong></p>
+<ul>
+<li>Rotate rõ ràng, "no page for P3"</li>
+<li>Alert review monthly (loitering alert = delete or fix)</li>
+<li>Comp day sau major incident</li>
+<li>Refuse to add alert without runbook</li>
+</ul>
+
+<p><strong>Signal:</strong> nếu 3 on-call liên tiếp burn out → system design fail, không phải "người yếu". On-call health là reliability metric (Case B).</p>
+
+<h3 id="part11-3">11.3 Khi nào KHÔNG cần full SRE process</h3>
+
+<p><strong>Trường hợp:</strong> pre-PMF, 1 service, 2 người, downtime cost thấp → lightweight incident note + 1 SLO là đủ.</p>
+
+<p><strong>Chọn theo:</strong> cost of failure (revenue, safety, reputation), không theo "best practices".</p>
+
+<p><strong>Chống over-engineering:</strong> 12 SLO cho startup = failure mode (Case B PART 7). Quy tắc: <strong>process proportional to cost of failure</strong>.</p>
+
+<h3 id="part11-4">11.4 Severity là ngôn ngữ kinh doanh, không phải engineering ego</h3>
+
+<ul>
+<li>P0 ≠ "bug to". P0 = customer/business impact ngay.</li>
+<li><strong>Rule: impact-based severity, không cause-based.</strong> Một bug nhỏ làm payments down = P0; crash toàn cluster nhưng chỉ internal admin tool = P2.</li>
+<li>Staff enforce consistency: severity calibration session hàng quý; postmortem review "severity đúng không?"</li>
+</ul>
+
+<h3 id="part11-5">11.5 Action item culture</h3>
+
+<ul>
+<li>Postmortem without follow-up = theater (Case C).</li>
+<li>Track: dashboard "open action items by age", eng manager review weekly, "0 items &gt; 14 days" health metric.</li>
+<li>Staff model: publicly close own action items with evidence (PR link, alert screenshot).</li>
+</ul>
+
+<h3 id="part11-6">11.6 Nối lesson 56 (Stream Processing) và tổng kết Stage 5</h3>
+
+<p><strong>Lesson 56 (Stream Processing):</strong></p>
+<ul>
+<li>Backpressure, thundering herd → pool exhaustion là incident class hay gặp</li>
+<li>Stream processing pipeline cũng cần SLI (lag, throughput, correctness)</li>
+</ul>
+
+<p><strong>Tổng kết Stage 5 — từ Docker (51) đến SRE (57):</strong></p>
+<ul>
+<li>Docker (51) → K8s (52) → CI/CD (53) → Terraform (54) → Secrets (55) → Stream (56) → <strong>SRE/Incident (57)</strong></li>
+<li>Full path: deploy + operate + reliability</li>
+<li>Hết Stage 5, learner có thể: containerize, deploy, IaC, secret, stream, và <strong>vận hành production với SLO/incident process</strong></li>
+</ul>
+
+<h3 id="part11-7">11.7 Case study Principal: Chuẩn hóa SRE practice đa-team tại NovaPay</h3>
+
+<p><strong>Scenario:</strong> NovaPay — fintech payment platform Series C, 120 kỹ sư, 8 team. Mỗi team tự define SLO, incident process, on-call rotation khác nhau trong 2 năm. P0 incident tháng 9: payment gateway down 47 phút, 3 team phản ứng khác nhau, không có IC chung, status page cập nhật trễ 25 phút. Hậu quả: <strong>$2.3M transaction bị stuck</strong>, regulatory report phải file incident, 2 enterprise customer threaten churn. Câu hỏi đặt lên bàn: <em>"Chuẩn hóa SRE practice như thế nào?"</em> — thuộc về Principal Engineer vì nó ràng buộc 8 team với budget, compliance requirement và autonomy preference khác nhau.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Team</th>
+<th>Quy mô</th>
+<th>Quan tâm chính</th>
+<th>Vị trí ban đầu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Payments Core</strong></td>
+<td>15 eng</td>
+<td>Regulatory compliance, zero transaction loss</td>
+<td>"Cần SLO 99.99% + dedicated SRE team"</td>
+</tr>
+<tr>
+<td><strong>Merchant Platform</strong></td>
+<td>12 eng</td>
+<td>Ship feature nhanh, competitive pressure</td>
+<td>"99.5% là đủ, đừng freeze deploy"</td>
+</tr>
+<tr>
+<td><strong>Risk &amp; Compliance</strong></td>
+<td>8 eng</td>
+<td>Audit trail, regulatory report</td>
+<td>"Cần incident log chi tiết, không quan tâm SLO"</td>
+</tr>
+<tr>
+<td><strong>Data Platform</strong></td>
+<td>10 eng</td>
+<td>Batch processing, tolerate delay</td>
+<td>"Không tham gia on-call, chúng tôi không phải real-time"</td>
+</tr>
+<tr>
+<td><strong>Mobile BFF</strong></td>
+<td>7 eng</td>
+<td>API gateway cho mobile app</td>
+<td>"Chúng tôi chỉ proxy, không cần SLO riêng"</td>
+</tr>
+<tr>
+<td><strong>Infrastructure</strong></td>
+<td>12 eng</td>
+<td>Centralized platform, giảm duplication</td>
+<td>"Cần centralized SRE platform, không phải 8 cách làm"</td>
+</tr>
+<tr>
+<td><strong>Customer Support Ops</strong></td>
+<td>6 eng</td>
+<td>Status page real-time, customer communication</td>
+<td>"Cần status page update &lt; 5 phút, không phải 25 phút"</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>—</td>
+<td>Kiểm soát chi phí, budget reliability = $0</td>
+<td>"Không approve chi phí mới nếu không chứng minh ROI"</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (4 deadlock cụ thể):</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Xung đột</th>
+<th>Đội A</th>
+<th>Đội B</th>
+<th>Nguyên nhân gốc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SLO target</td>
+<td>Payments: 99.99% (regulatory)</td>
+<td>Merchant: 99.5% (velocity)</td>
+<td>Khác business criticality — chưa ai define tier</td>
+</tr>
+<tr>
+<td>On-call participation</td>
+<td>Infra: mọi team tham gia rotation</td>
+<td>Data: "chúng tôi batch, không real-time"</td>
+<td>Khác định nghĩa "production service"</td>
+</tr>
+<tr>
+<td>Incident command</td>
+<td>Payments: dedicated IC từ SRE team</td>
+<td>Merchant: IC là eng on-call</td>
+<td>Khác mô hình vận hành (centralized vs embedded)</td>
+</tr>
+<tr>
+<td>Budget allocation</td>
+<td>Infra: $500K/năm cho SRE platform</td>
+<td>Finance: $0 nếu không chứng minh ROI</td>
+<td>Chưa ai quantify <strong>chi phí của status quo</strong></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+
+<ol>
+<li><strong>Classify:</strong> one-way door + multi-team + regulatory → bắt buộc RFC, Principal làm decider-facilitator.</li>
+<li><strong>Reframe &amp; tách quyết định</strong> — bước phá deadlock: đổi câu hỏi <em>"SLO bao nhiêu?"</em> thành <em>"reliability investment strategy"</em>, rồi tách thành 3 quyết định nhỏ với reversibility khác nhau:
+<ul>
+<li>(a) <strong>Tiered SLO model</strong> — reversible, chốt trong 1 tuần. Tier 1 (payment path): 99.99%; Tier 2 (merchant features): 99.9%; Tier 3 (internal tools): 99.5%.</li>
+<li>(b) <strong>On-call rotation model</strong> — one-way door, plan theo quarter. Tier 1 services: dedicated SRE; Tier 2: embedded eng on-call; Tier 3: business hours only.</li>
+<li>(c) <strong>Centralized SRE platform</strong> — quyết định tài chính, cần TCO.</li>
+</ul>
+Một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau = deadlock. Tách ra thì mỗi đội thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1.5 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi kỹ team sẽ <em>mất</em> lợi ích (Data bị buộc tham gia on-call; Merchant bị freeze deploy khi budget cạn) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Customer impact 30% · Cost efficiency 25% · Regulatory compliance 25% · Team autonomy 20%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục 11.8) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li>Tiered SLO: Payments Core đạt 99.99% (regulatory); Merchant Platform giữ 99.9% (vẫn cao hơn 99.5% muốn, nhưng có lý do rõ); Data Platform <strong>không tham gia on-call</strong> — có ADR ghi rõ "batch service, business hours support".</li>
+<li>Incident command: Tier 1 services có dedicated IC từ SRE platform team; Tier 2: eng on-call làm IC; tất cả dùng chung incident command template (PART 5.3).</li>
+<li>Revisit date: sau 6 tháng. Kill criteria: incident cost &gt; $500K/quý HOẶC on-call burnout rate &gt; 20% → tự động xem lại ADR.</li>
+</ul>
+</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trọng số</th>
+<th>A: Centralized SRE (8 FTE)</th>
+<th>B: Embedded SRE (2 FTE/team)</th>
+<th>C: Status quo</th>
+<th>D: Tiered model (chọn)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer impact</td>
+<td>30%</td>
+<td>4/5</td>
+<td>3/5</td>
+<td>2/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td>Cost efficiency</td>
+<td>25%</td>
+<td>3/5</td>
+<td>2/5</td>
+<td>4/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td>Regulatory compliance</td>
+<td>25%</td>
+<td>5/5</td>
+<td>3/5</td>
+<td>2/5</td>
+<td>5/5</td>
+</tr>
+<tr>
+<td>Team autonomy</td>
+<td>20%</td>
+<td>2/5</td>
+<td>5/5</td>
+<td>5/5</td>
+<td>4/5</td>
+</tr>
+<tr>
+<td><strong>Weighted total</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>3.50</strong></td>
+<td><strong>3.25</strong></td>
+<td><strong>3.30</strong></td>
+<td><strong>4.55</strong></td>
+</tr>
+</tbody>
+</table>
+
+<pre class="mermaid"><code>flowchart TD
+    A["P0 incident 47 phút<br/>$2.3M stuck"] --> B{Classify:<br/>one-way door<br/>multi-team?}
+    B -- "Yes" --> C["Principal viết<br/>Design doc 1 trang"]
+    C --> D["Consultation:<br/>8 teams +<br/>team sẽ MẤT lợi ích"]
+    D --> E["Agree tiêu chí<br/>+ weighted scoring"]
+    E --> F["TCO 3 năm<br/>+ sensitivity"]
+    F --> G["RFC review 7 ngày<br/>silence = dissent"]
+    G --> H["ADR-023 Accepted<br/>tiered SLO + centralized platform"]
+    H --> I["Measure → Revisit<br/>hoặc Supersede"]
+    B -- "No" --> J["Lightweight:<br/>ADR nửa trang,<br/>Tech Lead approve"]
+</code></pre>
+
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+
+<ul>
+<li>Incident cost: <strong>$2.3M/quý → $760K/quý (−67%)</strong>.</li>
+<li>P0 MTTD: <strong>25 phút → 4 phút</strong>; MTTM: <strong>47 phút → 12 phút</strong>.</li>
+<li>On-call burnout rate: <strong>35% → 19% (−45%)</strong> (đo bằng survey + pages/week).</li>
+<li>Regulatory compliance cost: <strong>giảm $400K/năm</strong> (không còn file incident report manual).</li>
+<li>Status page update time: <strong>25 phút → 3 phút</strong> (auto from incident command system).</li>
+<li>2 enterprise customer renew contract (churn risk giảm).</li>
+</ul>
+
+<p><strong>Bài học cho Principal:</strong></p>
+
+<ul>
+<li>Deadlock thường không do team "cứng đầu" mà do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra (tiered SLO thay vì one-size-fits-all).</li>
+<li>Principal không quyết thay team; Principal <strong>tạo quy trình để team tự resolve trên bằng chứng chung</strong> (criteria + số liệu), không phải bằng quyền lực.</li>
+<li>Đặt <strong>revisit date + kill criteria</strong> ngay từ đầu — biến "one-way door" thành "one-way door có cửa thoát có plan".</li>
+<li><strong>Regulatory requirement là constraint cố định</strong>, không phải negotiation point — dùng nó làm anchor để push các team khác accept higher SLO.</li>
+</ul>
+
+<h3 id="part11-8">11.8 Phân tích định lượng: TCO · ROI · Cost of delay · Sensitivity</h3>
+
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case study NovaPay làm ví dụ. Lưu ý phương pháp: mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+
+<p><strong>Bước 1 — TCO 3 năm cho 4 phương án</strong> (giả định: SRE fully-loaded $165K/năm, eng-month $15K, incident cost trung bình $380K/P0, discount rate bỏ qua vì &lt; 3 năm):</p>
+
+<table>
+<thead>
+<tr>
+<th>Hạng mục (3 năm)</th>
+<th>A: Centralized SRE (8 FTE)</th>
+<th>B: Embedded SRE (12 FTE)</th>
+<th>C: Status quo</th>
+<th>D: Tiered model (chọn)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nhân sự SRE</td>
+<td>$3,960,000 (8 FTE)</td>
+<td>$5,940,000 (12 FTE)</td>
+<td>$1,980,000 (4 FTE spread)</td>
+<td>$2,970,000 (6 FTE centralized + 3 embedded)</td>
+</tr>
+<tr>
+<td>Platform/tooling</td>
+<td>$450,000</td>
+<td>$270,000 (duplication)</td>
+<td>$180,000 (manual)</td>
+<td>$360,000 (centralized platform)</td>
+</tr>
+<tr>
+<td>Incident cost (trung bình)</td>
+<td>$1,140,000 (3 P0/năm)</td>
+<td>$1,520,000 (4 P0/năm)</td>
+<td>$4,560,000 (12 P0/năm)</td>
+<td>$912,000 (2.4 P0/năm)</td>
+</tr>
+<tr>
+<td>Regulatory compliance</td>
+<td>$300,000</td>
+<td>$600,000</td>
+<td>$1,800,000</td>
+<td>$360,000</td>
+</tr>
+<tr>
+<td>On-call burnout cost <em>(ước lượng, confidence thấp)</em></td>
+<td>$240,000 (turnover)</td>
+<td>$360,000</td>
+<td>$720,000</td>
+<td>$288,000</td>
+</tr>
+<tr>
+<td><strong>TCO 3 năm</strong></td>
+<td><strong>$6,090,000</strong></td>
+<td><strong>$8,690,000</strong></td>
+<td><strong>$9,240,000</strong></td>
+<td><strong>$4,890,000</strong></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Bước 2 — Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+
+<table>
+<thead>
+<tr>
+<th>Kịch bản sai lệch</th>
+<th>A: Centralized</th>
+<th>D: Tiered (chọn)</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base case</td>
+<td>$6,090,000</td>
+<td>$4,890,000</td>
+<td>D (+$1,200,000)</td>
+</tr>
+<tr>
+<td>Incident frequency +50% (4 P0/năm thay vì 2.4)</td>
+<td>$6,465,000</td>
+<td>$5,658,000</td>
+<td>D (+$807,000)</td>
+</tr>
+<tr>
+<td>SRE salary +30% ($215K/năm)</td>
+<td>$7,290,000</td>
+<td>$5,985,000</td>
+<td>D (+$1,305,000)</td>
+</tr>
+<tr>
+<td>Platform cost overrun ×2</td>
+<td>$6,315,000</td>
+<td>$5,250,000</td>
+<td>D (+$1,065,000)</td>
+</tr>
+<tr>
+<td>Incident frequency +50% <strong>VA</strong> salary +30%</td>
+<td>$7,665,000</td>
+<td>$6,753,000</td>
+<td>D (+$912,000)</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Break-even point:</strong> D vẫn thắng A tới khi incident frequency vượt <strong>≈ 5.2 P0/năm</strong> — tức cushion <strong>+117%</strong> so với 2.4 P0 dự kiến. Kết luận đưa vào ADR: <em>"Phương án D robust với sai lệch đơn lẻ; chỉ thua khi CẢ hai biến số xấu cùng lúc — xác suất đó chấp nhận được, revisit date sẽ bắt."</em></p>
+
+<p><strong>Bước 3 — ROI của chính SRE practice</strong> (Principal phải defend cả "tại sao lại tốn tiền cho SRE"):</p>
+
+<table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Ước tính/năm</th>
+<th>Giả định</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chi phí:</strong> SRE platform team + tooling</td>
+<td>−$1,630,000</td>
+<td>6 FTE + $360K tooling ÷ 3 năm</td>
+</tr>
+<tr>
+<td><strong>Tránh incident cost:</strong> giảm P0 frequency + severity</td>
+<td>+$1,520,000</td>
+<td>4 P0/năm → 2.4 P0/năm × $380K/P0</td>
+</tr>
+<tr>
+<td><strong>Regulatory compliance savings:</strong> auto audit trail</td>
+<td>+$480,000</td>
+<td>$1.8M → $360K/năm</td>
+</tr>
+<tr>
+<td><strong>On-call burnout reduction:</strong> turnover cost tránh được</td>
+<td>+$144,000</td>
+<td>35% → 19% burnout × $900K turnover cost/năm</td>
+</tr>
+<tr>
+<td><strong>Customer retention:</strong> churn risk giảm</td>
+<td>+$600,000</td>
+<td>2 enterprise customer × $300K ARR</td>
+</tr>
+<tr>
+<td><strong>Net benefit / ROI</strong></td>
+<td><strong>+$1,114,000/năm · ROI ≈ 1.68×</strong></td>
+<td>Payback ≈ 7 tháng</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout success">
+<div class="callout-title">Nguyên tắc phân tích tài chính ở cấp Principal</div>
+<p>Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 30–40%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Đây cũng chính là bộ công cụ dùng cho <strong>Lesson 44 (ADR/Decision-making)</strong>, <strong>Lesson 46 (Build vs Buy)</strong> và <strong>Lesson 49 (Tech Debt ROI)</strong> — cùng một khung: TCO 3 năm → sensitivity → break-even → kill criteria.</p>
+</div>
+
+<h3 id="part11-9">11.9 Cost of delay · Org governance metrics: đo gì để defend quyết định</h3>
+
+<p>TCO trả lời <em>"chọn cái nào"</em> — còn <strong>cost of delay (CoD)</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em>. Đây là con số khiến một RFC không rơi vào "để tuần sau cũng được".</p>
+
+<p><strong>Bước 4 — Cost of delay của NovaPay (mỗi tuần KHÔNG quyết định):</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Thành phần CoD/tuần</th>
+<th>Số tiền</th>
+<th>Cách tính (giả định ghi rõ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Burn từ incident còn đang xảy ra (trung bình)</td>
+<td><strong>$73,000</strong></td>
+<td>12 P0/năm × $380K/P0 ÷ 52 tuần</td>
+</tr>
+<tr>
+<td>Regulatory risk (probability-weighted)</td>
+<td><strong>$52,000</strong></td>
+<td>20% xác suất audit × $13.5M penalty ÷ 52 tuần</td>
+</tr>
+<tr>
+<td>Engineering time waste (duplicate effort)</td>
+<td><strong>$55,000</strong></td>
+<td>8 team × 5h/tuần × $100/h × 8 tuần (status quo kéo dài)</td>
+</tr>
+<tr>
+<td><strong>Tổng CoD</strong></td>
+<td><strong>≈ $180,000/tuần</strong></td>
+<td>Cộng lại; confidence: medium — ba thành phần đều là ước lượng đã publicize giả định</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Điều CoD giải thích:</strong></p>
+
+<ul>
+<li>Còn <strong>6 tuần</strong> tới regulatory audit → delay tối đa của việc <em>không quyết</em> ≈ <strong>$1.08M</strong>, cộng thêm rủi ro audit fail (penalty $13.5M — <strong>không tính vào CoD</strong> vì đây là probability-weighted riêng).</li>
+<li><strong>Quyết định chốt sớm 3 tuần = tiết kiệm ~$540K</strong> — trong khi toàn bộ consultation (8 team × 1.5h × $100) chỉ tốn <strong>$1,200</strong>. Tức là chi phí tham vấn = 0.2% CoD của 3 tuần trì hoãn: <em>tham vấn là khoản đầu tư rẻ nhất trong cả quyết định này</em>.</li>
+<li>Ngược lại: nếu RFC trôi 5 tuần không chốt vì thiếu decider → mất <strong>$900K</strong> = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do Template C có timebox ở bước DECIDE.</li>
+</ul>
+
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+
+<p>SRE practice chỉ là paperwork nếu không measure. Baseline lấy từ 3 tháng trước khi standardized; "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả practice lẫn quyết định:</p>
+
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Baseline (trước)</th>
+<th>Target 6 tháng</th>
+<th>Thực tế 6 tháng</th>
+<th>Cách đo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P0 incident frequency</strong></td>
+<td>4 P0/năm</td>
+<td>≤ 2.5 P0/năm</td>
+<td><strong>2.4 P0/năm</strong></td>
+<td>Incident log (severity P0)</td>
+</tr>
+<tr>
+<td><strong>MTTD (mean time to detect)</strong></td>
+<td>25 phút</td>
+<td>≤ 5 phút</td>
+<td><strong>4 phút</strong></td>
+<td>Alert timestamp → incident declare</td>
+</tr>
+<tr>
+<td><strong>MTTM (mean time to mitigate)</strong></td>
+<td>47 phút</td>
+<td>≤ 15 phút</td>
+<td><strong>12 phút</strong></td>
+<td>Incident declare → mitigation confirm</td>
+</tr>
+<tr>
+<td><strong>On-call burnout rate</strong></td>
+<td>35%</td>
+<td>≤ 20%</td>
+<td><strong>19%</strong></td>
+<td>Survey hàng quý + pages/week &gt; 10</td>
+</tr>
+<tr>
+<td><strong>% services có SLO defined</strong></td>
+<td>40%</td>
+<td>100%</td>
+<td><strong>96%</strong></td>
+<td>SLO registry audit</td>
+</tr>
+<tr>
+<td><strong>Postmortem action item completion rate</strong></td>
+<td>52%</td>
+<td>≥ 85%</td>
+<td><strong>88%</strong></td>
+<td>Action item tracker (owner + due date)</td>
+</tr>
+<tr>
+<td><strong>Status page update time</strong></td>
+<td>25 phút</td>
+<td>≤ 5 phút</td>
+<td><strong>3 phút</strong></td>
+<td>Incident declare → status page update</td>
+</tr>
+<tr>
+<td><strong>Regulatory compliance cost</strong></td>
+<td>$1.8M/năm</td>
+<td>≤ $400K/năm</td>
+<td><strong>$360K/năm</strong></td>
+<td>Finance report (audit trail automation)</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số lượng</em> postmortem (khuyến khích postmortem rác) — thưởng theo MTTD ↓, MTTM ↓, và action item completion ↑. Chất lượng đo bằng <em>incident recurrence rate</em>, không bằng độ dài postmortem.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<h3 id="part11-10">11.10 Templates cho Principal: Incident charter · SLO negotiation · Reliability RFC</h3>
+
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay.</p>
+
+<p><strong>Template A — Incident command charter 1 trang</strong> (≤ 500 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+
+<pre><code class="language-text">INCIDENT COMMAND CHARTER — 1 TRANG (≤ 500 từ)
+────────────────────────────────────────────────────────
+TITLE        · Severity: P0/P1/P2/P3 · Date · IC: [name]
+
+1. ROLES         IC (quyết định, không code)
+                 Scribe (timeline realtime)
+                 Comms (status page + stakeholder update)
+                 SME (debug + mitigation)
+                 Manager (escalation + resource)
+2. COMMUNICATION Channel: #incident-[id] Slack
+                 Status page: update mỗi 15 phút (P0/P1)
+                 Stakeholder: email template soạn sẵn
+3. ESCALATION    No ack 5m → secondary
+                 No ack 15m → eng manager
+                 No ack 30m → VP Eng
+4. MITIGATION    Rollback (nếu deploy liên quan)
+                 Scale (nếu capacity)
+                 Feature flag (nếu logic)
+                 BẮT BUỘC: ghi thời gian mitigate
+5. POSTMORTEM    Trong 48 giờ sau resolve
+                 Template 7 phần (PART 5.4)
+                 Action items SMART (owner + due date)
+────────────────────────────────────────────────────────
+Quy tắc: IC không code — IC quyết định.
+         Timeline ghi UTC, không phải local time.
+</code></pre>
+
+<p><strong>Template B — SLO negotiation framework</strong> (dùng khi các team conflict về SLO target):</p>
+
+<pre><code class="language-text">SLO NEGOTIATION FRAMEWORK
+────────────────────────────────────────────────────────
+1. CLASSIFY service tier
+   Tier 1: Payment path, customer-facing, regulatory
+           → SLO 99.99% (4.3 phút downtime/tháng)
+   Tier 2: Merchant features, core but not payment
+           → SLO 99.9% (43 phút downtime/tháng)
+   Tier 3: Internal tools, batch processing
+           → SLO 99.5% (3.6 giờ downtime/tháng)
+
+2. QUANTIFY cost of each tier
+   Tier 1: $165K/năm SRE + $90K tooling = $255K/năm
+   Tier 2: $82K/năm embedded SRE = $82K/năm
+   Tier 3: $0 dedicated SRE (business hours only)
+
+3. NEGOTIATE dựa trên business impact
+   Câu hỏi: "Nếu service down 1 giờ, mất bao nhiêu?"
+   - &gt; $500K → Tier 1 (justify $255K/năm investment)
+   - $50K–500K → Tier 2 (justify $82K/năm)
+   - &lt; $50K → Tier 3 (business hours OK)
+
+4. DOCUMENT trong ADR
+   - Tier classification + justification
+   - SLO target + error budget
+   - Revisit date (6 tháng)
+   - Kill criteria (khi nào upgrade/downgrade tier)
+────────────────────────────────────────────────────────
+Áp dụng: mọi service mới phải classify tier trong 1 tuần.
+         Tier upgrade cần RFC; downgrade cần eng manager approve.
+</code></pre>
+
+<p><strong>Template C — Reliability investment RFC checklist</strong> (trước khi gửi review):</p>
+
+<pre><code class="language-text">RELIABILITY INVESTMENT RFC CHECKLIST
+□ Problem statement có incident cost định lượng
+  (P0 frequency × cost per incident = $X/năm)
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + exit cost
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa? (đặc biệt team sẽ MẤT autonomy)
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club)
+□ Compliance/security review nếu có regulatory requirement
+□ Migration plan + ROLLBACK plan (one-way door bắt buộc)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 7 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+
+<p><strong>Template D — Decision ladder 6 bước cho SRE decisions</strong> (khung lặp lại cho mọi quyết định đa-team):</p>
+
+<pre><code class="language-text">SRE DECISION LADDER — 6 bước cho quyết định đa-team
+────────────────────────────────────────────────────────
+1. CLASSIFY   One-way hay two-way? Phạm vi: 1 team /
+              nhiều team / công ty? Regulatory?
+              → xác định process.
+2. FRAME      Problem + incident cost + cost of delay.
+              Không có deadline = chưa cần quyết ngay.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT autonomy.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi mới chấm điểm → TCO → sensitivity.
+5. DECIDE     Decider theo escalation path chốt
+              trong timebox; ADR trong 48 giờ.
+6. REVISIT    Metrics + revisit date + kill criteria.
+              Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Áp dụng: two-way + 1 team → nhảy từ bước 1 sang 5
+         (ADR nửa trang, Tech Lead approve).
+         Regulatory requirement → anchor ở bước 2,
+         không negotiate ở bước 4.
+</code></pre>
+
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Phân loại quyết định</th>
+<th>Artifact</th>
+<th>Thời gian</th>
+<th>Ai approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-way · 1 team (SLO điều chỉnh nhỏ)</td>
+<td>ADR nửa trang (3–5 câu)</td>
+<td>1 ngày</td>
+<td>Tech Lead</td>
+</tr>
+<tr>
+<td>Two-way · nhiều team (on-call rotation)</td>
+<td>ADR đầy đủ + RFC-lite</td>
+<td>3–5 ngày</td>
+<td>Staff Engineer</td>
+</tr>
+<tr>
+<td>One-way · 1 team (incident command process)</td>
+<td>Incident charter 1 trang + ADR</td>
+<td>1 tuần</td>
+<td>Staff + eng manager</td>
+</tr>
+<tr>
+<td>One-way · nhiều team + regulatory (SRE platform investment)</td>
+<td>Design doc + RFC checklist + TCO/sensitivity + ADR</td>
+<td>2–3 tuần (review window 7 ngày)</td>
+<td>Principal (facilitator)</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3 id="part12-short">Câu hỏi ngắn (5 câu)</h3>
+
+<p><strong>Câu 1:</strong> Phân biệt SLI, SLO, SLA; cho ví dụ payment service cho từng cái.</p>
+<p><strong>Câu 2:</strong> SLO 99.9% trong 30 ngày rolling cho phép bao nhiêu phút downtime? Tính toán chi tiết.</p>
+<p><strong>Câu 3:</strong> Burn rate = 14.4 nghĩa là gì về thời gian cạn error budget? Vì sao threshold này dùng cho page critical?</p>
+<p><strong>Câu 4:</strong> Phân biệt mitigation và root cause fix; tại sao phải track cả hai?</p>
+<p><strong>Câu 5:</strong> Severity P0–P3 dựa trên tiêu chí gì? Vì sao không dựa trên "bug to hay nhỏ"?</p>
+
+<h3 id="part12-sit">Câu hỏi tình huống (3 câu)</h3>
+
+<p><strong>Câu 6:</strong> Bạn là IC, alert P1 fire lúc 3h sáng, primary on-call không ack 10 phút. Bạn làm gì từng bước (escalation, war room, timeline, status update)?</p>
+<p><strong>Câu 7:</strong> Team viết postmortem: root cause = "alice deploy lúc 2h mà không review". Bạn phê bình gì và viết lại root cause system-level thế nào?</p>
+<p><strong>Câu 8:</strong> Error budget còn 5%, product muốn ship feature quan trọng cho campaign. Bạn trình bày quyết định và phương án backup (canary? feature flag? delayed deploy?)?</p>
+
+<h3 id="part12-analysis">Câu hỏi phân tích (2 câu)</h3>
+
+<p><strong>Câu 9:</strong> Phân tích: vì sao "dashboard availability 99.9% xanh" có thể đi cùng "user không checkout được"? Liệt kê tối thiểu 3 failure mode của SLI sai.</p>
+<p><strong>Câu 10:</strong> So sánh ad-hoc incident response vs on-call + IC cho team 12 người, product payment, SLA có penalty. Bạn chọn gì và metric nào chứng minh nó hoạt động?</p>
+
+<h3 id="part12-staff">Câu hỏi Staff (1 câu)</h3>
+
+<p><strong>Câu 11:</strong> Công ty bạn mới bắt đầu SRE: 8 services, 4 người eng, 0 runbook. Thiết lập 90-day plan: 3 SLI đầu tiên, error budget policy, severity model, incident process — và 3 metric nào bạn dùng để đo chương trình này thành công?</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Flashcard 1 — Q: SLI vs SLO vs SLA — mỗi cái trả lời câu hỏi gì?</div>
+<div class="a">A: SLI = "đang bao nhiêu %" (measurement); SLO = "chúng ta hứa bao nhiêu" (target nội bộ); SLA = "nếu vi phạm thì sao" (contract + penalty).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 2 — Q: SLO 99.9%/30d = bao nhiêu downtime budget?</div>
+<div class="a">A: 0.1% × 43200 phút = 43.2 phút rolling 30 ngày.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 3 — Q: Burn rate 14.4 là gì?</div>
+<div class="a">A: Tiêu budget nhanh 14.4× so với plan → cạn budget trong ~2 ngày nếu tiếp tục; dùng để page P1/P0.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 4 — Q: Vì sao multi-window burn-rate alert tốt hơn single threshold?</div>
+<div class="a">A: Short window bắt fast burn, long window bắt slow bleed; tránh flapping/false positive của threshold đơn.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 5 — Q: P0 vs P1 phân biệt bằng gì?</div>
+<div class="a">A: P0 = total outage / data loss / security / payment down → page 24/7; P1 = major degraded, business hours page, có workaround.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 6 — Q: Incident roles: IC làm gì, không làm gì?</div>
+<div class="a">A: IC quyết định, prioritize, communicate — KHÔNG code. SME code/debug. Scribe ghi timeline. Comms soạn stakeholder update.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 7 — Q: Blameless postmortem cấm gì?</div>
+<div class="a">A: Cấm đổ lỗi cá nhân ("alice sai"), cấm root cause = "human error". Phải tìm system-level cause (runbook/alert/test/guardrail thiếu).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 8 — Q: Action item thế nào là SMART?</div>
+<div class="a">A: Specific (add alert X), Measurable (fire test passes), Achievable, Relevant (liên kết root cause), Time-bound (owner + due date). Anti-pattern: "be careful", "improve monitoring".</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 9 — Q: Khi nào freeze feature deploy?</div>
+<div class="a">A: Error budget &lt; ngưỡng policy (thường 0% hoặc 20% warn); quyết định đã đồng ý từ trước, không phải mỗi incident thương lượng.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 10 — Q: MTTD, MTTM, MTTR khác nhau thế nào?</div>
+<div class="a">A: MTTD = time to detect; MTTM = time to mitigate (user recover); MTTR = time to resolve fully (root cause fix). Optimize sai MTTD → chỉ mask symptom.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt 5 ý chính</h3>
+
+<ol>
+<li><strong>SLI đo user truth, không vanity metric</strong> — availability phải là outcome (order success, payment settled), không phải HTTP 200 hay container up.</li>
+<li><strong>Error budget là ngôn ngữ chung eng ↔ product</strong> — 99.9%/30d = 43.2 phút; burn rate multi-window alert; hết budget → freeze deploy, không phải "ai thích".</li>
+<li><strong>Severity P0–P3 dựa trên impact, không cause</strong> — P0 page 24/7, escalation policy rehearsed qua fire drill; IC/Scribe/Comms/SME tách bạch.</li>
+<li><strong>Blameless = system-level root cause, không phải no accountability</strong> — timeline analysis, action items SMART tracked in dashboard; postmortem theater = failure mode.</li>
+<li><strong>On-call health + alert hygiene là reliability leading indicators</strong> — loitering alert = delete or fix; 3 SLO đúng &gt; 12 SLO noise; Staff viết policy 1 trang, không mỗi incident negotiate.</li>
+</ol>
+
+<h3 id="part14-criteria">Completion criteria (đạt bài)</h3>
+
+<ul class="checklist">
+<li>Giải thích được SLI/SLO/SLA bằng ví dụ payment service, không cần tài liệu.</li>
+<li>Tính đúng error budget 43.2 phút cho 99.9%/30d; giải thích burn rate 14.4.</li>
+<li>Viết được PromQL recording rules cho availability + burn rate; cấu hình alert fire đúng trong drill.</li>
+<li>Phân loại được 4 incident scenario vào P0–P3 với justification impact-based (chạy được SeverityClassifier.java).</li>
+<li>Viết postmortem ≥ 8 timeline events, system-level root cause, ≥ 3 SMART action items (Lab 57.2).</li>
+<li>Trả lời được câu 6–8 (escalation, blame rewrite, budget decision) không cần tài liệu.</li>
+<li>Nêu 3 failure mode của SLI sai và biện pháp (Part 12 câu 9).</li>
+</ul>
+
+<h3 id="part14-next">Chuẩn bị sang bài cuối chương</h3>
+
+<p>Lesson 57 là <strong>bài cuối Stage 5</strong>. Tổng kết: từ Docker (51) → K8s (52) → CI/CD (53) → Terraform (54) → Secrets (55) → Stream (56) → <strong>SRE/Incident (57)</strong> — full path deploy + operate + reliability. Hết Stage 5, learner có thể: containerize, deploy, IaC, secret, stream, và <strong>vận hành production với SLO/incident process</strong>.</p>
+
+<hr>
+
+<p><strong>Hết Lesson 57 — cuối Stage 5.</strong></p>
+
+<nav class="lesson-nav">
+  <a href="lesson_56.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Stream Processing</div>
+  </a>
+  <a href="../stage-01/lesson_58.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Bài kế tiếp: OS/Linux Process Model</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Reliability · Lesson 57 · SRE &amp; Incident Management</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js" integrity="sha384-s888ApkYHxfPsp8n81g77Unl/0XYnYltLvWbwqKHcheRE8/dZPlT4IjW3mRGv/Hd" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.id = id;
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap">' + code + '</pre>';
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-57-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

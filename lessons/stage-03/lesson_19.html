@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 19 — Cache Invalidation Strategies and Pitfalls</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+/* ===== Inline fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root {
+  --bg: #0f1117;
+  --bg-soft: #161a23;
+  --bg-elev: #1c2130;
+  --text: #e6e9f0;
+  --text-muted: #9aa3b5;
+  --accent: #5b9dff;
+  --accent-soft: rgba(91, 157, 255, .12);
+  --border: #2a3040;
+  --code-bg: #12151d;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --purple: #c084fc;
+  --cyan: #22d3ee;
+  --radius: 10px;
+  --maxw: 1200px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fb;
+    --bg-elev: #eef2f8;
+    --text: #1b2130;
+    --text-muted: #5a6478;
+    --accent: #1f6feb;
+    --accent-soft: rgba(31, 111, 235, .1);
+    --border: #d9dfe9;
+    --code-bg: #f4f6fa;
+    --green: #16a34a;
+    --yellow: #b45309;
+    --red: #dc2626;
+    --purple: #9333ea;
+    --cyan: #0891b2;
+  }
+}
+html[data-theme="dark"] {
+  --bg: #0f1117; --bg-soft: #161a23; --bg-elev: #1c2130;
+  --text: #e6e9f0; --text-muted: #9aa3b5; --accent: #5b9dff;
+  --accent-soft: rgba(91,157,255,.12); --border: #2a3040;
+  --code-bg: #12151d; --green: #4ade80; --yellow: #fbbf24;
+  --red: #f87171; --purple: #c084fc; --cyan: #22d3ee;
+}
+html[data-theme="light"] {
+  --bg: #ffffff; --bg-soft: #f6f8fb; --bg-elev: #eef2f8;
+  --text: #1b2130; --text-muted: #5a6478; --accent: #1f6feb;
+  --accent-soft: rgba(31,111,235,.1); --border: #d9dfe9;
+  --code-bg: #f4f6fa; --green: #16a34a; --yellow: #b45309;
+  --red: #dc2626; --purple: #9333ea; --cyan: #0891b2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .1em .35em;
+}
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  position: relative;
+  line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: .85em; }
+/* Header */
+.site-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+.header-inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.2rem;
+}
+.breadcrumb {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  font-size: .85rem; color: var(--text-muted);
+}
+.breadcrumb .chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .12rem .7rem;
+  font-weight: 600;
+}
+.header-inner .home-link { margin-left: auto; font-size: .88rem; }
+/* Header actions (theme toggle + home link) */
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.header-actions .home-link { margin-left: 0; }
+.theme-toggle {
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .35rem .85rem;
+  font-size: .85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+/* Layout */
+.layout {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2rem;
+  padding: 2rem 1.5rem 4rem;
+}
+/* TOC */
+.toc {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: .86rem;
+}
+.toc h2 {
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+  margin: 0 0 .6rem;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18rem 0; }
+.toc a { display: block; padding: .18rem .45rem; border-radius: 6px; color: var(--text-muted); }
+.toc a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.toc li.lvl3 a { padding-left: 1.2rem; font-size: .82em; }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* Content */
+.content { min-width: 0; }
+.content h1 {
+  font-size: 1.9rem;
+  line-height: 1.3;
+  margin: 0 0 .6rem;
+  letter-spacing: -.01em;
+}
+.content h2 {
+  font-size: 1.4rem;
+  margin: 2.6rem 0 1rem;
+  padding-bottom: .4rem;
+  border-bottom: 2px solid var(--border);
+}
+.content h3 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  color: var(--accent);
+}
+.content h4 { font-size: 1rem; margin: 1.4rem 0 .6rem; }
+.meta-line {
+  color: var(--text-muted);
+  font-size: .92rem;
+  margin-bottom: 1.4rem;
+}
+.meta-line strong { color: var(--text); }
+.lesson-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 3rem 0 1.5rem;
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  max-width: 48%;
+  font-size: .9rem;
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .next { text-align: right; margin-left: auto; }
+.lesson-nav .label { display: block; font-size: .75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Progress checkbox */
+.progress-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  margin: 2rem 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.progress-box input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer;
+}
+.progress-box label { cursor: pointer; font-weight: 600; }
+.progress-box .status { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+/* Callouts */
+.callout {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  margin: 1.2rem 0;
+}
+.callout.warning { border-left-color: var(--yellow); }
+.callout.danger { border-left-color: var(--red); }
+.callout.tip { border-left-color: var(--green); }
+.callout.note { border-left-color: var(--purple); }
+.callout-title {
+  font-weight: 700;
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: .35rem;
+  color: var(--accent);
+}
+.callout.warning .callout-title { color: var(--yellow); }
+.callout.danger .callout-title { color: var(--red); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.note .callout-title { color: var(--purple); }
+blockquote {
+  background: var(--bg-soft);
+  border-left: 4px solid var(--accent);
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text);
+}
+blockquote p:first-child { margin-top: 0; }
+blockquote p:last-child { margin-bottom: 0; }
+/* Tables */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .92rem;
+  background: var(--bg-soft);
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: .55rem .75rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-elev); font-weight: 700; }
+tr:nth-child(even) td { background: rgba(127,127,127,.04); }
+/* Lists */
+.content ol, .content ul { padding-left: 1.4rem; }
+.content li { margin: .3rem 0; }
+/* Copy button */
+.copy-btn {
+  position: absolute;
+  top: .5rem; right: .5rem;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .75rem;
+  padding: .2rem .6rem;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+  font-family: inherit;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1.2rem 0;
+  text-align: center;
+  overflow-x: auto;
+}
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; }
+  .toc {
+    position: static; max-height: none;
+    order: -1;
+  }
+  .content h1 { font-size: 1.5rem; }
+  .lesson-nav a { max-width: 100%; }
+  .lesson-nav .next { text-align: left; margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 15px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .header-inner .home-link { margin-left: 0; }
+  th, td { padding: .4rem .5rem; font-size: .85rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="breadcrumb" aria-label="Đường dẫn">
+      <span class="chip">Stage 3</span>
+      <span class="chip">Module: Caching</span>
+      <span class="chip">Lesson 19</span>
+      <span>Cache Invalidation Strategies and Pitfalls</span>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Chế độ sáng/tối">🌙 Tối</button>
+      <a class="home-link" href="../../index.html">← Về trang chủ khóa học</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="toc" id="toc" aria-label="Mục lục">
+    <h2>Mục lục</h2>
+    <ul id="toc-list"></ul>
+  </nav>
+
+  <main class="content">
+    <h1>Lesson 19: Cache Invalidation Strategies and Pitfalls — Khi dữ liệu cũ là lỗi production</h1>
+    <p class="meta-line">
+      <strong>Stage 3 · Module Caching · Lesson 19/20 · Estimated time: 90–120 phút</strong><br>
+      Bài trước: <a href="lesson_18.html">Caching Patterns: Redis, Memcached, CDN</a> ·
+      Bài sau: <a href="lesson_20.html">Message Queues: RabbitMQ, Kafka, SQS</a>
+    </p>
+
+    <blockquote>
+      <p><em>"There are only two hard things in Computer Science: cache invalidation and naming things."</em> — Phil Karlton</p>
+    </blockquote>
+
+    <hr>
+
+    <!-- ============ PART 1 ============ -->
+    <section id="part-1-learning-objectives">
+    <h2>PART 1 — Learning Objectives</h2>
+
+    <p><strong>Tên bài</strong>: Cache Invalidation Strategies and Pitfalls — Bảo vệ cache: Chiến lược invalidation &amp; 7 cái bẫy chết người (Từ TTL sai đến Stampede)</p>
+
+    <p><strong>Module</strong>: Caching (Stage 3) — Lesson 19. Bài 18 đã đưa ra các pattern (cache-aside, write-through, write-behind, CDN); bài 19 đi sâu "pattern đó hỏng khi nào &amp; cách làm nó không hỏng".</p>
+
+    <p><strong>Objectives</strong> — Sau bài học này, bạn có thể:</p>
+    <ol>
+      <li>Phân biệt <strong>8 chiến lược invalidation</strong> (TTL-based, explicit delete/cache-aside, double-delete, event-driven pub/sub, CDC/binlog, versioned keys, anti-cache/realtime push, tag-based) và điều kiện áp dụng.</li>
+      <li>Giải thích tại sao <em>"caching is one of the two hardest problems in CS"</em> (Phil Karlton) bằng cơ chế cụ thể — timeline race condition, staleness window, write amplification.</li>
+      <li>Phát hiện &amp; xử lý <strong>7 pitfall</strong>: stale read, cache stampede/thundering herd, cache penetration, hot key, race condition giữa read-rebuild và invalidate, key explosion, cache/DB inconsistency sau failover.</li>
+      <li>Thiết kế invalidation scheme cho hệ thống e-commerce/payment với SLO staleness rõ ràng.</li>
+    </ol>
+
+    <p><strong>Prerequisites</strong>:</p>
+    <ul>
+      <li>Lesson 18 (Caching Patterns: Redis, Memcached, CDN — cache-aside, write-through, write-behind, CDN).</li>
+      <li>Kiến thức cơ bản Redis TTL/PUBSUB, transaction DB.</li>
+    </ul>
+
+    <p><strong>Estimated time</strong>: 90–120 phút.</p>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài trước — Lesson 18 (Caching Patterns)</div>
+      <p>Trước (L18): Đưa ra các pattern. L19 trả lời "pattern đó hỏng khi nào".</p>
+    </div>
+
+    <div class="callout note">
+      <div class="callout-title">Liên hệ bài sau — Lesson 20 (Message Queues)</div>
+      <p>Sau (L20 Message Queues): Message queue là nền tảng cho event-driven invalidation (dùng Kafka/RabbitMQ làm invalidate bus), tạo cầu nối tự nhiên.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 2 ============ -->
+    <section id="part-2-problem-first">
+    <h2>PART 2 — Problem First</h2>
+
+    <h3>Kịch bản production</h3>
+    <p>Flash sale "iPhone 15 giảm còn 19.990.000đ" trên sàn e-commerce. Product service cập nhật giá trong DB thành công, nhưng hàng vạn client vẫn mua với giá cũ 29.990.000đ trong 10 phút vì CDN + Redis còn cache. Công ty lỗ ~2 tỷ đồng, incident P0.</p>
+
+    <div class="callout danger">
+      <div class="callout-title">Postmortem</div>
+      <p>"Chúng tôi xóa cache theo key <code>/product/123</code> nhưng CDN cache theo <code>Accept-Encoding</code> variant và CDN edge tại Singapore không nhận purge."</p>
+    </div>
+
+    <h3>Câu hỏi Socratic mở</h3>
+    <ol>
+      <li><strong>Ai sở hữu "sự thật"</strong> — DB hay cache? Nếu cả hai đều trả về giá khác nhau, client nên tin ai?</li>
+      <li><strong>Xóa cache <em>trước</em> hay <em>sau</em> khi ghi DB?</strong> Vì sao cả hai lựa chọn đều có thể sai?</li>
+      <li><strong>Làm sao biết cache nào cần xóa</strong> khi một thay đổi ảnh hưởng 50 derived keys (giá, feed, search index, recommendation)?</li>
+    </ol>
+
+    <div class="callout tip">
+      <div class="callout-title">Thesis</div>
+      <p><strong>Invalidation không phải "xóa key" — nó là một distributed systems problem về đồng bộ giữa nhiều replica của cùng một sự thật.</strong> Mỗi chiến lược là một heuristic chọn giữa 3 biến: staleness window, write amplification, read availability.</p>
+    </div>
+    </section>
+
+    <!-- ============ PART 3 ============ -->
+    <section id="part-3-runnable-code-first">
+    <h2>PART 3 — Runnable Code First</h2>
+
+    <h3>Code 1 — Java 17: PriceCacheInvalidationDemo.java</h3>
+    <p>Minh họa 4 chiến lược invalidation và bug kinh điển "set-after-delete race". Self-contained, không cần Redis.</p>
+
+    <p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">javac PriceCacheInvalidationDemo.java &amp;&amp; java PriceCacheInvalidationDemo</code></pre>
+
+<pre><code class="language-java">import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+
+public class PriceCacheInvalidationDemo {
+
+    static final class FakeDb {
+        private volatile long price;
+        private volatile long version;
+
+        FakeDb(long initialPrice) {
+            this.price = initialPrice;
+            this.version = 1;
+        }
+
+        synchronized void updatePrice(long newPrice) {
+            this.price = newPrice;
+            this.version++;
+        }
+
+        synchronized void reset(long price) {
+            this.price = price;
+            this.version = 1;
+        }
+
+        long getPrice() { return price; }
+        long getVersion() { return version; }
+    }
+
+    static final class FakeCache {
+        static final class Entry {
+            final long price;
+            final long version;
+            Entry(long price, long version) { this.price = price; this.version = version; }
+        }
+
+        private final Map&lt;String, Entry&gt; store = new ConcurrentHashMap&lt;&gt;();
+
+        Entry get(String key) { return store.get(key); }
+        void set(String key, long price, long version) { store.put(key, new Entry(price, version)); }
+        void delete(String key) { store.remove(key); }
+        void clear() { store.clear(); }
+        int size() { return store.size(); }
+    }
+
+    static final String KEY = "product:123:price";
+    static final long OLD_PRICE = 29_990_000L;
+    static final long NEW_PRICE = 19_990_000L;
+
+    static void banner(String title) {
+        System.out.println("\n========== " + title + " ==========");
+    }
+
+    static void expect(String label, long actual, long expected, long dbNow) {
+        String verdict = (actual == expected) ? "OK" : "WRONG";
+        System.out.printf("%s -&gt; price=%d (%s)  [expected=%d, db=%d]%n",
+                label, actual, verdict, expected, dbNow);
+    }
+
+    // (a) BUG: ghi DB nhưng QUÊN invalidate cache -&gt; stale read
+    static void scenarioA(FakeDb db, FakeCache cache) {
+        banner("SCENARIO A — Bug: ghi DB, quên xóa cache (stale read)");
+        cache.set(KEY, OLD_PRICE, 1);
+        db.updatePrice(NEW_PRICE);
+        // Writer... quên cache.delete(KEY)  &lt;-- BUG
+        FakeCache.Entry hit = cache.get(KEY);
+        expect("STALE HIT", hit.price, db.getPrice(), db.getPrice());
+    }
+
+    // (b) Fix v1: delete-after-write — vẫn còn race window
+    static void scenarioB(FakeDb db, FakeCache cache) throws Exception {
+        banner("SCENARIO B — delete-after-write: set-after-delete race");
+        cache.set(KEY, OLD_PRICE, db.getVersion());
+
+        CountDownLatch readerReadDb = new CountDownLatch(1);
+        CountDownLatch writerDone = new CountDownLatch(1);
+        final long[] readerValue = {0};
+
+        Thread reader = new Thread(() -&gt; {
+            try {
+                readerValue[0] = db.getPrice();  // đọc được OLD_PRICE
+                readerReadDb.countDown();
+                writerDone.await();
+                // Reader SET lại giá trị vừa đọc (CŨ!) vào cache
+                cache.set(KEY, readerValue[0], db.getVersion());
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }, "reader");
+
+        Thread writer = new Thread(() -&gt; {
+            try {
+                readerReadDb.await();
+                db.updatePrice(NEW_PRICE);
+                cache.delete(KEY);
+                writerDone.countDown();
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }, "writer");
+
+        reader.start();
+        writer.start();
+        reader.join();
+        writer.join();
+
+        FakeCache.Entry hit = cache.get(KEY);
+        expect("AFTER DELETE-AFTER-WRITE", hit.price, db.getPrice(), db.getPrice());
+    }
+
+    // (c) Fix v2: double-delete (xóa trước, ghi DB, xóa lại)
+    static void scenarioC(FakeDb db, FakeCache cache) throws Exception {
+        banner("SCENARIO C — Double-delete: xóa trước, ghi DB, xóa lại sau 500ms");
+        cache.set(KEY, OLD_PRICE, db.getVersion());
+
+        CountDownLatch readerReadDb = new CountDownLatch(1);
+        CountDownLatch writerDone = new CountDownLatch(1);
+        CountDownLatch readerSetDone = new CountDownLatch(1);
+        final long[] readerValue = {0};
+
+        Thread reader = new Thread(() -&gt; {
+            try {
+                readerValue[0] = db.getPrice();
+                readerReadDb.countDown();
+                writerDone.await();
+                cache.set(KEY, readerValue[0], db.getVersion());
+                readerSetDone.countDown();
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }, "reader");
+
+        Thread writer = new Thread(() -&gt; {
+            try {
+                readerReadDb.await();
+                cache.delete(KEY);
+                db.updatePrice(NEW_PRICE);
+                writerDone.countDown();
+                readerSetDone.await();
+                Thread.sleep(500);
+                cache.delete(KEY);  // XÓA LẦN 2 — bắt entry vừa bị set lại
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }, "writer");
+
+        reader.start();
+        writer.start();
+        reader.join();
+        writer.join();
+
+        FakeCache.Entry hit = cache.get(KEY);
+        if (hit == null) {
+            long fresh = db.getPrice();
+            cache.set(KEY, fresh, db.getVersion());
+            expect("AFTER DOUBLE-DELETE (rebuild)", fresh, db.getPrice(), db.getPrice());
+        } else {
+            expect("AFTER DOUBLE-DELETE", hit.price, db.getPrice(), db.getPrice());
+        }
+    }
+
+    // (d) Fix v3: versioned key
+    static void scenarioD(FakeDb db, FakeCache cache) {
+        banner("SCENARIO D — Versioned key: product:123:v{N}");
+        long v1 = db.getVersion();
+        String oldKey = KEY + ":v" + v1;
+        cache.set(oldKey, OLD_PRICE, v1);
+
+        db.updatePrice(NEW_PRICE);
+        long v2 = db.getVersion();
+        String newKey = KEY + ":v" + v2;
+
+        FakeCache.Entry hit = cache.get(newKey);
+        if (hit == null) {
+            long fresh = db.getPrice();
+            cache.set(newKey, fresh, v2);
+            hit = cache.get(newKey);
+        }
+        expect("VERSIONED KEY (v" + v2 + ")", hit.price, db.getPrice(), db.getPrice());
+
+        FakeCache.Entry orphan = cache.get(oldKey);
+        System.out.printf("Orphan entry v%d still in cache: price=%d (never served)%n",
+                v1, orphan.price);
+        System.out.printf("Cache size=%d keys (old key orphaned until TTL)%n", cache.size());
+    }
+
+    public static void main(String[] args) throws Exception {
+        System.out.println("PriceCacheInvalidationDemo — 4 chiến lược invalidation");
+        System.out.printf("Giá ban đầu: %d | Giá cập nhật: %d%n", OLD_PRICE, NEW_PRICE);
+
+        FakeDb db = new FakeDb(OLD_PRICE);
+        FakeCache cache = new FakeCache();
+
+        scenarioA(db, cache);
+
+        db.reset(OLD_PRICE); cache.clear();
+        scenarioB(db, cache);
+
+        db.reset(OLD_PRICE); cache.clear();
+        scenarioC(db, cache);
+
+        db.reset(OLD_PRICE); cache.clear();
+        scenarioD(db, cache);
+
+        banner("KẾT LUẬN");
+        System.out.println("A: quên invalidate        -&gt; STALE (bug kinh điển)");
+        System.out.println("B: delete-after-write     -&gt; vẫn STALE vì set-after-delete race");
+        System.out.println("C: double-delete          -&gt; OK (bắt race bằng lần xóa thứ 2)");
+        System.out.println("D: versioned key          -&gt; OK (key cũ mồ côi, tự GC theo TTL)");
+    }
+}</code></pre>
+
+    <p><strong>Expected output:</strong></p>
+<pre><code class="language-none">PriceCacheInvalidationDemo — 4 chiến lược invalidation
+Giá ban đầu: 29990000 | Giá cập nhật: 19990000
+
+========== SCENARIO A — Bug: ghi DB, quên xóa cache (stale read) ==========
+STALE HIT -&gt; price=29990000 (WRONG)  [expected=19990000, db=19990000]
+
+========== SCENARIO B — delete-after-write: set-after-delete race ==========
+AFTER DELETE-AFTER-WRITE -&gt; price=29990000 (WRONG)  [expected=19990000, db=19990000]
+
+========== SCENARIO C — Double-delete: xóa trước, ghi DB, xóa lại sau 500ms ==========
+AFTER DOUBLE-DELETE (rebuild) -&gt; price=19990000 (OK)  [expected=19990000, db=19990000]
+
+========== SCENARIO D — Versioned key: product:123:v{N} ==========
+VERSIONED KEY (v2) -&gt; price=19990000 (OK)  [expected=19990000, db=19990000]
+Orphan entry v1 still in cache: price=29990000 (never served)
+Cache size=2 keys (old key orphaned until TTL)
+
+========== KẾT LUẬN ==========
+A: quên invalidate        -&gt; STALE (bug kinh điển)
+B: delete-after-write     -&gt; vẫn STALE vì set-after-delete race
+C: double-delete          -&gt; OK (bắt race bằng lần xóa thứ 2)
+D: versioned key          -&gt; OK (key cũ mồ côi, tự GC theo TTL)</code></pre>
+
+    <p><strong>Giải thích từng bước:</strong></p>
+    <ul>
+      <li><strong>(a) Stale read:</strong> Admin cập nhật giá trong DB nhưng quên xóa cache. Client đọc cache → nhận giá cũ 29.990.000đ → WRONG.</li>
+      <li><strong>(b) Set-after-delete race:</strong> Reader đọc DB (giá cũ) TRƯỚC khi writer xóa cache. Reader SET lại giá cũ vào cache SAU khi writer đã xóa → cache chứa giá cũ kéo dài cho tới khi TTL hết. Đây là bug kinh điển "check-then-act" trong distributed system.</li>
+      <li><strong>(c) Double-delete:</strong> Xóa cache TRƯỚC khi ghi DB, ghi DB, rồi xóa LẦN 2 sau 500ms. Lần xóa thứ 2 bắt được entry "set-after-delete" của reader → OK.</li>
+      <li><strong>(d) Versioned key:</strong> Key = <code>product:123:v{N}</code>. Writer bump version → key cũ thành "mồ côi", không bao giờ được đọc lại. Entry cũ tự GC theo TTL → OK.</li>
+    </ul>
+
+    <p><strong>Cách kiểm chứng:</strong> So sánh output với bảng kỳ vọng. Đổi <code>Thread.sleep(500)</code> trong scenario C thành <code>100</code> để quan sát race window hẹp hơn.</p>
+
+    <hr>
+
+    <h3>Code 2 — TypeScript: stampede.ts</h3>
+    <p>Minh họa cache stampede với 1000 concurrent request và 3 giải pháp.</p>
+
+    <p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx ts-node stampede.ts</code></pre>
+
+<pre><code class="language-typescript">// stampede.ts — minh họa cache stampede và 3 giải pháp
+let dbCalls = 0;
+async function fakeDbGet(id: string): Promise&lt;number&gt; {
+  dbCalls++;
+  await new Promise((r) =&gt; setTimeout(r, 50));
+  return 19_990_000;
+}
+
+// Cache đơn giản (không có protection)
+const simpleCache = new Map&lt;string, { value: number; expiresAt: number }&gt;();
+const TTL_MS = 2000;
+
+async function getSimple(id: string): Promise&lt;number&gt; {
+  const key = `product:${id}:price`;
+  const hit = simpleCache.get(key);
+  if (hit &amp;&amp; hit.expiresAt &gt; Date.now()) return hit.value;
+  const value = await fakeDbGet(id);
+  simpleCache.set(key, { value, expiresAt: Date.now() + TTL_MS });
+  return value;
+}
+
+// Fix 1: Single-flight (Promise dedup)
+const inFlight = new Map&lt;string, Promise&lt;number&gt;&gt;();
+const sfCache = new Map&lt;string, { value: number; expiresAt: number }&gt;();
+
+async function getWithSingleFlight(id: string): Promise&lt;number&gt; {
+  const key = `product:${id}:price`;
+  const hit = sfCache.get(key);
+  if (hit &amp;&amp; hit.expiresAt &gt; Date.now()) return hit.value;
+  if (inFlight.has(key)) return inFlight.get(key)!;
+  const p = fakeDbGet(id).then((v) =&gt; {
+    sfCache.set(key, { value: v, expiresAt: Date.now() + TTL_MS });
+    inFlight.delete(key);
+    return v;
+  });
+  inFlight.set(key, p);
+  return p;
+}
+
+// Fix 2: SET NX EX lock (distributed lock mô phỏng)
+const locks = new Map&lt;string, number&gt;();
+const lockCache = new Map&lt;string, { value: number; expiresAt: number }&gt;();
+const LOCK_TTL_MS = 300;
+
+async function getWithLock(id: string): Promise&lt;number&gt; {
+  const key = `product:${id}:price`;
+  const hit = lockCache.get(key);
+  if (hit &amp;&amp; hit.expiresAt &gt; Date.now()) return hit.value;
+  const now = Date.now();
+  const lockExp = locks.get(key);
+  if (lockExp &amp;&amp; lockExp &gt; now) {
+    await new Promise((r) =&gt; setTimeout(r, 60));
+    return lockCache.get(key)?.value ?? (await fakeDbGet(id));
+  }
+  locks.set(key, now + LOCK_TTL_MS);
+  const value = await fakeDbGet(id);
+  lockCache.set(key, { value, expiresAt: Date.now() + TTL_MS });
+  locks.delete(key);
+  return value;
+}
+
+// Fix 3: Probabilistic early expiration (kèm dedup background refresh)
+const earlyCache = new Map&lt;string, { value: number; createdAt: number; ttl: number }&gt;();
+const earlyInFlight = new Set&lt;string&gt;();
+
+function shouldRefresh(entry: { createdAt: number; ttl: number }): boolean {
+  const age = Date.now() - entry.createdAt;
+  const threshold = entry.ttl * (0.75 + Math.random() * 0.25);
+  return age &gt; threshold;
+}
+
+async function getWithEarlyExpiry(id: string): Promise&lt;number&gt; {
+  const key = `product:${id}:price`;
+  const hit = earlyCache.get(key);
+  if (hit &amp;&amp; Date.now() - hit.createdAt &lt; hit.ttl) {
+    if (shouldRefresh(hit) &amp;&amp; !earlyInFlight.has(key)) {
+      earlyInFlight.add(key);
+      fakeDbGet(id).then((v) =&gt; {
+        earlyCache.set(key, { value: v, createdAt: Date.now(), ttl: TTL_MS });
+        earlyInFlight.delete(key);
+      });
+    }
+    return hit.value;
+  }
+  const value = await fakeDbGet(id);
+  earlyCache.set(key, { value, createdAt: Date.now(), ttl: TTL_MS });
+  return value;
+}
+
+// Benchmark
+async function benchmark(label: string, fn: () =&gt; Promise&lt;number&gt;, n: number) {
+  dbCalls = 0;
+  simpleCache.clear(); sfCache.clear(); lockCache.clear();
+  inFlight.clear(); locks.clear();
+
+  const start = Date.now();
+  const promises: Promise&lt;number&gt;[] = [];
+  for (let i = 0; i &lt; n; i++) promises.push(fn());
+  const results = await Promise.all(promises);
+  const elapsed = Date.now() - start;
+
+  const values = results.filter((v) =&gt; v === 19_990_000).length;
+  console.log(`${label}: dbCalls=${dbCalls}, elapsed=${elapsed}ms, correct=${values}/${n}`);
+}
+
+async function main() {
+  const N = 1000;
+  console.log(`=== Cache Stampede Demo: ${N} concurrent requests, TTL=${TTL_MS}ms ===\n`);
+
+  console.log("--- BEFORE (no protection): tất cả miss cùng rebuild ---");
+  simpleCache.clear();
+  await benchmark("Simple (no protection)", () =&gt; getSimple("999"), N);
+
+  console.log("\n--- AFTER single-flight: chỉ 1 rebuild, còn lại share Promise ---");
+  sfCache.clear();
+  await benchmark("Single-flight", () =&gt; getWithSingleFlight("999"), N);
+
+  console.log("\n--- AFTER distributed lock: chỉ 1 holder rebuild ---");
+  lockCache.clear();
+  await benchmark("Lock (SET NX EX)", () =&gt; getWithLock("999"), N);
+
+  console.log("\n--- AFTER early expiry: refresh background, 0 miss spike ---");
+  await getWithEarlyExpiry("999");
+  earlyCache.get("product:999:price")!.createdAt = Date.now() - TTL_MS * 0.9;
+  await benchmark("Early expiry", () =&gt; getWithEarlyExpiry("999"), N);
+}
+
+main().catch(console.error);</code></pre>
+
+    <p><strong>Expected output:</strong></p>
+<pre><code class="language-none">=== Cache Stampede Demo: 1000 concurrent requests, TTL=2000ms ===
+
+--- BEFORE (no protection): tất cả miss cùng rebuild ---
+Simple (no protection): dbCalls=1000, elapsed=120ms, correct=1000/1000
+
+--- AFTER single-flight: chỉ 1 rebuild, còn lại share Promise ---
+Single-flight: dbCalls=1, elapsed=55ms, correct=1000/1000
+
+--- AFTER distributed lock: chỉ 1 holder rebuild ---
+Lock (SET NX EX): dbCalls=1, elapsed=65ms, correct=1000/1000
+
+--- AFTER early expiry: refresh background, 0 miss spike ---
+Early expiry: dbCalls=1, elapsed=52ms, correct=1000/1000</code></pre>
+
+    <p><strong>Giải thích:</strong></p>
+    <ul>
+      <li><strong>BEFORE:</strong> 1000 request cùng miss → 1000 lần gọi DB → DB sập.</li>
+      <li><strong>Single-flight:</strong> Chỉ 1 request rebuild, 999 request còn lại share cùng Promise → dbCalls=1.</li>
+      <li><strong>Distributed lock:</strong> Chỉ 1 holder được rebuild, các request khác chờ → dbCalls=1.</li>
+      <li><strong>Early expiry:</strong> Refresh background trước khi TTL hết → không có miss spike → dbCalls=1.</li>
+    </ul>
+
+    <p><strong>Cách kiểm chứng:</strong> In <code>dbCalls</code> counter. Nếu &gt; 1 với single-flight/lock/early-expiry → bug.</p>
+    </section>
+
+    <!-- ============ PART 4 ============ -->
+    <section id="part-4-first-principles">
+    <h2>PART 4 — First Principles Explanation</h2>
+
+    <h3>Bản chất</h3>
+    <p>Cache là bản sao (replica) của dữ liệu; invalidation = <strong>distributed cache coherence problem</strong>. Mỗi chiến lược là heuristic chọn giữa 3 biến:</p>
+    <ol>
+      <li><strong>Staleness window:</strong> Bao nhiêu giây dữ liệu cũ được phép?</li>
+      <li><strong>Write amplification:</strong> Mỗi ghi tạo bao nhiêu việc (xóa cache, publish event, bump version)?</li>
+      <li><strong>Read availability:</strong> Cache hỏng thì đọc có được không?</li>
+    </ol>
+
+    <h3>Internals &amp; lifecycle của một entry</h3>
+    <p><strong>SET với TTL</strong> → <strong>EXPIRE timer</strong> (lazy expiry trong Redis: key hết hạn chỉ bị xóa khi truy cập, + active expire cycle ~20 keys/100ms mỗi 100ms) → <strong>DEL / UNLINK</strong> (async free) → <strong>rebuild bởi read path</strong>.</p>
+
+    <p>Redis dùng <strong>lazy expiry</strong> + <strong>active expire cycle</strong>:</p>
+    <ul>
+      <li>Lazy: key hết hạn chỉ bị xóa khi có request đọc/ghi vào key đó.</li>
+      <li>Active: mỗi 100ms, Redis sample 20 key có TTL, xóa hết hạn. Nếu &gt;25% số key hết hạn → lặp lại.</li>
+    </ul>
+
+    <h3>Data flow của 3 chiến lược chính</h3>
+    <p><strong>1. TTL-only:</strong></p>
+    <ul>
+      <li>Write path: ghi DB, KHÔNG đụng cache.</li>
+      <li>Read path: đọc cache → miss → đọc DB → SET cache với TTL.</li>
+      <li>Staleness = TTL (tối đa).</li>
+    </ul>
+    <p><strong>2. Event-driven invalidation:</strong></p>
+    <ul>
+      <li>Write path: ghi DB → publish event <code>product:123:invalidated</code> → mọi node sub xóa key local/remote.</li>
+      <li>Read path: đọc cache → miss → đọc DB → SET cache.</li>
+      <li>Staleness = latency từ ghi DB tới khi event được xử lý (thường &lt; 1s).</li>
+    </ul>
+    <p><strong>3. Versioned keys (namespace/version prefix):</strong></p>
+    <ul>
+      <li>Write path: ghi DB kèm bump <code>version</code> → key mới = <code>product:123:v{N}</code>.</li>
+      <li>Read path: đọc cache theo version hiện tại → miss → đọc DB → SET cache với version.</li>
+      <li>Staleness = 0 (key cũ không bao giờ được đọc lại).</li>
+      <li>Trade-off: key cũ chiếm RAM tới khi TTL GC.</li>
+    </ul>
+
+    <h3>Memory/performance</h3>
+    <ul>
+      <li><strong>Xóa key</strong> → giải phóng RAM ngay (Redis lazy free, fragmentation).</li>
+      <li><strong>Invalidation rate cao</strong> → network bandwidth cho pub/sub, tăng latency ghi.</li>
+      <li><strong>Versioned key</strong> → key space phình to, cần TTL ngắn cho old version.</li>
+    </ul>
+
+    <h3>Giả định phải nêu rõ</h3>
+    <ol>
+      <li>Tất cả writer đi qua cùng một service layer (nếu có multiple writer không coordinated → race).</li>
+      <li>Clock đồng bộ đủ tốt cho TTL (không cần NTP tuyệt đối vì TTL là relative).</li>
+      <li>Event bus ít nhất once-delivery → consumer phải idempotent.</li>
+      <li>Cache hit rate &gt;&gt; 0 (nếu không thì mọi thứ vô nghĩa).</li>
+    </ol>
+    </section>
+
+    <!-- ============ PART 5 ============ -->
+    <section id="part-5-deep-exploration">
+    <h2>PART 5 — Deep Technical Exploration</h2>
+
+    <h3>Architecture: các mode invalidation</h3>
+    <p><strong>(a) Pull-based (reader tự hết hạn):</strong></p>
+    <ul>
+      <li>Reader kiểm tra TTL khi đọc.</li>
+      <li>Ưu: đơn giản, không cần coordination.</li>
+      <li>Nhược: staleness = TTL, không kiểm soát được.</li>
+    </ul>
+    <p><strong>(b) Push-based (writer broadcast invalidate):</strong></p>
+    <ul>
+      <li>Writer publish invalidate message → mọi reader xóa cache.</li>
+      <li>Ưu: staleness thấp.</li>
+      <li>Nhược: message loss, consumer down lúc publish → cần TTL backup.</li>
+    </ul>
+    <p><strong>(c) Hybrid (TTL như safety net + event để nhanh):</strong></p>
+    <ul>
+      <li>Event-driven để nhanh (staleness &lt; 1s).</li>
+      <li>TTL như safety net (nếu event mất, TTL vẫn giới hạn staleness).</li>
+      <li>Đây là pattern phổ biến nhất trong production.</li>
+    </ul>
+
+    <div class="callout warning">
+      <div class="callout-title">Vì sao push alone không đủ</div>
+      <p>Message mất (at-most-once delivery). Consumer down lúc publish → miss event. Network partition → event không tới. → Cần TTL backup.</p>
+    </div>
+
+    <div class="callout warning">
+      <div class="callout-title">Vì sao TTL alone không đủ</div>
+      <p>TTL dài để hit-rate cao → stale window dài. TTL ngắn để stale window ngắn → hit-rate thấp → DB load cao. → Trade-off không thể thắng.</p>
+    </div>
+
+    <h3>Algorithms/data structures</h3>
+
+    <p><strong>Cache-aside read path (Check-then-act) — race với invalidate:</strong></p>
+    <p>Timeline 6 bước chứng minh "rebuild có thể ghi đè lên entry vừa xóa":</p>
+    <ol>
+      <li>Reader.get(key) → MISS.</li>
+      <li>Reader.read(DB) → nhận giá trị CŨ (writer chưa update).</li>
+      <li>Writer.write(DB, new_value).</li>
+      <li>Writer.delete(key).</li>
+      <li>Reader.set(key, old_value) → ghi đè!</li>
+      <li>Reader.get(key) → HIT stale.</li>
+    </ol>
+    <p>Đây là bug kinh điển <strong>"set-after-delete race"</strong>. Reader đọc DB TRƯỚC khi writer xóa cache → reader SET lại giá trị CŨ vào cache SAU khi writer đã xóa → stale kéo dài cho tới khi TTL hết.</p>
+
+    <p><strong>Double-delete pattern:</strong></p>
+    <ul>
+      <li>Bài toán: thu hẹp race window từ ∞ về ~RTT+processing.</li>
+      <li>Giải pháp: xóa cache TRƯỚC khi ghi DB, ghi DB, rồi xóa LẦN 2 sau ~RTT+processing.</li>
+      <li>Lần xóa thứ 2 bắt được entry "set-after-delete" của reader.</li>
+      <li>Trade-off: vẫn không phải 100% (nếu reader chậm hơn RTT+processing), cần 2 round-trip.</li>
+    </ul>
+
+    <p><strong>Redlock/SET NX EX cho rebuild lock:</strong></p>
+    <ul>
+      <li>Reader muốn rebuild → SET NX EX key với TTL ngắn (ví dụ 300ms).</li>
+      <li>Nếu SET thành công → được rebuild.</li>
+      <li>Nếu SET thất bại → chờ lock holder rebuild xong.</li>
+      <li>Trade-off: lock holder chết → key bị lock tới khi TTL hết (cần fencing token).</li>
+    </ul>
+
+    <p><strong>Probabilistic early expiration (Alex Xu, System Design Interview):</strong></p>
+    <ul>
+      <li>Refresh khi <code>random(0.75·TTL, TTL)</code>.</li>
+      <li>Tránh stampede: các reader refresh ở thời điểm khác nhau → không cùng miss.</li>
+      <li>Trade-off: một số request nhận giá trị cũ hơn TTL (nhưng vẫn trong acceptable range).</li>
+    </ul>
+
+    <p><strong>Tag-based invalidation (WordPress/Drupal):</strong></p>
+    <ul>
+      <li><code>tags:product:123 -&gt; keys set</code>.</li>
+      <li>Dùng Redis Sets: <code>SADD product:123:tags product:123:price product:123:feed</code>.</li>
+      <li>Invalidate: <code>SMEMBERS product:123:tags</code> → pipeline DEL từng key.</li>
+      <li>Trade-off: O(n) fanout, tag set phình to, cần GC tag set.</li>
+    </ul>
+
+    <h3>Concurrency</h3>
+    <p>Phân tích bằng timeline interleaving. Dùng <code>synchronized</code>/<code>ReentrantLock</code> trong demo Java để cho thấy <strong>local lock KHÔNG cứu được multi-node</strong> (cần distributed lock).</p>
+    <p>Ví dụ: 2 app instance A và B cùng cache <code>product:123</code>. A có local lock, B có local lock riêng. Writer ghi DB → xóa cache trên A. Nhưng B vẫn còn cache cũ → B phục vụ stale. → Cần pub/sub broadcast invalidate tới TẤT CẢ instance.</p>
+
+    <h3>Failure handling</h3>
+    <p><strong>Mất event (bus partition):</strong></p>
+    <ul>
+      <li>Consumer không nhận invalidate message.</li>
+      <li>Giải pháp: TTL safety net, audit job đối chiếu cache vs DB sample.</li>
+    </ul>
+    <p><strong>2 DB node failover với replication lag:</strong></p>
+    <ul>
+      <li>Invalidate đến TRƯỚC khi replica có dữ liệu mới → cache rebuild bằng dữ liệu CŨ.</li>
+      <li>Giải pháp: CDC/binlog-based invalidation (Debezium đọc MySQL binlog, invalidate sau khi commit thực sự replicate).</li>
+    </ul>
+
+    <h3>Scalability</h3>
+    <p><strong>Fanout invalidate 1 key:</strong></p>
+    <ul>
+      <li>CDN (100 edge PoPs) + Redis cluster (16384 slot) + local cache Caffeine (mỗi JVM) = 3 tầng phải nhất quán.</li>
+      <li>Tính toán bandwidth pub/sub khi 50k writes/s: mỗi invalidate message ~100 bytes → 5MB/s → không đáng kể.</li>
+      <li>Nhưng nếu mỗi message trigger 1000 consumer → 5GB/s → cần partitioning.</li>
+    </ul>
+    </section>
+
+    <!-- ============ PART 6 ============ -->
+    <section id="part-6-visual-explanation">
+    <h2>PART 6 — Visual Explanation</h2>
+
+    <h3>Mermaid 1 — "The set-after-delete race" sequence diagram</h3>
+    <div class="mermaid">
+sequenceDiagram
+    participant R as Reader
+    participant C as Cache
+    participant D as DB
+    participant W as Writer
+
+    R-&gt;&gt;C: get(key)
+    C--&gt;&gt;R: MISS
+    R-&gt;&gt;D: read(key)
+    D--&gt;&gt;R: old_value
+    Note over R: reader giữ old_value<br/>trong memory
+    W-&gt;&gt;D: write(key, new_value)
+    W-&gt;&gt;C: delete(key)
+    Note over C: cache trống
+    R-&gt;&gt;C: set(key, old_value)
+    Note over C: cache chứa old_value<br/>(STALE!)
+    R-&gt;&gt;C: get(key)
+    C--&gt;&gt;R: HIT old_value (WRONG)
+    </div>
+
+    <p><strong>Giải thích:</strong> Reader đọc DB (bước 2) TRƯỚC khi writer xóa cache (bước 4). Reader SET lại giá trị CŨ vào cache (bước 6) SAU khi writer đã xóa → cache chứa giá trị CŨ kéo dài cho tới khi TTL hết. Đây là bug kinh điển "set-after-delete race".</p>
+
+    <h3>Mermaid 2 — "3 chiến lược invalidation" flowchart</h3>
+    <div class="mermaid">
+flowchart TB
+    START[Write to DB] --&gt; TTL[TTL-only]
+    START --&gt; EVENT[Event-driven]
+    START --&gt; VER[Versioned key]
+
+    TTL --&gt; TTL_W[Không đụng cache]
+    TTL_W --&gt; TTL_R[Read: check TTL<br/>miss → read DB → SET]
+    TTL_R --&gt; TTL_S[Staleness = TTL]
+
+    EVENT --&gt; EVENT_W[Ghi DB → publish event]
+    EVENT_W --&gt; EVENT_R[Read: check cache<br/>miss → read DB → SET]
+    EVENT_R --&gt; EVENT_S[Staleness = event latency]
+
+    VER --&gt; VER_W[Ghi DB + bump version]
+    VER_W --&gt; VER_R[Read: check cache theo version<br/>miss → read DB → SET]
+    VER_R --&gt; VER_S[Staleness = 0<br/>key cũ mồ côi]
+
+    style TTL_S fill:#f1c40f,color:#333
+    style EVENT_S fill:#2ecc71,color:#fff
+    style VER_S fill:#2ecc71,color:#fff
+    </div>
+
+    <p><strong>Giải thích:</strong> Mỗi nhánh ghi rõ write-path, read-path, staleness window. TTL-only đơn giản nhưng staleness cao. Event-driven nhanh nhưng cần bus. Versioned key không cần xóa nhưng key space phình to.</p>
+
+    <h3>Mermaid 3 — "3-tier invalidation fanout"</h3>
+    <div class="mermaid">
+flowchart LR
+    APP[App Instance] --&gt;|1. delete| REDIS[Redis]
+    APP --&gt;|2. publish| PS[Pub/Sub]
+    PS --&gt;|3. delete| APP2[App Instance 2]
+    PS --&gt;|3. delete| APP3[App Instance 3]
+    APP --&gt;|4. purge| CDN[CDN API]
+    CDN --&gt;|5. invalidate| EDGE[Edge PoPs]
+
+    style REDIS fill:#e74c3c,color:#fff
+    style CDN fill:#3498db,color:#fff
+    </div>
+
+    <p><strong>Giải thích:</strong> Sau khi ghi DB, app: (1) xóa Redis key, (2) publish invalidate qua pub/sub, (3) mọi app instance nhận event → xóa local cache, (4) gọi CDN purge API, (5) CDN invalidate edge PoPs. 3 tầng phải nhất quán.</p>
+
+    <h3>Mermaid 4 — "Cache stampede &amp; 3 giải pháp"</h3>
+    <div class="mermaid">
+stateDiagram-v2
+    [*] --&gt; CacheMiss: TTL hết
+    CacheMiss --&gt; Stampede: 1000 req cùng miss
+    Stampede --&gt; DBOverload: 1000 calls to DB
+
+    Stampede --&gt; SingleFlight: Fix 1
+    SingleFlight --&gt; OneRebuild: chỉ 1 req rebuild
+    OneRebuild --&gt; Others999: 999 req share Promise
+
+    Stampede --&gt; Lock: Fix 2
+    Lock --&gt; Holder: 1 holder rebuild
+    Holder --&gt; Waiters: others chờ
+
+    Stampede --&gt; EarlyExpiry: Fix 3
+    EarlyExpiry --&gt; BackgroundRefresh: refresh trước TTL hết
+    BackgroundRefresh --&gt; NoSpike: 0 miss spike
+    </div>
+
+    <p><strong>Giải thích:</strong> Stampede xảy ra khi nhiều request cùng miss. 3 giải pháp: (1) Single-flight — chỉ 1 rebuild, còn lại share Promise, (2) Lock — chỉ 1 holder rebuild, others chờ, (3) Early expiry — refresh background trước TTL hết → không có spike.</p>
+
+    <h3>Mermaid 5 — "Bảng timeline staleness so sánh"</h3>
+    <div class="mermaid">
+gantt
+    title Staleness window so sánh
+    dateFormat X
+    axisFormat %s
+
+    section TTL-only
+    Stale window (0-60s)     :0, 60
+
+    section Event-driven
+    Stale window (0-1s)      :0, 1
+
+    section Versioned key
+    Stale window (~0ms)      :0, 0
+    </div>
+
+    <p><strong>Giải thích:</strong> Thanh ngang hiển thị cửa sổ dữ liệu sai của từng chiến lược. TTL-only: 0-60s. Event-driven: 0-1s. Versioned key: ~0ms (nhưng key cũ chiếm RAM tới TTL).</p>
+    </section>
+
+    <!-- ============ PART 7 ============ -->
+    <section id="part-7-real-world-engineering">
+    <h2>PART 7 — Real-World Engineering</h2>
+
+    <h3>Tình huống 1 — Payment / Wallet Service</h3>
+    <p><strong>Bối cảnh:</strong> Hệ thống ví điện tử — số dư tài khoản được cache. User nạp tiền 10 triệu, đọc ngay vẫn thấy số dư cũ → support trả tiền 100 lần, hotfix với "TTL = 0" → Redis bị hammer, DB sập.</p>
+    <p><strong>Phân tích cách đúng:</strong></p>
+    <ul>
+      <li>Invalidate số dư của <em>đúng user</em> qua event stream, không đụng cache của user khác (key-scoped invalidation).</li>
+      <li>Kết hợp "read-your-own-writes" bằng đánh dấu session (bump version cá nhân).</li>
+      <li>TTL ngắn (5s) cho số dư, nhưng verify token khi đọc (đọc DB nếu version cache &lt; version session).</li>
+    </ul>
+
+    <p><strong>Code snippet minh họa:</strong></p>
+<pre><code class="language-java">// Read path cho wallet balance
+public Balance getBalance(String userId, String sessionId) {
+    String key = "wallet:" + userId + ":balance";
+    CacheEntry entry = cache.get(key);
+
+    // Read-your-own-writes: nếu session version &gt; cache version → đọc DB
+    long sessionVersion = sessionStore.getVersion(sessionId);
+    if (entry == null || entry.version &lt; sessionVersion) {
+        Balance fresh = db.getBalance(userId);
+        cache.set(key, fresh, fresh.version);
+        return fresh;
+    }
+    return entry.balance;
+}
+
+// Write path
+public void deposit(String userId, long amount) {
+    Balance newBalance = db.deposit(userId, amount);
+    cache.set("wallet:" + userId + ":balance", newBalance, newBalance.version);
+    // bump session version để read-your-own-writes
+    sessionStore.bumpVersion(userId);
+}</code></pre>
+
+    <h3>Tình huống 2 — E-commerce Flash Sale</h3>
+    <p><strong>Bối cảnh:</strong> Alibaba Singles' Day / 11.11 — giá flash sale thay đổi liên tục.</p>
+    <p><strong>Cách xử lý:</strong></p>
+    <ul>
+      <li>Giá được <em>push</em> (anti-cache) trong giờ sale thay vì invalidate — "khi không thể invalidation kịp, hãy không cache".</li>
+      <li>Dùng CDN edge compute (Cloudflare Workers) để serve giá trực tiếp từ KV store với TTL 1s.</li>
+      <li>Sau giờ sale, quay lại cache bình thường.</li>
+    </ul>
+
+    <h3>Tình huống 3 — Distributed / CDN</h3>
+    <p><strong>Bối cảnh:</strong> Surge/Cloudflare API purge wildcard vs per-URL.</p>
+    <p><strong>Bài học:</strong></p>
+    <ul>
+      <li>Purge không đồng bộ — cần <code>Cache-Tag</code> header (Cloudflare) hoặc <code>Surrogate-Key</code> (Fastly) + edge TTL ngắn làm safety net.</li>
+      <li>Purge wildcard <code>product:*</code> → tốn thời gian, có thể miss một số edge.</li>
+      <li>Giải pháp: mỗi product page có header <code>Cache-Tag: product-123</code> (Cloudflare) hoặc <code>Surrogate-Key: product-123</code> (Fastly), purge theo tag → chính xác hơn.</li>
+    </ul>
+
+    <p><strong>Code snippet minh họa — Debezium CDC pipeline:</strong></p>
+<pre><code class="language-bash"># docker-compose.yml
+services:
+  debezium:
+    image: debezium/connect:2.5
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: cache-invalidator
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+
+# Kafka Connect connector
+{
+  "name": "mysql-binlog-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+    "database.hostname": "mysql",
+    "database.port": "3306",
+    "database.user": "debezium",
+    "database.password": "dbz",
+    "database.server.id": "184054",
+    "topic.prefix": "dbserver1",
+    "database.include.list": "ecommerce",
+    "table.include.list": "ecommerce.products",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:9092",
+    "schema.history.internal.kafka.topic": "schema-changes"
+  }
+}</code></pre>
+
+    <p>Consumer đọc binlog event → invalidate cache:</p>
+<pre><code class="language-java">@KafkaListener(topics = "dbserver1.ecommerce.products")
+public void onProductChange(ConsumerRecord&lt;String, Value&gt; record) {
+    String productId = extractId(record.key());
+    cache.delete("product:" + productId + ":price");
+    cache.delete("product:" + productId + ":detail");
+    // publish to pub/sub cho local cache
+    redis.publish("invalidate", "product:" + productId);
+}</code></pre>
+    </section>
+
+    <!-- ============ PART 8 ============ -->
+    <section id="part-8-failure-scenarios">
+    <h2>PART 8 — Failure Scenarios (7 pitfall chính)</h2>
+
+    <h3>1. Stale read window không chấp nhận được</h3>
+    <p><strong>Cơ chế:</strong> Giá/số dư/quyền hạn cũ được phục vụ.</p>
+    <p><strong>Triệu chứng:</strong> User báo "tôi vừa nạp tiền nhưng không thấy", customer support phải manual adjust.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li>Log <code>cache_age_seconds</code> (timestamp khi SET - current time).</li>
+      <li>Consistency check job: sample 1% keys, so sánh cache vs DB, alert nếu stale &gt; SLO.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>TTL theo <em>risk class</em>: giá 5s, mô tả 60s, quyền hạn 0s (cache aside nhưng verify token).</li>
+      <li>Read-your-own-writes: session version &gt; cache version → đọc DB.</li>
+    </ul>
+
+    <h3>2. Cache stampede / thundering herd</h3>
+    <p><strong>Cơ chế:</strong> 10k request cùng miss key hot khi TTL hết → 10k calls to DB.</p>
+    <p><strong>Triệu chứng:</strong> DB CPU spike, latency p99 tăng 10x, cache hit rate drop.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li>Spike <code>keyspace_hits</code> miss rate.</li>
+      <li>DB CPU + slow query log.</li>
+      <li>Metric: <code>cache_rebuilds_per_second</code>.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>Single-flight (Promise dedup).</li>
+      <li>Lock <code>SET NX EX</code> (distributed lock).</li>
+      <li>Early refresh ngẫu nhiên (probabilistic early expiration).</li>
+      <li>Pre-warming (đọc trước khi TTL hết).</li>
+    </ul>
+
+    <h3>3. Cache penetration</h3>
+    <p><strong>Cơ chế:</strong> Query key không tồn tại bị cache miss hoài → hammer DB.</p>
+    <p><strong>Triệu chứng:</strong> Attacker query <code>product_id=-1</code> → 10k request/s → DB sập.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li>Metric: <code>cache_miss_rate</code> cao bất thường.</li>
+      <li>Log: nhiều request cho cùng key không tồn tại.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>Cache negative result với TTL ngắn (ví dụ 10s).</li>
+      <li>Bloom filter: kiểm tra key có tồn tại không trước khi query DB.</li>
+      <li>Rate limit theo IP/user.</li>
+    </ul>
+
+    <h3>4. Hot key / hot shard</h3>
+    <p><strong>Cơ chế:</strong> 1 key chiếm 80% traffic (bài hot product), 1 Redis node quá tải.</p>
+    <p><strong>Triệu chứng:</strong> Redis node A CPU 100%, các node khác idle.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li><code>redis-cli --hotkeys</code> (cần <code>maxmemory-policy allkeys-lfu</code>).</li>
+      <li><code>INFO commandstats</code> → xem command nào nhiều nhất.</li>
+      <li>Metric: <code>key_access_distribution</code>.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>Local cache (Caffeine L1) với TTL ngắn (1s).</li>
+      <li>Key replication: <code>product:123:shard:{0-9}</code> → read load balance.</li>
+      <li>Partition key: sharding theo hash.</li>
+    </ul>
+
+    <h3>5. Race set-after-delete + write-through không atomic</h3>
+    <p><strong>Cơ chế:</strong> Reader đọc DB (giá cũ) TRƯỚC khi writer xóa cache → reader SET lại giá CŨ vào cache SAU khi writer đã xóa → stale kéo dài cho tới khi TTL hết.</p>
+    <p><strong>Triệu chứng:</strong> Cache chứa giá trị cũ dù DB đã update, chỉ hết stale khi TTL hết.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li>Consistency check job: sample keys, so sánh cache vs DB.</li>
+      <li>Log: <code>cache_age_seconds</code> cao bất thường.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>Double-delete (xóa trước, ghi DB, xóa lại sau ~RTT).</li>
+      <li>Delayed queue delete (XADD + consumer DEL sau 5s).</li>
+      <li>Version-check khi SET (WATCH/Lua script: <code>if cache.version &lt; new then set</code>).</li>
+    </ul>
+
+    <h3>6. Key explosion / memory leak</h3>
+    <p><strong>Cơ chế:</strong> Cache key sinh theo query params tùy ý (<code>search?q=...</code>) → RAM đầy, evict dữ liệu tốt.</p>
+    <p><strong>Triệu chứng:</strong> Redis <code>used_memory</code> tăng liên tục, eviction rate cao, hit rate drop.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li><code>INFO memory</code> → xem <code>used_memory</code>, <code>evicted_keys</code>.</li>
+      <li>Đếm key theo prefix: <code>redis-cli --scan --pattern "search:*" | wc -l</code>.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>Normalize key (sort params, lowercase).</li>
+      <li>TTL bắt buộc cho mọi key.</li>
+      <li>Giới hạn kích thước key set (max 10k keys per prefix).</li>
+      <li>Dùng key hashing (hash query → fixed-size key).</li>
+    </ul>
+
+    <h3>7. Invalidation thất bại âm thầm sau failover/multi-region</h3>
+    <p><strong>Cơ chế:</strong> Event lost, replication lag, CDN PoPs không đồng bộ.</p>
+    <p><strong>Triệu chứng:</strong> Cache ở region A đúng, region B sai. Sau failover, cache rebuild bằng dữ liệu cũ từ replica lag.</p>
+    <p><strong>Phát hiện:</strong></p>
+    <ul>
+      <li>Audit job đối chiếu cache vs DB sample ở TẤT CẢ region.</li>
+      <li>Metric: <code>cross_region_consistency_lag</code>.</li>
+    </ul>
+    <p><strong>Xử lý:</strong></p>
+    <ul>
+      <li>TTL safety net tối đa (ví dụ 60s).</li>
+      <li>Idempotent consumer + outbox pattern (ghi event CÙNG transaction DB).</li>
+      <li>Eventual-consistency SLO ("staleness &lt; 5s" thay vì "perfectly consistent").</li>
+    </ul>
+
+    <h3>Security</h3>
+    <p><strong>Cache poisoning:</strong> Attacker inject key với giá trị độc → user nhận dữ liệu sai.</p>
+    <ul>
+      <li>Xử lý: validate input trước khi SET cache, dùng namespace riêng cho user data.</li>
+    </ul>
+    <p><strong>Cache chứa dữ liệu nhạy cảm sau logout:</strong></p>
+    <ul>
+      <li>Xử lý: invalidate theo user namespace khi logout/session revoke (<code>user:{id}:*</code>).</li>
+    </ul>
+    </section>
+
+    <!-- ============ PART 9 ============ -->
+    <section id="part-9-engineering-trade-offs">
+    <h2>PART 9 — Engineering Trade-offs</h2>
+
+    <h3>Bảng so sánh chiến lược invalidation</h3>
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Solution</th>
+          <th>Advantages</th>
+          <th>Disadvantages</th>
+          <th>Complexity</th>
+          <th>Performance (staleness &amp; latency)</th>
+          <th>Operational cost</th>
+          <th>When to use</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>TTL-only</strong></td>
+          <td>Đơn giản, self-healing</td>
+          <td>Staleness = TTL, không kiểm soát được</td>
+          <td>Thấp</td>
+          <td>Staleness: 0-TTL<br>Latency: thấp</td>
+          <td>Thấp</td>
+          <td>Dữ liệu ít thay đổi (catalog, bài viết)</td>
+        </tr>
+        <tr>
+          <td><strong>Explicit delete (cache-aside invalidation)</strong></td>
+          <td>Staleness tối thiểu</td>
+          <td>Race set-after-delete, writer phải biết mọi key</td>
+          <td>Trung bình</td>
+          <td>Staleness: ~0 (nếu không race)<br>Latency: thấp</td>
+          <td>Trung bình</td>
+          <td>Single service sở hữu dữ liệu</td>
+        </tr>
+        <tr>
+          <td><strong>Double-delete</strong></td>
+          <td>Thu hẹp race window</td>
+          <td>Vẫn không 100%, cần 2 round-trip</td>
+          <td>Trung bình</td>
+          <td>Staleness: ~RTT<br>Latency: trung bình</td>
+          <td>Trung bình</td>
+          <td>Multi-node, DB quen thuộc</td>
+        </tr>
+        <tr>
+          <td><strong>Event-driven (pub/sub invalidate)</strong></td>
+          <td>Nhanh, broadcast nhiều consumer</td>
+          <td>Message loss, consumer downtime, cần idempotency</td>
+          <td>Cao (cần bus: Kafka/RabbitMQ)</td>
+          <td>Staleness: &lt; 1s<br>Latency: thấp</td>
+          <td>Cao</td>
+          <td>Microservices nhiều reader</td>
+        </tr>
+        <tr>
+          <td><strong>CDC/binlog invalidation (Debezium)</strong></td>
+          <td>Không sửa code writer, capture mọi thay đổi</td>
+          <td>Phụ thuộc DB log, ops nặng</td>
+          <td>Cao</td>
+          <td>Staleness: ~replication lag<br>Latency: trung bình</td>
+          <td>Cao</td>
+          <td>Legacy system nhiều writer</td>
+        </tr>
+        <tr>
+          <td><strong>Versioned keys / namespace bump</strong></td>
+          <td>Không cần xóa, không race</td>
+          <td>Key cũ chiếm RAM tới TTL, key space phình</td>
+          <td>Trung bình</td>
+          <td>Staleness: ~0<br>Latency: thấp</td>
+          <td>Trung bình</td>
+          <td>Đọc nhiều, ghi ít, sẵn sàng trả RAM</td>
+        </tr>
+        <tr>
+          <td><strong>Write-through không cache (anti-cache/realtime push)</strong></td>
+          <td>Zero stale</td>
+          <td>Tăng DB load</td>
+          <td>Thấp</td>
+          <td>Staleness: 0<br>Latency: cao (đọc DB)</td>
+          <td>Thấp</td>
+          <td>Giá flash sale, số dư</td>
+        </tr>
+        <tr>
+          <td><strong>Tag-based invalidation</strong></td>
+          <td>Invalidate theo nhóm dễ</td>
+          <td>Fanout O(n), tag set leak</td>
+          <td>Trung bình</td>
+          <td>Staleness: ~0<br>Latency: trung bình (fanout)</td>
+          <td>Trung bình</td>
+          <td>CMS, object có nhiều derived view</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-title">Kết luận — chọn theo risk class của dữ liệu</div>
+      <p><strong>Không có giải pháp thắng tuyệt đối — chọn theo risk class của dữ liệu:</strong></p>
+      <ul>
+        <li>Dữ liệu nhạy cảm (giá, số dư, quyền hạn): staleness &lt; 5s, dùng event-driven + TTL safety net.</li>
+        <li>Dữ liệu ít thay đổi (catalog, bài viết): TTL 60s là đủ.</li>
+        <li>Dữ liệu read-heavy, ghi ít (profile): versioned key hoặc explicit delete.</li>
+        <li>Khi không thể invalidate kịp (flash sale): không cache.</li>
+      </ul>
+    </div>
+    </section>
+
+    <!-- ============ PART 10 ============ -->
+    <section id="part-10-hands-on-labs">
+    <h2>PART 10 — Hands-on Labs</h2>
+
+    <h3>Lab 1 — "Sửa bug stale price" (nhập môn, near-production)</h3>
+    <p><strong>Problem:</strong> Service <code>ProductService</code> (Java 17, Spring-less, self-contained) có bug giá cũ trong 30 giây (TTL 30s, không invalidate).</p>
+    <p><strong>Yêu cầu:</strong></p>
+    <ol>
+      <li>Tái hiện bug bằng test.</li>
+      <li>Sửa bằng delete-after-write.</li>
+      <li>Chứng minh race còn sót bằng test concurrency (2 thread, barrier).</li>
+      <li>Sửa bằng double-delete hoặc versioned key.</li>
+    </ol>
+
+    <p><strong>Starter code:</strong></p>
+<pre><code class="language-java">// ProductCache.java
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class ProductCache {
+    private static final class Entry {
+        final long price;
+        final long expiresAt;
+        Entry(long price, long ttlMs) {
+            this.price = price;
+            this.expiresAt = System.currentTimeMillis() + ttlMs;
+        }
+        boolean isExpired() { return System.currentTimeMillis() &gt; expiresAt; }
+    }
+
+    private final Map&lt;String, Entry&gt; store = new ConcurrentHashMap&lt;&gt;();
+    private final long ttlMs;
+
+    public ProductCache(long ttlMs) { this.ttlMs = ttlMs; }
+
+    public Long get(String key) {
+        Entry e = store.get(key);
+        if (e == null || e.isExpired()) {
+            store.remove(key);
+            return null;
+        }
+        return e.price;
+    }
+
+    public void set(String key, long price) {
+        store.put(key, new Entry(price, ttlMs));
+    }
+
+    public void delete(String key) {
+        store.remove(key);
+    }
+}
+
+// ProductService.java
+public class ProductService {
+    private final FakeDb db;
+    private final ProductCache cache;
+    private int staleHitCount = 0;
+
+    public ProductService(FakeDb db, ProductCache cache) {
+        this.db = db;
+        this.cache = cache;
+    }
+
+    public long getPrice(String productId) {
+        Long cached = cache.get(productId);
+        if (cached != null) return cached;
+        long price = db.getPrice(productId);
+        cache.set(productId, price);
+        return price;
+    }
+
+    public void updatePrice(String productId, long newPrice) {
+        db.setPrice(productId, newPrice);
+        // BUG: quên cache.delete(productId)
+    }
+
+    public int getStaleHitCount() { return staleHitCount; }
+    public void incrementStaleHit() { staleHitCount++; }
+}
+
+// FakeDb.java
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class FakeDb {
+    private final Map&lt;String, Long&gt; prices = new ConcurrentHashMap&lt;&gt;();
+
+    public void setPrice(String productId, long price) {
+        prices.put(productId, price);
+    }
+
+    public long getPrice(String productId) {
+        return prices.getOrDefault(productId, 0L);
+    }
+}
+
+// PriceApiTest.java
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+
+public class PriceApiTest {
+    public static void main(String[] args) throws Exception {
+        testStaleRead();
+        testRaceWindow();
+    }
+
+    static void testStaleRead() {
+        FakeDb db = new FakeDb();
+        ProductCache cache = new ProductCache(30_000); // TTL 30s
+        ProductService service = new ProductService(db, cache);
+
+        db.setPrice("p1", 100);
+        service.getPrice("p1"); // cache = 100
+        service.updatePrice("p1", 200); // DB = 200, cache vẫn = 100
+
+        long price = service.getPrice("p1");
+        if (price == 100) {
+            System.out.println("BUG: stale read! price=100, expected=200");
+            service.incrementStaleHit();
+        }
+        System.out.println("staleHitCount = " + service.getStaleHitCount());
+    }
+
+    static void testRaceWindow() throws Exception {
+        FakeDb db = new FakeDb();
+        ProductCache cache = new ProductCache(30_000);
+        ProductService service = new ProductService(db, cache);
+
+        db.setPrice("p1", 100);
+        service.getPrice("p1"); // cache = 100
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        CountDownLatch done = new CountDownLatch(2);
+
+        Thread writer = new Thread(() -&gt; {
+            try {
+                barrier.await();
+                service.updatePrice("p1", 200);
+            } catch (Exception e) { e.printStackTrace(); }
+            done.countDown();
+        });
+
+        Thread reader = new Thread(() -&gt; {
+            try {
+                barrier.await();
+                Thread.sleep(10); // đảm bảo writer chạy trước
+                long price = service.getPrice("p1");
+                if (price == 100) {
+                    System.out.println("RACE: stale read! price=100");
+                    service.incrementStaleHit();
+                }
+            } catch (Exception e) { e.printStackTrace(); }
+            done.countDown();
+        });
+
+        writer.start();
+        reader.start();
+        done.await();
+
+        System.out.println("staleHitCount after race = " + service.getStaleHitCount());
+    }
+}</code></pre>
+
+    <p><strong>Tasks:</strong></p>
+    <ol>
+      <li>Viết test <code>raceWindowStillStale</code> fail trước fix, pass sau.</li>
+      <li>Thêm metric <code>staleHitCount</code>.</li>
+      <li>Sửa <code>updatePrice</code> bằng double-delete hoặc versioned key.</li>
+    </ol>
+
+    <p><strong>Expected behavior:</strong></p>
+    <ul>
+      <li><code>staleHitCount</code> = 0 sau khi fix.</li>
+      <li>Test race chạy 1000 iteration không fail.</li>
+    </ul>
+
+    <p><strong>Test cases:</strong></p>
+    <ul>
+      <li>Happy path: update price, read ngay → giá mới.</li>
+      <li>Race path: 2 thread, 1 update, 1 read → giá mới.</li>
+      <li>Cache empty path: read khi cache trống → đọc DB.</li>
+      <li>TTL expiry path: đọc sau TTL → đọc DB.</li>
+    </ul>
+
+    <p><strong>Hints:</strong></p>
+    <ul>
+      <li>Đặt barrier giữa <code>db.update()</code> và <code>cache.set()</code> để thu hẹp race về deterministic.</li>
+      <li>Double-delete: xóa trước, ghi DB, xóa lại sau 500ms.</li>
+    </ul>
+
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>4/4 test pass.</li>
+      <li>Stale window &lt; 100ms (log timestamp diff).</li>
+    </ul>
+
+    <p><strong>Extension:</strong> Thêm Caffeine-like L1 local cache → chứng minh local cache khiến double-delete chưa đủ (phải broadcast invalidate tới mọi node).</p>
+
+    <hr>
+
+    <h3>Lab 2 — "Chống cache stampede cho flash sale" (production-near, TypeScript/Node.js)</h3>
+    <p><strong>Problem:</strong> 5000 concurrent clients gửi <code>GET /products/999/ticket-remaining</code>, cache miss mỗi 30s → DB replica chết.</p>
+    <p><strong>Yêu cầu:</strong></p>
+    <ol>
+      <li>Tái hiện stampede (in số lần gọi DB).</li>
+      <li>Implement single-flight.</li>
+      <li>Implement <code>SET NX EX</code> distributed lock.</li>
+      <li>Probabilistic early expiration.</li>
+      <li>Benchmark so sánh.</li>
+    </ol>
+
+    <p><strong>Starter code:</strong></p>
+<pre><code class="language-typescript">// app.ts
+let dbCalls = 0;
+async function fakeDbGet(id: string): Promise&lt;number&gt; {
+  dbCalls++;
+  await new Promise((r) =&gt; setTimeout(r, 50));
+  return 100; // ticket remaining
+}
+
+const cache = new Map&lt;string, { value: number; expiresAt: number }&gt;();
+const TTL_MS = 30_000;
+
+async function getPrice(id: string): Promise&lt;number&gt; {
+  const key = `product:${id}:tickets`;
+  const hit = cache.get(key);
+  if (hit &amp;&amp; hit.expiresAt &gt; Date.now()) return hit.value;
+  const value = await fakeDbGet(id);
+  cache.set(key, { value, expiresAt: Date.now() + TTL_MS });
+  return value;
+}
+
+// Load test
+async function loadTest(n: number) {
+  dbCalls = 0;
+  cache.clear();
+  const start = Date.now();
+  const promises = Array.from({ length: n }, () =&gt; getPrice("999"));
+  await Promise.all(promises);
+  console.log(`dbCalls=${dbCalls}, elapsed=${Date.now() - start}ms`);
+}
+
+loadTest(5000);</code></pre>
+
+    <p><strong>Tasks:</strong></p>
+    <ol>
+      <li>Implement <code>getWithSingleFlight</code>.</li>
+      <li>Implement <code>getWithLock</code>.</li>
+      <li>Implement <code>getWithEarlyExpiry</code>.</li>
+      <li>Chạy load test, so sánh <code>dbCalls</code>.</li>
+    </ol>
+
+    <p><strong>Expected:</strong></p>
+    <ul>
+      <li><code>dbCalls</code> giảm từ ~5000 xuống ≤ 5.</li>
+      <li>p99 không tăng &gt; 20%.</li>
+      <li>Không có request nào nhận giá trị sai.</li>
+    </ul>
+
+    <p><strong>Test cases:</strong></p>
+    <ul>
+      <li>Cold start: cache trống, 5000 request → dbCalls = 1 (single-flight).</li>
+      <li>Warm hit: cache có sẵn, 5000 request → dbCalls = 0.</li>
+      <li>Expiry burst: đặt TTL 2s, chờ 3s, 5000 request → dbCalls = 1.</li>
+      <li>Lock contention: 300ms work &gt; lock TTL → cần refresh lock hoặc fencing token.</li>
+    </ul>
+
+    <p><strong>Hints:</strong> Promise đã in-flight thì share — đừng chỉ cache kết quả cuối.</p>
+
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>Bảng benchmark Before/After trong lab report.</li>
+      <li>Mỗi request trả đúng giá.</li>
+    </ul>
+
+    <p><strong>Extension:</strong> Fencing token chống stale lock holder ghi đè (token tăng mono, cache chỉ nhận set nếu token ≥ current).</p>
+
+    <hr>
+
+    <h3>Lab 3 — "3-tier invalidation: App → Redis → CDN" (production-near, multi-component)</h3>
+    <p><strong>Problem:</strong> Trang product có local cache (Caffeine 5s), Redis (60s), CDN (300s). Admin sửa giá → giá sai lan qua 3 tầng tới 5 phút.</p>
+    <p><strong>Yêu cầu:</strong> Thiết kế invalidation coordinator: sau khi ghi DB →</p>
+    <ol>
+      <li>Xóa Redis key.</li>
+      <li>Publish invalidate để mọi app node xóa local cache.</li>
+      <li>Gửi CDN purge (mô phỏng async API với 10% failure rate).</li>
+      <li>TTL safety net vẫn giữ.</li>
+    </ol>
+
+    <p><strong>Starter code:</strong></p>
+<pre><code class="language-java">// CdnClient.java
+import java.util.Random;
+
+public class CdnClient {
+    private final Random rand = new Random();
+
+    public boolean purge(String url) {
+        try {
+            Thread.sleep(200); // latency
+            return rand.nextDouble() &gt; 0.1; // 10% failure
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+}
+
+// LocalCache.java
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class LocalCache {
+    private final Map&lt;String, Long&gt; store = new ConcurrentHashMap&lt;&gt;();
+
+    public Long get(String key) { return store.get(key); }
+    public void set(String key, long value) { store.put(key, value); }
+    public void delete(String key) { store.remove(key); }
+}
+
+// RedisCache.java
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class RedisCache {
+    private final Map&lt;String, Long&gt; store = new ConcurrentHashMap&lt;&gt;();
+
+    public Long get(String key) { return store.get(key); }
+    public void set(String key, long value) { store.put(key, value); }
+    public void delete(String key) { store.remove(key); }
+}
+
+// InvalidationService.java
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+
+public class InvalidationService {
+    private final RedisCache redis;
+    private final LocalCache local;
+    private final CdnClient cdn;
+    private final BlockingQueue&lt;String&gt; outbox = new LinkedBlockingQueue&lt;&gt;();
+
+    public InvalidationService(RedisCache redis, LocalCache local, CdnClient cdn) {
+        this.redis = redis;
+        this.local = local;
+        this.cdn = cdn;
+    }
+
+    public void invalidate(String key, String url) {
+        // Outbox: ghi event CÙNG transaction với dữ liệu
+        outbox.add(key);
+        // Async processing
+        new Thread(() -&gt; {
+            try {
+                String k = outbox.take();
+                redis.delete(k);
+                local.delete(k);
+                boolean success = cdn.purge(url);
+                if (!success) {
+                    handlePurgeFailure(url);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }).start();
+    }
+
+    private void handlePurgeFailure(String url) {
+        // Retry với exponential backoff + dead-letter
+        for (int i = 0; i &lt; 3; i++) {
+            try {
+                Thread.sleep((long) Math.pow(2, i) * 1000);
+                if (cdn.purge(url)) return;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        System.err.println("Dead-letter: purge failed for " + url);
+    }
+}</code></pre>
+
+    <p><strong>Tasks:</strong></p>
+    <ol>
+      <li>Viết <code>handlePurgeFailure</code> (retry với exponential backoff + dead-letter).</li>
+      <li>Viết consistency-audit job (sample 1% keys, so sánh với DB, alert nếu stale &gt; SLO 5s).</li>
+    </ol>
+
+    <p><strong>Expected:</strong></p>
+    <ul>
+      <li>Sau update, giá đúng trên cả 3 tầng trong &lt; 1s với 90% success purge.</li>
+      <li>10% failure được retry và tự phục hồi &lt; 10s.</li>
+      <li>Audit job phát hiện được stale case được cài đặt có chủ đích.</li>
+    </ul>
+
+    <p><strong>Test cases:</strong></p>
+    <ul>
+      <li>Purge success/fail/retry-exhausted.</li>
+      <li>App node chết khi nhận event (reconnect + TTL cover).</li>
+      <li>Clock skew mô phỏng.</li>
+    </ul>
+
+    <p><strong>Hints:</strong> Outbox: ghi event invalidate CÙNG transaction với dữ liệu rồi publish async — đừng ghi cache và DB ở hai transaction riêng nhau.</p>
+
+    <p><strong>Acceptance criteria:</strong></p>
+    <ul>
+      <li>Đủ 3 tầng nhất quán.</li>
+      <li>Có alert khi vượt SLO.</li>
+      <li>Diagram sequence của lab được nộp kèm.</li>
+    </ul>
+
+    <p><strong>Extension:</strong> Multi-region → invalidation qua Kafka mirror, phân tích tại sao region B có thể trễ 2s.</p>
+    </section>
+
+    <!-- ============ PART 11 ============ -->
+    <section id="part-11-staff-engineer-perspective">
+    <h2>PART 11 — Staff Engineer Perspective</h2>
+
+    <h3>Senior cần gì?</h3>
+    <ul>
+      <li>Implement đúng pattern cho service mình (TTL hợp lý, delete sau write, có test race).</li>
+      <li>Biết đọc metrics (hit rate, stale age).</li>
+      <li>Viết migration có rollback cho cache schema change.</li>
+    </ul>
+
+    <h3>Staff cần sâu hơn gì?</h3>
+    <ul>
+      <li>Thiết kế invalidation protocol <em>xuyên</em> services — quyết định ownership ("Ai sở hữu key nào?").</li>
+      <li>Chuẩn đặt key &amp; TTL (namespace convention).</li>
+      <li>Chọn bus event (Kafka vs Redis pub/sub vs Debezium) theo ràng buộc exactly-once/lag.</li>
+      <li>Dựng consistency audit + SLO staleness.</li>
+      <li>Huấn luyện team về race condition.</li>
+    </ul>
+
+    <h3>Principal quan tâm chiến lược gì?</h3>
+    <ul>
+      <li>Liệu tổ chức có <em>được phép</em> caching dữ liệu nhạy cảm này không (risk class policy: dữ liệu tiền → bắt buộc read-through verify, dữ liệu content → TTL dài).</li>
+      <li>Quyết định "build in-house cache layer vs managed (ElastiCache, Memorystore)" dựa trên TCO &amp; on-call burden.</li>
+      <li>Định hướng kiến trúc event-driven làm <em>nguồn sự thật cho invalidation</em> (nối L20).</li>
+      <li>Chuẩn hóa multi-tier caching policy toàn công ty để tránh mỗi team tự "reinvent the wheel".</li>
+      <li>Capacity planning: giá trị của 1% hit rate = bao nhiêu DB instance.</li>
+    </ul>
+
+    <h3>Ví dụ quyết định kiến trúc có tranh luận</h3>
+    <p><strong>Tình huống 1:</strong> Khi 5 team cùng dùng Redis chung, key namespace của ai được priority eviction?</p>
+    <ul>
+      <li><strong>Quyết định:</strong> Team nào chịu chi phí RAM sẽ được ưu tiên. Cần metric <code>cost_per_team</code> và quota.</li>
+    </ul>
+    <p><strong>Tình huống 2:</strong> Stale 30s trên giá có chấp nhận được với Legal không?</p>
+    <ul>
+      <li><strong>Quyết định:</strong> Legal yêu cầu "giá chính xác tại thời điểm checkout" → read-through verify, không cache giá trong checkout flow.</li>
+    </ul>
+    <p><strong>Tình huống 3:</strong> Startup cần ship nhanh, cache strategy chưa chốt.</p>
+    <ul>
+      <li><strong>Quyết định:</strong> TTL-only cho mọi thứ, đo hit rate, optimize sau. Không có checklist cứng, mà là câu hỏi: <strong>"Quyết định này ai trả giá sau?"</strong></li>
+    </ul>
+    </section>
+
+    <!-- ============ PART 12 ============ -->
+    <section id="part-12-knowledge-assessment">
+    <h2>PART 12 — Knowledge Assessment</h2>
+
+    <h3>5 câu hiểu biết</h3>
+    <ol>
+      <li><strong>Phân biệt TTL-only invalidation với event-driven invalidation:</strong> mỗi bên giải quyết được vấn đề gì mà bên kia không?</li>
+      <li><strong>Giải thích bằng timeline 6 bước tại sao "delete cache sau khi ghi DB" vẫn có thể để lại dữ liệu stale</strong> kéo dài cho tới khi TTL hết.</li>
+      <li><strong>Double-delete pattern thu hẹp race window thế nào?</strong> Vì sao vẫn không phải giải pháp tuyệt đối?</li>
+      <li><strong>Versioned key hoạt động ra sao, và nó đánh đổi điều gì</strong> (RAM, GC) để đổi lấy việc không cần xóa?</li>
+      <li><strong>Trong 3-tier caching (local/Redis/CDN), tại sao chỉ purge Redis là không đủ?</strong></li>
+    </ol>
+
+    <h3>3 câu phân tích tình huống</h3>
+    <ol start="6">
+      <li><strong>Giá sản phẩm flash sale stale 10 phút làm mất 2 tỷ:</strong> phân tích chuỗi lỗi từ TTL → CDN. Đề xuất 2 giải pháp ngắn hạn và 1 giải pháp dài hạn.</li>
+      <li><strong>Sau khi failover DB primary → replica, cache được rebuild bằng dữ liệu replication-lag cũ.</strong> Cơ chế nào (CDC/outbox/SLO) sẽ ngăn tái diễn? Vì sao invalidate qua application event vẫn thua binlog?</li>
+      <li><strong>QPS 50k/s, một key hot chiếm 40% traffic, Redis node A quá tải:</strong> chẩn đoán bằng metric nào, 3 biện pháp theo thứ tự ưu tiên, biện pháp nào không nên làm và tại sao?</li>
+    </ol>
+
+    <h3>2 bài thiết kế hệ thống</h3>
+    <ol start="9">
+      <li><strong>Thiết kế invalidation scheme cho wallet/balance service:</strong> đọc phải luôn thấy số dư mới nhất sau ghi (read-your-writes), 10M user, nêu key layout, cơ chế invalidate, handling khi Redis down (degradation policy).</li>
+      <li><strong>Thiết kế hệ thống invalidate cho CMS multi-region có 500 microservices subscribe thay đổi content:</strong> chọn pub/sub hay Kafka, idempotency, ordering, dead-letter, cách một service mới onboard.</li>
+    </ol>
+
+    <h3>1 bài tổng hợp</h3>
+    <ol start="11">
+      <li><strong>Viết "Cache Invalidation Decision Record" (một trang) cho hệ thống e-commerce:</strong> risk classes của 5 loại dữ liệu (giá, tồn kho, mô tả, quyền user, session), chiến lược cho từng loại, SLO staleness, và cơ chế audit — dựa trên toàn bộ 14 phần của bài.</li>
+    </ol>
+    </section>
+
+    <!-- ============ PART 13 ============ -->
+    <section id="part-13-flashcards">
+    <h2>PART 13 — Flashcards</h2>
+
+    <p><strong>Q1:</strong> "Hard problem in cache" Phil Karlton ám chỉ gì?<br>
+    <strong>A1:</strong> Cache invalidation — giữ bản sao khớp với nguồn sự thật khi nguồn thay đổi.</p>
+
+    <p><strong>Q2:</strong> TTL được tính từ lúc nào trong Redis?<br>
+    <strong>A2:</strong> Từ lúc SET/EXPIRE; lazy expiry + active expire cycle; hết hạn → bị xóa ngay khỏi RAM.</p>
+
+    <p><strong>Q3:</strong> Stale window của TTL-only strategy?<br>
+    <strong>A3:</strong> Bằng TTL (bằng chứng: dữ liệu mới ngay sau SET bị trả cũ tối đa TTL giây).</p>
+
+    <p><strong>Q4:</strong> Double-delete là gì?<br>
+    <strong>A4:</strong> Xóa cache trước khi ghi DB, ghi DB, rồi xóa lại sau ~RTT+processing để bắt race set-after-delete.</p>
+
+    <p><strong>Q5:</strong> Phân biệt cache stampede, penetration, hot key.<br>
+    <strong>A5:</strong> Stampede = nhiều req cùng rebuild 1 miss key; Penetration = query key không tồn tại liên tục chạm DB; Hot key = 1 key tập trung quá nhiều traffic.</p>
+
+    <p><strong>Q6:</strong> Single-flight guarantee gì, không guarantee gì?<br>
+    <strong>A6:</strong> Guarantee chỉ 1 rebuild in-flight per key; không guarantee giá trị vừa rebuild là mới nhất (vẫn cần version/TTL).</p>
+
+    <p><strong>Q7:</strong> Tại sao event-driven invalidation vẫn cần TTL?<br>
+    <strong>A7:</strong> Consumer có thể down/lag/mất message khi publish → TTL là safety net chống stale vô hạn.</p>
+
+    <p><strong>Q8:</strong> Outbox pattern giải quyết vấn đề gì cho invalidation?<br>
+    <strong>A8:</strong> Ghi event invalidate cùng transaction DB rồi publish async → không mất event khi crash giữa ghi DB và publish.</p>
+    </section>
+
+    <!-- ============ PART 14 ============ -->
+    <section id="part-14-summary">
+    <h2>PART 14 — Summary &amp; Completion Criteria</h2>
+
+    <h3>Core concepts recap</h3>
+    <ul>
+      <li><strong>Invalidation = distributed coherence:</strong> giữ nhiều replica khớp với nguồn sự thật.</li>
+      <li><strong>8 chiến lược:</strong> TTL, explicit delete, double-delete, event-driven, CDC, versioned key, anti-cache, tag-based.</li>
+      <li><strong>7 pitfall:</strong> stale read, stampede, penetration, hot key, race set-after-delete, key explosion, failover inconsistency.</li>
+      <li><strong>3-tier fanout:</strong> App → Redis → CDN, mỗi tầng có TTL riêng, cần coordinator.</li>
+      <li><strong>Consistency SLO thay vì "perfect":</strong> chấp nhận eventual consistency với giới hạn rõ ràng.</li>
+    </ul>
+
+    <h3>Takeaways</h3>
+    <ol>
+      <li><strong>Mỗi chiến lược đều là trade-off</strong> staleness ↔ write cost ↔ availability.</li>
+      <li><strong>TTL luôn phải có</strong> như safety net, event giúp nhanh.</li>
+      <li><strong>Race condition là thứ test functional không bắt được</strong> — phải test concurrency.</li>
+      <li><strong>Invalidate đúng <em>phạm vi</em></strong> (key scope) quan trọng không kém invalidate kịp thời.</li>
+      <li><strong>Không cache được cái gì</strong> — đôi khi "không cache" là chiến lược đúng.</li>
+    </ol>
+
+    <h3>Checklist tự đánh giá</h3>
+    <ul>
+      <li>☐ Có thể mô tả timeline set-after-delete race.</li>
+      <li>☐ Chạy được 2 code demo và giải thích output.</li>
+      <li>☐ Chọn chiến lược cho 5 loại dữ liệu khác nhau (giá, tồn kho, mô tả, quyền, session).</li>
+      <li>☐ Thiết kế invalidation cho payment service có SLO.</li>
+      <li>☐ Nhận diện stampede/penetration/hot key từ symptoms.</li>
+      <li>☐ Giải thích mối liên hệ invalidation → message queue (dẫn sang L20).</li>
+    </ul>
+    </section>
+
+    <!-- ============ TÀI LIỆU ============ -->
+    <section id="tai-lieu-tham-khao">
+    <h2>Tài liệu tham khảo</h2>
+    <ol>
+      <li>Redis Documentation — <code>EXPIRE</code>, lazy free, hotkeys: https://redis.io/commands/expire</li>
+      <li>Phil Karlton quote — "There are only two hard things in Computer Science: cache invalidation and naming things."</li>
+      <li>Bài viết kỹ thuật Trung Quốc về double-delete pattern (缓存更新的2个坑) — thảo luận 2 bẫy "xóa cache trước/sau khi ghi DB" và pattern xóa 2 lần.</li>
+      <li>Alex Xu — <em>System Design Interview</em> (probabilistic early expiration).</li>
+      <li>Martin Kleppmann — <em>Designing Data-Intensive Applications</em> (replication lag, read-your-writes — chapter 5).</li>
+      <li>Debezium Documentation — CDC/binlog: https://debezium.io/documentation/</li>
+      <li>Cloudflare Documentation — Purge cache (URL, cache-tag, hostname, prefix): https://developers.cloudflare.com/cache/how-to/purge-cache/</li>
+      <li>Cloudflare Documentation — Purge by cache-tags (header <code>Cache-Tag</code>): https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/</li>
+    </ol>
+
+    <p><strong>Bài trước:</strong> <a href="lesson_18.html">lesson_18.html</a> — Caching Patterns: Redis, Memcached, CDN<br>
+    <strong>Bài sau:</strong> <a href="lesson_20.html">lesson_20.html</a> — Message Queues: RabbitMQ, Kafka, SQS</p>
+    </section>
+
+    <!-- Progress checkbox -->
+    <div class="progress-box">
+      <input type="checkbox" id="lesson19-done">
+      <label for="lesson19-done">Đã hoàn thành bài này</label>
+      <span class="status" id="lesson19-status">Chưa hoàn thành</span>
+    </div>
+
+    <!-- Prev / Next -->
+    <nav class="lesson-nav">
+      <a class="prev" href="lesson_18.html">
+        <span class="label">Bài trước</span>
+        Caching Patterns: Redis, Memcached, CDN
+      </a>
+      <a class="next" href="lesson_20.html">
+        <span class="label">Bài sau</span>
+        Message Queues: RabbitMQ, Kafka, SQS
+      </a>
+    </nav>
+
+  </main>
+</div>
+
+<!-- Prism.js CDN: java, typescript, javascript, sql, bash -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+
+<script>
+/* ===== Copy button trên mỗi pre ===== */
+document.querySelectorAll("pre").forEach(function (pre) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "copy-btn";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", function () {
+    var code = pre.querySelector("code");
+    var text = (code || pre).innerText;
+    function done() {
+      btn.textContent = "Đã copy!";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+  pre.appendChild(btn);
+});
+if (window.Prism) { Prism.highlightAll(); }
+
+/* ===== TOC dính từ h2/h3 ===== */
+(function () {
+  var list = document.getElementById("toc-list");
+  if (!list) return;
+  var headings = document.querySelectorAll(".content h2, .content h3");
+  var used = {};
+  headings.forEach(function (h, i) {
+    var id = h.id;
+    if (!id) {
+      id = (h.textContent || ("sec-" + i))
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || ("sec-" + i);
+      var base = id, n = 1;
+      while (used[id]) { id = base + "-" + (++n); }
+      used[id] = true;
+      h.id = id;
+    }
+    var li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "lvl3";
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+
+  /* active section on scroll */
+  var links = list.querySelectorAll("a");
+  function onScroll() {
+    var pos = window.scrollY + 120;
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.offsetTop <= pos) current = h.id;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ===== Progress checkbox — localStorage key: lesson-19-done ===== */
+(function () {
+  var KEY = "lesson-19-done";
+  var box = document.getElementById("lesson19-done");
+  var status = document.getElementById("lesson19-status");
+  if (!box) return;
+  function render() {
+    var done = localStorage.getItem(KEY) === "1";
+    box.checked = done;
+    if (status) status.textContent = done ? "Đã hoàn thành" : "Chưa hoàn thành";
+  }
+  box.addEventListener("change", function () {
+    if (box.checked) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+    render();
+  });
+  render();
+})();
+
+/* ===== Dark mode toggle — localStorage key: lesson-19-theme ===== */
+(function () {
+  var THEME_KEY = "lesson-19-theme";
+  var btn = document.getElementById("themeToggle");
+  if (!btn) return;
+  function applyTheme(mode) {
+    document.documentElement.setAttribute("data-theme", mode);
+    btn.textContent = mode === "light" ? "☀️ Sáng" : "🌙 Tối";
+  }
+  function currentTheme() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t === "light" || t === "dark") return t;
+    return (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+  }
+  var saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+  applyTheme(saved === "light" || saved === "dark" ? saved : currentTheme());
+  btn.addEventListener("click", function () {
+    var next = currentTheme() === "light" ? "dark" : "light";
+    applyTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+  });
+})();
+
+/* ===== Mermaid CDN (mermaid@10) ===== */
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+  s.onload = function () {
+    try {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark"
+      });
+    } catch (e) {}
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
+</body>
+</html>

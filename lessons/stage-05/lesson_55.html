@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 55: Secrets Management — Vault, Secret Manager, Rotation &amp; Audit Trail</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Security <span>|</span> Lesson 55</div>
+    <h1>Secrets Management — Vault, Secret Manager, Rotation &amp; Audit Trail</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 55 — Secrets Management: Vault, Secret Manager, Rotation &amp; Audit Trail</h1>
+
+<p><strong>Stage 5 — Security</strong> | Bài trước: <a href="lesson_54.html">lesson_54 (Terraform IaC)</a> | Bài sau: <a href="lesson_56.html">lesson_56 (Stream Processing with Kafka Streams &amp; Flink)</a></p>
+
+<blockquote>
+<p><em>"Không mật khẩu nào được sống quá 24 giờ"</em></p>
+</blockquote>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p>Sau bài này, học viên sẽ:</p>
+
+<ol>
+<li>Phân biệt <strong>secret vs config vs credential vs token</strong>, nêu được 4 tính chất của secret tốt (không nằm trong code/git, không sống vĩnh viễn, được audit, có chủ sở hữu rotation).</li>
+<li>Vận hành <strong>HashiCorp Vault</strong>: mount KV v2, policy ACL, AppRole auth, lease/TTL, audit device file — giải thích được seal/unseal và vì sao Vault "zero-trust by default".</li>
+<li>So sánh <strong>AWS Secrets Manager vs SSM Parameter Store vs GCP Secret Manager vs Vault self-managed</strong>: pricing model, rotation support, cross-account, blast radius.</li>
+<li>Thiết kế <strong>zero-downtime rotation</strong>: dual-credential window (tạo B → switch consumers → revoke A), rotation schedule vs lease-based dynamic credentials, anti-pattern "cache vĩnh viễn".</li>
+<li>Đọc hiểu <strong>audit trail</strong>: Vault audit request/response entries (HMAC), AWS CloudTrail/GCP Audit Logs, correlation với app log, tamper-evident; phân biệt "log để gỡ rối" vs "audit để chứng minh".</li>
+<li>Trả lời được câu hỏi Staff-level: "Khi nào tự host Vault là over-engineering, và secret rotation nên là SLO hay nhiệm vụ hàng quý?"</li>
+</ol>
+
+<p><strong>Completion criteria:</strong> chạy được Vault dev server + KV v2 + audit device, mô phỏng rotation không downtime với 2 lab, viết được code Java/Node fetch secret fail-closed, chọn được platform cho tình huống given.</p>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First (mở đầu bằng sự cố)</h2>
+
+<h3 id="part2-story">Câu chuyện: "Chín giờ mười phút" — Stripe key trong git history</h3>
+
+<p>Thứ Hai 9:14, security scanner của GitHub báo key <code>sk_live_...</code> xuất hiện trong commit <strong>8 tháng trước</strong> — repo nội bộ vừa được chuyển sang public để open-source. 9:22, dashboard Stripe ghi nhận các charge test nhỏ từ IP lạ. Team check: key nằm trong <code>.env</code> bị commit nhầm, <code>.gitignore</code> thêm sau đó 3 ngày — nhưng history vẫn giữ. Không ai nhớ key này thuộc service nào, không có record ai tạo ra, không có way nào để revoke mà không dựng tới 6 service đang dùng chung key.</p>
+
+<p>Ba câu hỏi mở:</p>
+
+<ul>
+<li>Vì sao "xóa file khỏi HEAD" không phải là xóa secret? (git history, backup, log, CI artifact)</li>
+<li>Key này thuộc ai, dùng ở đâu, lần cuối dùng khi nào? (thiếu audit trail = không trả lời được)</li>
+<li>Revoking ngay có sập hệ thống không? (không có rotation plan = không dám revoke)</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">Liên kết lesson 54</div>
+  tfstate đã có thể chứa plaintext password — bài này đưa secret ra khỏi state/code vào vault có kiểm soát.
+</div>
+
+<p><strong>Roadmap giải quyết:</strong> First Principles (phần 4) → Vault &amp; Cloud Secret Managers (phần 5) → Rotation (5.3) → Audit (5.4) → Trade-offs (phần 9) → Labs (phần 10).</p>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First (code chạy được, cách chạy, expected output)</h2>
+
+<h3 id="part3-1">3.1 Vault dev server trong 30 giây (local, không cần cloud)</h3>
+
+<pre><code class="language-bash"># Yêu cầu: cài vault binary &gt;= 1.15 (https://developer.hashicorp.com/vault/install)
+vault version
+
+# Chạy dev mode (in-memory, root token in stdout — CHỈ cho lab)
+vault server -dev -dev-root-token-id=root &gt; vault-dev.log 2&gt;&amp;1 &amp;
+export VAULT_ADDR='http://127.0.0.1:8200'
+export VAULT_TOKEN=root
+
+# Bật KV v2 (versioned key-value)
+vault secrets enable -path=payments kv-v2
+
+# Ghi &amp; đọc secret
+vault kv put payments/stripe api_key="sk_test_demo_123" webhook_secret="whsec_demo"
+vault kv get payments/stripe
+vault kv get -format=json payments/stripe | python3 -m json.tool | head -30</code></pre>
+
+<p><strong>Cách chạy:</strong> cài vault → chạy khối trên → <code>vault kv get payments/stripe</code>.</p>
+
+<p><strong>Expected output (minh họa):</strong></p>
+<pre><code class="language-bash">====== Data ======
+Key            Value
+----           -----
+api_key        sk_test_demo_123
+webhook_secret whsec_demo</code></pre>
+
+<h3 id="part3-2">3.2 Bật audit device — xem secret access được ghi lại thế nào</h3>
+
+<pre><code class="language-bash"># Audit log file (mọi request/response đều bị ghi, response bị HMAC — không lộ secret)
+vault audit enable file file_path=$PWD/vault-audit.log
+
+# Đọc secret 1 lần → tạo audit entry
+vault kv get payments/stripe
+
+# Xem audit entry (redacted)
+tail -1 vault-audit.log | python3 -m json.tool</code></pre>
+
+<p><strong>Expected output (minh họa — response đã bị hash):</strong></p>
+<pre><code class="language-json">{
+  "type": "response",
+  "auth": { "accessor": "auth_token_...", "policies": ["root"] },
+  "request": { "path": "payments/data/stripe", "operation": "read" },
+  "response": { "data": { "api_key": "hmac-sha256:..." } },
+  "error": ""
+}</code></pre>
+
+<p><strong>Giải thích:</strong> Vault không bao giờ ghi plaintext secret ra audit log — chỉ HMAC. Đây là "tamper-evident": log bị sửa thì hash lệch.</p>
+
+<h3 id="part3-3">3.3 AWS Secrets Manager (CLI) — versioning + rotation metadata</h3>
+
+<pre><code class="language-bash"># Tạo secret (JSON)
+echo '{"username":"app_user","password":"initial_P@ss"}' &gt; secret.json
+aws secretsmanager create-secret \
+  --name payments/db \
+  --secret-string file://secret.json
+
+# Đọc (luôn trả version hiện tại)
+aws secretsmanager get-secret-value --secret-id payments/db \
+  --query SecretString --output text | python3 -m json.tool
+
+# Xem rotation metadata
+aws secretsmanager describe-secret --secret-id payments/db \
+  --query '{Enabled:RotationEnabled,LastRotated:LastRotatedDate,VersionLabels:VersionIdsToStages}'</code></pre>
+
+<p><strong>Cách chạy:</strong> cần AWS account + IAM user có <code>secretsmanager:GetSecretValue</code> (dùng localstack cũng được — xem Lab 55.3).</p>
+
+<p><strong>Expected output (minh họa):</strong> <code>Enabled: true</code>, <code>VersionIdsToStages: {"1": ["AWSCURRENT"], "2": ["AWSPREVIOUS"]}</code>.</p>
+
+<h3 id="part3-4">3.4 Java 17 — fetch secret fail-closed với AWS SDK v2</h3>
+
+<pre><code class="language-java">// SecretLoader.java — nạp secret lúc startup, refresh định kỳ, FAIL CLOSED nếu mất secret
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
+import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.*;
+
+public final class SecretLoader {
+    private final SecretsManagerClient client;
+    private final String secretId;
+    private volatile Map&lt;String, String&gt; cache;
+    private final ScheduledExecutorService refresher =
+        Executors.newSingleThreadScheduledExecutor();
+
+    public SecretLoader(String secretId) {
+        this.client = SecretsManagerClient.builder().region(Region.US_EAST_1).build();
+        this.secretId = secretId;
+        this.cache = fetch();                       // startup: fail ngay nếu không lấy được
+        refresher.scheduleAtFixedRate(() -&gt; {
+            try { this.cache = fetch(); }
+            catch (Exception e) {
+                // FAIL CLOSURE: giữ cache cũ + alert; KHÔNG bao giờ fallback sang default password
+                Metrics.counter("secret.refresh.failure").increment();
+            }
+        }, 0, 5, TimeUnit.MINUTES);
+    }
+
+    private Map&lt;String, String&gt; fetch() {
+        String json = client.getSecretValue(
+            GetSecretValueRequest.builder().secretId(secretId).build()).secretString();
+        return new ObjectMapper().readValue(json, Map.class);
+    }
+
+    public String require(String key) {
+        String v = cache.get(key);
+        if (v == null) throw new IllegalStateException("missing secret: " + key);
+        return v;
+    }
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>mvn compile</code> với dependency <code>software.amazon.awssdk:secretsmanager:2.x</code> + <code>com.fasterxml.jackson.core:jackson-databind</code>.</p>
+
+<p><strong>Điểm chính:</strong> không default value, không fail-open, refresh 5 phút nhưng luôn giữ bản cũ khi lỗi.</p>
+
+<h3 id="part3-5">3.5 TypeScript/Node.js — Vault KV v2 đọc với lease awareness</h3>
+
+<pre><code class="language-typescript">// secretClient.ts — Node 20+, vault address từ env, không cache vĩnh viễn
+import Vault from "node-vault";   // npm i node-vault
+
+const vault = Vault({
+  apiVersion: "v1",
+  endpoint: process.env.VAULT_ADDR!,   // https://vault.internal:8200
+  token: process.env.VAULT_TOKEN!,     // nên lấy qua AppRole/WIF, không phải env lâu dài
+});
+
+export async function readStripeKey(): Promise&lt;string&gt; {
+  const res = await vault.read("payments/data/stripe");
+  // KV v2: dữ liệu nằm trong res.data.data (nested)
+  const key: string | undefined = res?.data?.data?.api_key;
+  if (!key) throw new Error("secret unavailable — fail closed");
+  return key;
+}</code></pre>
+
+<p><strong>Cách chạy:</strong> <code>npx tsx secretClient.ts</code> với <code>VAULT_ADDR</code>/<code>VAULT_TOKEN</code> đã export (lab 55.1).</p>
+
+<p><strong>Expected output:</strong> in ra <code>sk_test_demo_123</code>; đổi token thành token sai → throw, không có fallback.</p>
+
+<h3 id="part3-6">3.6 Dynamic credentials (Vault database secrets engine) — secret "tự chết"</h3>
+
+<pre><code class="language-bash">vault secrets enable database
+vault write database/config/orders \
+  plugin_name=postgresql-database-plugin \
+  connection_url="postgresql://{{username}}:{{password}}@db.internal:5432/orders" \
+  allowed_roles="orders-app" \
+  username="vault_admin" password="vault_admin_pass"
+
+vault write database/roles/orders-app \
+  db_name=orders \
+  creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'; GRANT SELECT ON ALL TABLES IN SCHEMA public TO \"{{name}}\";" \
+  default_ttl="10m" max_ttl="1h"
+
+# App lấy credential sống 10 phút → hết hạn tự revoke
+vault read database/creds/orders-app</code></pre>
+
+<p><strong>Giải thích:</strong> credential có <strong>lease</strong> — Vault biết khi nào hết hạn và thu hồi. Đây là mô hình đối lập với "password cũ định 1 năm".</p>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<h3 id="part4-1">4.1 Secret ≠ config ≠ credential</h3>
+
+<ul>
+<li><strong>Config:</strong> <code>FEATURE_FLAG_X=true</code> — thay đổi được, không nguy hiểm nếu lộ.</li>
+<li><strong>Secret:</strong> thứ cho phép <em>thực hiện hành động có quyền</em> (API key, password, private key). Lộ = mất quyền kiểm soát.</li>
+<li>Nguyên tắc: <strong>config được deploy, secret được cấp phát</strong> (issue) — hai lifecycle khác nhau.</li>
+</ul>
+
+<h3 id="part4-2">4.2 Bốn tính chất của secret tốt (first principles)</h3>
+
+<ol>
+<li><strong>Không nằm ở nơi bất kỳ ai cũng đọc được</strong> (git, image layer, log, clipboard, tfstate).</li>
+<li><strong>Không sống vĩnh viễn</strong> — mỗi secret có TTL và chủ sở hữu rotation.</li>
+<li><strong>Được đọc theo yêu cầu, tối thiểu quyền</strong> (just-in-time, least privilege), không "copy vào env cho tiện".</li>
+<li><strong>Mọi lần truy cập đều để lại dấu vết</strong> (audit trail) — nếu không biết ai đọc khi nào, bạn không kiểm soát được gì.</li>
+</ol>
+
+<h3 id="part4-3">4.3 Envelope encryption (DEK/KEK)</h3>
+
+<ul>
+<li>Secret manager không "magic": data key (DEK) mã hóa secret, master key (KMS, KEK) mã hóa DEK.</li>
+<li>Đổi KEK = re-encrypt toàn bộ mà không phải rotate từng secret bằng tay.</li>
+<li>Đây là lý do cloud SM tích hợp KMS; đây cũng là lý do "mất KMS key = mất dữ liệu" (xem phần 8).</li>
+</ul>
+
+<h3 id="part4-4">4.4 Time-to-revoke là metric thật</h3>
+
+<ul>
+<li>Bảo mật = thời gian từ lúc lộ đến lúc secret vô dụng.</li>
+<li>Static key 1 năm → TTR = 1 năm (nếu không biết đã lộ). Lease 10 phút → TTR ≤ 10 phút.</li>
+<li><strong>Rotation không phải việc kỷ luật — nó là việc giảm thiểu thiệt hại theo thời gian.</strong></li>
+</ul>
+
+<h3 id="part4-5">4.5 Zero-trust đọc secret</h3>
+
+<ul>
+<li>App không "làm chủ" secret; app <em>được phép đọc</em> secret từ một chủ thể xác thực (identity: AppRole, IAM role, WIF).</li>
+<li>Identity-based access thay static key = cùng triết lý OIDC từ lesson 53/54.</li>
+</ul>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 Anatomy Vault</h3>
+
+<ul>
+<li><strong>Mounts:</strong> <code>secret/</code> (KV v2), <code>database/</code>, <code>transit/</code> (encryption-as-a-service), <code>auth/approle/</code>.</li>
+<li><strong>KV v2:</strong> data path <code>secret/data/&lt;name&gt;</code>, metadata path <code>secret/metadata/&lt;name&gt;</code>, <strong>versioning</strong> (rollback được), <code>cas</code> (compare-and-set chống overwrite song song).</li>
+<li><strong>Policy ACL:</strong> <code>path "payments/data/*" { capabilities = ["read"] }</code> — deny by default.</li>
+<li><strong>Auth methods:</strong> token, AppRole (role_id + secret_id, dùng cho machine), Kubernetes auth, JWT/OIDC, cloud auth (AWS IAM auth).</li>
+<li><strong>Lease &amp; TTL:</strong> token TTL, secret lease — <code>vault lease renew</code> / revoke; <code>vault lease lookup</code>.</li>
+<li><strong>Seal/Unseal:</strong> master key bị split (Shamir) — server sealed thì không phục vụ traffic; auto-unseal với KMS/cloud KMS.</li>
+<li><strong>Namespaces</strong> (Enterprise): multi-tenant tách biệt.</li>
+<li><strong>Transit engine:</strong> app gửi plaintext → nhận ciphertext; private key không bao giờ về app.</li>
+</ul>
+
+<h3 id="part5-2">5.2 So sánh 4 nền tảng (chi tiết, chuẩn bị cho bảng PART 9)</h3>
+
+<ul>
+<li><strong>AWS Secrets Manager:</strong> managed, có <strong>rotation Lambda</strong> chạy theo schedule, replication cross-region, giá theo số secret + API call, tích hợp IAM &amp; CloudTrail.</li>
+<li><strong>AWS SSM Parameter Store:</strong> rẻ hơn nhiều (thường free tier cho standard), <strong>không có rotation tự động</strong>, không có audit chi tiết bằng Secrets Manager, <code>SecureString</code> mã hóa bằng KMS.</li>
+<li><strong>GCP Secret Manager:</strong> version + <strong>alias</strong> (<code>latest</code>/<code>current</code>/<code>previous</code>), replication regional, IAM + Audit Logs, rotation bằng scheduled Cloud Function/Workflows.</li>
+<li><strong>Vault self-managed:</strong> cloud-agnostic, dynamic secrets, transit, lease revoke tập trung — nhưng bạn vận hành HA, seal/unseal, upgrade, backup.</li>
+</ul>
+
+<h3 id="part5-3">5.3 Zero-downtime rotation — 2 mô hình</h3>
+
+<p><strong>Mô hình A — Dual-credential window (static secrets):</strong></p>
+<ol>
+<li>Tạo credential B (provider hỗ trợ 2 key hoạt động song song, ví dụ DB user mới, API key thứ 2).</li>
+<li>Ghi B vào secret manager dưới version mới; consumers refresh (TTL 5 phút).</li>
+<li>Xác nhận 100% traffic dùng B (theo audit/metric).</li>
+<li>Revoke A; đánh dấu A là AWSPREVIOUS trong 1–2 tuần để rollback.</li>
+</ol>
+
+<div class="callout danger">
+  <div class="callout-title">Anti-pattern</div>
+  Rotate mà consumers cache vĩnh viễn → outage (xem 8.3).
+</div>
+
+<p><strong>Mô hình B — Dynamic/lease-based (Vault):</strong> không "rotate", mà <em>cấp mới</em> mỗi lần đọc; hết lease tự revoke → không có gì để rotate.</p>
+
+<p><strong>Rotation Lambda (AWS):</strong> provider tạo user/pass mới, cập nhật cả hai bên, <code>setSecret</code> → Secret Manager tự swap AWSCURRENT.</p>
+
+<h3 id="part5-4">5.4 Audit trail — cấu trúc và ranh giới</h3>
+
+<ul>
+<li><strong>Vault audit device:</strong> ghi request + response đã HMAC; 2 device cùng lúc được (file + socket/syslog); <strong>nếu audit fail → Vault từ chối thao tác</strong> (secure-by-default, xem 8.6).</li>
+<li><strong>CloudTrail (AWS):</strong> <code>GetSecretValue</code> là event — ai, từ IP nào, khi nào; gửi sang CloudWatch/S3 để query.</li>
+<li><strong>GCP Audit Logs:</strong> Admin/Data Access logs cho Secret Manager API.</li>
+<li><strong>Correlation:</strong> audit log phải nối với app log bằng <code>request_id</code>/<code>accessor</code> để trả lời "lần đọc này có phải từ deploy không?".</li>
+<li><strong>Giới hạn:</strong> audit biết <em>đọc</em> secret, không biết secret <em>bị dùng</em> thế nào sau khi đã vào bộ nhớ app — phải kết hợp egress monitoring/secret scanning.</li>
+</ul>
+
+<h3 id="part5-5">5.5 Anti-pattern inventory (code smell của secrets)</h3>
+
+<ul>
+<li>Secret trong git (<code>.env</code>, <code>application-prod.yml</code>), trong Docker layer, trong CI log, trong tfstate (lesson 54), trong exception message/stacktrace, trong URL query string, trong frontend bundle.</li>
+<li>Shared secret "team dùng chung" — không truy vết được cá nhân (audit vô nghĩa).</li>
+<li><code>SecretString</code> log ra console "cho debug" — bí mật chết vì một dòng <code>log.info</code>.</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="part6-1">6.1 Envelope encryption &amp; luồng đọc secret</h3>
+
+<pre class="mermaid">
+flowchart LR
+    A[App identity&lt;br/&gt;AppRole / IAM role] --&gt;|request| B[Secret Manager&lt;br/&gt;Vault / AWS SM / GCP SM]
+    B --&gt;|decrypt DEK via| C[KMS&lt;br/&gt;KEK]
+    B --&gt;|DEK| D[Encrypted blob&lt;br/&gt;ciphertext]
+    D --&gt;|plaintext over TLS| A
+    B --&gt; E[Audit log&lt;br/&gt;who/when/what]
+    style B fill:#1f6feb,color:#fff
+    style E fill:#d29922,color:#000
+</pre>
+
+<h3 id="part6-2">6.2 Zero-downtime rotation — dual-credential sequence</h3>
+
+<pre class="mermaid">
+sequenceDiagram
+    participant P as Provider (DB/API)
+    participant SM as Secret Manager
+    participant C as Consumers (N pods)
+    participant AU as Audit/Metrics
+    Note over P: Tạo credential B (A vẫn sống)
+    P-&gt;&gt;SM: setSecret(version B, stage AWSPENDING)
+    SM-&gt;&gt;C: TTL hết → refresh (5 phút)
+    C-&gt;&gt;SM: getSecretValue → B
+    AU-&gt;&gt;AU: 100% traffic dùng B (verify)
+    SM-&gt;&gt;P: revoke A (stage AWSPREVIOUS)
+    Note over SM: Giữ B 14 ngày → rollback nếu cần
+</pre>
+
+<h3 id="part6-3">6.3 Audit trail: từ thao tác đến bằng chứng</h3>
+
+<pre class="mermaid">
+flowchart TB
+    subgraph Vault-like
+        R[request read secret] --&gt; AD[audit device]
+        AD --&gt; F[file/syslog&lt;br/&gt;HMAC redacted]
+        F --&gt; SIEM[SIEM / query]
+    end
+    subgraph Cloud
+        API[GetSecretValue] --&gt; CT[CloudTrail event]
+        CT --&gt; S3[(S3 + Athena)]
+    end
+    SIEM --&gt; Q["Q: ai đọc key X lúc 2h sáng?"]
+    S3 --&gt; Q
+</pre>
+
+<h3 id="part6-4">6.4 Anti-pattern vs pattern</h3>
+
+<pre class="mermaid">
+flowchart LR
+    subgraph BAD["Anti-pattern"]
+        GIT[.env in git] --&gt; APP1[App copy-paste&lt;br/&gt;forever key]
+        APP1 --&gt; LOG[log.info full config]
+    end
+    subgraph GOOD["Pattern"]
+        ID[Identity&lt;br/&gt;IAM/AppRole] --&gt; SM[Secret Manager&lt;br/&gt;TTL + version]
+        SM --&gt; APP2[App fail-closed&lt;br/&gt;refresh 5min]
+        SM --&gt; AU[Audit every read]
+    end
+</pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="part7-a">Case A — Fintech VN: "key chung 6 service"</h3>
+
+<ul>
+<li><strong>Vấn đề:</strong> 1 Stripe key static trong <code>.env</code> của 6 service; revoke = sửa 6 nơi trong đêm; không ai dám rotate — key sống 14 tháng.</li>
+<li><strong>Giải pháp:</strong> đưa vào AWS Secrets Manager, mỗi service 1 IAM role chỉ đọc 1 secret; rotation Lambda theo lịch 90 ngày; dual-key window 24h.</li>
+<li><strong>Kết quả:</strong> rotation đầu tiên chạy mà 0 incident; thời gian revoke khi nghi ngờ leak: "mất 14 tháng không dám" → 10 phút (đổi version + IAM).</li>
+</ul>
+
+<h3 id="part7-b">Case B — Startup over-engineering Vault</h3>
+
+<ul>
+<li><strong>Vấn đề:</strong> team 3 người tự host Vault cluster 3 nodes + Consul HA trước khi có product; 40% thời gian platform team cho seal/unseal/upgrade.</li>
+<li><strong>Quyết định Staff:</strong> chuyển sang cloud managed (AWS SM) cho 90% secret; giữ Vault chỉ cho dynamic DB credentials khi thật sự cần.</li>
+<li><strong>Bài học:</strong> self-managed Vault = cam kết vận hành như database production; chi phí đó phải lớn hơn lợi ích.</li>
+</ul>
+
+<h3 id="part7-c">Case C — Rotation gây outage</h3>
+
+<ul>
+<li><strong>Vấn đề:</strong> team rotate DB password theo schedule; 1 service cache password vĩnh viễn trong singleton — mất kết nối 40 phút sau rotation.</li>
+<li><strong>Fix:</strong> mỗi consumer refresh ≤ TTL/2 của credential; có alert khi credential gần hết hạn; runbook "rotate = theo dõi 30 phút".</li>
+</ul>
+
+<h3 id="part7-checklist">Production checklist</h3>
+
+<ul class="checklist">
+<li>0 secret trong git: pre-commit hook (gitleaks/trufflehog) + GitHub secret scanning bật</li>
+<li>Mỗi secret có <code>owner</code> + <code>rotation_days</code> metadata; alert khi &gt; 90 ngày chưa rotate</li>
+<li>IAM least-privilege cho từng secret path (<code>Resource: arn:...:secret:payments/*</code>), không <code>*</code></li>
+<li>Vault/SM audit log → SIEM; alert cho read bất thường (giờ lạ, IP lạ, burst)</li>
+<li>Fail-closed khi secret unavailable; alert <code>secret.refresh.failure</code></li>
+<li>tfstate không còn plaintext secret (dẫn từ lesson 54) — chuyển sang secrets manager</li>
+<li>Runbook revoke trong &lt; 15 phút đã drill ít nhất 1 lần/quý</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios ("khi nào thì đau")</h2>
+
+<h3 id="part8-1">8.1 Secret trong git history</h3>
+
+<ul>
+<li>Xóa file ≠ xóa lịch sử; fork/clone/backup/CI cache vẫn giữ.</li>
+<li><strong>Fix:</strong> rotate là fix duy nhất đúng; history rewrite (filter-repo) chỉ giảm bề mặt, không thay thế rotation; secret scanning chặn từ đầu.</li>
+</ul>
+
+<h3 id="part8-2">8.2 Vault sealed / mất unseal key</h3>
+
+<ul>
+<li>Server sealed → mọi read/write fail → app fail-closed → downtime toàn hệ thống.</li>
+<li><strong>Fix:</strong> auto-unseal (KMS/cloud), split key cho 3–5 người trưởng nhóm, drill unseal quarterly, HA ≥ 3 nodes.</li>
+</ul>
+
+<h3 id="part8-3">8.3 Rotation về consumers đang cache</h3>
+
+<ul>
+<li>Credential mới đã cấp nhưng app không refresh → connection bị revoke.</li>
+<li><strong>Fix:</strong> refresh interval ≤ ½ TTL; dual-key window; rotation giờ hành chính + theo dõi; feature flag "hold rotation".</li>
+</ul>
+
+<h3 id="part8-4">8.4 Secret sprawl &amp; ghost secrets</h3>
+
+<ul>
+<li>Hàng trăm secret không ai biết còn dùng không; rotation bị chặn vì "lỡ có gì".</li>
+<li><strong>Fix:</strong> ownership tag bắt buộc, unused-secret report 30/60/90 ngày, xóa có chủ trương, cost review.</li>
+</ul>
+
+<h3 id="part8-5">8.5 IAM quá rộng (<code>Resource: "*"</code>)</h3>
+
+<ul>
+<li>Một app bị RCE → đọc được mọi secret công ty (blast radius toàn cục).</li>
+<li><strong>Fix:</strong> policy per secret path, permissions boundary, SCP chặn cấp quyền đọc toàn cục.</li>
+</ul>
+
+<h3 id="part8-6">8.6 Audit log đầy / audit fail</h3>
+
+<ul>
+<li>Vault: audit device fail → <strong>thao tác bị từ chối</strong> (an toàn nhưng là outage); disk đầy → từ chối ghi → dừng cấp secret.</li>
+<li><strong>Fix:</strong> quota/capacity cho audit volume, alert 70% disk, ship log ra remote streaming.</li>
+</ul>
+
+<h3 id="part8-7">8.7 Fail-open khi mất secret manager</h3>
+
+<ul>
+<li>App "giải cứu" bằng password mặc định <code>""</code> hoặc env var cũ → chạy với credential yếu mà không ai biết.</li>
+<li><strong>Fix:</strong> fail-closed (như 3.4), circuit breaker + page on-call; "không có secret thì không chạy" là hành vi đúng.</li>
+</ul>
+
+<h3 id="part8-8">8.8 Secret rò qua log/trace/exception</h3>
+
+<ul>
+<li><code>log.error("login failed", e)</code> chứa password; APM trace capture header <code>Authorization</code>.</li>
+<li><strong>Fix:</strong> allowlist log field, mask pattern (<code>sk_live_*</code>, PEM), redaction ở library level, test log không chứa secret.</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs (bảng bắt buộc)</h2>
+
+<h3 id="part9-t1">Bảng 1 — Vault self-managed vs Cloud Secret Manager</h3>
+
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Vault self-managed</th><th>AWS SM / GCP SM</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Quản trị</strong></td><td>bạn lo HA, seal, upgrade, backup</td><td>provider lo</td></tr>
+<tr><td><strong>Cloud-agnostic</strong></td><td>✓</td><td>✗ lock-in (multi-cloud cần adapter)</td></tr>
+<tr><td><strong>Dynamic secrets / lease revoke</strong></td><td>✓ mạnh</td><td>✗ AWS SM chỉ rotation tĩnh; dynamic chỉ Vault</td></tr>
+<tr><td><strong>Chi phí</strong></td><td>hạ tầng + người vận hành</td><td>trả theo secret + API call</td></tr>
+<tr><td><strong>Audit</strong></td><td>audit device tích hợp</td><td>CloudTrail / Audit Logs</td></tr>
+<tr><td><strong>Thời gian setup</strong></td><td>tuần (production)</td><td>giờ</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>multi-cloud, dynamic creds, cần transit</td><td>team nhỏ, 1–2 cloud, cần rotation nhanh</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t2">Bảng 2 — AWS SM vs SSM Parameter Store vs GCP SM vs Vault (chức năng)</h3>
+
+<table>
+<thead>
+<tr><th></th><th>AWS Secrets Manager</th><th>SSM Parameter Store</th><th>GCP Secret Manager</th><th>Vault</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Rotation tự động</strong></td><td>✓ Lambda schedule</td><td>✗</td><td>△ qua scheduler tự viết</td><td>✓ dynamic / rotation API</td></tr>
+<tr><td><strong>Version/rollback</strong></td><td>✓ stages (CURRENT/PREVIOUS)</td><td>△ (overwrite)</td><td>✓ version + alias</td><td>✓ KV v2 versions</td></tr>
+<tr><td><strong>Giá cho 1000 secret</strong></td><td>cao (per-secret/month)</td><td>thấp (free tier standard)</td><td>trung bình</td><td>hạ tầng</td></tr>
+<tr><td><strong>Audit chi tiết</strong></td><td>CloudTrail</td><td>CloudTrail (ít hơn)</td><td>Audit Logs</td><td>audit device (HMAC)</td></tr>
+<tr><td><strong>Cross-account/region</strong></td><td>✓ resource policy / replica</td><td>✗ IAM</td><td>✓ replica</td><td>✓ namespaces/roles</td></tr>
+<tr><td><strong>Cross-platform</strong></td><td>✗</td><td>✗</td><td>✗</td><td>✓</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-t3">Bảng 3 — Chiến lược rotation</h3>
+
+<table>
+<thead>
+<tr><th></th><th>Schedule-based (90 ngày)</th><th>Lease/dynamic (10 phút)</th><th>Never (static vĩnh viễn)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Thời gian vô hiệu khi leak</strong></td><td>≤ 90 ngày</td><td>≤ TTL</td><td>vô hạn</td></tr>
+<tr><td><strong>Chi phí vận hành</strong></td><td>trung bình (runbook + dual-key)</td><td>thấp (tự động)</td><td>0 cho đến khi incident</td></tr>
+<tr><td><strong>Rủi ro outage khi rotate</strong></td><td>có (nếu consumer cache)</td><td>rất thấp</td><td>0 nhưng đó là ảo tưởng</td></tr>
+<tr><td><strong>Truy vết được cá nhân</strong></td><td>✗ chung key</td><td>✓ credential theo lease/app</td><td>✗</td></tr>
+<tr><td><strong>Phù hợp</strong></td><td>API key tĩnh, 3rd-party</td><td>DB, internal service</td><td>✗ không bao giờ</td></tr>
+</tbody>
+</table>
+
+<div class="callout success">
+  <div class="callout-title">Quy tắc ngón tay Staff</div>
+  Nếu một secret không có owner + ngày rotate — nó đã là incident đang chờ xảy ra; nếu 1 service đọc &gt; 10 secret — hãy xem lại design.
+</div>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs (≥2, có acceptance criteria)</h2>
+
+<h3 id="part10-lab1">Lab 55.1 — "Vault trong 45 phút": KV v2 + policy + AppRole + audit (30–45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> chạy Vault local, cấp quyền đúng, chứng minh audit hoạt động.</p>
+
+<p><strong>Bước:</strong></p>
+<pre><code class="language-bash">mkdir vault-lab &amp;&amp; cd vault-lab
+vault server -dev -dev-root-token-id=root &gt; vault.log 2&gt;&amp;1 &amp;
+export VAULT_ADDR='http://127.0.0.1:8200' VAULT_TOKEN=root
+
+# 1) KV v2 + secret
+vault secrets enable -path=payments kv-v2
+vault kv put payments/stripe api_key="sk_test_lab"
+
+# 2) Policy chỉ cho đọc payments/
+cat &gt; payments-read.hcl &lt;&lt;'EOF'
+path "payments/data/*" { capabilities = ["read"] }
+path "payments/metadata/*" { capabilities = ["list"] }
+EOF
+vault policy write payments-read payments-read.hcl
+
+# 3) AppRole cho "payment-app"
+vault auth enable approle
+vault write auth/approle/role/payment-app \
+  token_policies="payments-read" token_ttl=15m token_max_ttl=1h
+ROLE_ID=$(vault read -field=role_id auth/approle/role/payment-app/role_id)
+SECRET_ID=$(vault write -field=secret_id auth/approle/role/payment-app/secret-id)
+
+# 4) Login bằng AppRole (không phải root token!)
+vault write auth/approle/login role_id="$ROLE_ID" secret_id="$SECRET_ID"
+# → set VAULT_TOKEN mới từ response, thử đọc payments/stripe → OK
+# → thử vault kv put payments/x y → FAIL (permission denied)
+
+# 5) Audit device + chứng minh tamper-evident
+vault audit enable file file_path=$PWD/audit.log
+vault kv get payments/stripe
+grep -c '"type":"request"' audit.log   # &gt; 0
+grep -c 'sk_test_lab' audit.log        # = 0  (không lộ plaintext!)</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li><code>vault kv get payments/stripe</code> bằng AppRole token trả về <code>sk_test_lab</code></li>
+<li>Ghi (write) bằng AppRole token bị <code>permission denied</code></li>
+<li><code>audit.log</code> chứa request read nhưng <code>grep</code> plaintext secret = 0 kết quả</li>
+<li>Giải thích được vì sao response trong audit log là HMAC</li>
+</ul>
+
+<h3 id="part10-lab2">Lab 55.2 — "Rotation không downtime" với dual-credential (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> mô phỏng N consumers đang đọc secret, rotate credential mà 0 request lỗi.</p>
+
+<p><strong>Bước 1 — mô phỏng secret + consumers:</strong></p>
+<pre><code class="language-bash">mkdir rotation-lab &amp;&amp; cd rotation-lab
+
+# "Secret store" = file versioned (mô phỏng AWSCURRENT/AWSPREVIOUS)
+echo '{"password":"pass_A_2026"}' &gt; secret.current.json
+cp secret.current.json secret.previous.json
+
+# Consumer script: đọc secret, giả lập DB connection test mỗi giây
+cat &gt; consumer.sh &lt;&lt;'EOF'
+#!/bin/bash
+# consumer.sh &lt;id&gt; — mô phỏng 1 pod refresh mỗi 5 giây
+while true; do
+  pw=$(python3 -c "import json;print(json.load(open('secret.current.json'))['password'])")
+  # "kết nối DB" bằng password hiện tại — pass_A hoặc pass_B
+  echo "$(date +%T) consumer-$1 using ${pw}"
+  # Giả lập server CHỈ chấp nhận password "hiện hành" — khi rotate, server đổi theo
+  server_pw=$(cat server_expected.txt)
+  if [ "$pw" != "$server_pw" ]; then
+    echo "$(date +%T) consumer-$1 AUTH FAILED" &gt;&gt; failures.log
+  fi
+  sleep 5
+done
+EOF
+chmod +x consumer.sh
+echo "pass_A_2026" &gt; server_expected.txt
+for i in 1 2 3; do ./consumer.sh $i &amp; done</code></pre>
+
+<p><strong>Bước 2 — rotation có cửa sổ song song (zero-downtime):</strong></p>
+<pre><code class="language-bash"># Provider cho phép 2 password cùng lúc (giả lập bằng server_accepted.txt chứa 2 dòng)
+printf 'pass_A_2026\npass_B_2026\n' &gt; server_accepted.txt
+
+# 1) Tạo B, đưa vào store nhưng consumers chưa switch
+echo '{"password":"pass_B_2026"}' &gt; secret.pending.json
+
+# 2) Switch ATOMIC: đổi consumers sang B (mô phỏng refresh TTL)
+cp secret.pending.json secret.current.json
+sleep 12   # đủ 2–3 chu kỳ refresh của mỗi consumers
+wc -l failures.log 2&gt;/dev/null || echo "0 failures"
+
+# 3) Chỉ SAU khi 0 failures — revoke A
+echo "pass_B_2026" &gt; server_expected.txt   # server ngừng chấp nhận A
+grep -c "AUTH FAILED" failures.log || echo "0 failures after revoke A"</code></pre>
+
+<p><strong>Bước 3 — so sánh anti-pattern (rotate ngay, không song song):</strong></p>
+<pre><code class="language-bash"># Reset: server chỉ 1 password, rotate đột ngột → consumers cache pass_A
+# Chạy lại với server_expected.txt đổi ngay khi secret đổi, sleep 30
+# → quan sát failures.log &gt; 0 — đây là incident của Case C</code></pre>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>Với dual-credential window: <code>failures.log</code> = 0 dòng sau toàn bộ rotation</li>
+<li>Với rotate đột ngột (anti-pattern): <code>failures.log</code> &gt; 0 — giải thích tại sao</li>
+<li>Vẽ được timeline 4 bước: create B → consumers refresh → verify → revoke A</li>
+<li>Cho biết refresh interval nên ≤ bao nhiêu so với credential TTL (≤ ½)</li>
+</ul>
+
+<h3 id="part10-lab3">Lab 55.3 (tùy chọn, stretch) — Java/Spring Boot đọc secret fail-closed với LocalStack</h3>
+
+<pre><code class="language-bash">docker run -d --name localstack -p 4566:4566 \
+  -e SERVICES=secretsmanager,ssm localstack/localstack:latest
+
+aws --endpoint-url http://localhost:4566 secretsmanager create-secret \
+  --name payments/db --secret-string '{"password":"lab_pass"}'
+
+# Chạy SecretLoader (PART 3.4) với endpoint override:
+# System.setProperty("aws.secretsmanager.endpoint", "http://localhost:4566");
+# → assert: require("password") = "lab_pass"
+# → tắt localstack → assert: refresh giữ cache cũ + counter tăng, KHÔNG fallback chuỗi rỗng</code></pre>
+
+<p><strong>Acceptance:</strong></p>
+<ul class="checklist">
+<li><code>require("password")</code> trả đúng giá trị khi SM online</li>
+<li>Khi SM down: không ném exception ra ngoài traffic, cache cũ được dùng, metric <code>secret.refresh.failure</code> tăng</li>
+<li>Không có nhánh code nào trả <code>""</code>/<code>null</code>/default password</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="part11-1">11.1 Secret là danh tính (identity), không phải kho đồ</h3>
+
+<ul>
+<li>Quản lý secret như quản lý <em>ai được làm gì</em>, không phải như quản lý file.</li>
+<li>Mỗi service 1 identity (IAM role/AppRole), mỗi identity đọc đúng 1 tập secret → audit trả lời được cá nhân.</li>
+</ul>
+
+<h3 id="part11-2">11.2 Rotation nên là SLO, không phải "việc hàng quý"</h3>
+
+<ul>
+<li>Đề xuất SLA: <em>100% secret production có owner + rotation_days ≤ 90; TTR revoke khi nghi ngờ leak ≤ 15 phút.</em></li>
+<li>Metric: <code>% secret &gt; 90 ngày</code>, <code>median time-to-revoke</code>, <code>rotation failure rate</code>.</li>
+<li>Incident review luôn hỏi: "vì sao secret này sống lâu hơn policy?"</li>
+</ul>
+
+<h3 id="part11-3">11.3 Khi nào KHÔNG cần Vault self-managed</h3>
+
+<ul>
+<li>Đội &lt; 10 người, 1 cloud → cloud SM; dynamic DB creds mới là lúc cân nhắc Vault.</li>
+<li>"Chúng ta sẽ chạy Vault" là cam kết vận hành như production database (backup, upgrade, drill unseal).</li>
+<li>Tương tự bài 54: abstraction (vault cluster) có chi phí — phải tương xứng team size.</li>
+</ul>
+
+<h3 id="part11-4">11.4 Migrating khỏi ".env culture"</h3>
+
+<ul>
+<li>Lộ trình 4 bước: (1) inventory + owner, (2) move vào SM nhưng vẫn đọc song song, (3) revoke key cũ, (4) chặn ghi lại bằng pre-commit + policy.</li>
+<li>Không big-bang: song song 2 tuần, đo lỗi, rồi mới cắt.</li>
+</ul>
+
+<h3 id="part11-5">11.5 Compliance là hệ quả, không phải mục đích</h3>
+
+<ul>
+<li>PCI-DSS/ISO 27001 yêu cầu "không dùng chung secret, có audit, rotate định kỳ" — làm đúng nguyên tắc (PART 4) thì compliance là đầu ra tự nhiên.</li>
+<li>Đừng mua tool để "đạt compliance" khi vẫn commit <code>.env</code> — auditor sẽ hỏi bằng chứng đọc log, không hỏi mua gói nào.</li>
+</ul>
+
+<h3 id="part11-6">11.6 Nối lesson 54 &amp; 56</h3>
+
+<ul>
+<li><strong>← 54:</strong> tfstate đã dọn sạch secret; CI/CD OIDC không còn access key static; secret giờ nằm ở SM/Vault.</li>
+<li><strong>→ 56:</strong> Kafka SASL password, Flink checkpoint credentials cũng là secret — dùng đúng pattern rotation dual-key; stream job phải refresh credential mà không restart toàn cluster (nối với consumer refresh của Lab 55.2).</li>
+</ul>
+
+<h3 id="part11-7">11.7 Case study đa-team: Chuẩn hóa secrets tại NovaPay trước PCI-DSS audit</h3>
+
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh hoạ): NovaPay — fintech payments Series B, 150 kỹ sư, 8 team, ~$40M GMV/tháng. Audit PCI-DSS Q2 cách <strong>10 tuần</strong>. Hiện trạng: <strong>340 secrets production</strong> — 45% trong <code>.env</code> đã commit vào git, 30% nằm trong CI variables plaintext, chỉ 25% trong AWS SM. Tuần trước: DB password leak vào Slack channel 200 người → incident SEV-2, <strong>6 giờ rotation thủ công</strong>. Đây là quyết định Principal-level: 1) audit fail = penalty + mất contract; 2) đụng 5 team với deadline khác nhau; 3) sai cả hai hướng đều đắt — quá chậm = fail audit, quá nhanh = outage payments.</p>
+
+<p><strong>5 team liên quan:</strong></p>
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payments / Checkout</strong></td><td>18 eng</td><td>Ship "one-click refund" Q2 — feature worth <strong>$80K/tháng</strong>; không muốn migration block release</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>10 eng</td><td>Muốn Vault self-managed cho dynamic DB creds; nhưng không approve thêm 1 FTE ops ngay</td></tr>
+<tr><td><strong>Security / Compliance</strong></td><td>4 eng + CISO</td><td>PCI audit còn 10 tuần — mọi secret phải có owner + rotation evidence trong 8 tuần</td></tr>
+<tr><td><strong>Data / ML</strong></td><td>8 eng</td><td>12 DB credentials tĩnh đang chạy Airflow; sợ dynamic creds breaking pipeline đêm</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>Budget Q2 đã chốt; không approve license/headcount mới</td></tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Nền tảng</td><td>Platform: Vault self-managed (dynamic creds, multi-cloud)</td><td>Finance: AWS SM — đã có, $0 license mới</td><td>Chưa ai quantify <strong>chi phí status quo</strong> (incident + audit risk)</td></tr>
+<tr><td>Timeline</td><td>Compliance: big-bang xong trước audit tuần 10</td><td>Payments: không freeze release Q2</td><td>Deadline compliance vs deadline feature — cả hai đều "đúng"</td></tr>
+<tr><td>Dynamic DB creds</td><td>Platform: 12 creds phải dynamic, revoke theo lease</td><td>Data: không đụng pipeline Airflow đang chạy</td><td>Chưa pilot → mỗi side extrapolate từ nỗi sợ khác nhau</td></tr>
+<tr><td>Ai trả tiền ops</td><td>Platform: cần 0.5 FTE cho Vault</td><td>Các team: "platform là chung, sao platform tự decide"</td><td>Chưa có cost allocation model → mọi số đều cảm tính</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước, Principal làm decider-facilitator:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door (rotate payments creds không revert được nếu consumers hỏng) + multi-team + deadline cứng → RFC bắt buộc, Principal facilitate (không phải team nào tự chốt).</li>
+<li><strong>Tách quyết định theo reversibility</strong> — bước phá deadlock:
+<ul>
+<li>(a) <strong>Hygiene ngay</strong> — inventory + tag owner + revoke secret đã leak: reversible, làm trong <strong>tuần 1</strong>, không cần RFC;</li>
+<li>(b) <strong>Nền tảng static secrets</strong> — AWS SM (Finance thắng: $0 mới, đủ bằng chứng audit cho static);</li>
+<li>(c) <strong>Dynamic DB creds</strong> — pilot Vault cho <strong>3 creds non-critical</strong> trước; full roll-out Q3 nếu pilot pass (Data được pilot chứng minh, không bị ép big-bang);</li>
+<li>(d) <strong>One-click refund</strong> — Payments giữ nguyên schedule, không freeze.</li>
+</ul>
+Gộp 4 quyết định có reversibility khác nhau thành 1 = deadlock (bài học L44). Tách ra: mỗi team thắng ở phần việc của mình.</li>
+<li><strong>Consultation bắt buộc với team sẽ MẤT lợi ích:</strong> Data (dynamic creds) + Payments (timeline) — devil's advocate rẻ nhất; 1 tiếng/team.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): Audit readiness 35% · TCO 3 năm 25% · Migration risk 20% · Team velocity 15% · Exit cost 5%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO/sensitivity ở 11.8) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Decision record + revisit + kill criteria:</strong> AWS SM cho static, Vault pilot 3 creds Q3; revisit sau audit; kill criteria: pilot error rate vượt 0.5% HOẶC chi phí Vault vượt $4K/tháng → tự động mở lại quyết định nền tảng.</li>
+</ol>
+
+<p><strong>Kết quả (mô phỏng, 10 tuần):</strong></p>
+<ul>
+<li>Audit PCI-DSS: <strong>0 findings</strong> về secrets (baseline trước migration: <strong>14 findings</strong>).</li>
+<li>340 secrets → <strong>100% có owner + tag + rotation_days ≤ 90</strong>; 156 secrets nằm trong git history đã rotate + repo scan bằng gitleaks.</li>
+<li>Incident SEV-2 liên quan secret: <strong>3/tháng → 0.3/tháng (−90%)</strong>; median time-to-revoke: <strong>6 giờ → 11 phút</strong>.</li>
+<li>One-click refund ship đúng <strong>tuần 8</strong> — 0 delay (Payments đạt mục tiêu).</li>
+<li>Vault pilot: 3 creds, <strong>0 outage</strong>, rotation tự động 15 phút (baseline: 90 ngày tay) — Data chấp nhận pilot thành công, roll-out Q3.</li>
+</ul>
+
+<p><strong>Bài học cho Principal:</strong></p>
+<ul>
+<li>Deadlock thường không do team "cứng đầu" mà do <strong>một quyết định lớn bị gộp từ nhiều quyết định có reversibility khác nhau</strong> — hãy tách nó ra.</li>
+<li>Deadline audit là <strong>gương đếm ngược</strong> — biến nó thành CoD định lượng (11.8) để ưu tiên đúng, thay vì panic big-bang làm sập payments.</li>
+<li>Đừng chọn nền tảng vì "đúng nhất" — chọn vì <strong>fit team size + deadline + điều kiện pilot</strong> (nối 11.3: abstraction có chi phí, phải tương xứng).</li>
+</ul>
+
+<h3 id="part11-8">11.8 Phân tích định lượng: TCO · ROI · Cost of delay · Org metrics</h3>
+
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Số liệu NovaPay (mô phỏng; giả định publicize: loaded <strong>$100/giờ</strong>, SRE fully-loaded <strong>$165K/năm</strong>, 1 incident secret = <strong>$8K</strong> rotation labor + downtime, audit fail = <strong>$210K</strong> (fine $90K + remediation $120K), audit lặp mỗi 12 tháng):</p>
+
+<p><strong>Bước 1 — TCO 3 năm cho 3 phương án:</strong></p>
+<table>
+<thead>
+<tr><th>Hạng mục (3 năm)</th><th>A: Status quo .env</th><th>B: AWS SM — <strong>đã chọn</strong></th><th>C: Vault self-managed big-bang</th></tr>
+</thead>
+<tbody>
+<tr><td>Migration labor</td><td>—</td><td>120h = $12K</td><td>320h = $32K</td></tr>
+<tr><td>Infra / license</td><td>$0</td><td>$0 (đã có)</td><td>Vault OSS 3 node + backup = $86K ($2.4K/tháng)</td></tr>
+<tr><td>Ops (FTE)</td><td>0.15 firefighting = $74K</td><td>0.25 = $124K</td><td>0.75 = $371K</td></tr>
+<tr><td>Secret incidents</td><td>2.0/tháng = $576K</td><td>0.8/tháng = $230K</td><td>0.3/tháng = $86K</td></tr>
+<tr><td>Audit risk (3 chu kỳ × prob × $210K)</td><td>55% = $347K</td><td>12% = $76K</td><td>5% = $32K</td></tr>
+<tr><td>Velocity tax (friction + learning curve)</td><td>$150K</td><td>$40K</td><td>$60K</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>≈ $1.15M</strong></td><td><strong>≈ $482K</strong> ✓</td><td><strong>≈ $667K</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Bước 2 — Sensitivity:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+<table>
+<thead>
+<tr><th>Kịch bản sai lệch</th><th>A</th><th>B</th><th>C</th><th>Winner</th></tr>
+</thead>
+<tbody>
+<tr><td>Base case</td><td>$1.15M</td><td>$482K</td><td>$667K</td><td>B (+$185K)</td></tr>
+<tr><td>Vault ops chỉ cần 0.5 FTE</td><td>$1.15M</td><td>$482K</td><td>$544K</td><td>B — C vẫn thua</td></tr>
+<tr><td>Audit fail cost = $500K (mất contract)</td><td>$1.63M</td><td>$586K</td><td>$710K</td><td>B — nhưng cushion thu hẹp</td></tr>
+<tr><td>Incident rate ×2 (leak-prone hơn)</td><td>$1.72M</td><td>$713K</td><td>$754K</td><td>B — cờ vàng, cả hai đều đau</td></tr>
+<tr><td>Incident ×2 <strong>VA</strong> audit fail = $500K</td><td>$2.20M</td><td>$817K</td><td><strong>$797K</strong></td><td><strong>C</strong> — điểm break của quyết định</td></tr>
+</tbody>
+</table>
+
+<p><strong>Break-even:</strong> C chỉ thắng B khi <strong>CẢ hai</strong> biến số xấu cùng lúc (incident rate ×2 VA audit fail cost ≥ $500K). Kết luận đưa vào decision record: <em>"B robust với sai lệch đơn lẻ; revisit nếu incident rate không &lt; 0.5/tháng sau 6 tháng HOẶC audit fail cost vượt $500K."</em></p>
+
+<p><strong>Bước 3 — Cost of delay (mỗi tuần KHÔNG quyết định):</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần CoD/tuần</th><th>Số tiền</th><th>Cách tính</th></tr>
+</thead>
+<tbody>
+<tr><td>Burn từ secret incident còn xảy ra</td><td><strong>$4,000</strong></td><td>0.5 incident/tuần × $8K (status quo rate)</td></tr>
+<tr><td>Velocity tax (status quo friction)</td><td><strong>$960</strong></td><td>$150K ÷ 156 tuần</td></tr>
+<tr><td><strong>Tổng CoD linear</strong></td><td><strong>≈ $5,000/tuần</strong></td><td>Confidence: medium — hai thành phần đều là ước lượng đã publicize</td></tr>
+<tr><td><em>Audit — step function, không linear</em></td><td><strong>−$210K nếu trễ</strong></td><td>Migration cần 8 tuần, audit ở tuần 10 → buffer 2 tuần; trễ &gt; 2 tuần = fail</td></tr>
+</tbody>
+</table>
+
+<p><strong>Điều CoD giải thích:</strong></p>
+<ul>
+<li>Consultation 5 team × 1h × $100 = <strong>$500</strong> = 10% CoD của 1 tuần — <em>tham vấn là khoản đầu tư rẻ nhất trong quyết định này</em>.</li>
+<li>RFC trôi 3 tuần không chốt vì thiếu decider → vượt buffer 2 tuần → step −$210K = <em>lỗi process, không phải lỗi kỹ thuật</em>. Đó là lý do decision record có timebox 5 ngày (Template B ở 11.9).</li>
+</ul>
+
+<p><strong>Bước 4 — ROI của chính chương trình secrets (Principal defend "tại sao tốn giờ"):</strong></p>
+<table>
+<thead>
+<tr><th>Thành phần (per năm)</th><th>Ước tính</th><th>Giả định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Chi phí:</strong> ops + migration amortized</td><td>−$45K</td><td>0.25 FTE = $41K + $12K ÷ 3 năm</td></tr>
+<tr><td><strong>Tránh incident:</strong> 2.0 → 0.8/tháng</td><td>+$115K</td><td>1.2 incident × $8K × 12 tháng</td></tr>
+<tr><td><strong>Tránh audit risk:</strong> 55% → 12%</td><td>+$90K</td><td>($347K − $76K) ÷ 3 năm</td></tr>
+<tr><td><strong>Velocity:</strong> bớt friction secret</td><td>+$37K</td><td>($150K − $40K) ÷ 3 năm</td></tr>
+<tr><td><strong>Net benefit / ROI</strong></td><td><strong>+$197K/năm · ROI ≈ 5.4×</strong></td><td>Payback ≈ 2.2 tháng</td></tr>
+</tbody>
+</table>
+
+<div class="callout success">
+  <div class="callout-title">Nguyên tắc phân tích tài chính ở cấp Principal</div>
+  Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Cùng khung với <strong>lesson 44 (ADR)</strong> và <strong>lesson 49 (Tech Debt ROI)</strong>: TCO → sensitivity → break-even → kill criteria.
+</div>
+
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+<table>
+<thead>
+<tr><th>Metric</th><th>Baseline</th><th>Target 6 tháng</th><th>Thực tế 6 tháng</th><th>Cách đo</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>% secret có owner + rotation ≤ 90 ngày</strong></td><td>25%</td><td>100%</td><td><strong>97%</strong></td><td>SM tags + cron audit hàng tuần</td></tr>
+<tr><td><strong>Median time-to-revoke</strong> khi nghi ngờ leak</td><td>6 giờ</td><td>≤ 15 phút</td><td><strong>11 phút</strong></td><td>Incident timeline</td></tr>
+<tr><td><strong>Secret-related SEV-2/tháng</strong></td><td>3</td><td>≤ 0.5</td><td><strong>0.3</strong></td><td>Incident tracker</td></tr>
+<tr><td><strong>Số secret trong git history</strong> (đã rotate)</td><td>156</td><td>0</td><td><strong>0</strong></td><td>gitleaks scan CI</td></tr>
+<tr><td><strong>% DB creds dùng dynamic/lease</strong></td><td>0%</td><td>30% (pilot)</td><td><strong>33%</strong></td><td>Vault lease metrics</td></tr>
+<tr><td><strong>PCI findings về secrets</strong></td><td>14</td><td>0</td><td><strong>0</strong></td><td>Audit report</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách vận hành governance quanh dashboard này:</strong></p>
+<ul>
+<li><strong>Owner:</strong> Staff duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Chống gaming:</strong> không thưởng theo <em>số lượng</em> secret đã rotate (khuyến khích rotate rác) — thưởng theo incident ↓ và TTR ↓. Chất lượng đo bằng <em>audit findings ↓</em>, không bằng độ dài policy.</li>
+<li><strong>Nguyên tắc:</strong> quyết định không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<h3 id="part11-9">11.9 Templates cho Principal: Design doc 1 trang · RFC checklist · Decision framework</h3>
+
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay cho mọi quyết định secrets.</p>
+
+<p><strong>Template A — Secrets Design Doc 1 trang</strong> (≤ 600 từ; vượt = chưa đủ chín, phải cắt chứ không được thêm trang):</p>
+<pre><code class="language-none">SECRETS DESIGN DOC — 1 TRANG (≤ 600 từ)
+────────────────────────────────────────────────────────
+TITLE        · Status: Draft/Review/Accepted · Deciders: [...] · Date
+
+1. PROBLEM         2–3 câu. BẮT BUỘC có con số:
+                   N secrets, X% trong git, Y% không owner,
+                   CoD = $Z/tuần (hoặc step: audit fail = $X).
+2. GOALS           3–5 bullet, đo được
+                   (100% owner, TTR ≤ 15 phút, 0 findings).
+   NON-GOALS       2–3 bullet — quan trọng hơn GOALS,
+                   ngăn scope creep (VD: không migrate staging).
+3. OPTIONS         ĐÚNG 3. Mỗi option: 1 câu mô tả +
+                   1 strength + 1 weakness + TCO 3 năm.
+4. RECOMMENDATION  Option thắng + bảng tiêu chí weighted
+                   (tiêu chí phải đã agree với stakeholders).
+5. CONSEQUENCES    Positive / Negative / Neutral —
+                   trung thực, không PR hóa quyết định.
+6. METRICS         2–3 số theo dõi sau khi ship.
+   REVISIT DATE    Ngày xem lại + KILL CRITERIA
+                   (điều kiện đảo ngược quyết định).
+7. REFERENCES      Link RFC, dashboard, spreadsheet TCO.
+────────────────────────────────────────────────────────
+Quy tắc: gửi pre-read ≥ 24h trước meeting.
+         Meeting 30 phút — không đọc doc trong meeting.
+</code></pre>
+
+<p><strong>Template B — RFC checklist cho secrets migration</strong> (multi-team, one-way door; tick hết mới gửi review):</p>
+<pre><code class="language-none">SECRETS RFC CHECKLIST — trước khi gửi review
+□ Problem statement có cost of delay định lượng
+  (mỗi tuần trì hoãn = mất bao nhiêu; step function
+  audit nếu có deadline compliance)
+□ Inventory đầy đủ: N secret, % trong git history,
+  % không owner, % dùng chung — baseline trước khi bàn
+□ ≥ 3 options THẬT sự khác nhau — không phải
+  1 real option + 2 strawman
+□ Mỗi option có: TCO 3 năm + reversibility + rollback plan
+□ Dual-credential window plan cho MỖI secret cần rotate
+  (tạo B → verify 100% traffic dùng B → revoke A →
+  giữ A làm rollback 1–2 tuần — xem Lab 55.2)
+□ Stakeholder map: affected / consulted / informed —
+  đã identify đủ chưa?
+□ Đã review với ít nhất 1 team sẽ MẤT lợi ích
+  (anti-chamberlain: không chỉ hỏi fan club —
+  Data/Payments ở case NovaPay)
+□ Compliance mapping: PCI-DSS Req 3.4 / 8.x evidence path
+□ Migration plan song song ≥ 2 tuần trước khi cut
+  (không big-bang — xem 11.4)
+□ Success metrics + revisit date + kill criteria
+□ Review window: 5 ngày làm việc;
+  silence = dissent, KHÔNG phải approve
+□ Decision log entry nháp sẵn — chỉ chờ gõ ngày chốt
+</code></pre>
+
+<p><strong>Template C — Secrets Platform Decision Framework</strong> (khung lặp lại cho mọi quyết định nền tảng secrets):</p>
+<pre><code class="language-none">SECRETS PLATFORM DECISION LADDER — 6 bước
+────────────────────────────────────────────────────────
+1. CLASSIFY   Compliance deadline? Multi-cloud? Cần dynamic
+              creds? → xác định process (ADR / RFC).
+2. COUNT      Inventory: N secret, % git, % không owner,
+              incident rate/tháng → CoD định lượng.
+              Chưa inventory xong = CHƯA được chọn nền tảng.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT lợi ích.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi mới chấm điểm → TCO 3 năm → sensitivity.
+5. DECIDE     Tách quyết định theo reversibility
+              (hygiene / static platform / dynamic creds);
+              decider chốt timebox; decision record 48 giờ.
+6. REVISIT    Metrics + revisit date + kill criteria.
+              Không revisit = quyết định tự thành nợ kỹ thuật.
+────────────────────────────────────────────────────────
+Quy tắc chọn nhanh (sau bước 2):
+  Đội &lt; 10 người · 1 cloud · 0 dynamic creds  → cloud SM
+  Multi-cloud + dynamic DB creds + regulated    → cân nhắc Vault
+  Chưa có inventory + owner                     → đừng chọn gì
+</code></pre>
+
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+<table>
+<thead>
+<tr><th>Phân loại quyết định secrets</th><th>Artifact</th><th>Thời gian</th><th>Ai approve</th></tr>
+</thead>
+<tbody>
+<tr><td>Two-way · 1 team (rotate 1 secret, revoke leaked key)</td><td>Runbook + ticket</td><td>1 ngày</td><td>Tech Lead</td></tr>
+<tr><td>Two-way · nhiều team (đổi tag convention, pre-commit hook)</td><td>ADR nửa trang + RFC-lite</td><td>3–5 ngày</td><td>Staff Engineer</td></tr>
+<tr><td>One-way · 1 team (chuyển 1 service sang SM)</td><td>Design doc 1 trang + dual-key plan</td><td>1 tuần</td><td>Staff + affected lead</td></tr>
+<tr><td>One-way · nhiều team (chọn nền tảng, migrate 340 secrets)</td><td>Design doc + RFC checklist + TCO/sensitivity + decision record</td><td>2–3 tuần (review window 5 ngày)</td><td>Principal (facilitator)</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (5 + 3 + 2 + 1 — KHÔNG đáp án)</h2>
+
+<h3 id="part12-short">Câu hỏi ngắn (5 câu)</h3>
+
+<p><strong>Câu 1:</strong> Phân biệt secret, config, credential, token; nêu 4 tính chất của secret tốt.</p>
+
+<p><strong>Câu 2:</strong> Vault KV v2 khác KV v1 ở điểm gì quan trọng cho việc rotation và rollback?</p>
+
+<p><strong>Câu 3:</strong> Trong dual-credential rotation, tại sao phải verify 100% traffic đã dùng credential B <em>trước khi</em> revoke A?</p>
+
+<p><strong>Câu 4:</strong> Audit log của Vault vì sao không chứa plaintext secret, và điều đó ảnh hưởng thế nào khi điều tra incident?</p>
+
+<p><strong>Câu 5:</strong> AWS Secrets Manager và SSM Parameter Store khác nhau ở 3 điểm nào quan trọng nhất khi chọn nền tảng?</p>
+
+<h3 id="part12-situ">Câu hỏi tình huống (3 câu)</h3>
+
+<p><strong>Câu 6:</strong> 23h đêm, hệ thống báo <code>secret.refresh.failure</code> burst; app đang giữ cache cũ 7 phút nữa sẽ hết hạn. Bạn chẩn đoán từng bước và quyết định giữ/rotate/revoke ra sao?</p>
+
+<p><strong>Câu 7:</strong> Một đồng nghiệp gửi file <code>application-prod.yml</code> chứa DB password vào Slack "chỉ mình mình xem". Lập kế hoạch ứng phó 24 giờ đầu: containment, rotation, audit, root-cause, chống tái diễn.</p>
+
+<p><strong>Câu 8:</strong> Bạn mới về team, phát hiện 300 secrets trong AWS SM nhưng không có tag owner, 40 cái chưa rotate từ 14 tháng. Thiết kế chương trình làm sạch (inventory → owner → rotate → chặn tái diễn) với ưu tiên và metric.</p>
+
+<h3 id="part12-anal">Câu hỏi phân tích (2 câu)</h3>
+
+<p><strong>Câu 9:</strong> Phân tích: vì sao "đã bật encryption at rest" không có nghĩa là secret được quản lý tốt? Đưa ra tối thiểu 4 kịch bản encryption on nhưng vẫn leak.</p>
+
+<p><strong>Câu 10:</strong> So sánh dài hơn: cho team 12 người đa cloud (AWS + GCP), cần dynamic DB credentials và audit tập trung — bạn chọn Vault self-managed, 2 cloud SM song song, hay hybrid? Trình bày kiến trúc, ranh giới trách nhiệm và chi phí vận hành bạn chấp nhận.</p>
+
+<h3 id="part12-staff">Câu hỏi mở Staff (1 câu)</h3>
+
+<p><strong>Câu 11:</strong> Thiết kế chính sách secrets cho công ty 200 kỹ sư: ngưỡng rotation mặc định theo loại secret (API key tĩnh, DB, signing key, session key), cơ chế phê duyệt exception, các metric/dashboard và ngưỡng cảnh báo bạn sẽ đưa vào sprint đầu tiên.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥5)</h2>
+
+<div class="flashcard">
+<div class="q">Flashcard 1: 4 tính chất của secret tốt?</div>
+<div class="a">Không nằm nơi ai cũng đọc được (git/log/tfstate); có TTL + chủ sở hữu rotation; cấp phát theo yêu cầu với least privilege; mọi truy cập để lại audit.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 2: Envelope encryption (DEK/KEK) hoạt động thế nào?</div>
+<div class="a">DEK mã hóa secret, KMS (KEK) mã hóa DEK → đổi master key chỉ re-encrypt DEK, không rotate từng secret tay.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 3: Dual-credential window gồm những bước?</div>
+<div class="a">Tạo B song song → đưa vào store → consumers refresh → verify 0 lỗi/100% dùng B → revoke A → giữ A làm rollback 1–2 tuần.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 4: Vault lease là gì, liên hệ gì với rotation?</div>
+<div class="a">Lease = thời hạn sống của secret/token do Vault theo dõi; hết hạn tự revoke → "rotation" trở thành cấp mới, TTR ≤ TTL.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 5: Vault audit device ghi gì, không ghi gì?</div>
+<div class="a">Ghi request/response đã HMAC (tamper-evident), KHÔNG ghi plaintext; audit fail → Vault từ chối thao tác (secure fail-closed).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 6: Fail-closed vs fail-open khi secret manager down?</div>
+<div class="a">Fail-closed: giữ cache cũ + alert, không fallback default (đúng); fail-open: chạy với password rỗng/mặc định (incident tiềm ẩn).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 7: AWS SM khác SSM Parameter Store thế nào cho rotation?</div>
+<div class="a">SM có rotation Lambda theo schedule + version stages; Parameter Store rẻ hơn nhưng không tự động rotation, chỉ overwrite.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 8: Vì sao "xóa .env khỏi git" không fix được leak?</div>
+<div class="a">History/fork/backup/CI cache vẫn chứa key → fix duy nhất đúng là rotate/revoke; history rewrite chỉ giảm bề mặt.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Flashcard 9: Tại sao refresh interval nên ≤ ½ credential TTL?</div>
+<div class="a">Đảm bảo ít nhất 1 chu kỳ refresh thành công trước khi credential cũ bị revoke → chống outage rotation (Lab 55.2).</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-sum">Tóm tắt 5 ý chính</h3>
+
+<ol>
+<li><strong>Secret ≠ config:</strong> secret cho quyền hành động — nó cần identity-based access, TTL và audit, không phải một dòng trong <code>.env</code>.</li>
+<li><strong>Vault = secrets có luật:</strong> mount + policy deny-by-default + AppRole + lease + audit HMAC; cloud SM = rotation managed nhưng ít linh hoạt; chọn theo team size, không theo hype.</li>
+<li><strong>Zero-downtime rotation là quy trình 4 bước có cửa sổ song song</strong> — không bao giờ revoke trước khi verify consumers đã switch.</li>
+<li><strong>Audit trail trả lời được 4 câu hỏi:</strong> ai, đọc gì, khi nào, từ đâu — nhưng audit đọc ≠ audit dùng, phải ghép với log app và egress monitoring.</li>
+<li><strong>Chính sách &gt; công cụ:</strong> owner + rotation_days + pre-commit scanning + fail-closed + drill revoke &lt; 15 phút — thiếu chính sách thì mua tool nào cũng leak.</li>
+</ol>
+
+<h3 id="part14-done">Completion criteria (đánh giá đạt)</h3>
+
+<ul class="checklist">
+<li>Chạy được Vault dev + KV v2 + AppRole + audit device, chứng minh bằng grep (0 plaintext trong audit log)</li>
+<li>Hoàn thành Lab 55.2: rotation dual-credential với 0 failures, giải thích được anti-pattern rotate đột ngột</li>
+<li>Viết/vận hành được SecretLoader fail-closed (Java) hoặc readSecret fail-closed (Node), nêu rõ vì sao không fallback</li>
+<li>Chọn đúng nền tảng cho 3 tình huống given (small startup AWS-only / multi-cloud dynamic creds / regulated với audit SIEM)</li>
+<li>Trả lời được câu 6–8 (incident rạng sáng, leak trên Slack, 300 ghost secrets) không cần tài liệu</li>
+<li>Nêu 3 lỗi nghiêm trọng nhất của secret management và biện pháp phòng ngừa tương ứng</li>
+</ul>
+
+<h3 id="part14-next">Chuẩn bị sang lesson_56 (Stream Processing with Kafka Streams &amp; Flink)</h3>
+
+<ul>
+<li>Kafka SASL/JAAS password, Flink state backend credentials = secret cần rotation dual-key</li>
+<li>Stream job phải đổi credential không restart toàn cluster (refresh như Lab 55.2)</li>
+<li>Checkpoint/object storage credentials nên lấy từ SM/Vault, không hardcode trong job jar</li>
+</ul>
+
+<hr>
+
+<p><strong>Hết Lesson 55.</strong></p>
+
+<nav class="lesson-nav">
+  <a href="lesson_54.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Lesson 54: Terraform IaC</div>
+  </a>
+  <a href="lesson_56.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Lesson 56: Stream Processing with Kafka Streams &amp; Flink</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Security · Lesson 55 · Secrets Management</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js" integrity="sha384-s888ApkYHxfPsp8n81g77Unl/0XYnYltLvWbwqKHcheRE8/dZPlT4IjW3mRGv/Hd" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid';
+      el.replaceWith(div);
+      // mermaid.render(id, ...) detaches any existing DOM node carrying that id,
+      // so the visible container must NOT use the render id.
+      const renderId = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      // NOTE: the SVG returned by mermaid carries id=renderId; never look it up by
+      // id after insertion (that would find and remove the SVG we just placed).
+      mermaid.render(renderId, code).then(({ svg }) => {
+        div.innerHTML = svg;
+      }).catch(() => {
+        const fb = document.createElement('pre');
+        fb.style.whiteSpace = 'pre-wrap';
+        fb.textContent = code;
+        div.appendChild(fb);
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-55-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

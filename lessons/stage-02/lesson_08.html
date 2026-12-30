@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 8: JVM Internals: Bộ nhớ, Garbage Collection và cách tối ưu hiệu năng Java production — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text)}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== JMM diagram (HTML/CSS grid) ===== */
+.jmm-grid{
+  display:grid; grid-template-columns:1fr auto 1fr; gap:12px;
+  font-family:"SFMono-Regular",Consolas,Menlo,monospace; font-size:.88rem; margin:1em 0;
+}
+.jmm-grid .box{border:1px solid var(--border); background:var(--bg-3); padding:10px; text-align:center; border-radius:8px}
+.jmm-grid .mid{align-self:center; color:var(--muted); text-align:center; padding:0 6px}
+.jmm-grid .main{grid-column:1/-1; border:2px solid var(--ok); text-align:center; padding:10px; border-radius:8px; background:color-mix(in srgb, var(--ok) 8%, var(--bg-3))}
+@media (max-width:560px){
+  .jmm-grid{grid-template-columns:1fr}
+}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 2</span>
+      <span class="badge module">Module: Java Mastery</span>
+      <span class="badge">Lesson 8</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson8done">
+        <input type="checkbox" id="lesson8done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>JVM Internals: Bộ nhớ, Garbage Collection và cách tối ưu hiệu năng Java production</h1>
+
+<blockquote>
+<p><strong>Stage 02 | Java Mastery | Lesson 8</strong><br>
+<strong>Bài trước</strong>: <code>stage-02/lesson_07.html</code> — Concurrency in Java: Threads, Executors, CompletableFuture<br>
+<strong>Bài sau</strong>: <code>stage-02/lesson_09.html</code> — TypeScript Advanced Types and Generics<br>
+<strong>Thời lượng ước tính</strong>: 120–150 phút (đọc 40' + lab 70' + assessment 30')</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<p><strong>Tên bài</strong>: JVM Internals: Bộ nhớ, Garbage Collection và cách tối ưu hiệu năng Java production<br>
+<strong>Module</strong>: Java Mastery (Stage 2) – Lesson 8</p>
+
+<h3 id="muc-tieu-hoc-tap">Mục tiêu học tập</h3>
+<ol>
+<li>Mô tả được kiến trúc vùng nhớ JVM (heap, metaspace, stack, PC, native) và luồng dữ liệu khi cấp phát object.</li>
+<li>Giải thích được Java Memory Model (JMM): happen-before, volatile, atomicity — tại sao lesson 07 concurrency "hoạt động" dưới lớp này.</li>
+<li>So sánh được Serial / Parallel / G1 / ZGC / Shenandoah theo mục tiêu (throughput vs latency vs footprint).</li>
+<li>Đọc/hiểu GC log, chẩn đoán được STW pause, thrashing, leak.</li>
+<li>Áp dụng được bộ công cụ: <code>jcmd</code>, <code>jstat</code>, JFR, VisualVM, <code>-Xmx/-Xms</code>, ergonomics.</li>
+<li>Ra quyết định tuning có chứng cứ — không "thêm RAM cho đỡ" mù quáng.</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+<ul>
+<li>Lesson 07: thread, executor, <code>CompletableFuture</code>, <code>volatile</code>/<code>synchronized</code> cơ bản.</li>
+<li>Object creation syntax; hiểu stack vs heap ở mức beginner.</li>
+</ul>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài trước → bài này</strong>: concurrency tạo áp lực lên heap (mỗi task một object) và đặt câu hỏi visibility — đó chính là JMM.</li>
+<li><strong>Bài sau</strong>: TypeScript/Node chạy trên V8 GC (generational, scavenger/major GC) — so sánh nhanh ở PART 9/13.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="su-co-production">Sự cố production (case study mô phỏng trên mô hình công khai từ Netflix/LinkedIn engineering blogs — không bịa số liệu benchmark)</h3>
+
+<p><strong>Triệu chứng</strong>: Service thanh toán Java (Spring Boot) chạy ổn 2 tháng, bỗng <code>java.lang.OutOfMemoryError: Java heap space</code> lúc 2h sáng giờ cao điểm. Team "fix" bằng cách tăng <code>-Xmx</code> từ <code>4g</code> → <code>6g</code> → vẫn chết sau 3 tuần.</p>
+
+<p><strong>Bằng chứng từ GC log</strong>:</p>
+<ul>
+<li>Young GC mỗi ~200ms, tần suất tăng dần.</li>
+<li>Old gen lấp đầy nhanh, có object sống sót qua nhiều GC → nghi leak.</li>
+<li>Hai nghi phạm kinh điển: cache <code>static Map</code> không eviction + <code>ThreadLocal</code> không <code>remove()</code> sau khi dùng trong thread pool của lesson 07 (thread pool <strong>tái sử dụng</strong> thread → <code>ThreadLocal</code> sống mãi theo thread, không theo task).</li>
+</ul>
+
+<h3 id="cau-hoi-mo-dau">Câu hỏi mở đầu (Socratic)</h3>
+<blockquote class="socratic">
+<p><strong>Câu hỏi Socratic mở bài</strong>:</p>
+<ol>
+<li>Object chết đi đâu?</li>
+<li>Tại sao tăng RAM chỉ <strong>trì hoãn</strong> cái chết chứ không chữa?</li>
+<li>Tại sao stop-the-world (STW) lại bắt buộc phải tồn tại — có cách nào không?</li>
+</ol>
+</blockquote>
+
+<p><strong>Kết nối</strong>: Bài này trả lời bằng kiến trúc internals, không bằng "thêm RAM".</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="p3-1">3.1 <code>MemoryFootprintDemo.java</code> — đo Runtime stats &amp; kích thước object</h3>
+
+<pre><code class="language-java">// MemoryFootprintDemo.java
+public class MemoryFootprintDemo {
+    public static void main(String[] args) throws Exception {
+        Runtime rt = Runtime.getRuntime();
+        System.out.println("== TRƯỚC khi allocate ==");
+        printStats(rt);
+
+        // Ép GC để có baseline sạch (chỉ cho demo, KHÔNG dùng trong production code)
+        System.gc();
+        Thread.sleep(100);
+        printStats(rt);
+
+        // Tạo 1M object nhỏ: mỗi object chỉ giữ 1 int
+        Object[] arr = new Object[1_000_000];
+        for (int i = 0; i &lt; arr.length; i++) {
+            arr[i] = new Payload(i);
+        }
+        System.out.println("== SAU khi tạo 1M Payload ==");
+        printStats(rt);
+
+        // Ước lượng footprint trên mỗi object
+        long usedBefore = used(rt);
+        Object[] probe = new Object[100_000];
+        for (int i = 0; i &lt; probe.length; i++) probe[i] = new Payload(i);
+        long usedAfter = used(rt);
+        System.out.printf("Ước lượng ~%.1f bytes/object (100k sample)%n",
+                (usedAfter - usedBefore) / 100_000.0);
+        arr = null; // cho phép GC thu hồi
+    }
+
+    static long used(Runtime rt) {
+        return rt.totalMemory() - rt.freeMemory();
+    }
+
+    static void printStats(Runtime rt) {
+        System.out.printf("used=%.1f MB | committed=%.1f MB | max=%.1f MB%n",
+                used(rt) / 1048576.0,
+                rt.totalMemory() / 1048576.0,
+                rt.maxMemory() / 1048576.0);
+    }
+
+    static final class Payload {
+        final int id;
+        Payload(int id) { this.id = id; } // object header 12–16B + 4B int + padding
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">javac MemoryFootprintDemo.java
+java -Xmx256m MemoryFootprintDemo</code></pre>
+
+<p><strong>Expected output (mẫu, số cụ thể tùy JVM/OS)</strong>:</p>
+<pre><code class="language-text">== TRƯỚC khi allocate ==
+used=2.0 MB | committed=8.0 MB | max=256.0 MB
+...
+== SAU khi tạo 1M Payload ==
+used=~22.0 MB | committed=40.0 MB | max=256.0 MB
+Ước lượng ~20.0 bytes/object (100k sample)</code></pre>
+
+<p><strong>Giải thích từng bước</strong>:</p>
+<ol>
+<li><code>Runtime</code> singleton cho biết used/committed/max — <code>max</code> chính là <code>-Xmx</code>, <code>committed</code> là vùng JVM đã mmap từ OS.</li>
+<li><code>System.gc()</code> chỉ là <em>gợi ý</em> (hint); JVM có thể bỏ qua — nhưng với default collector thường chạy Full GC.</li>
+<li>1M <code>Payload</code> ≈ 16–24 bytes mỗi cái (object header/mark word 12–16 bytes + field + padding đến bội số 8) → vài chục MB, không phải 1M × "size of source code".</li>
+<li>Đo bằng sample 100k object để tránh self-interference của chính mảng kết quả; số ~20B gồm ~16B object + ~4B ô tham chiếu trong mảng (compressed oops).</li>
+</ol>
+
+<p><strong>Cách kiểm tra</strong>: chạy song song <code>jstat -gc &lt;pid&gt; 1000</code> để thấy Eden/OCC tăng thật.</p>
+
+<hr>
+
+<h3 id="p3-2">3.2 <code>LeakReproducer.java</code> — mô phỏng OOM và bản đã fix</h3>
+
+<pre><code class="language-java">// LeakReproducer.java
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+public class LeakReproducer {
+    // LEAK: static cache không eviction — root sống vĩnh viễn qua mọi GC
+    private static final List&lt;byte[]&gt; CACHE = new ArrayList&lt;&gt;();
+
+    public static void main(String[] args) {
+        boolean fixed = args.length &gt; 0 &amp;&amp; args[0].equals("--fixed");
+        try {
+            for (int i = 0; ; i++) {
+                byte[] chunk = new byte[1024 * 1024]; // 1MB
+                CACHE.add(chunk);
+                if (fixed &amp;&amp; CACHE.size() &gt; 64) {
+                    // Bản fix: bounded — chỉ giữ 64MB, loại phần tử cũ
+                    CACHE.remove(0);
+                }
+                if (i % 64 == 0) {
+                    System.out.printf("chunks=%d | heap used=%.1f MB%n",
+                            CACHE.size(), usedMb());
+                }
+            }
+        } catch (OutOfMemoryError e) {
+            System.err.println("OOM! chunks=" + CACHE.size());
+            throw e; // in stack trace; dump nếu bật flag
+        }
+    }
+
+    static double usedMb() {
+        Runtime rt = Runtime.getRuntime();
+        return (rt.totalMemory() - rt.freeMemory()) / 1048576.0;
+    }
+}</code></pre>
+
+<p><strong>Cách chạy (tái hiện failure)</strong>:</p>
+<pre><code class="language-bash">javac LeakReproducer.java
+java -Xmx256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heap.hprof LeakReproducer
+# → OutOfMemoryError: Java heap space + file heap.hprof</code></pre>
+
+<p><strong>Cách chạy (bản đã fix)</strong>:</p>
+<pre><code class="language-bash">java -Xmx256m LeakReproducer --fixed
+# → chunks giữ ~64, không crash; used (total−free, gồm garbage chưa GC) dao động tới gần -Xmx trước khi GC thu hồi — live set thật chỉ ~64MB</code></pre>
+
+<p><strong>Expected</strong>: bản leak crash sau khi lấp đầy 256MB; bản fix chạy vô hạn với used dao động ổn định.</p>
+
+<p><strong>Kiểm tra dump</strong>: mở <code>heap.hprof</code> bằng VisualVM / IntelliJ / Eclipse MAT → Dominator Tree → <code>LeakReproducer.CACHE</code> giữ gần như toàn bộ heap.</p>
+
+<hr>
+
+<h3 id="p3-3">3.3 <code>GcBehaviorLab.java</code> — object lifetime &amp; GC stats</h3>
+
+<pre><code class="language-java">// GcBehaviorLab.java
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.List;
+
+public class GcBehaviorLab {
+    // Long-lived: sống xuyên suốt → dễ promotion sang old gen
+    private static final List&lt;Object&gt; SESSION_CACHE = new java.util.ArrayList&lt;&gt;();
+
+    public static void main(String[] args) throws Exception {
+        System.out.println("GC before: " + gcSnapshot());
+        long t0 = System.nanoTime();
+
+        // Pattern 1: short-lived — "dies in eden" (giống request DTO)
+        long sink = 0;
+        for (int i = 0; i &lt; 5_000_000; i++) {
+            byte[] dto = new byte[128];
+            dto[0] = (byte) i;
+            sink += dto.length;
+        }
+
+        // Pattern 2: immortal cache — sống mãi, được GC root giữ
+        for (int i = 0; i &lt; 50_000; i++) {
+            SESSION_CACHE.add(new byte[1024]); // ~50MB cố ý
+        }
+
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("elapsed=" + ms + "ms, sink=" + sink);
+        System.out.println("GC after:  " + gcSnapshot());
+        // Giữ SESSION_CACHE sống đến cuối: heap vẫn giữ ~50MB → minh họa promotion
+        System.out.println("SESSION_CACHE size=" + SESSION_CACHE.size());
+    }
+
+    static String gcSnapshot() {
+        StringBuilder sb = new StringBuilder();
+        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            sb.append(gc.getName()).append(": count=").append(gc.getCollectionCount())
+              .append(", time=").append(gc.getCollectionTime()).append("ms | ");
+        }
+        return sb.toString();
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">javac GcBehaviorLab.java
+java -Xlog:gc*:file=gc.log GcBehaviorLab</code></pre>
+
+<p><strong>Expected</strong>: log <code>gc.log</code> chứa các dòng young GC (eden trống → copy survivor) và có thể 1 Full GC khi <code>SESSION_CACHE</code> tạo áp lực; <code>GarbageCollectorMXBean</code> in số lần + tổng thời gian GC.</p>
+
+<p><strong>Cách đọc GC log (JDK 17 unified logging)</strong>:</p>
+<pre><code class="language-text">[0.123s][info][gc] GC(0) Pause Young (Normal) ... 2M-&gt;1M(256M) 3.456ms</code></pre>
+<ul>
+<li><code>2M-&gt;1M</code>: heap trước → sau GC; <code>256M</code>: capacity.</li>
+<li><code>Pause Young</code>: minor GC (chỉ young); <code>Pause Mixed</code>/<code>Full</code>: G1 old cũng bị quét.</li>
+</ul>
+
+<hr>
+
+<h3 id="p3-4">3.4 JMM snippet — visibility &amp; happen-before (kết nối lesson 07)</h3>
+
+<pre><code class="language-java">// JmmVisibilityDemo.java
+public class JmmVisibilityDemo {
+    // KHÔNG volatile: mỗi thread có thể đọc giá trị cache/register cũ
+    static int plain;
+    // volatile: write happen-before read tiếp theo của thread khác
+    static volatile int vol;
+
+    public static void main(String[] args) throws InterruptedException {
+        // Experiment 1: plain field — có thể KHÔNG bao giờ thấy giá trị mới
+        Thread t1 = new Thread(() -&gt; {
+            while (plain == 0) { /* spin — JIT có thể hoist đọc ra khỏi loop */ }
+            System.out.println("[plain] t1 thấy plain=" + plain);
+        });
+        t1.start();
+        Thread.sleep(50);
+        plain = 1;
+        t1.join(1000);
+        if (t1.isAlive()) {
+            System.out.println("[plain] t1 VẪN spin — không thấy giá trị mới (visibility failure)");
+            t1.interrupt();
+            // trong thực tế: dùng Thread.stop deprecated không được; demo kết thúc JVM bằng System.exit
+            System.exit(0);
+        }
+
+        // Experiment 2: volatile — guaranteed thấy
+        Thread t2 = new Thread(() -&gt; {
+            while (vol == 0) { /* JIT không được hoist đọc volatile */ }
+            System.out.println("[volatile] t2 thấy vol=" + vol);
+        });
+        t2.start();
+        Thread.sleep(50);
+        vol = 1;
+        t2.join(1000);
+        System.out.println("done");
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash">javac JmmVisibilityDemo.java &amp;&amp; java JmmVisibilityDemo</code></pre>
+
+<p><strong>Expected</strong>: experiment plain <em>có thể</em> spin vô hạn (phụ thuộc JIT/OS — đó chính là point: không có guarantee); nếu vậy JVM exit ngay ở nhánh <code>isAlive()</code> trước khi chạy experiment 2. Nếu plain qua được thì experiment volatile luôn in <code>[volatile] t2 thấy vol=1</code>.</p>
+
+<p><strong>Giải thích happen-before (ngắn)</strong>: nếu write <code>plain=1</code> (thread main) <strong>happens-before</strong> read của t1 thì t1 chắc chắn thấy <code>1</code>. Quy tắc: program order trong cùng thread; unlock→lock cùng monitor; volatile write→read; start→mọi action trong thread; mọi action trong thread→join return. Không có edge nào → không có guarantee → data race.</p>
+
+<p><strong>Nhắc lại</strong>: <code>volatile int count; count++; count++</code> vẫn <strong>race</strong> — <code>++</code> là read-modify-write nhiều bước. Cần <code>AtomicLong</code>/<code>synchronized</code> (lesson 07).</p>
+
+<p><strong>Cách kiểm tra tổng thể</strong>:</p>
+<pre><code class="language-bash"># terminal 1
+java -Xmx256m GcBehaviorLab
+# terminal 2 (lấy pid bằng jps)
+jstat -gc &lt;pid&gt; 1000</code></pre>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="p4-1">4.1 Bản chất</h3>
+<p>JVM là máy ảo có <strong>bộ nhớ phân vùng</strong>. Mọi Java object <strong>instance</strong> sống trên <strong>heap</strong>. Mỗi thread có <strong>stack riêng</strong> chứa các <em>stack frame</em> (local variables, operand stack, thông tin method call). Program Counter (PC) trỏ đến bytecode đang chạy của thread đó.</p>
+
+<h3 id="p4-2">4.2 Vùng nhớ chi tiết</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Vùng</th><th>Chứa gì</th><th>Flag kiểm soát</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Heap young (Eden + S0 + S1)</strong></td><td>Object mới, short-lived</td><td><code>-Xms/-Xmx</code>, <code>-XX:NewRatio</code>, <code>-XX:MaxGCPauseMillis</code> (G1)</td><td>Phần lớn allocation xảy ra ở đây</td></tr>
+<tr><td><strong>Heap old</strong></td><td>Object sống sót qua nhiều GC</td><td>cùng <code>-Xmx</code></td><td>Promotion target</td></tr>
+<tr><td><strong>Metaspace</strong></td><td>Class metadata (thay PermGen từ JDK 8)</td><td><code>-XX:MaxMetaspaceSize</code></td><td><strong>Native memory</strong>, không nằm trong <code>-Xmx</code></td></tr>
+<tr><td><strong>Stack thread</strong></td><td>Frames: locals, operand stack</td><td><code>-Xss</code> (default ~1MB)</td><td>Mỗi thread một stack</td></tr>
+<tr><td><strong>PC register</strong></td><td>Bytecode index của thread</td><td>—</td><td>Per-thread</td></tr>
+<tr><td><strong>Native memory</strong></td><td>JNI, direct ByteBuffer, thread OS</td><td><code>-XX:MaxDirectMemorySize</code></td><td>OOM ở đây <strong>không</strong> hiện trong heap dump mặc định</td></tr>
+<tr><td><strong>Code Cache</strong></td><td>Machine code JIT (C1/C2)</td><td><code>-XX:ReservedCodeCacheSize</code></td><td>Tràn cache → JIT ngừng biên dịch</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p4-3">4.3 Lifecycle object</h3>
+<pre><code class="language-text">new → allocate trong Eden (qua TLAB per-thread, không lock)
+    → minor GC: object chết = reclaim ngay; sống = copy sang Survivor, age++
+    → age vượt threshold (default 15) → promotion sang Old
+    → major/full GC: quét old (và sometimes cả heap) → mark-sweep-compact
+    → unreachable từ GC roots → reclaim</code></pre>
+
+<p><strong>GC roots</strong>: static field, thread stacks (local vars), JNI refs, referenced classes.</p>
+
+<h3 id="p4-4">4.4 Data flow &amp; performance</h3>
+<ul>
+<li><strong>TLAB (Thread Local Allocation Buffer)</strong>: mỗi thread có vùng Eden riêng → bump pointer, không contention.</li>
+<li><strong>Object header/mark word</strong> (12–16 bytes): hash code, age bits, lock bits (biased/thin/flat lock).</li>
+<li><strong>Card table</strong> (~1 byte per 512 bytes heap): write barrier ghi lại old→young reference để minor GC không phải quét cả old.</li>
+<li><strong>Cache locality</strong>: object liên tiếp trên heap thường gần nhau → pointer dereference nhanh.</li>
+</ul>
+
+<h3 id="p4-5">4.5 JMM (liên kết lesson 07)</h3>
+<ul>
+<li><strong>Happen-before</strong>: quan hệ thứ tự phải có giữa hai action để action sau <em>đảm bảo nhìn thấy</em> effect của action trước. Thiếu edge → data race → JIT/CPU được phép cache/register hóa → bug "chỉ trên production".</li>
+<li><strong>volatile</strong>: đảm bảo <strong>visibility + ordering</strong> (write happen-before read của volatile variable khác), <strong>KHÔNG</strong> đảm bảo <strong>atomicity</strong> của compound operation (<code>count++</code>).</li>
+<li><strong>synchronized</strong>: cả visibility lẫn atomicity (mutual exclusion), đắt hơn do lock/unlock + có thể STW-ish contention.</li>
+<li><strong>AtomicLong</strong>: CAS (compare-and-swap) — atomic read-modify-write không lock heavyweight.</li>
+</ul>
+
+<h3 id="p4-6">4.6 Giả định của GC</h3>
+<ul>
+<li>Đúng đắn dựa trên <strong>reachability</strong> từ GC roots (không phải "đối tượng còn reference đâu đó" mơ hồ).</li>
+<li><strong>Escape analysis</strong> (JIT): object không escape method → có thể allocate trên stack hoặc scalar-replace (biến mất hoàn toàn khỏi heap). Đây là lý do "1M object" trong code thực ra còn có thể bị optimize — nhưng array global thì không escape được.</li>
+<li><code>System.gc()</code> chỉ là hint; <code>-XX:+DisableExplicitGC</code> có thể vô hiệu hóa hoàn toàn.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="p5-1">5.1 Architecture</h3>
+<ul>
+<li><strong>JIT C1 (client)</strong>: biên dịch nhanh, ít optimize → dùng khi method còn "nóng" vừa phải.</li>
+<li><strong>JIT C2 (server)</strong>: optimization sâu (inlining, loop unrolling, escape analysis) → method rất nóng.</li>
+<li><strong>Tiered compilation</strong> (default): C1 trước, tích lũy profile, rồi C2. <code>-XX:-TieredCompilation</code> tắt để so sánh.</li>
+<li><strong>OopMaps</strong>: tại safepoint, JVM biết chính xác đâu là reference trên stack/register → GC không phải quét mù toàn bộ.</li>
+<li><strong>Safepoint</strong>: điểm mà thread tự "nghỉ" (loop backedge poll, method return) để JVM dừng tất cả mutator → điều kiện bắt buộc cho GC nhất quán.</li>
+</ul>
+
+<h3 id="p5-2">5.2 Algorithms</h3>
+<ul>
+<li><strong>Mark-Sweep</strong>: đánh dấu sống, quét — không compact → fragmentation.</li>
+<li><strong>Mark-Compact</strong>: như trên + dồn chỗ → không fragmentation, pause dài hơn.</li>
+<li><strong>Copying (young)</strong>: copy object sống sang vùng mới (Eden→Survivor, Survivor→Survivor/Old) — O(living), rất nhanh vì young gần như toàn object chết.</li>
+<li><strong>Tri-color marking + write barrier</strong> (G1 concurrent mark): trắng/xám/đen; write barrier duy trì invariant khi mutator thay đổi graph song song.</li>
+<li><strong>SATB (Snapshot-At-The-Beginning)</strong> cho G1; <strong>read barrier</strong> cho ZGC/Shenandoah (kiểm tra màu pointer mỗi lần đọc reference).</li>
+<li><strong>Humongous regions</strong> (G1): object ≥ 50% region → alloc riêng, dễ fragmentation nếu nhiều.</li>
+<li><strong>Colored pointers / ZPage</strong> (ZGC): 4 bit màu trong 64-bit address → load barrier remap khi cần.</li>
+</ul>
+
+<h3 id="p5-3">5.3 Data structures</h3>
+<ul>
+<li><strong>Card table</strong>: 512 byte/card → 1 byte/card; old gen ghi "dirty card" khi store young ref.</li>
+<li><strong>Remembered sets (G1)</strong>: per-region biết region khác trỏ tới mình — hỗ trợ partial collection.</li>
+<li><strong>Bitmap marking</strong> (ZGC/Shenandoah): đánh dấu trong bảng bitmap ngoài heap.</li>
+<li><strong>Region-based heap</strong> (G1): heap chia region 1–32MB; young = tập region young; humongous riêng.</li>
+</ul>
+
+<h3 id="p5-4">5.4 Concurrency trong GC</h3>
+<ul>
+<li>G1/ZGC/Shenandoah: <strong>concurrent mark</strong> → pause chính chủ yếu là remark/final-verify ngắn.</li>
+<li>ZGC/Shenandoah: <strong>read barrier</strong> → pause sub-ms kể cả khi heap tens of GB (nhưng trả giá bằng throughput + thêm work mỗi read).</li>
+<li>Parallel/Serial: hoàn toàn STW trong từng phase → pause dài hơn nhưng đơn giản, throughput cao hơn trên cùng workload nặng allocate.</li>
+</ul>
+
+<h3 id="p5-5">5.5 Failure handling</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Lỗi</th><th>Nguyên nhân</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OOM: Java heap space</code></td><td>Leak hoặc footprint &gt; <code>-Xmx</code></td><td>Bật heap dump</td></tr>
+<tr><td><code>OOM: Metaspace</code></td><td>Classloader leak (hot deploy, <code>defineClass</code>)</td><td><code>jcmd VM.classloader_stats</code></td></tr>
+<tr><td><code>OOM: unable to create new native thread</code></td><td>Thread leak / <code>-Xss</code> quá lớn / ulimit</td><td>Đếm thread</td></tr>
+<tr><td><code>GC overhead limit exceeded</code></td><td>GC &gt;98% CPU, giải phóng &lt;2%</td><td>Nghi leak, <strong>không</strong> vội tắt <code>-XX:+UseGCOverheadLimit</code></td></tr>
+<tr><td><code>StackOverflowError</code></td><td>Recursion sâu / vòng lặp đệ quy</td><td>Tăng <code>-Xss</code> chỉ là chữa triệu chứng</td></tr>
+<tr><td>Safepoint stall</td><td>JNI trong vòng lặp, class redefinition</td><td><code>-Xlog:safepoint=info</code> (JDK 9+ unified logging; flag cũ <code>-XX:+PrintSafepointStatistics</code> đã bị loại từ JDK 17)</td></tr>
+<tr><td>Direct ByteBuffer OOM</td><td>Vượt <code>-XX:MaxDirectMemorySize</code></td><td>Không nằm trong heap dump mặc định</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p5-6">5.6 Scalability</h3>
+<ul>
+<li>Heap tens of GB → GC pause tăng (đặc biệt Serial/Parallel). G1 region-based và ZGC designed để scale.</li>
+<li><strong>NUMA</strong>: nhiều socket → allocation local node tốt hơn (<code>-XX:+UseNUMA</code>).</li>
+<li><strong>Compressed oops</strong> (<code>-XX:+UseCompressedOops</code>): default on với heap &lt; ~32GB → reference 4 byte thay vì 8 → tiết kiệm RAM + cache-friendly. Trên 32GB phải tắt → heap "nặng" hơn thực tế.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="p6-1">6.1 Sơ đồ vùng nhớ JVM</h3>
+
+<pre class="mermaid">graph TB
+    subgraph JVM["JVM Process"]
+        subgraph Heap["Heap (-Xms/-Xmx, -XX:+UseCompressedOops &lt;32GB)"]
+            subgraph Young["Young Generation"]
+                Eden["Eden&lt;br/&gt;allocation chính (TLAB)"]
+                S0["Survivor S0"]
+                S1["Survivor S1"]
+            end
+            Old["Old Generation&lt;br/&gt;promotion target, major GC"]
+        end
+        Meta["Metaspace (native)&lt;br/&gt;class metadata, -XX:MaxMetaspaceSize"]
+        CodeCache["Code Cache&lt;br/&gt;JIT C1/C2 machine code"]
+        subgraph Threads["Per-thread"]
+            Stack["Stack (-Xss ~1MB)&lt;br/&gt;frames: locals + operand stack"]
+            PC["PC register"]
+        end
+        Native["Native Memory&lt;br/&gt;JNI, direct buffers (-XX:MaxDirectMemorySize), OS threads"]
+    end
+    Eden --&gt; S0
+    S0 --&gt; S1
+    S1 --&gt; Old</pre>
+
+<p><strong>Giải thích</strong>: Heap bị giới hạn bởi <code>-Xmx</code> — đó là giới hạn OOM "Java heap space" kinh điển. Metaspace <strong>ngoài</strong> heap nên <code>-Xmx</code> lớn không cứu được Metaspace OOM. Mỗi thread có stack/PC riêng; thread leak → native memory + handle thread cạn kiệt → <code>unable to create new native thread</code>. Code Cache tràn → JIT stop → performance lao dốc âm thầm.</p>
+
+<h3 id="p6-2">6.2 Object lifetime</h3>
+
+<pre class="mermaid">flowchart LR
+    A["new"] --&gt; B["TLAB / Eden"]
+    B --&gt;|Minor GC: chết| R1["Reclaim ngay"]
+    B --&gt;|sống| C["Survivor, age++"]
+    C --&gt;|"age &lt; threshold"| C
+    C --&gt;|"age &gt;= threshold"| D["Promotion → Old"]
+    D --&gt;|Major/Full GC| R2["Reclaim nếu unreachable"]
+    B --&gt;|"được GC root giữ&lt;br/&gt;(static/ThreadLocal/thread stack)"| L["LEAK: không bao giờ reclaim&lt;br/&gt;→ OOM"]
+    D --&gt; L</pre>
+
+<p><strong>Giải thích</strong>: Đường <code>LEAK</code> là cốt truyện PART 2: <code>static List CACHE</code> và <code>ThreadLocal</code> trong thread pool = root mạnh, object không bao giờ unreachable → mọi GC đều thất bại giải phóng → tăng <code>-Xmx</code> chỉ đẩy ngày chết xa hơn.</p>
+
+<h3 id="p6-3">6.3 Minor GC copying với 2 thread + TLAB (STW)</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant M as Mutator Thread 1
+    participant J as JVM / GC
+    participant M2 as Mutator Thread 2
+    Note over M,M2: Mỗi thread có TLAB riêng (bump pointer, không lock)
+    M-&gt;&gt;M: new Object() → Eden qua TLAB
+    M2-&gt;&gt;M2: new Object() → Eden qua TLAB
+    J-&gt;&gt;M: Safepoint: dừng mọi mutator (STW)
+    J-&gt;&gt;M2: Safepoint: dừng mọi mutator (STW)
+    Note over J: Mark sống từ GC roots (OopMaps)&lt;br/&gt;Copy sống Eden→Survivor, age++&lt;br/&gt;Reclaim phần chết
+    J--&gt;&gt;M: tiếp tục
+    J--&gt;&gt;M2: tiếp tục
+    Note over J: Young GC thường rất ngắn (ms) vì&lt;br/&gt;gần như object đều chết</pre>
+
+<p><strong>Giải thích</strong>: STW là <strong>bắt buộc</strong> để graph reference nhất quán khi mark/copy — nếu mutator tiếp tục đổi reference trong lúc GC, GC có thể copy object sai hoặc làm mất reference (dangling). Cải tiến của G1/ZGC là thu hẹp STW xuống phần việc <em>phải</em> dừng (remark, chuyển màu), phần mark chạy song song với mutator.</p>
+
+<h3 id="p6-4">6.4 So sánh STW pause theo collector (số liệu minh họa — illustrative; tự đo lại trên benchmark JDK của bạn)</h3>
+
+<pre class="mermaid">gantt
+    title STW pause illustrative (KHÔNG phải benchmark cố định)
+    dateFormat X
+    axisFormat %s
+    section Serial/Parallel
+    Pause 10-500ms+ (heap lớn)     :0, 500
+    section G1
+    Pause ~50-200ms (mục tiêu MaxGCPauseMillis) :0, 200
+    section ZGC/Shenandoah
+    Pause sub-ms (~0.1-1ms)         :0, 1</pre>
+
+<p><strong>Giải thích</strong>: Serial/Parallel tối đa throughput, trả giá bằng pause dài. G1 đặt <em>mục tiêu</em> pause (<code>-XX:MaxGCPauseMillis=200</code>) qua việc chọn young collection set theo thời gian còn lại — không phải guarantee cứng. ZGC/Shenandoah nhắm sub-ms kể cả heap tens of GB, trả giá bằng read barrier overhead. <strong>Số liệu trên mang tính minh họa — luôn tự đo bằng <code>jstat</code>/JFR trên workload thật.</strong></p>
+
+<h3 id="p6-5">6.5 Sơ đồ JMM: 2 thread × working copy ↔ main memory (HTML/CSS grid)</h3>
+
+<div class="jmm-grid">
+  <div class="box">
+    <b>Thread 1</b><br>
+    local/working copy<br>(register, L1 cache)
+  </div>
+  <div class="mid">⟷ happens-before<br>volatile write→read</div>
+  <div class="box">
+    <b>Thread 2</b><br>
+    local/working copy
+  </div>
+  <div class="main">
+    <b>Main Memory (heap)</b> — volatile write buộc flush &amp; invalidate; plain field KHÔNG có ràng buộc này
+  </div>
+</div>
+
+<p><strong>Giải thích</strong>: Mỗi thread đọc/ghi qua working copy của mình. Với <strong>plain field</strong>, CPU/JIT được phép giữ giá trị trong register → thread khác không thấy update (visibility failure — demo PART 3.4). Với <strong>volatile</strong>, write happen-before read tiếp theo của thread khác → giá trị phải đi qua main memory (mô hình khái niệm; hiện đại hơn là store buffer invalidate, nhưng guarantee JMM vẫn y như vậy).</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="p7-1">Tình huống 1 – Payment Service OOM (chủ đạo, nối tiếp PART 2)</h3>
+
+<ul>
+<li><strong>Bối cảnh</strong>: Spring Boot payment, 8GB container, <code>-Xmx4g</code>, chạy 2 tháng ổn.</li>
+<li><strong>Triệu chứng</strong>: OOM <code>Java heap space</code> giờ cao điểm; sau khi bump lên 6g, chết lại sau 3 tuần.</li>
+<li><strong>Công cụ chẩn đoán</strong>:
+<pre><code class="language-bash"># JVM flags bật sẵn khi deploy
+-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/dumps/heap.hprof
+-Xlog:gc*:file=/var/log/gc.log:time,uptime:filecount=10,filesize=50M
+
+jstat -gcutil &lt;pid&gt; 1000        # xem % old gen tăng đều?
+jcmd &lt;pid&gt; GC.heap_info         # tổng quan regions
+jcmd &lt;pid&gt; VM.flags             # xác nhận flags thực tế</code></pre>
+</li>
+<li><strong>Phát hiện từ dump</strong>: dominator tree — <code>java.lang.ThreadLocal$ThreadLocalMap</code> giữ <code>ArrayList&lt;Transaction&gt;</code> lớn; root là các thread trong <code>ThreadPoolExecutor</code> của lesson 07 (<strong>không remove ThreadLocal sau task</strong>). Ngoài ra một <code>static Map&lt;Long, Quote&gt;</code> không eviction.</li>
+<li><strong>Can thiệp</strong>:
+<ol>
+<li><code>try/finally { transactionBuffer.remove(); }</code> sau mỗi task.</li>
+<li>Thay <code>static Map</code> bằng <strong>Caffeine</strong>: <code>Caffeine.newBuilder().maximumSize(10_000).expireAfterWrite(10, MINUTES).build()</code>.</li>
+</ol>
+</li>
+<li><strong>Kết quả đo (trước/sau, minh họa — tự tái hiện bằng lệnh trên)</strong>:
+<ul>
+<li>Trước: old-gen_used tăng đều ~100MB/phút, OOM sau N giờ.</li>
+<li>Sau: <code>jstat -gcutil</code> cho thấy old-genUsed ổn định quanh baseline; soak test 5 phút không OOM.</li>
+</ul>
+</li>
+<li><strong>Bài học</strong>: bump <code>-Xmx</code> = trì hoãn. Bằng chứng (dump/log) trước, sửa root cause sau.</li>
+</ul>
+
+<h3 id="p7-2">Tình huống 2 – High-traffic e-commerce API (Black Friday)</h3>
+
+<ul>
+<li><strong>Bối cảnh</strong>: 4 vCPU, allocation rate ~500MB/s giờ cao điểm, SLA p99 &lt; 200ms.</li>
+<li><strong>Chọn G1</strong> (default JDK 9+):
+<pre><code class="language-bash">-XX:MaxGCPauseMillis=200
+-XX:+UseG1GC
+-Xms4g -Xmx4g          # không resize</code></pre>
+</li>
+<li><strong>Vì sao không Serial</strong>: 4 vCPU, Serial dùng 1 core cho GC → CPU GC bottleneck khi allocation rate cao. <strong>Vì sao chưa cần ZGC</strong>: p99 200ms đủ thoải cho G1 với pause mục tiêu ~50–150ms; ZGC thêm overhead chưa chắc cần.</li>
+</ul>
+
+<h3 id="p7-3">Tình huống 3 – Low-latency trading/fintech</h3>
+
+<ul>
+<li><strong>Bối cảnh</strong>: p99 latency &lt; 10ms, heap 16–32GB, jitter là kẻ thù.</li>
+<li><strong>Chọn ZGC</strong> (JDK 15+ production-ready; generational ZGC từ JDK 21 — JEP 439):
+<pre><code class="language-bash">-XX:+UseZGC -Xms16g -Xmx16g
+-XX:+AlwaysPreTouch
+-XX:MaxDirectMemorySize=4g</code></pre>
+</li>
+<li><strong>JFR</strong> ghi pause để có dashboard:
+<pre><code class="language-bash">-XX:StartFlightRecording=duration=60s,filename=rec.jfr</code></pre>
+</li>
+<li><strong>Trade-off</strong>: throughput có thể thấp hơn G1 đôi %; cần giám sát pause chặt hơn (JFR/<code>jcmd JFR.*</code>).</li>
+</ul>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>#</th><th>Triệu chứng</th><th>Root cause</th><th>Cách phát hiện</th><th>Cách xử lý</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><code>OOM: Java heap space</code></td><td>Leak (static cache, ThreadLocal, listener không remove) hoặc footprint quá lớn</td><td><code>-XX:+HeapDumpOnOutOfMemoryError</code> + MAT/VisualVM dominator tree</td><td>Sửa leak (bounded cache, <code>finally remove</code>); sizing lại sau khi có bằng chứng</td></tr>
+<tr><td>2</td><td><code>OOM: Metaspace</code></td><td>Classloader leak (hot deploy, reflection <code>defineClass</code> không đóng loader)</td><td><code>jcmd &lt;pid&gt; VM.classloader_stats</code></td><td>Đóng classloader đúng cách; tránh deploy nhiều lần trong 1 JVM không restart</td></tr>
+<tr><td>3</td><td><code>OOM: unable to create new native thread</code></td><td>Thread leak; <code>-Xss</code> quá lớn; <code>ulimit -u</code> thấp</td><td><code>jcmd &lt;pid&gt; Thread.print | grep -c 'nid'</code>; <code>ps -eLf | grep java</code></td><td>Dùng pool có cấu hình rõ (lesson 07); giảm <code>-Xss</code>; tăng ulimit</td></tr>
+<tr><td>4</td><td><code>GC overhead limit exceeded</code></td><td>GC &gt;98% CPU, gần như không giải phóng được</td><td>Heap dump + GC log tần suất Full GC</td><td><strong>Tìm leak trước</strong>; không vội tắt <code>-XX:+UseGCOverheadLimit</code> (nó chỉ che triệu chứng)</td></tr>
+<tr><td>5</td><td>Data race / visibility lạ (giá trị cũ, <code>long</code> không atomic 32-bit ngày xưa)</td><td>Thiếu happens-before (JMM)</td><td>ThreadSanitizer-like reasoning; code review <code>volatile++</code>; stress test</td><td><code>volatile</code> (visibility), <code>synchronized</code> (visibility+atomicity), <code>AtomicLong</code> (CAS)</td></tr>
+<tr><td>6</td><td>G1 log <code>to-space exhausted</code> / evacuation failure</td><td>Young gen / collection set không chứa nổi object sống (survivor quá nhỏ, allocation spike)</td><td>GC log <code>to-space exhausted</code>, pause dài đột biến</td><td>Tăng survivor (<code>-XX:SurvivorRatio</code>), tăng young size, giảm promotion pressure (sửa leak), cân nhắc <code>-XX:InitiatingHeapOccupancyPercent</code></td></tr>
+<tr><td>7</td><td>Safepoint latency spike (request "đóng băng" dù CPU không cao)</td><td>Vòng lặp không poll safepoint; JNI loop; class redefinition</td><td><code>-Xlog:safepoint=info</code>; JFR <code>safepoint</code> events</td><td>Tránh vòng lặp native dài; tách JNI; upgrade JIT behavior qua flag phù hợp</td></tr>
+<tr><td>8</td><td><code>OutOfMemoryError</code> direct buffers, heap dump vẫn trống</td><td>Direct ByteBuffer vượt <code>-XX:MaxDirectMemorySize</code> (native, ngoài heap)</td><td><code>-XX:MaxDirectMemorySize</code>; <code>jcmd &lt;pid&gt; VM.native_memory</code> (NMT)</td><td>Giảm buffer pool; bật NMT theo dõi native; sizing đúng</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout danger">
+<p><strong>Security angle</strong>: <strong>heap dump chứa dữ liệu nhạy cảm</strong> (token, số thẻ, PII — service thanh toán càng rủi ro). Không upload dump lên service online vô tình; lưu trong storage có access control, xóa sau khi điều tra xong.</p>
+</div>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="p9-1">Bảng chính — Chọn GC collector</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td>Serial (<code>-XX:+UseSerialGC</code>)</td><td>Đơn giản, footprint nhỏ nhất</td><td>STW toàn bộ, pause dài</td><td>Thấp</td><td>Throughput thấp trên nhiều core</td><td>Rất thấp</td><td>Container 1 CPU, app nhỏ, embedded</td></tr>
+<tr><td>Parallel (<code>UseParallelGC</code>)</td><td>Throughput cao (từng là default JVM trước JDK 9)</td><td>Pause lớn với heap lớn</td><td>Thấp</td><td>Throughput cao, latency kém</td><td>Thấp</td><td>Batch, ETL, nightly jobs</td></tr>
+<tr><td>G1 (default JDK 9+)</td><td>Pause mục tiêu, region-based, cân bằng</td><td>Throughput thỉnh thoảng thấp hơn Parallel; nhiều knob</td><td>Trung bình</td><td>Cân bằng</td><td>Trung bình</td><td>Đa số service production, heap 4–16GB</td></tr>
+<tr><td>ZGC</td><td>Pause ~sub-ms, scale heap tens of GB</td><td>Throughput có thể thấp hơn; cần JDK 15+ (production); memory overhead</td><td>Cao</td><td>Latency xuất sắc</td><td>Trung bình/cao (nhật ký, giám sát)</td><td>Low-latency, heap lớn, dịch vụ tương tác</td></tr>
+<tr><td>Shenandoah</td><td>Tương tự ZGC, có trong OpenJDK</td><td>Cấu hình phức tạp, maturity tùy distro</td><td>Cao</td><td>Latency tốt</td><td>Trung bình</td><td>Thay thế ZGC nếu cần</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="p9-2">Bảng phụ — Kỹ thuật tối ưu khác</h3>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th>Kỹ thuật</th><th>Advantages</th><th>Disadvantages</th><th>When to use</th></tr>
+</thead>
+<tbody>
+<tr><td>TLAB (mặc định on)</td><td>Bump-pointer allocation, gần như không contention</td><td>Lãng phí TLAB dead space chút</td><td>Giữ default</td></tr>
+<tr><td>Compressed oops (on &lt; ~32GB)</td><td>Reference 4B, cache-friendly</td><td>Tắt trên heap ≥32GB → tăng footprint</td><td>Giữ default dưới 32GB</td></tr>
+<tr><td><code>-Xms = -Xmx</code></td><td>Tránh resize pauses, ổn định RSS</td><td>Giữ RAM cố định (kể cả lúc idle)</td><td>Production service</td></tr>
+<tr><td>Escape analysis / <code>-XX:+DoEscapeAnalysis</code></td><td>Object không escape → stack alloc / scalar replace</td><td>JIT không phải lúc nào cũng tối ưu hóa được</td><td>Giữ default</td></tr>
+<tr><td>Object pooling</td><td>Ít allocation khi object nặng thật</td><td><strong>Thường KHÔNG cần với GC hiện đại</strong> — young allocation cực rẻ (TLAB); pooling thêm contention, bug state dính, complexity</td><td>Chỉ khi đo thấy pressure thật (object nặng/thường trú, hoặc pool native resource)</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<p><strong>"Object pooling là anti-pattern với GC hiện đại"</strong> là claim cần <strong>cân nhắc có điều kiện</strong>: đúng với object nhỏ/short-lived (allocation ~ns); sai khi pool giữ object nặng (large buffers, connection) hoặc khi đo bằng JFR cho thấy allocation rate thực sự gây GC overhead — hãy quyết định bằng <strong>allocation rate + JFR</strong>, không bằng cảm tính.</p>
+</div>
+
+<p><strong>Chọn theo SLA</strong>:</p>
+<ul>
+<li>Throughput là king (batch) → Parallel/G1.</li>
+<li>Latency p99/p999 (interactive, trading) → G1 với pause mục tiêu chặt, hoặc ZGC/Shenandoah.</li>
+<li>Footprint nhỏ (1 vCPU container) → Serial.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1 — Chẩn đoán OOM cho Payment Service (gần production, bắt buộc)</h3>
+
+<p><strong>Problem</strong>: service giả lập có leak <code>ThreadLocal</code> + static cache; unit test fail với OOM.</p>
+
+<p><strong>Starter code</strong>:</p>
+
+<pre><code class="language-java">// PaymentService.java
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+
+public class PaymentService {
+    // LEAK 1: ThreadLocal không remove — thread pool tái sử dụng thread (lesson 07)
+    private static final ThreadLocal&lt;List&lt;Transaction&gt;&gt; TX_BUFFER =
+            ThreadLocal.withInitial(ArrayList::new);
+
+    // LEAK 2: static cache không eviction
+    private static final java.util.Map&lt;Long, String&gt; QUOTES = new java.util.concurrent.ConcurrentHashMap&lt;&gt;();
+
+    record Transaction(long id, long amount) {}
+
+    public void process(ExecutorService pool, int tasks) throws Exception {
+        for (int i = 0; i &lt; tasks; i++) {
+            final int id = i;
+            pool.submit(() -&gt; {
+                List&lt;Transaction&gt; buf = TX_BUFFER.get();
+                buf.add(new Transaction(id, id * 100L));
+                // giả lập nhiều object hơn
+                QUOTES.put((long) id, "quote-" + id + "-".repeat(4000));
+                // BUG: không TX_BUFFER.remove() → tích lũy vô hạn theo task
+                return null;
+            });
+        }
+        pool.shutdown();
+        pool.awaitTermination(5, TimeUnit.MINUTES);
+    }
+
+    public static void main(String[] args) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(50);
+        new PaymentService().process(pool, 50_000);
+        System.out.println("OK: no OOM");
+    }
+}</code></pre>
+
+<pre><code class="language-java">// LeakyCache.java — bounded version cho phần fix
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import java.util.concurrent.TimeUnit;
+
+public class LeakyCache {
+    private static final Cache&lt;Long, String&gt; QUOTES = Caffeine.newBuilder()
+            .maximumSize(10_000)
+            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .build();
+    // ...
+}</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li>Chạy reproduce: <code>java -Xmx128m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heap.hprof PaymentService</code> → OOM.</li>
+<li>Mở heap dump, tìm dominator (<code>QUOTES</code>, <code>TX_BUFFER</code> → thread locals).</li>
+<li>Fix: <code>try/finally { TX_BUFFER.remove(); }</code> + Caffeine bounded cho <code>QUOTES</code>.</li>
+<li>Soak test 5 phút với <code>-Xmx128m</code>, chạy song song <code>jstat -gcutil &lt;pid&gt; 1000</code> → old gen ổn định.</li>
+</ol>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>Test: 10k transactions × 50 thread → không OOM, kết quả đúng.</li>
+<li>Test: sau khi task chạy xong, <code>TX_BUFFER.get()</code> rỗng (không còn transaction tích lũy).</li>
+</ul>
+
+<p><strong>Hints</strong>: <code>jcmd &lt;pid&gt; GC.heap_info</code>; so sánh <code>jstat -gcutil</code> trước/sau.</p>
+
+<p><strong>Acceptance</strong>: OOM biến mất; <code>old-gen_used</code> tăng không vượt ngưỡng (ví dụ &lt; 60% <code>O</code> trong <code>jstat -gcutil</code>); test xanh.</p>
+
+<p><strong>Extension</strong>: thêm <code>-XX:HeapDumpOnOutOfMemoryError</code> vào Dockerfile; viết runbook 1 trang (triệu chứng → lệnh chẩn đoán → fix pattern).</p>
+
+<hr>
+
+<h3 id="lab-2">Lab 2 — Thí nghiệm Garbage Collection &amp; đọc GC log</h3>
+
+<p><strong>Problem</strong>: viết <code>AllocationLab</code> allocate 3 pattern object (short-lived, medium, immortal cache), chạy với G1, đọc <code>-Xlog:gc*</code>.</p>
+
+<pre><code class="language-java">// AllocationLab.java
+import java.lang.management.*;
+
+public class AllocationLab {
+    static final java.util.List&lt;Object&gt; IMMORTAL = new java.util.ArrayList&lt;&gt;();
+
+    public static void main(String[] args) throws Exception {
+        long sink = 0;
+        long t0 = System.nanoTime();
+        for (long iter = 0; iter &lt; 20_000_000L; iter++) {
+            byte[] shortLived = new byte[64];      // dies in eden
+            sink += shortLived.length;
+            if (iter % 1000 == 0) {
+                byte[] medium = new byte[4096];    // sống qua vài GC
+                sink += medium.length;
+                IMMORTAL.add(medium);              // immortal (giới hạn để không OOM demo)
+                if (IMMORTAL.size() &gt; 2000) IMMORTAL.remove(0);
+            }
+        }
+        System.out.println("done sink=" + sink + " elapsedMs=" +
+                (System.nanoTime() - t0) / 1_000_000);
+        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            System.out.println(gc.getName() + " count=" + gc.getCollectionCount()
+                    + " timeMs=" + gc.getCollectionTime());
+        }
+    }
+}</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li>Chạy với <code>-Xmx64m</code>, <code>-Xmx256m</code>, <code>-Xmx1g</code> — đo pause p99 từ GC log.</li>
+<li>Đổi <code>-XX:MaxGCPauseMillis=50</code> vs <code>500</code> — quan sát young collection set/pause.</li>
+<li>So sánh <code>-XX:+UseSerialGC</code> vs <code>-XX:+UseG1GC</code> cùng workload bằng <code>jstat -gcutil</code> (GC time %) và log.</li>
+</ol>
+
+<pre><code class="language-bash">javac AllocationLab.java
+java -XX:+UseG1GC -Xmx256m -Xlog:gc*,gc+heap=debug:file=gc-g1.log AllocationLab
+java -XX:+UseSerialGC -Xmx256m -Xlog:gc*:file=gc-serial.log AllocationLab</code></pre>
+
+<p><strong>Test cases</strong>: script assert pause p99 &lt; threshold (ví dụ G1 với <code>MaxGCPauseMillis=200</code> → p99 &lt; 400ms trên máy local — điều chỉnh theo máy).</p>
+
+<p><strong>Acceptance</strong>: báo cáo 1 bảng <strong>"collector × pause p50/p99 × throughput (elapsed)"</strong> do chính người học đo — không copy số liệu người khác.</p>
+
+<p><strong>Extension</strong>: thêm <code>-Xlog:gc*,heap</code> và nhận diện promotion (dòng <code>Promotion</code> / tuổi object trong log G1).</p>
+
+<hr>
+
+<h3 id="lab-3">Lab 3 — Chọn collector cho hệ thống thương mại điện tử (ra quyết định)</h3>
+
+<p><strong>Problem</strong>: workload mô tả — 4 vCPU, 8GB container, allocation rate ~500MB/s giờ cao điểm, SLA p99 &lt; 200ms. Có benchmark snippet từ Lab 2 để tái hiện khi chịu tải (dùng bài toán allocate liên tục).</p>
+
+<p><strong>Starter code</strong> (memo skeleton + benchmark tái hiện tải):</p>
+
+<pre><code class="language-markdown"># Memo: Chọn GC collector cho &lt;service&gt;
+## 1. Bối cảnh &amp; SLA
+- CPU: ... | RAM container: ... | allocation rate đo được: ... MB/s
+- SLA: p99 &lt; ... ms
+## 2. Số liệu đo được (từ Lab 2)
+| Collector | pause p50 | pause p99 | elapsed (throughput) |
+|-----------|-----------|-----------|----------------------|
+| G1        |           |           |                      |
+| ZGC       |           |           |                      |
+## 3. Đề xuất flags (kèm giải thích từng flag)
+## 4. Rủi ro
+## 5. Rollback &amp; tiêu chí fail-safe
+---</code></pre>
+
+<pre><code class="language-bash"># Tái hiện tải: chạy song song 2 terminal với các flag ứng viên
+java -XX:+UseG1GC     -Xms4g -Xmx4g -XX:MaxGCPauseMillis=200 -Xlog:gc*:file=gc-g1.log     AllocationLab
+java -XX:+UseZGC      -Xms4g -Xmx4g                               -Xlog:gc*:file=gc-zgc.log  AllocationLab
+# Đo pause p50/p99 từ 2 file log rồi điền vào bảng trong memo</code></pre>
+
+<p><strong>Requirements</strong>: viết <strong>memo kỹ thuật 1 trang</strong>:</p>
+<ol>
+<li>Chọn <strong>G1 hay ZGC</strong> (hoặc Parallel nếu data chứng minh) — dựa trên <strong>số liệu đo được từ Lab 2</strong>.</li>
+<li>Flags đề xuất kèm giải thích từng flag.</li>
+<li>Rủi ro (OOM killer container nếu ergonomics sai; promotion failure; throughput drop).</li>
+<li>Kế hoạch rollback (flag cũ, canary %, tiêu chí fail-safe: "chuyển lại nếu p99 &gt; 300ms trong 10 phút" — không phải cảm tính).</li>
+</ol>
+
+<p><strong>Acceptance</strong>: memo có số liệu tự đo, có tiêu chí fail-safe (điều kiện chuyển cờ cụ thể), nêu rõ assumed load và cách tái hiện.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì</strong>:</p>
+<ul>
+<li>Đọc được GC log, dùng được <code>jstat</code> / heap dump, set được <code>-Xmx</code> <strong>có lý do</strong>.</li>
+<li>Nhận diện leak pattern: ThreadLocal, cache unbounded, listener không remove, classloader leak.</li>
+</ul>
+
+<p><strong>Staff cần sâu hơn</strong>:</p>
+<ul>
+<li>Hiểu trade-off collector <strong>theo SLA của hệ thống mình</strong> (không theo lời đồn Twitter/HN).</li>
+<li>Thiết lập <strong>baseline metrics</strong> làm gate CI/CD: GC pause p50/p99, allocation rate, old-gen promotion rate — ví dụ fail build nếu JFR benchmark vượt ngưỡng.</li>
+<li>Quyết định nâng cấp JDK major <strong>có bằng chứng</strong>: ZGC production-ready từ JDK 15, <strong>generational ZGC từ JDK 21</strong> (JEP 439) — chạy benchmark trên workload thật trước khi phê duyệt fleet-wide.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược</strong>:</p>
+<ul>
+<li><strong>Chuẩn hóa JVM flags across fleet</strong>: platform team cung cấp baseline image/flags — tránh 200 service mỗi nơi một kiểu tune.</li>
+<li><strong>Observability policy</strong>: GC log centralized, dashboard GC theo service tier, alert khi GC overhead / old-gen slope vượt ngưỡng.</li>
+<li><strong>Buy vs build</strong>: managed runtime (cloud provider GC tuning) vs engineering time tự tune — cân bằng chi phí infra (heap lớn → instance lớn) vs chi phí engineering.</li>
+<li><strong>Rủi ro tổ chức</strong>: mỗi team tự "tune" không có dữ liệu → thay bằng <strong>template runbook</strong> và <strong>game day</strong> (mô phỏng OOM trong staging, tập chẩn đoán).</li>
+</ul>
+
+<p><strong>Tranh luận bằng tình huống</strong> (không gán checklist cứng):</p>
+<blockquote class="socratic">
+<p>"Team A muốn pooling object cho performance. Bạn Senior thuyết phục họ bằng dữ liệu nào?"</p>
+</blockquote>
+
+<p>Trả lời chuẩn Staff+: <strong>allocation rate đo bằng JFR + GC log</strong> (pause contribution của young GC) + benchmark before/after — không phải cảm tính "pooling nhanh hơn". Nếu allocation rate thấp / pause đóng góp &lt; ngưỡng SLA → pooling là complexity không cần; nếu object nặng thật (buffer lớn) → cân nhắc pooling có đo.</p>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<p><em>(KHÔNG hiện đáp án — tự làm, đối chiếu với mentor/agent khi nộp)</em></p>
+
+<h3 id="cau-hieu-biet">5 câu hiểu biết</h3>
+<ol>
+<li>Phân biệt heap, metaspace, stack thread: vùng nào chứa object instance, vùng nào chứa class metadata, flag kiểm soát từng vùng?</li>
+<li>Giải thích TLAB và tại sao nó giảm contention khi allocate trong multi-thread.</li>
+<li><code>volatile</code> giải quyết vấn đề gì theo JMM và không giải quyết vấn đề gì? (Đưa ra đoạn <code>volatile int count; count++; count++</code> hai thread.)</li>
+<li>Minor GC khác major/full GC ở đâu về phạm vi quét và tác động STW?</li>
+<li>Tại sao tăng <code>-Xmx</code> có thể "chữa" OOM tạm thời nhưng không chữa được leak?</li>
+</ol>
+
+<h3 id="phan-tinh-huong">3 phân tích tình huống</h3>
+<ol start="6">
+<li>GC log: young GC mỗi 150ms, old gen tăng đều 100MB/phút, <code>jstat</code> cho thấy allocation rate 800MB/s — chẩn đoán (leak vs high allocation) và bạn làm gì tiếp theo với bằng chứng nào?</li>
+<li>Container 4 vCPU/4GB nhưng <code>-Xmx</code> default theo host 32GB → JVM nhận OOM killer từ Kubernetes. Giải thích nguyên nhân (ergonomics/<code>UseContainerSupport</code>) và cấu hình đúng.</li>
+<li>Team dùng <code>ThreadLocal&lt;DecimalFormat&gt;</code> trong pool executor lesson 07, thỉnh thoảng số tiền thanh toán sai định dạng/lệch — giải thích cơ chế (thread reuse / giá trị cũ từ task trước) và sửa.</li>
+</ol>
+
+<h3 id="thiet-he-thong">2 thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế caching layer cho catalog e-commerce 500k item, 10k QPS: chọn Caffeine bounded vs heap lớn + GC — tiêu chí đo, cấu hình, kế hoạch canh chỉnh.</li>
+<li>Thiết kế chiến lược JVM tuning &amp; observability cho 200 microservice (flags chuẩn, dashboards GC, alert on GC overhead, quy trình duyệt thay đổi flags).</li>
+</ol>
+
+<h3 id="bai-tong-hop">1 bài tổng hợp</h3>
+<ol start="11">
+<li>Viết postmortem (5 phần: timeline, impact, root cause, fix, action items) cho sự cố OOM PaymentService dựa trên PART 2/7 — yêu cầu trích dẫn bằng chứng GC log/heap dump.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards (8 Q/A)</h2>
+
+<div class="flashcard">
+  <div class="q">Q: Heap khác Metaspace thế nào?</div>
+  <div class="a">A: Heap chứa object instance (young/old, kiểm soát bởi <code>-Xmx</code>); Metaspace chứa class metadata, nằm ở native memory, kiểm soát bởi <code>-XX:MaxMetaspaceSize</code> — tăng <code>-Xmx</code> không cứu Metaspace OOM.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Stop-The-World (STW) là gì?</div>
+  <div class="a">A: Giai đoạn JVM dừng mọi mutator thread (tại safepoint) để GC bảo đảm tính nhất quán của graph reference trong lúc mark/copy.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Minor GC khác Major GC?</div>
+  <div class="a">A: Minor quét young gen (copying, nhanh, frequent); Major/Full quét old (hoặc cả heap), pause dài hơn, ít frequent hơn.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: <code>volatile</code> vs <code>AtomicLong</code>?</div>
+  <div class="a">A: <code>volatile</code>: visibility + ordering (write→read happen-before), <strong>không</strong> atomic cho compound op; <code>AtomicLong</code>: CAS cho atomic read-modify-write.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Happens-before trong 1 câu?</div>
+  <div class="a">A: Nếu A happens-before B thì mọi hiệu ứng của A nhìn thấy được ở B — dùng để suy luận an toàn dữ liệu giữa thread; thiếu edge → data race.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Trade-off chính G1 vs ZGC?</div>
+  <div class="a">A: G1 cân bằng throughput/pause (mục tiêu ms, region-based); ZGC pause sub-ms bằng read barrier, thường đổi lấy throughput/overhead, phù hợp heap rất lớn — chọn theo SLA.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Failure: <code>GC overhead limit exceeded</code> nghĩa là gì?</div>
+  <div class="a">A: GC chiếm &gt;98% CPU gần như không giải phóng được object → nghi leak, cần heap dump — <strong>không</strong> phải tắt flag là xong.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Tại sao thường không cần object pooling với GC hiện đại?</div>
+  <div class="a">A: Allocation young gen cực rẻ (TLAB bump pointer); pooling thêm contention/complexity; chỉ pooling khi <strong>đo thấy</strong> pressure thật (và cân nhắc object nặng/thường trú).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts</h3>
+<ul>
+<li>5 vùng nhớ JVM: heap (young/old), metaspace, stack thread, PC, native (+ code cache).</li>
+<li>TLAB + object lifecycle: Eden → Survivor (aging) → Old → reclaim.</li>
+<li>JMM: happen-before, volatile vs synchronized vs Atomic.</li>
+<li>STW &amp; safepoint: tại sao bắt buộc; G1/ZGC thu hẹp STW thế nào.</li>
+<li>5 collector &amp; tiêu chí chọn (throughput vs latency vs footprint).</li>
+<li>Bộ công cụ: GC log (<code>-Xlog:gc*</code>), <code>jstat</code>, <code>jcmd</code>, JFR, heap dump (MAT/VisualVM).</li>
+<li>Leak pattern: ThreadLocal trong pool, static cache unbounded, classloader leak.</li>
+</ul>
+
+<h3 id="takeaways">Takeaways</h3>
+<ol>
+<li><strong>OOM là triệu chứng</strong> — root cause thường là leak hoặc sizing sai. Luôn có bằng chứng (dump/log) trước khi đổi flag.</li>
+<li><strong>Chọn GC theo SLA</strong>, không theo lời đồn — đo pause p50/p99 + throughput trên workload thật.</li>
+<li><strong>Concurrency (lesson 07) và memory (bài này)</strong> là hai mặt của cùng một đồng xu JMM — thread pool tái sử dụng thread chính là lý do ThreadLocal leak.</li>
+</ol>
+
+<h3 id="checklist-tu-danh-gia">Checklist tự đánh giá</h3>
+<ul class="checklist" id="self-checklist">
+<li>Giải thích được flow Eden→Survivor→Old bằng sơ đồ tự vẽ.</li>
+<li>Chạy được Lab 1 (fix OOM), đọc được GC log của Lab 2.</li>
+<li>Trình bày được bảng trade-off 5 collector từ trí nhớ.</li>
+<li>Đặt được <code>-Xms/-Xmx</code> + <code>-Xlog:gc*</code> cho một service giả lập và giải thích lý do.</li>
+<li>Trả lời được 11 câu assessment (tự chấm; đáp án do mentor/agent cung cấp khi nộp).</li>
+<li>Viết được memo chọn collector cho workload cụ thể (Lab 3).</li>
+</ul>
+
+<hr>
+
+<h3 id="nguon-tham-chieu">Nguồn tham chiếu (ưu tiên tài liệu gốc)</h3>
+<ul>
+<li>Oracle HotSpot GC Generations / Java SE docs (Memory Management).</li>
+<li>JSR-133 — <em>The Java Memory Model</em> (JLS §17.4), Doug Lea et al.</li>
+<li>OpenJDK docs: G1 (JEP 248 Make G1 the Default), ZGC (JEP 377 ZGC Production, <strong>JEP 439 Generational ZGC</strong>), Shenandoah.</li>
+<li>Engineering blogs: Netflix Tech Blog, Red Hat developer blog — mô hình sự cố (ThreadLocal/cache leak, container sizing).</li>
+<li><em>Scott Oaks, "Java Performance: The Definitive Guide" (O'Reilly)</em> — measured tuning.</li>
+<li><strong>Lưu ý số liệu</strong>: các bảng pause/"trước-sau" trong bài mang tính <strong>minh họa / illustrative</strong> — luôn ghi rõ và tự đo lại (<code>jstat</code>, JFR, GC log) trên JDK &amp; workload của bạn.</li>
+</ul>
+
+<p><strong>Bài tiếp theo — Lesson 09: TypeScript Advanced Types and Generics.</strong> Bài này kết thúc chặng JVM internals; bài sau chuyển sang thế giới TypeScript — nhưng tư duy "hiểu tầng dưới trước khi tune tầng trên" vẫn áp dụng nguyên vẹn.</p>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a class="prev" href="lesson_07.html">
+    <span class="dir">← Bài trước</span>
+    Concurrency in Java: Threads, Executors, CompletableFuture
+  </a>
+  <a class="next" href="lesson_09.html">
+    <span class="dir">Bài tiếp theo →</span>
+    TypeScript Advanced Types and Generics
+  </a>
+</nav>
+
+<!-- Prism.js: core + components (java, typescript, javascript, sql, bash) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+
+<!-- Mermaid 10 -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+<script>
+(function () {
+  /* ===== 1. Sticky TOC tự động từ h2/h3 ===== */
+  function slugify(text) {
+    return text.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  var main = document.querySelector("main");
+  var headings = main ? main.querySelectorAll("h2, h3") : [];
+  var tocList = document.getElementById("toc-list");
+  var tocListMobile = document.getElementById("toc-list-mobile");
+  var items = [];
+  headings.forEach(function (h, idx) {
+    if (!h.id) h.id = slugify(h.textContent) || ("sec-" + idx);
+    var li = document.createElement("li");
+    li.className = h.tagName === "H3" ? "lv3" : "lv2";
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    if (tocList) tocList.appendChild(li);
+    if (tocListMobile) {
+      var li2 = li.cloneNode(true);
+      tocListMobile.appendChild(li2);
+    }
+    items.push({ id: h.id, el: h, links: [] });
+    if (tocList) items[items.length - 1].links.push(a);
+    if (tocListMobile) items[items.length - 1].links.push(tocListMobile.lastChild.firstChild);
+  });
+
+  function onScroll() {
+    var current = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el.getBoundingClientRect().top <= 90) current = items[i];
+    }
+    items.forEach(function (it) {
+      it.links.forEach(function (l) { l.classList.toggle("active", it === current); });
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ===== 2. Copy button trên mỗi pre ===== */
+  document.querySelectorAll("pre").forEach(function (pre) {
+    if (pre.classList.contains("mermaid")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      var text = (code || pre).innerText;
+      function done() {
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  /* ===== 3. Progress checkbox — localStorage key: lesson-8-done ===== */
+  var KEY = "lesson-8-done";
+  var cb = document.getElementById("lesson8done");
+  if (cb) {
+    try { cb.checked = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    cb.addEventListener("change", function () {
+      try {
+        if (cb.checked) localStorage.setItem(KEY, "1");
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    });
+  }
+
+  /* ===== 4. Checklist self-check (visual) ===== */
+  var checklist = document.getElementById("self-checklist");
+  if (checklist) {
+    checklist.querySelectorAll("li").forEach(function (li) {
+      li.style.cursor = "pointer";
+      li.addEventListener("click", function () { li.classList.toggle("done"); });
+    });
+  }
+
+  /* ===== 5. Flashcards toggle ===== */
+  document.querySelectorAll(".flashcard .toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".flashcard");
+      var open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+
+  /* ===== 6. Mermaid init ===== */
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      sequence: { actorMargin: 40 }
+    });
+  }
+})();
+</script>
+</body>
+</html>

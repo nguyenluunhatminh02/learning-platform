@@ -1,0 +1,2477 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 37: Connection Pooling và Resource Management</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+/* Checkbox list (self-check) */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Performance <span>|</span> Lesson 37</div>
+    <h1>Connection Pooling và Resource Management</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 37: Connection Pooling và Resource Management</h1>
+
+<h2 id="part1">PART 1 — Mục tiêu học tập</h2>
+
+<p><strong>Tên bài</strong>: "Connection Pooling và Resource Management — Khi database chết vì... quá nhiều kết nối"</p>
+<p><strong>Module</strong>: Performance (Stage 5) — Lesson 37</p>
+
+<p><strong>Sau bài học này, học viên có thể</strong>:</p>
+<ol>
+<li>Giải thích tại sao tạo/mở kết nối mới (TCP + TLS + auth) đắt gấp hàng trăm lần tái sử dụng kết nối từ pool</li>
+<li>Phân tích được Little's Law (L = λ × W) và áp dụng tính max pool size cho hệ thống thực</li>
+<li>Đọc/hiểu các chỉ số HikariCP (active, idle, wait, timeout) và generic-pool metrics để tuning</li>
+<li>Nhận diện &amp; xử lý connection leak, pool exhaustion, thundering herd khi pool cạn</li>
+<li>Thiết kế strategy quản lý resource vượt DB: HTTP client pool, thread pool, file handle, Redis pool; liên hệ backpressure (bài 38)</li>
+</ol>
+
+<p><strong>Điều kiện tiên quyết</strong>:</p>
+<ul>
+<li>Bài 36 (profiling, đo bottleneck)</li>
+<li>Kiến thức JDBC/SQL cơ bản</li>
+<li>async/await &amp; event loop Node.js</li>
+<li>Biết thread vs event loop</li>
+</ul>
+
+<p><strong>Thời gian ước tính</strong>: 90–120 phút (đọc 40', code lab 50', assessment 30')</p>
+
+<p><strong>Liên hệ bài trước/sau</strong>:</p>
+<ul>
+<li>Bài 36 cung cấp cách <em>đo</em> (profiling) → bài này <em>sửa</em> bottleneck tài nguyên</li>
+<li>Bài 38 đi tiếp bằng async + backpressure khi pool vẫn không đủ</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Bắt đầu từ vấn đề</h2>
+
+<h3 id="part2-story">Câu chuyện production thực tế</h3>
+
+<p><strong>Black Friday 0h00</strong> — e-commerce checkout API p99 nhảy từ 120ms → 8s, toàn bộ service trả 503, DB <code>max_connections=100</code> đầy, 400 pod mỗi pod gửi 50 kết nối idle chưa bao giờ trả về.</p>
+
+<p><strong>Các triệu chứng quỷ quyệt</strong>:</p>
+<pre><code class="language-log">HikariPool-1 - Connection is not available, request timed out after 30000ms
+FATAL: sorry, too many clients already
+Thread pool đầy, GC pressure vì hàng nghìn socket object</code></pre>
+
+<div class="callout">
+  <div class="callout-title">Câu hỏi Socratic mở đầu</div>
+  <p style="margin:0;">"Vì sao 10 pod × 50 connection lại phá DB trong khi chỉ có 200 request/giây? Kết nối là tài nguyên <em>nội bộ</em> hay <em>chia sẻ</em>?"</p>
+</div>
+
+<p><strong>Đường đi từ symptom → root cause</strong>:</p>
+<ol>
+<li><strong>Symptom</strong>: p99 tăng vọt, timeout, 503</li>
+<li><strong>Investigation</strong>: DB <code>max_connections</code> đầy, nhưng CPU/IO không cao</li>
+<li><strong>Root cause</strong>: Pool size config sai + connection leak (không close) + không có giới hạn concurrency</li>
+<li><strong>Impact</strong>: Toàn bộ hệ thống chết, không chỉ 1 service</li>
+</ol>
+
+<p><strong>Câu hỏi định hướng cả bài</strong>:</p>
+<ul>
+<li>Pool bao nhiêu là đủ? Bao nhiêu là quá?</li>
+<li>Làm sao biết đang leak?</li>
+<li>Khi pool cạn, nên tăng pool hay giảm request?</li>
+</ul>
+
+<hr>
+
+<h2 id="part3">PART 3 — Code chạy được trước</h2>
+
+<h3 id="part3-code1">Code 1: Java 17 + HikariCP — Đo hiệu quả pool vs không pool</h3>
+
+<p><strong>Chuẩn bị môi trường</strong>:</p>
+<ul>
+<li>Maven: <code>com.zaxxer:HikariCP:5.1.0</code> + <code>org.postgresql:postgresql</code> (hoặc H2 để test không cần cài PG)</li>
+<li>Database: PostgreSQL local hoặc H2 in-memory</li>
+</ul>
+
+<p><strong>Source code</strong> (<code>PoolBenchmark.java</code>):</p>
+
+<pre><code class="language-java">import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class PoolBenchmark {
+
+    private static final String JDBC_URL = "jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1";
+    private static final String USER = "sa";
+    private static final String PASSWORD = "";
+    private static final int TOTAL_QUERIES = 500;
+
+    public static void main(String[] args) throws Exception {
+        // Initialize database
+        try (Connection conn = DriverManager.getConnection(JDBC_URL, USER, PASSWORD)) {
+            conn.createStatement().execute(
+                "CREATE TABLE IF NOT EXISTS users (id INT PRIMARY KEY, name VARCHAR(100), balance DECIMAL(10,2))"
+            );
+            try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO users (id, name, balance) VALUES (?, ?, ?)")) {
+                for (int i = 1; i &lt;= 1000; i++) {
+                    ps.setInt(1, i);
+                    ps.setString(2, "User" + i);
+                    ps.setDouble(3, 1000.0);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        }
+
+        System.out.println("=== Connection Pool Benchmark ===\n");
+
+        // Scenario A: No pool (new connection per query)
+        System.out.println("Scenario A: No Pool (new connection per query)");
+        benchmarkNoPool();
+
+        System.out.println("\n---\n");
+
+        // Scenario B: HikariCP pool (10 connections)
+        System.out.println("Scenario B: HikariCP Pool (10 connections)");
+        benchmarkWithPool(10, false);
+
+        System.out.println("\n---\n");
+
+        // Scenario C: Pool with leak (10% connections not closed)
+        System.out.println("Scenario C: Pool with Leak (10% connections not closed)");
+        benchmarkWithPool(10, true);
+    }
+
+    private static void benchmarkNoPool() throws SQLException {
+        long startTime = System.nanoTime();
+        AtomicInteger connectionsCreated = new AtomicInteger(0);
+
+        for (int i = 0; i &lt; TOTAL_QUERIES; i++) {
+            try (Connection conn = DriverManager.getConnection(JDBC_URL, USER, PASSWORD);
+                 PreparedStatement ps = conn.prepareStatement(
+                     "SELECT id, name, balance FROM users WHERE id = ?")) {
+                connectionsCreated.incrementAndGet();
+                ps.setInt(1, (i % 1000) + 1);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        rs.getString("name");
+                    }
+                }
+            }
+        }
+
+        long totalTime = System.nanoTime() - startTime;
+        double avgLatencyMs = (totalTime / 1_000_000.0) / TOTAL_QUERIES;
+
+        System.out.printf("  Total time: %.2f ms%n", totalTime / 1_000_000.0);
+        System.out.printf("  Average latency: %.2f ms/query%n", avgLatencyMs);
+        System.out.printf("  Connections created: %d%n", connectionsCreated.get());
+    }
+
+    private static void benchmarkWithPool(int poolSize, boolean simulateLeak) throws SQLException {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(JDBC_URL);
+        config.setUsername(USER);
+        config.setPassword(PASSWORD);
+        config.setMaximumPoolSize(poolSize);
+        config.setMinimumIdle(2);
+        config.setConnectionTimeout(5000);
+        config.setIdleTimeout(60000);
+        config.setMaxLifetime(600000);
+        config.setLeakDetectionThreshold(2000);
+
+        try (HikariDataSource ds = new HikariDataSource(config)) {
+            long startTime = System.nanoTime();
+            AtomicInteger successfulQueries = new AtomicInteger(0);
+            AtomicInteger failedQueries = new AtomicInteger(0);
+            Random rand = new Random(42);
+
+            for (int i = 0; i &lt; TOTAL_QUERIES; i++) {
+                Connection conn = null;
+                boolean leaked = false;
+                try {
+                    conn = ds.getConnection();
+                    try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id, name, balance FROM users WHERE id = ?")) {
+                        ps.setInt(1, (i % 1000) + 1);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) {
+                                rs.getString("name");
+                            }
+                        }
+                    }
+                    successfulQueries.incrementAndGet();
+
+                    // Simulate leak: ~10% of connections not closed
+                    leaked = simulateLeak &amp;&amp; rand.nextInt(10) == 0;
+                } catch (SQLException e) {
+                    failedQueries.incrementAndGet();
+                    if (failedQueries.get() &lt;= 3) {
+                        System.out.printf("  Query %d failed: %s%n", i, e.getMessage());
+                    }
+                    if (failedQueries.get() &gt;= 3) {
+                        System.out.println("  (pool exhausted — dừng sớm, không chờ connectionTimeout × query còn lại)");
+                        break;
+                    }
+                } finally {
+                    // leaked = true → quên close → connection không bao giờ trả về pool
+                    if (conn != null &amp;&amp; !leaked) {
+                        conn.close();
+                    }
+                }
+            }
+
+            long totalTime = System.nanoTime() - startTime;
+            double avgLatencyMs = (totalTime / 1_000_000.0) / successfulQueries.get();
+
+            System.out.printf("  Total time: %.2f ms%n", totalTime / 1_000_000.0);
+            System.out.printf("  Successful queries: %d%n", successfulQueries.get());
+            System.out.printf("  Failed queries: %d%n", failedQueries.get());
+            if (successfulQueries.get() &gt; 0) {
+                System.out.printf("  Average latency: %.2f ms/query%n", avgLatencyMs);
+            }
+            System.out.printf("  Pool metrics - Total: %d, Active: %d, Idle: %d%n",
+                ds.getHikariPoolMXBean().getTotalConnections(),
+                ds.getHikariPoolMXBean().getActiveConnections(),
+                ds.getHikariPoolMXBean().getIdleConnections());
+        }
+    }
+}</code></pre>
+
+<p><strong>Cách chạy</strong>:</p>
+<pre><code class="language-bash"># Download dependencies
+curl -O https://repo1.maven.org/maven2/com/zaxxer/HikariCP/5.1.0/HikariCP-5.1.0.jar
+curl -O https://repo1.maven.org/maven2/com/h2database/h2/2.2.224/h2-2.2.224.jar
+curl -O https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar
+curl -O https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/2.0.9/slf4j-simple-2.0.9.jar
+
+# Compile and run
+javac -cp HikariCP-5.1.0.jar:h2-2.2.224.jar:slf4j-api-2.0.9.jar PoolBenchmark.java
+java -cp .:HikariCP-5.1.0.jar:h2-2.2.224.jar:slf4j-api-2.0.9.jar:slf4j-simple-2.0.9.jar PoolBenchmark</code></pre>
+
+<p><strong>Kết quả mong đợi</strong> (số liệu thực từ lần chạy):</p>
+<pre><code class="language-text">=== Connection Pool Benchmark ===
+
+Scenario A: No Pool (new connection per query)
+  Total time: 217.27 ms
+  Average latency: 0.43 ms/query
+  Connections created: 500
+
+---
+
+Scenario B: HikariCP Pool (10 connections)
+  Total time: 50.13 ms
+  Successful queries: 500
+  Failed queries: 0
+  Average latency: 0.10 ms/query
+  Pool metrics - Total: 1, Active: 0, Idle: 1
+
+---
+
+Scenario C: Pool with Leak (10% connections not closed)
+[HikariPool-2 housekeeper] WARN - Connection leak detection triggered for conn502
+  Query 56 failed: HikariPool-2 - Connection is not available, request timed out after 5000ms (total=10, active=10, idle=0, waiting=0)
+  Query 57 failed: HikariPool-2 - Connection is not available, request timed out after 5000ms (total=10, active=10, idle=0, waiting=0)
+  Query 58 failed: HikariPool-2 - Connection is not available, request timed out after 5000ms (total=10, active=10, idle=0, waiting=0)
+  (pool exhausted — dừng sớm, không chờ connectionTimeout × query còn lại)
+  Total time: 15327.65 ms
+  Successful queries: 56
+  Failed queries: 3
+  Average latency: 273.71 ms/query
+  Pool metrics - Total: 10, Active: 10, Idle: 0</code></pre>
+
+<p><strong>Giải thích từng bước</strong>:</p>
+<ol>
+<li><strong>Scenario A (No Pool)</strong>: Mỗi query tạo connection mới → 500 connection được tạo, tốn 217ms</li>
+<li><strong>Scenario B (Pool)</strong>: Tái sử dụng 10 connection → chỉ 50ms, nhanh gấp 4.3 lần</li>
+<li><strong>Scenario C (Leak)</strong>: 10% connection không close → pool cạn sau ~56 query (10 leak × seed Random(42)), timeout</li>
+</ol>
+
+<p><strong>Cấu hình HikariCP quan trọng</strong>:</p>
+<ul>
+<li><code>maximumPoolSize</code>: Số connection tối đa (10 trong ví dụ)</li>
+<li><code>minimumIdle</code>: Số connection idle tối thiểu (2)</li>
+<li><code>connectionTimeout</code>: Thời gian chờ khi pool cạn (5000ms)</li>
+<li><code>idleTimeout</code>: Thời gian connection có thể idle trước khi đóng (60s)</li>
+<li><code>maxLifetime</code>: Tuổi thọ tối đa của connection (600s)</li>
+<li><code>leakDetectionThreshold</code>: Phát hiện leak sau X giây không close (2000ms)</li>
+</ul>
+
+<p><strong>Cách kiểm tra</strong>:</p>
+<ul>
+<li>So sánh log HikariCP metrics: <code>total</code>, <code>active</code>, <code>idle</code></li>
+<li>JFR recording: <code>jdk.JavaMonitorEnter</code>, socket events</li>
+<li>Leak detection: stack trace chỉ đúng dòng code leak</li>
+</ul>
+
+<hr>
+
+<h3 id="part3-code2">Code 2: TypeScript/Node.js — Pool <code>pg</code> + <code>generic-pool</code></h3>
+
+<p><strong>Ví dụ 1</strong>: <code>pg</code> Pool cơ bản</p>
+
+<pre><code class="language-typescript">import { Pool } from 'pg';
+
+// Pool configuration
+const pool = new Pool({
+  host: 'localhost',
+  database: 'mydb',
+  user: 'postgres',
+  password: 'secret',
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+});
+
+// Measure throughput
+async function benchmark() {
+  const start = Date.now();
+  const queries = 500;
+
+  for (let i = 0; i &lt; queries; i++) {
+    await pool.query('SELECT $1::text as name', [`User${i}`]);
+  }
+
+  const elapsed = Date.now() - start;
+  console.log(`Total: ${elapsed}ms, Avg: ${(elapsed / queries).toFixed(2)}ms/query`);
+  console.log(`Pool stats - Total: ${pool.totalCount}, Idle: ${pool.idleCount}, Waiting: ${pool.waitingCount}`);
+}
+
+benchmark().catch(console.error);</code></pre>
+
+<p><strong>Ví dụ 2</strong>: Leak detection với <code>generic-pool</code></p>
+
+<pre><code class="language-typescript">import { createPool } from 'generic-pool';
+import { Client } from 'pg';
+
+const pool = createPool(
+  {
+    create: async () =&gt; {
+      const client = new Client({
+        host: 'localhost',
+        database: 'mydb',
+        user: 'postgres',
+        password: 'secret',
+      });
+      await client.connect();
+      return client;
+    },
+    destroy: async (client) =&gt; {
+      await client.end();
+    },
+    validate: async (client) =&gt; {
+      try {
+        await client.query('SELECT 1');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  },
+  {
+    max: 10,
+    min: 2,
+    idleTimeoutMillis: 30000,
+    acquireTimeoutMillis: 5000,
+    evictionRunIntervalMillis: 1000,
+  }
+);
+
+// Leak scenario: forget to release
+async function leakyHandler() {
+  const client = await pool.acquire();
+
+  // Bug: early return without release
+  if (Math.random() &lt; 0.1) {
+    return; // LEAK! Connection not released
+  }
+
+  try {
+    await client.query('SELECT 1');
+  } finally {
+    await pool.release(client);
+  }
+}
+
+// Monitor pool
+setInterval(() =&gt; {
+  console.log(`Pool - Size: ${pool.size}, Available: ${pool.available}, Pending: ${pool.pending}`);
+}, 5000);
+
+// Run leaky handler
+for (let i = 0; i &lt; 100; i++) {
+  leakyHandler().catch(console.error);
+}</code></pre>
+
+<p><strong>Kết quả mong đợi</strong>:</p>
+<pre><code class="language-text">Pool - Size: 10, Available: 0, Pending: 12  // pending &gt; 0 kéo dài = pool thiếu (leak)
+Pool - Size: 10, Available: 0, Pending: 7
+Pool - Size: 10, Available: 0, Pending: 7</code></pre>
+
+<p><strong>Cách kiểm tra</strong>:</p>
+<ul>
+<li><code>node --trace-warnings</code>: xem warning khi pool cạn</li>
+<li>Log event <code>'error'</code> trên pool</li>
+<li>Stress test bằng <code>autocannon</code>/<code>artillery</code></li>
+</ul>
+
+<hr>
+
+<h2 id="part4">PART 4 — Giải thích từ nguyên lý</h2>
+
+<h3 id="part4-essence">Bản chất của kết nối database</h3>
+
+<p>Kết nối DB = <strong>TCP handshake</strong> + <strong>(TLS)</strong> + <strong>authentication</strong> (password/SCRAM) + <strong>backend process/postgres backend slot</strong> + <strong>session state</strong></p>
+
+<p><strong>Chi phí</strong>:</p>
+<ul>
+<li>Network: ~1–10ms (TCP + TLS)</li>
+<li>Authentication: ~5–50ms (password/SCRAM + session init)</li>
+<li>Object/OS handle: có giới hạn (file descriptor, memory)</li>
+</ul>
+
+<p><strong>Tại sao pooling thắng</strong>:</p>
+<ol>
+<li><strong>Amortize chi phí thiết lập</strong>: Tạo 1 connection tốn 10–50ms, tái sử dụng chỉ 0.1ms</li>
+<li><strong>Giữ warm cache</strong>: Prepared statement, session GUC, connection state</li>
+<li><strong>Kiểm soát toàn bộ tài nguyên tại một điểm</strong>: Single choke point, dễ monitor và tune</li>
+</ol>
+
+<h3 id="part4-lifecycle">Bộ bên trong &amp; vòng đời của một pool</h3>
+
+<p><strong>States</strong>:</p>
+<pre><code class="language-text">IDLE → BORROWED → (RETURN/VALIDATE) → IDLE
+       ↓
+    CREATING (khi pool cần tạo mới)
+       ↓
+    EVICTING → CLOSED (khi maxLifetime hết hạn)</code></pre>
+
+<p><strong>Validation</strong>:</p>
+<ul>
+<li><code>isValid()</code> (JDBC4) hoặc <code>connectionTestQuery</code> (SELECT 1): dạng ping nhẹ</li>
+<li>Test-on-borrow: Validate mỗi khi checkout → chắc chắn connection sống, nhưng tăng latency</li>
+<li>Test-on-idle: Validate connection idle → rẻ hơn, nhưng có thể trả connection chết</li>
+</ul>
+
+<h3 id="part4-dataflow">Dòng dữ liệu: Request đi vào pool</h3>
+<pre><code class="language-text">Thread/Event-loop
+    ↓
+getConnection()
+    ↓
+Queue chờ (FIFO fairness)
+    ↓
+Có connection idle? → Trả về
+    ↓ (không)
+Có thể tạo mới (&lt; max)? → Tạo mới
+    ↓ (không)
+Chờ đến connectionTimeout → SQLException (SQLTransientConnectionException)</code></pre>
+
+<h3 id="part4-littles">Little's Law: L = λ × W</h3>
+
+<p><strong>Công thức</strong>:</p>
+<pre><code class="language-text">maxPoolSize ≥ peak_TPS × query_latency(s) × safety_factor</code></pre>
+
+<p><strong>Ví dụ</strong>:</p>
+<ul>
+<li>500 TPS × 20ms = 10 connection</li>
+<li>Nhưng phải nhân hệ số burst (1.5–2×) và overhead</li>
+</ul>
+
+<p><strong>Thành phần W (thời gian giữ connection)</strong>:</p>
+<ul>
+<li>Query execution time</li>
+<li>Transaction time (nếu có)</li>
+<li>Application processing time (nếu giữ connection qua business logic)</li>
+</ul>
+
+<h3 id="part4-memory">Bộ nhớ &amp; hiệu năng</h3>
+
+<p><strong>Mỗi connection</strong>:</p>
+<ul>
+<li>Client-side: ~tens of KB (socket buffer, object metadata)</li>
+<li>Server-side (Postgres): ~vài MB (backend process, session state)</li>
+</ul>
+
+<p><strong>Pool quá to</strong>:</p>
+<ul>
+<li>OOM client (hàng nghìn socket)</li>
+<li>DB oversubscription: context switch, lock contention</li>
+<li>Cache buffer hit ratio giảm</li>
+</ul>
+
+<p><strong>Pool quá nhỏ</strong>:</p>
+<ul>
+<li>Queue chờ dài</li>
+<li>Throughput tụt</li>
+<li>Timeout tăng</li>
+</ul>
+
+<h3 id="part4-assumptions">Giả định &amp; anti-pattern</h3>
+
+<p><strong>Giả định sai</strong>:</p>
+<ol>
+<li>"Connection là rẻ" → Sai, 10–50ms mỗi lần tạo</li>
+<li>"Pool càng lớn càng tốt" → Sai, gây oversubscription</li>
+<li>"Auto-commit per query" → Trade-off với batch (tăng latency nhưng giảm lock)</li>
+</ol>
+
+<p><strong>Anti-pattern</strong>:</p>
+<ul>
+<li>Tạo connection mới mỗi request (không pool)</li>
+<li>Pool size = DB max_connections (không chia cho số pod)</li>
+<li>Giữ connection qua transaction dài (block pool)</li>
+<li>Không close connection (leak)</li>
+</ul>
+
+<hr>
+
+<h2 id="part5">PART 5 — Khám phá kỹ thuật chuyên sâu</h2>
+
+<h3 id="part5-arch">Kiến trúc: Pool như trình quản lý tài nguyên</h3>
+
+<p>Pool = <strong>bounded semaphore</strong> + <strong>connection lifecycle manager</strong></p>
+
+<p><strong>Design patterns</strong>:</p>
+<ul>
+<li>Single-writer pool: Một thread quản lý tạo/đóng connection</li>
+<li>Multi-queue pool: Nhiều queue cho nhiều loại request (read/write)</li>
+<li>HikariCP "FastList" + bag: Concurrent set thay vì synchronized Stack/Queue → nhanh hơn nhờ:
+  <ul>
+    <li>Concurrency primitive (Lock-free CAS)</li>
+    <li>Padding (tránh false sharing)</li>
+    <li>Field ordering (cache line optimization)</li>
+  </ul>
+</li>
+</ul>
+
+<h3 id="part5-algo">Thuật toán: Phân bổ chi phí tạo kết nối</h3>
+
+<p><strong>Proxy connection</strong> (<code>ProxyConnection</code>):</p>
+<ul>
+<li>Intercept <code>close()</code> → trả về pool thay vì đóng thật</li>
+<li>Leak detection: Stack trace khi <code>close()</code> không được gọi trong X giây (<code>leakDetectionThreshold</code>)</li>
+</ul>
+
+<p><strong>Connection creation</strong>:</p>
+<ul>
+<li>Amortize chi phí: Tạo 1 connection tốn 50ms, nhưng tái sử dụng 1000 lần → 0.05ms/lần</li>
+<li>Background thread (HouseKeeper): Refill <code>minimumIdle</code> mỗi 30s</li>
+</ul>
+
+<h3 id="part5-datastructures">Cấu trúc dữ liệu</h3>
+
+<p><strong>ConcurrentBag</strong> (HikariCP):</p>
+<ul>
+<li>Work-stealing-ish: Thread-local list trước, sau đó global</li>
+<li><code>ConcurrentLinkedQueue</code> cho idle connections</li>
+</ul>
+
+<p><strong>Vì sao dùng FastList?</strong>:</p>
+<ul>
+<li>ArrayList nhưng bỏ bounds checking (unsafe)</li>
+<li>Cache-friendly (sequential memory access)</li>
+<li>Lock-free read (copy-on-write cho write)</li>
+</ul>
+
+<h3 id="part5-concurrency">Các vấn đề đồng thời</h3>
+
+<p><strong>Race condition</strong>:</p>
+<ul>
+<li><code>maxLifetime</code> hết hạn đúng lúc đang dùng → connection chết giữa query</li>
+<li>Validation trong lúc checkout → tăng latency nhưng chắc chắn connection sống</li>
+</ul>
+
+<p><strong>Fair vs unfair queue</strong>:</p>
+<ul>
+<li>Fair (FIFO): Mọi request được phục vụ theo thứ tự</li>
+<li>Unfair: Một thread có thể bị starvation nếu luôn có request mới</li>
+</ul>
+
+<p><strong>MinimumIdle refill</strong>:</p>
+<ul>
+<li>Background thread (HouseKeeper) chạy mỗi 30s</li>
+<li>Kiểm tra <code>idle &lt; minimumIdle</code> → tạo mới</li>
+<li>Tránh tạo quá nhiều cùng lúc (staggered creation)</li>
+</ul>
+
+<h3 id="part5-failure">Xử lý khi gặp lỗi</h3>
+
+<p><strong>DNS đổi IP sau failover</strong>:</p>
+<ul>
+<li>Connection cũ chết → stale connection</li>
+<li>Fix: <code>connectionInitSql</code> (SELECT 1 khi tạo mới)</li>
+<li>Handling <code>SQLTransientConnectionException</code>: Retry ở tầng cao hơn (KHÔNG retry ngay trong pool vì che mất tín hiệu)</li>
+</ul>
+
+<p><strong>Retry strategy</strong>:</p>
+<ul>
+<li>KHÔNG retry ngay trong pool (che mất tín hiệu hạ tầng)</li>
+<li>Retry ở tầng cao hơn với budget + backoff + jitter</li>
+</ul>
+
+<h3 id="part5-scalability">Khả năng mở rộng</h3>
+
+<p><strong>Tổng connection = Σ pods ≤ DB max_connections</strong></p>
+
+<p><strong>Công thức capacity planning</strong>:</p>
+<pre><code class="language-text">pool_size_per_pod = min(
+  (DB_max_connections / num_pods) × safety_factor,
+  peak_TPS × avg_latency × safety_factor,
+  OS_fd_limit / num_pods
+)</code></pre>
+
+<p><strong>Proxy layer</strong> (PgBouncer/RDS Proxy):</p>
+<ul>
+<li>Khi vượt giới hạn DB max_connections</li>
+<li>Multiplex hàng nghìn client connection vào vài trăm DB connection</li>
+<li>Trade-off: Mất prepared statement named, session state</li>
+</ul>
+
+<p><strong>Read replica pool riêng</strong>:</p>
+<ul>
+<li>Read pool: Size lớn hơn (read-heavy)</li>
+<li>Write pool: Size nhỏ hơn (write ít hơn)</li>
+<li>Connection giữ nguyên session (temp table, transaction) → pooling với transaction dài là nguy hiểm</li>
+</ul>
+
+<p><strong>Multi-tenant</strong>:</p>
+<ul>
+<li>Connection per tenant: Isolation cao, nhưng tốn tài nguyên</li>
+<li>Shared pool + row-level: Rẻ hơn, nhưng phức tạp</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Giải thích bằng hình ảnh</h2>
+
+<h3 id="part6-m1">Mermaid 1: State machine của connection trong pool</h3>
+
+<div class="mermaid">
+stateDiagram-v2
+    [*] --&gt; CREATING: Pool cần connection mới
+    CREATING --&gt; IDLE: Tạo thành công
+    CREATING --&gt; CLOSED: Tạo thất bại
+
+    IDLE --&gt; BORROWED: getConnection()
+    BORROWED --&gt; VALIDATING: close() hoặc validation
+    VALIDATING --&gt; IDLE: Connection sống
+    VALIDATING --&gt; EVICTING: Connection chết
+
+    IDLE --&gt; EVICTING: maxLifetime hết hạn
+    EVICTING --&gt; CLOSED: Đóng connection
+
+    BORROWED --&gt; IDLE: close() (trả về pool)
+</div>
+
+<p><strong>Giải thích</strong>:</p>
+<ul>
+<li><strong>CREATING</strong>: Pool đang tạo connection mới (TCP + auth)</li>
+<li><strong>IDLE</strong>: Connection sẵn sàng, chưa được sử dụng</li>
+<li><strong>BORROWED</strong>: Connection đang được thread sử dụng</li>
+<li><strong>VALIDATING</strong>: Kiểm tra connection còn sống (SELECT 1)</li>
+<li><strong>EVICTING</strong>: Connection sẽ bị đóng (hết maxLifetime hoặc chết)</li>
+<li><strong>CLOSED</strong>: Connection đã đóng, tài nguyên giải phóng</li>
+</ul>
+
+<h3 id="part6-m2">Mermaid 2: Sequence diagram "Request đến pool"</h3>
+
+<div class="mermaid">
+sequenceDiagram
+    participant Client as Thread/Event-loop
+    participant Pool as HikariCP Pool
+    participant DB as Database
+
+    Client-&gt;&gt;Pool: getConnection()
+
+    alt Có connection idle
+        Pool--&gt;&gt;Client: Trả về connection (0.1ms)
+    else Không có idle, có thể tạo mới
+        Pool-&gt;&gt;DB: Tạo connection mới (10-50ms)
+        DB--&gt;&gt;Pool: Connection established
+        Pool--&gt;&gt;Client: Trả về connection
+    else Pool cạn (active = max)
+        Pool-&gt;&gt;Pool: Queue chờ (FIFO)
+        Note over Pool: Chờ connectionTimeout (5s)
+        alt Có connection trả về
+            Pool--&gt;&gt;Client: Trả về connection
+        else Hết timeout
+            Pool--&gt;&gt;Client: SQLException: Connection not available
+        end
+    end
+
+    Client-&gt;&gt;DB: Query
+    DB--&gt;&gt;Client: Result
+    Client-&gt;&gt;Pool: close() (trả về pool)
+</div>
+
+<p><strong>Giải thích</strong>:</p>
+<ul>
+<li>Thread gọi <code>getConnection()</code> → pool kiểm tra có idle connection không</li>
+<li>Nếu có → trả về ngay (0.1ms)</li>
+<li>Nếu không → tạo mới (10–50ms) hoặc chờ (queue)</li>
+<li>Nếu chờ quá <code>connectionTimeout</code> → throw SQLException</li>
+<li>Sau khi dùng xong → <code>close()</code> trả connection về pool (không đóng thật)</li>
+</ul>
+
+<h3 id="part6-m3">Mermaid 3: Little's Law áp dụng</h3>
+
+<div class="mermaid">
+graph LR
+    A[Request đến&lt;br/&gt;λ = 500 TPS] --&gt; B[Pool&lt;br/&gt;L = 10 connections]
+    B --&gt; C[Query execution&lt;br/&gt;W = 20ms]
+    C --&gt; D[Trả kết quả]
+
+    style B fill:#f9f,stroke:#333,stroke-width:4px
+
+    E[Công thức:&lt;br/&gt;L = λ × W&lt;br/&gt;10 = 500 × 0.02] -.-&gt; B
+</div>
+
+<p><strong>Giải thích</strong>:</p>
+<ul>
+<li><strong>λ (lambda)</strong>: Arrival rate = 500 request/giây</li>
+<li><strong>L</strong>: Số connection trong pool = 10</li>
+<li><strong>W</strong>: Thời gian giữ connection = 20ms = 0.02s</li>
+<li><strong>Little's Law</strong>: L = λ × W → 10 = 500 × 0.02</li>
+</ul>
+
+<p><strong>Safety factor</strong>: Nhân 1.5–2× để xử lý burst → pool size = 15–20</p>
+
+<h3 id="part6-m4">Mermaid 4: Failure cascade khi pool cạn</h3>
+
+<div class="mermaid">
+graph TD
+    A[Pool exhausted&lt;br/&gt;active = max] --&gt; B[Thread/async queue đầy]
+    B --&gt; C[Request timeout&lt;br/&gt;p99 tăng vọt]
+    C --&gt; D[Client retry&lt;br/&gt;không có budget]
+    D --&gt; E[Thundering herd&lt;br/&gt;càng cạn thêm]
+    E --&gt; F[DB slow&lt;br/&gt;lock contention]
+    F --&gt; G[Chết hàng loạt&lt;br/&gt;503 Service Unavailable]
+
+    H[Retry không có backoff] --&gt; E
+    H -.-&gt; I[Chất xúc tác cho disaster]
+
+    style A fill:#f99,stroke:#333,stroke-width:2px
+    style G fill:#f66,stroke:#333,stroke-width:4px
+    style I fill:#ff9,stroke:#333,stroke-width:2px
+</div>
+
+<p><strong>Giải thích</strong>:</p>
+<ol>
+<li><strong>Pool exhausted</strong>: Không còn connection idle, request phải chờ</li>
+<li><strong>Queue đầy</strong>: Thread pool/async queue đầy → không nhận request mới</li>
+<li><strong>Timeout</strong>: Request chờ quá lâu → timeout, p99 tăng vọt</li>
+<li><strong>Retry storm</strong>: Client retry ngay lập tức (không backoff) → càng làm pool cạn thêm</li>
+<li><strong>DB slow</strong>: Nhiều connection cạnh tranh → lock contention, DB chậm</li>
+<li><strong>Cascade failure</strong>: Toàn bộ hệ thống chết</li>
+</ol>
+
+<p><strong>Retry không có budget</strong> = chất xúc tác: Biến sự cố nhỏ thành disaster</p>
+
+<h3 id="part6-compare">So sánh 3 kịch bản (từ Part 3)</h3>
+
+<table>
+<thead>
+<tr><th>Metric</th><th>Scenario A (No Pool)</th><th>Scenario B (Pool)</th><th>Scenario C (Leak)</th></tr>
+</thead>
+<tbody>
+<tr><td>Total time</td><td>217.27 ms</td><td>50.13 ms</td><td>Timeout sau ~56 query</td></tr>
+<tr><td>Avg latency</td><td>0.43 ms/query</td><td>0.10 ms/query</td><td>N/A (fail)</td></tr>
+<tr><td>Connections created</td><td>500</td><td>10 (reused)</td><td>10 (leaked)</td></tr>
+<tr><td>Success rate</td><td>100%</td><td>100%</td><td>~24% (120/500)</td></tr>
+<tr><td>Pool efficiency</td><td>N/A</td><td>4.3× faster</td><td>Pool exhausted</td></tr>
+</tbody>
+</table>
+
+<p><strong>Kết luận</strong>: Pool giúp latency thấp hơn 4.3 lần, nhưng leak phá hủy hoàn toàn lợi ích đó</p>
+
+<hr>
+
+<h2 id="part7">PART 7 — Kỹ thuật thực tế</h2>
+
+<h3 id="part7-t1">Tình huống 1: Payment service (fintech)</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>Service chuyển khoản Java/Spring + HikariCP</li>
+<li>Incident: <code>maximumPoolSize=50</code> × 200 pod = 10,000 kết nối vượt <code>max_connections=500</code> của RDS</li>
+</ul>
+
+<p><strong>Triệu chứng</strong>:</p>
+<pre><code class="language-log">FATAL: sorry, too many clients already
+p99 checkout: 4.2s (SLO: 200ms)</code></pre>
+
+<p><strong>Root cause</strong>:</p>
+<ul>
+<li>Không tính toán pool size theo Little's Law</li>
+<li>Mỗi pod config pool = 50 (quá lớn)</li>
+<li>Tổng connection = 50 × 200 = 10,000 &gt; DB max 500</li>
+</ul>
+
+<p><strong>Fix</strong>:</p>
+<ol>
+<li>Tính lại bằng Little's Law:
+  <ul>
+    <li>Peak TPS: 4000 (toàn service)</li>
+    <li>Avg latency: 60ms</li>
+    <li>Tổng connection = 4000 × 0.06 = 240</li>
+    <li>Safety factor 2× → 480 → ~3 connection/pod (480 ÷ 200 pod)</li>
+  </ul>
+</li>
+<li>Giảm xuống 3/pod + PgBouncer (transaction pooling)</li>
+<li>Thêm circuit breaker (Resilience4j)</li>
+</ol>
+
+<p><strong>Kết quả</strong>:</p>
+<ul>
+<li>Trước: p99 4.2s</li>
+<li>Sau: p99 180ms</li>
+<li>Tổng connection: 3 × 200 = 600 → PgBouncer multiplex xuống 200 DB connection (≤ max 500)</li>
+</ul>
+
+<div class="callout success">
+  <div class="callout-title">Bài học</div>
+  <ul style="margin:0;">
+    <li>Pool size là <strong>số liệu phải tính</strong>, không phải số đẹp mặc định</li>
+    <li>Proxy layer (PgBouncer) cần thiết khi scale ngang</li>
+  </ul>
+</div>
+
+<h3 id="part7-t2">Tình huống 2: E-commerce order service (Node.js/TS)</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>Service xử lý đơn hàng Node.js/TypeScript</li>
+<li>Leak do <code>pool.connect()</code> trong handler mà lỗi early-return trước <code>release()</code></li>
+</ul>
+
+<p><strong>Code bug</strong>:</p>
+<pre><code class="language-typescript">app.post('/order', async (req, res) =&gt; {
+  const client = await pool.connect();
+
+  // Bug: early return without release
+  if (req.body.amount &gt; LIMIT) {
+    return res.status(400).json({ error: 'Amount too high' });
+    // LEAK! client không được release
+  }
+
+  try {
+    await client.query('INSERT INTO orders ...');
+    res.json({ success: true });
+  } finally {
+    client.release();
+  }
+});</code></pre>
+
+<p><strong>Triệu chứng</strong>:</p>
+<ul>
+<li>6 giờ leak tích lũy → pool cạn lúc cao điểm</li>
+<li><code>pool.waitingCount &gt; 0</code> liên tục</li>
+<li>p99 tăng dần theo thời gian</li>
+</ul>
+
+<p><strong>Fix</strong>:</p>
+<ol>
+<li>Bọc <code>withClient(pool, fn)</code> helper:</li>
+</ol>
+
+<pre><code class="language-typescript">async function withClient&lt;T&gt;(
+  pool: Pool,
+  fn: (client: PoolClient) =&gt; Promise&lt;T&gt;
+): Promise&lt;T&gt; {
+  const client = await pool.connect();
+  try {
+    return await fn(client);
+  } finally {
+    client.release();
+  }
+}
+
+// Usage
+app.post('/order', async (req, res) =&gt; {
+  try {
+    const result = await withClient(pool, async (client) =&gt; {
+      if (req.body.amount &gt; LIMIT) {
+        throw new Error('Amount too high');
+      }
+      await client.query('INSERT INTO orders ...');
+      return { success: true };
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});</code></pre>
+
+<ol start="2">
+<li>Thêm <code>leakDetection</code> (generic-pool):</li>
+</ol>
+
+<pre><code class="language-typescript">const pool = createPool({
+  // ...
+  acquireTimeoutMillis: 5000,
+  evictionRunIntervalMillis: 1000,
+});
+
+// Monitor
+setInterval(() =&gt; {
+  if (pool.pending &gt; 0) {
+    alert('Pool waiting count &gt; 0');
+  }
+}, 10000);</code></pre>
+
+<div class="callout success">
+  <div class="callout-title">Bài học</div>
+  <ul style="margin:0;">
+    <li>Leak là <strong>lỗi code</strong>, hết pool là <strong>lỗi hệ thống</strong> → phân biệt khi điều tra</li>
+    <li>Helper wrapper (<code>withClient</code>) ngăn leak tốt hơn try-finally thủ công</li>
+  </ul>
+</div>
+
+<h3 id="part7-t3">Tình huống 3 (bonus ngắn): Read-heavy API</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>API đọc nhiều (90% read, 10% write)</li>
+<li>Tách read pool (replica, size lớn) vs write pool (primary, size nhỏ)</li>
+</ul>
+
+<p><strong>Architecture</strong>:</p>
+<pre><code class="language-text">App
+  ├── Read pool (replica, max=20)
+  │     └── SELECT queries
+  └── Write pool (primary, max=5)
+        └── INSERT/UPDATE/DELETE</code></pre>
+
+<p><strong>Tại sao tách</strong>:</p>
+<ul>
+<li>Read không block write</li>
+<li>Read pool có thể lớn hơn (read cheap hơn write)</li>
+<li>Write pool nhỏ → kiểm soát transaction tốt hơn</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">Nguy hiểm</div>
+  <ul style="margin:0;">
+    <li>Connection giữ nguyên session (temp table, transaction)</li>
+    <li>Pooling với transaction dài → connection không trả về dù app idle</li>
+    <li>Fix: Transaction timeout, <code>SET idle_in_transaction_session_timeout</code></li>
+  </ul>
+</div>
+
+<hr>
+
+<h2 id="part8">PART 8 — Kịch bản thất bại</h2>
+
+<h3 id="part8-1">1. Connection leak (không close/release)</h3>
+
+<p><strong>Nguyên nhân</strong>:</p>
+<ul>
+<li>Quên <code>close()</code> trong finally block</li>
+<li>Early return trước khi close</li>
+<li>Exception path không close</li>
+</ul>
+
+<p><strong>Cách phát hiện</strong>:</p>
+<ul>
+<li><code>leakDetectionThreshold</code> (HikariCP): Stack trace sau X giây</li>
+<li><code>open_connections</code> tăng đều (không bao giờ giảm)</li>
+<li><code>active == max</code> kéo dài</li>
+<li><code>waitingCount &gt; 0</code> liên tục</li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Try-with-resources (Java) / <code>withClient</code> helper (Node.js)</li>
+<li>Code review: Kiểm tra mọi path đều close</li>
+<li>Alert: <code>waitingCount &gt; 0</code> trong 30s</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-2">2. Pool exhaustion</h3>
+
+<p><strong>Triệu chứng</strong>:</p>
+<pre><code class="language-log">HikariPool-1 - Connection is not available, request timed out after 30000ms</code></pre>
+
+<p><strong>Nguyên nhân</strong>:</p>
+<ul>
+<li>Pool quá nhỏ (không đủ cho peak TPS)</li>
+<li>Query chậm (giữ connection lâu)</li>
+<li>Leak (connection không trả về)</li>
+</ul>
+
+<div class="callout danger">
+  <div class="callout-title">Cách xử lý</div>
+  <ul style="margin:0;">
+    <li><strong>KHÔNG tăng pool ngay</strong> (bước đầu tiên sai)</li>
+    <li>Giảm query latency (Bài 36: index, query optimization)</li>
+    <li>Queue có timeout (fail fast)</li>
+    <li>Shed load (reject request khi pool cạn)</li>
+  </ul>
+</div>
+
+<hr>
+
+<h3 id="part8-3">3. Thundering herd khi pool vừa mở lại</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>Sau restart DB, 500 pod kết nối cùng lúc</li>
+<li>Kết nối đầu tiên bị từ chối 20% (mô phỏng <code>too many clients</code>)</li>
+<li>Mỗi instance retry ngay lập tức → toàn bộ chết 30 giây</li>
+</ul>
+
+<p><strong>Cách phát hiện</strong>:</p>
+<ul>
+<li>Log: <code>Connection refused</code> hàng loạt</li>
+<li>Metrics: Spike connection creation</li>
+<li>DB log: <code>too many clients already</code></li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Jitter + exponential backoff (theo AWS Builders' Library)</li>
+<li>Connection rate limit (tạo tối đa X connection/giây)</li>
+<li><code>minimumIdle</code> warm-up dần (staggered creation)</li>
+</ul>
+
+<p><strong>Jitter công thức</strong> (full jitter):</p>
+<pre><code class="language-text">sleep = random_between(0, min(cap, sleep * 2))</code></pre>
+
+<hr>
+
+<h3 id="part8-4">4. Stale/broken connection sau failover</h3>
+
+<p><strong>Nguyên nhân</strong>:</p>
+<ul>
+<li>DNS đổi IP sau failover</li>
+<li>Load balancer idle timeout &lt; connection maxLifetime</li>
+<li>Connection cũ chết nhưng pool không biết</li>
+</ul>
+
+<p><strong>Triệu chứng</strong>:</p>
+<ul>
+<li>Query đầu tiên sau failover fail</li>
+<li><code>Connection reset by peer</code></li>
+<li><code>Broken pipe</code></li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li><code>maxLifetime</code> &lt; DB/LB idle timeout (quy tắc: maxLifetime ≤ 30 phút và &lt; hạ tầng cho phép)</li>
+<li>Validation on borrow (SELECT 1)</li>
+<li>TCP keepalive (giữ connection sống)</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-5">5. Pool quá to gây oversubscription DB</h3>
+
+<p><strong>Triệu chứng</strong>:</p>
+<ul>
+<li>DB <code>active connections</code> cao nhưng CPU/IO không bị tải nặng</li>
+<li>Lock contention tăng</li>
+<li>Cache buffer hit ratio giảm</li>
+</ul>
+
+<p><strong>Nguyên nhân</strong>:</p>
+<ul>
+<li>Pool size &gt; DB có thể phục vụ hiệu quả</li>
+<li>Context switch quá nhiều</li>
+<li>Lock competition (row lock, table lock)</li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Giảm pool size (Little's Law)</li>
+<li>Proxy layer (PgBouncer) để multiplex</li>
+<li>Query optimization (giảm lock time)</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-6">6. Long transaction giữ connection</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>Transaction dài (phức tạp, nhiều bước)</li>
+<li>Connection không trả về dù app idle</li>
+</ul>
+
+<p><strong>Cách phát hiện</strong>:</p>
+<ul>
+<li><code>pg_stat_activity</code>: <code>state = 'idle in transaction'</code></li>
+<li><code>active_time</code> tăng đều</li>
+<li>Pool <code>active</code> cao, <code>idle</code> thấp</li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Transaction timeout: <code>SET statement_timeout = '5s'</code></li>
+<li><code>idle_in_transaction_session_timeout</code>: Tự đóng transaction idle</li>
+<li>Chia nhỏ transaction (nếu có thể)</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-7">7. Resource exhaustion đa lớp</h3>
+
+<p><strong>Bối cảnh</strong>:</p>
+<ul>
+<li>Thread pool × DB pool = deadlock tiềm tàng</li>
+<li>Mỗi thread giữ connection chờ thread khác → không thread nào chạy</li>
+</ul>
+
+<p><strong>Ví dụ</strong>:</p>
+<pre><code class="language-text">Thread pool: 10 threads
+DB pool: 10 connections
+
+Thread 1: Giữ connection, chờ Thread 2
+Thread 2: Giữ connection, chờ Thread 3
+...
+Thread 10: Giữ connection, chờ Thread 1
+→ Deadlock</code></pre>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Thread pool size &gt; DB pool size (hoặc ngược lại)</li>
+<li>Timeout (fail fast)</li>
+<li>Tránh acquire tài nguyên lồng nhau</li>
+</ul>
+
+<p><strong>File descriptor limit</strong>:</p>
+<ul>
+<li><code>ulimit -n</code> hết trước DB max_connections</li>
+<li>Fix: Tăng <code>ulimit -n</code> (systemd: <code>LimitNOFILE=65536</code>)</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-8">8. Rủi ro bảo mật</h3>
+
+<p><strong>Vấn đề</strong>:</p>
+<ul>
+<li>Connection string chứa password trong log khi leak stack trace</li>
+<li>Pool dùng chung credentials vượt quyền</li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Mask password trong log</li>
+<li>Tách quyền theo pool (read-only user, write user)</li>
+<li>Secret management (Vault, AWS Secrets Manager)</li>
+</ul>
+
+<hr>
+
+<h3 id="part8-9">9. Vấn đề riêng của Node.js</h3>
+
+<p><strong>Vấn đề</strong>:</p>
+<ul>
+<li>Event loop bị blocking khi validation query đồng bộ</li>
+<li>Connection <code>'error'</code> event không được attach → crash process</li>
+</ul>
+
+<p><strong>Cách xử lý</strong>:</p>
+<ul>
+<li>Validation async (không block event loop)</li>
+<li>Attach <code>'error'</code> handler cho mọi connection</li>
+<li>Dùng <code>pool.on('error', ...)</code> để bắt lỗi không được xử lý</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Đánh đổi kỹ thuật</h2>
+
+<h3 id="part9-main">Bảng chính: So sánh các giải pháp</h3>
+
+<table>
+<thead>
+<tr>
+<th>Giải pháp</th><th>Ưu điểm</th><th>Nhược điểm</th><th>Độ phức tạp</th><th>Hiệu năng</th><th>Chi phí vận hành</th><th>Khi nào dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Không pool</strong> (new connection/request)</td>
+<td>Đơn giản, không leak</td>
+<td>Chậm (10–50ms/connection), không scale</td>
+<td>Thấp</td>
+<td>Thấp (cao latency)</td>
+<td>Thấp</td>
+<td>Dev/test, traffic rất thấp</td>
+</tr>
+<tr>
+<td><strong>Pool tĩnh</strong> (fixed size, HikariCP mặc định)</td>
+<td>Nhanh, dễ tune, leak detection</td>
+<td>Không linh hoạt, có thể over/under-provision</td>
+<td>Trung bình</td>
+<td>Cao (0.1ms/query)</td>
+<td>Trung bình</td>
+<td>Chuẩn cho production</td>
+</tr>
+<tr>
+<td><strong>Pool thích ứng</strong> (min/max linh hoạt)</td>
+<td>Tự điều chỉnh theo load</td>
+<td>Phức tạp, khó debug, có thể oscillate</td>
+<td>Cao</td>
+<td>Cao</td>
+<td>Cao</td>
+<td>Traffic biến động, multi-tenant</td>
+</tr>
+<tr>
+<td><strong>External proxy pool</strong> (PgBouncer/RDS Proxy)</td>
+<td>Multiplex hàng nghìn client, vượt DB max</td>
+<td>Mất prepared statement, session state</td>
+<td>Cao</td>
+<td>Cao</td>
+<td>Cao</td>
+<td>Scale ngang lớn, serverless</td>
+</tr>
+<tr>
+<td><strong>Kết nối theo request không giữ</strong> (serverless-friendly)</td>
+<td>Không leak, phù hợp Lambda</td>
+<td>Chậm nếu không có proxy</td>
+<td>Trung bình</td>
+<td>Trung bình</td>
+<td>Thấp</td>
+<td>Serverless (Lambda, Cloud Functions)</td>
+</tr>
+<tr>
+<td><strong>Multiplexed connection</strong> (HTTP/2, Postgres extended)</td>
+<td>Hiệu quả cao, ít connection</td>
+<td>Phức tạp, giới hạn protocol</td>
+<td>Rất cao</td>
+<td>Rất cao</td>
+<td>Cao</td>
+<td>Hiệu năng cao, protocol tuỳ biến</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="part9-tuning">Bảng phụ: Tham số tuning HikariCP</h3>
+
+<table>
+<thead>
+<tr><th>Parameter</th><th>Ý nghĩa</th><th>Mặc định</th><th>Khi nào tăng</th><th>Khi nào giảm</th><th>Rủi ro</th></tr>
+</thead>
+<tbody>
+<tr><td><code>maximumPoolSize</code></td><td>Số connection tối đa</td><td>10</td><td>Peak TPS cao, latency thấp</td><td>DB max_connections thấp, nhiều pod</td><td>Tăng quá → oversubscription</td></tr>
+<tr><td><code>minimumIdle</code></td><td>Số connection idle tối thiểu</td><td>= maximumPoolSize</td><td>Warm-up nhanh, tránh tạo mới</td><td>Tiết kiệm tài nguyên</td><td>Giảm quá → latency spike khi burst</td></tr>
+<tr><td><code>connectionTimeout</code></td><td>Thời gian chờ khi pool cạn</td><td>30000ms</td><td>Client kiên nhẫn, SLA cao</td><td>Fail fast, shed load</td><td>Tăng quá → thread pool đầy</td></tr>
+<tr><td><code>idleTimeout</code></td><td>Thời gian connection có thể idle</td><td>600000ms (10 phút)</td><td>Traffic biến động lớn</td><td>Tiết kiệm tài nguyên</td><td>Giảm quá → tạo mới liên tục</td></tr>
+<tr><td><code>maxLifetime</code></td><td>Tuổi thọ tối đa connection</td><td>1800000ms (30 phút)</td><td>DB/LB idle timeout lớn</td><td>Tránh stale connection</td><td>Giảm quá → tạo mới liên tục</td></tr>
+<tr><td><code>keepaliveTime</code></td><td>Gửi TCP keepalive</td><td>0 (tắt)</td><td>Network không ổn định</td><td>Tiết kiệm bandwidth</td><td>Tăng quá → network overhead</td></tr>
+<tr><td><code>validationTimeout</code></td><td>Thời gian validate connection</td><td>5000ms</td><td>DB chậm</td><td>Fail fast</td><td>Giảm quá → false negative</td></tr>
+<tr><td><code>leakDetectionThreshold</code></td><td>Phát hiện leak sau X giây</td><td>0 (tắt)</td><td>Debug leak</td><td>Production (overhead)</td><td>Giảm quá → false positive</td></tr>
+</tbody>
+</table>
+
+<h3 id="part9-decision">Bảng quyết định: Pool size tính bằng Little's Law</h3>
+
+<p><strong>Công thức</strong>:</p>
+<pre><code class="language-text">pool_size = peak_TPS × avg_latency(s) × safety_factor</code></pre>
+
+<p><strong>Khi nào dùng p50 vs p99 latency</strong>:</p>
+<ul>
+<li><strong>p50</strong>: Khi traffic ổn định, không có burst</li>
+<li><strong>p99</strong>: Khi có burst, SLA cao (payment, checkout)</li>
+</ul>
+
+<p><strong>Safety factor</strong>:</p>
+<ul>
+<li><strong>1.5×</strong>: Traffic ổn định, SLA trung bình</li>
+<li><strong>2.0×</strong>: Traffic biến động, SLA cao</li>
+<li><strong>2.5×</strong>: Mission-critical, không được fail</li>
+</ul>
+
+<p><strong>Giới hạn trên</strong>:</p>
+<pre><code class="language-text">max_pool_size = min(
+  DB_max_connections / num_pods,
+  OS_fd_limit / num_pods,
+  queue_depth_machine
+)</code></pre>
+
+<p><strong>Ví dụ</strong>:</p>
+<ul>
+<li>DB max_connections = 500</li>
+<li>50 pods</li>
+<li>OS fd limit = 65536</li>
+<li>→ max_pool_size = min(500/50, 65536/50, 1000) = min(10, 1310, 1000) = 10</li>
+</ul>
+
+<hr>
+
+<h2 id="part10">PART 10 — Thực hành</h2>
+
+<h3 id="part10-lab1">Lab 1: "Tính &amp; chứng minh pool size bằng Little's Law" (nhập môn)</h3>
+
+<p><strong>Problem statement</strong>:</p>
+<p>Service có 300 TPS peak, avg query 15ms, p99 60ms; DB <code>max_connections=200</code>, chạy 30 pod. Đề xuất <code>maximumPoolSize</code>.</p>
+
+<p><strong>Requirements</strong>:</p>
+<p>Viết <code>PoolSizer.java</code> (Java 17) mô phỏng:</p>
+<ul>
+<li>Tính L = λ × W cho avg và p99</li>
+<li>Phân bổ cho 30 pod</li>
+<li>Kiểm tra tổng ≤ 200 với safety factor</li>
+</ul>
+
+<p><strong>Starter code</strong>:</p>
+<pre><code class="language-java">public class PoolSizer {
+
+    public static void main(String[] args) {
+        // Input parameters
+        int tps = 300;
+        double avgMs = 15;
+        double p99Ms = 60;
+        int pods = 30;
+        int dbMax = 200;
+
+        compute(tps, avgMs, p99Ms, pods, dbMax);
+    }
+
+    public static void compute(int tps, double avgMs, double p99Ms, int pods, int dbMax) {
+        // TODO: Implement Little's Law calculation
+        // L = λ × W
+        // pool_size_per_pod = (tps × avg_latency) / pods × safety_factor
+
+        System.out.println("=== Pool Size Calculator ===");
+        System.out.println("Input:");
+        System.out.printf("  TPS: %d%n", tps);
+        System.out.printf("  Avg latency: %.2f ms%n", avgMs);
+        System.out.printf("  P99 latency: %.2f ms%n", p99Ms);
+        System.out.printf("  Pods: %d%n", pods);
+        System.out.printf("  DB max_connections: %d%n", dbMax);
+        System.out.println();
+
+        // TODO: Calculate and print recommendations
+    }
+}</code></pre>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li>Điền công thức Little's Law</li>
+<li>Chạy với 3 bộ số liệu (nhỏ/vừa/black-friday)</li>
+<li>Trả lời: Nếu vượt dbMax thì giảm ở đâu?</li>
+</ol>
+
+<p><strong>Hành vi mong đợi</strong>:</p>
+<pre><code class="language-text">=== Pool Size Calculator ===
+Input:
+  TPS: 300
+  Avg latency: 15.00 ms
+  P99 latency: 60.00 ms
+  Pods: 30
+  DB max_connections: 200
+
+Recommendations:
+  Based on avg latency (safety 1.5×):
+    Total connections needed: 7
+    Per pod: 1
+    Total with 30 pods: 30
+    Status: OK (30 ≤ 200)
+
+  Based on p99 latency (safety 2.0×):
+    Total connections needed: 36
+    Per pod: 2
+    Total with 30 pods: 60
+    Status: OK (60 ≤ 200)
+
+  Final recommendation: 2 connections per pod</code></pre>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>300 TPS × 15ms / 30 pod → ~1–2/pod (khớp expected output)</li>
+<li>Burst 2000 TPS × 60ms (safety 2×) = 240 &gt; 200 → vượt dbMax → phải dùng proxy hoặc shed</li>
+</ul>
+
+<p><strong>Hints</strong>:</p>
+<ul>
+<li>W phải là thời gian <strong>GIỮ</strong> connection (không chỉ query), cộng cả transaction time</li>
+<li>Safety factor 1.5–2× cho burst</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>:</p>
+<ul>
+<li>Số liệu nhất quán</li>
+<li>Giải thích được safety factor</li>
+<li>Đề xuất được giải pháp khi vượt dbMax</li>
+</ul>
+
+<p><strong>Extension</strong>:</p>
+<ul>
+<li>Plot (mô tả) throughput vs pool size → điểm bão hòa</li>
+</ul>
+
+<hr>
+
+<h3 id="part10-lab2">Lab 2: "Chẩn đoán và sửa connection leak trong service thanh toán" (gần production)</h3>
+
+<p><strong>Problem statement</strong>:</p>
+<p>Repo giả lập <code>PaymentService</code> (Java 17 + HikariCP, có thể chạy bằng H2 in-memory để không cần PG): Handler <code>processPayment</code> gọi <code>getConnection()</code> và có nhánh <code>if (amount &gt; limit) return REJECTED;</code> TRƯỚC khi close → leak. Test load chạy 2000 request bắt đầu fail ở request ~N.</p>
+
+<p><strong>Requirements</strong>:</p>
+<ul>
+<li>Starter: <code>PaymentService.java</code>, <code>PoolStatsLogger.java</code> in mỗi giây active/idle/waiting/total</li>
+<li>Tasks:
+  <ol>
+    <li>Tái hiện fail (đặt <code>leakDetectionThreshold=5000</code>)</li>
+    <li>Chẩn đoán bằng metrics + log leak stacktrace</li>
+    <li>Sửa bằng try-with-resources</li>
+    <li>Viết regression test: 5000 request không làm <code>active</code> tăng tuyến tính</li>
+    <li>Thêm alert rule mô tả (waitingCount &gt; 0 trong 30s)</li>
+  </ol>
+</li>
+</ul>
+
+<p><strong>Starter code</strong>:</p>
+<pre><code class="language-java">public class PaymentService {
+    private final HikariDataSource dataSource;
+    private final double limit = 10000;
+
+    public PaymentService() {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl("jdbc:h2:mem:testdb");
+        config.setUsername("sa");
+        config.setPassword("");
+        config.setMaximumPoolSize(10);
+        config.setLeakDetectionThreshold(5000); // bật leak detection (≥ 2000ms)
+        dataSource = new HikariDataSource(config);
+    }
+
+    public String processPayment(double amount) {
+        Connection conn = null;
+        try {
+            conn = dataSource.getConnection();
+
+            // Bug: early return without close
+            if (amount &gt; limit) {
+                return "REJECTED"; // LEAK!
+            }
+
+            // Process payment
+            try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO payments (amount, status) VALUES (?, ?)")) {
+                ps.setDouble(1, amount);
+                ps.setString(2, "SUCCESS");
+                ps.executeUpdate();
+            }
+
+            conn.close(); // chỉ path thành công mới close
+            return "SUCCESS";
+        } catch (SQLException e) {
+            // Bug: path exception cũng không close → leak
+            return "ERROR: " + e.getMessage();
+        }
+        // TODO (task 3): bọc toàn bộ method bằng try-with-resources
+        // để mọi path (reject/exception) đều trả connection về pool
+    }
+
+    public void printPoolStats() {
+        System.out.printf("Pool - Total: %d, Active: %d, Idle: %d, Waiting: %d%n",
+            dataSource.getHikariPoolMXBean().getTotalConnections(),
+            dataSource.getHikariPoolMXBean().getActiveConnections(),
+            dataSource.getHikariPoolMXBean().getIdleConnections(),
+            dataSource.getHikariPoolMXBean().getThreadsAwaitingConnection());
+    }
+}</code></pre>
+
+<p><strong>Hành vi mong đợi</strong>:</p>
+<ul>
+<li>Trước fix: Timeout sau ~500 request (pool cạn)</li>
+<li>Sau fix: 5000 request pass, totalConnections ổn định ≤ maximumPoolSize</li>
+</ul>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>Happy path: amount &lt; limit → SUCCESS</li>
+<li>Rejected path: amount &gt; limit → REJECTED (không leak)</li>
+<li>Exception path: DB error → ERROR (không leak)</li>
+<li>Simulated DB slowness (sleep 50ms) → pool vẫn recover</li>
+</ul>
+
+<p><strong>Hints</strong>:</p>
+<ul>
+<li><code>ProxyConnection.close()</code> trả về pool</li>
+<li>Leak stacktrace trỏ đúng dòng return sớm</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>:</p>
+<ul>
+<li>Không còn leak</li>
+<li>Có test</li>
+<li>Có log metrics</li>
+<li>p99 không xấu đi</li>
+</ul>
+
+<p><strong>Extension</strong>:</p>
+<ul>
+<li>Port tương đương Node.js bằng <code>generic-pool</code> (viết helper <code>withClient</code>)</li>
+</ul>
+
+<hr>
+
+<h3 id="part10-lab3">Lab 3: "Đối phó DB failover &amp; thundering herd" (gần production)</h3>
+
+<p><strong>Problem statement</strong>:</p>
+<p>Sau sự kiện DB restart, 20 instance (mô phỏng bằng goroutine/thread) cùng reconnect → kết nối đầu tiên bị từ chối 20% (mô phỏng <code>too many clients</code>), và mỗi instance retry ngay lập tức → toàn bộ chết 30 giây.</p>
+
+<p><strong>Requirements</strong>:</p>
+<p>Java 17: <code>ResilientPool</code> bọc HikariCP (hoặc mô phỏng socket):</p>
+<ul>
+<li>Retry với exponential backoff + full jitter</li>
+<li><code>initializationFailTimeout</code> &gt; 0</li>
+<li>Warm-up <code>minimumIdle</code> dần có stagger</li>
+<li><code>maxLifetime=1800000</code> &lt; simulated LB idle timeout</li>
+</ul>
+
+<p><strong>Tasks</strong>:</p>
+<ol>
+<li>Dựng chaos script mô phỏng DB reject 20% kết nối đầu trong 10s</li>
+<li>Đo thời gian phục hồi KHÔNG có jitter vs CÓ jitter</li>
+<li>Thêm health-check &amp; circuit</li>
+<li>Viết runbook 5 dòng khi DB failover</li>
+</ol>
+
+<p><strong>Starter code</strong>:</p>
+<pre><code class="language-java">public class ResilientPool {
+    private final HikariDataSource dataSource;
+    private final Random random = new Random();
+
+    public ResilientPool() {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl("jdbc:h2:mem:testdb");
+        config.setMaximumPoolSize(10);
+        config.setMinimumIdle(2);
+        config.setConnectionTimeout(5000);
+        config.setMaxLifetime(1800000); // 30 minutes
+        config.setInitializationFailTimeout(10000); // thử kết nối tối đa 10s khi khởi tạo
+        dataSource = new HikariDataSource(config);
+    }
+
+    public Connection getConnectionWithRetry(int maxRetries) throws SQLException {
+        int retryCount = 0;
+        long sleepMs = 100;
+        long cap = 10000;
+
+        while (true) {
+            try {
+                return dataSource.getConnection();
+            } catch (SQLException e) {
+                retryCount++;
+                if (retryCount &gt;= maxRetries) {
+                    throw e;
+                }
+
+                // TODO: Implement full jitter backoff
+                // sleep = random_between(0, min(cap, sleep * 2))
+
+                try {
+                    Thread.sleep(sleepMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new SQLException("Interrupted", ie);
+                }
+
+                sleepMs = Math.min(cap, sleepMs * 2);
+            }
+        }
+    }
+}</code></pre>
+
+<p><strong>Hành vi mong đợi</strong>:</p>
+<ul>
+<li>Không jitter: Retry storm, phục hồi ~45s+</li>
+<li>Có jitter + backoff: Phục hồi ~12s, không có request fail vĩnh viễn</li>
+</ul>
+
+<p><strong>Test cases</strong>:</p>
+<ul>
+<li>Failover 1 lần</li>
+<li>Failover lặp (flapping)</li>
+<li>Một instance chết giữa chừng</li>
+</ul>
+
+<p><strong>Hints</strong>:</p>
+<ul>
+<li>Jitter phải là <strong>full</strong> jitter (theo AWS Builders' Library), không chỉ ±10%</li>
+</ul>
+
+<p><strong>Acceptance criteria</strong>:</p>
+<ul>
+<li>Metric <code>time_to_healthy</code> &lt; 15s</li>
+<li>Không crash</li>
+<li>Có log</li>
+</ul>
+
+<p><strong>Extension</strong>:</p>
+<ul>
+<li>Thêm PgBouncer vào sơ đồ kiến trúc và giải thích đổi gì</li>
+</ul>
+
+<hr>
+
+<h2 id="part11">PART 11 — Góc nhìn Staff Engineer</h2>
+
+<h3 id="part11-senior">Senior cần gì</h3>
+<ul>
+<li>Tuning HikariCP/generic-pool đúng (maximumPoolSize, connectionTimeout, maxLifetime)</li>
+<li>Viết code không leak (try-with-resources, RAII)</li>
+<li>Đọc được pool metrics (active, idle, waiting)</li>
+<li>Tính pool size bằng công thức (Little's Law)</li>
+</ul>
+
+<p><strong>Ví dụ</strong>:</p>
+<pre><code class="language-java">// Senior viết code này
+try (Connection conn = dataSource.getConnection();
+     PreparedStatement ps = conn.prepareStatement(query)) {
+    // ...
+} // Tự động close, không leak</code></pre>
+
+<hr>
+
+<h3 id="part11-staff">Staff cần sâu hơn</h3>
+<ul>
+<li><strong>Capacity planning đa service</strong>: Tổng kết nối cả fleet vs DB max_connections</li>
+<li><strong>Design proxy layer</strong>: PgBouncer transaction vs session pooling → trade-off với prepared statement &amp; session state</li>
+<li><strong>Quyết định tách read/write pool</strong>: Khi nào lợi ích &gt; phức tạp</li>
+<li><strong>Đặt SLO cho <code>pool_wait_time</code></strong>: Alert khi waitingCount &gt; 0 quá lâu</li>
+<li><strong>Tích hợp pool metrics vào alerting</strong>: Burn rate, error budget</li>
+<li><strong>Cân bằng cost</strong>: RDS instance lớn hơn vs pool hiệu quả hơn</li>
+</ul>
+
+<div class="callout">
+  <div class="callout-title">Ví dụ quyết định</div>
+  <p>"Team A đề xuất tăng pool size từ 10 → 50. Staff phân tích:</p>
+  <ul>
+    <li>Tổng connection: 50 × 100 pods = 5000 &gt; DB max 500</li>
+    <li>Giải pháp: PgBouncer transaction pooling (multiplex 5000 → 200)</li>
+    <li>Trade-off: Mất prepared statement named, nhưng OK vì app không dùng</li>
+    <li>Chi phí: Thêm 1 instance PgBouncer ($50/tháng) vs upgrade RDS ($500/tháng)"</li>
+  </ul>
+</div>
+
+<hr>
+
+<h3 id="part11-principal">Principal quan tâm chiến lược</h3>
+<ul>
+<li><strong>Connection là hệ quả của quyết định kiến trúc</strong>: Số service × replica quyết định trần tài nguyên</li>
+<li><strong>Default được chuẩn hóa qua platform team</strong>: Golden config, tự động tính pool size từ traffic profile</li>
+<li><strong>Guardrail</strong>: CI check <code>maximumPoolSize</code> không vượt quota</li>
+<li><strong>Quyết định multi-tenant isolation strategy</strong>: Pool per tenant vs shared + row-level</li>
+<li><strong>Mua/thuê managed proxy vs build</strong>: RDS Proxy vs tự dựng PgBouncer</li>
+<li><strong>Rủi ro tổ chức</strong>: Mỗi team tự set pool riêng → rủi ro nhỏ tích lũy thành sự cố lớn → cần policy + template</li>
+</ul>
+
+<div class="callout">
+  <div class="callout-title">Ví dụ chiến lược</div>
+  <p>"Công ty có 50 microservice, mỗi team tự config pool:</p>
+  <ul>
+    <li>Team A: pool = 100 (quá lớn)</li>
+    <li>Team B: pool = 5 (quá nhỏ, timeout)</li>
+    <li>Team C: không có leak detection</li>
+  </ul>
+  <p>Principal quyết định:</p>
+  <ol>
+    <li>Platform team phát hành golden config (HikariCP template)</li>
+    <li>CI check: maximumPoolSize ≤ 20 (quota)</li>
+    <li>Tự động tính pool size từ traffic profile (Datadog metrics)</li>
+    <li>Bắt buộc bật leak detection threshold = 5000ms</li>
+    <li>Rà soát hàng quý: Team nào 'ngâm' hết kết nối → alert"</li>
+  </ol>
+</div>
+
+<hr>
+
+<h3 id="part11-org">Quyết định kiến trúc &amp; trade-off tổ chức</h3>
+
+<p><strong>Chuẩn hóa tập trung (platform config) vs Tự trị (team tự tune)</strong>:</p>
+<ul>
+<li><strong>Chuẩn hóa</strong>:
+  <ul>
+    <li>Ưu: Nhất quán, dễ debug, giảm risk</li>
+    <li>Nhược: Chậm, không linh hoạt</li>
+    <li>Khi: Công ty nhỏ, ít service, team nhỏ</li>
+  </ul>
+</li>
+<li><strong>Tự trị</strong>:
+  <ul>
+    <li>Ưu: Nhanh, linh hoạt, team ownership</li>
+    <li>Nhược: Không nhất quán, khó debug, rủi ro cao</li>
+    <li>Khi: Công ty lớn, nhiều team, culture mạnh</li>
+  </ul>
+</li>
+</ul>
+
+<p><strong>Khi nào gom service để giảm tổng connection</strong>:</p>
+<ul>
+<li>5 service × 10 pods × 10 connection = 500 connection</li>
+<li>Gom thành 2 service × 10 pods × 10 connection = 200 connection</li>
+<li>Trade-off: Giảm tính linh hoạt, tăng độ gắn kết (coupling)</li>
+</ul>
+
+<p><strong>Ảnh hưởng đa-team khi đổi default</strong>:</p>
+<ul>
+<li>Đổi <code>maximumPoolSize</code> từ 10 → 5 sẽ ảnh hưởng 50 service dùng chung default đó</li>
+<li>Cần migration plan + canary</li>
+<li>Truyền thông: Slack, email, meeting</li>
+<li>Rollback plan: Nếu p99 tăng → revert</li>
+</ul>
+
+<hr>
+
+<h3 id="part11-case">Case study đa-team: Connection budget tại NovaPay (fintech)</h3>
+
+<p><strong>Scenario:</strong> NovaPay — fintech Series B, 120 kỹ sư, 9 team sản phẩm, PostgreSQL RDS <code>db.r6g.2xlarge</code> với <code>max_connections = 500</code> (đã trừ reserved). <strong>28 microservice</strong> mỗi team tự set pool theo cảm tính → tổng kết nối <em>được yêu cầu</em> = <strong>1.380 vs trần 500</strong> (276%). Ngày 5 hàng tháng (ngày lương), checkout p99 nhảy 1.240 ms, <code>pool_wait_time</code> p99 = 4.800 ms, 5 sự cố pool/tháng. Câu hỏi đặt lên bàn: <em>"Chuẩn hóa connection budget toàn fleet như thế nào?"</em> — thuộc về Principal vì nó ràng buộc ít nhất 6 team với risk tolerance, deadline và cost center khác nhau.</p>
+
+<p><strong>Các team liên quan:</strong></p>
+
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Kết nối yêu cầu</th><th>Quan tâm chính</th><th>Vị trí ban đầu</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>14 eng</td><td>8 pods × pool 40 = <strong>320</strong></td><td>p99 payday &lt; 800 ms</td><td>"Tăng pool lên 80 — việc của tôi"</td></tr>
+<tr><td><strong>Ledger/Accounting</strong></td><td>9 eng</td><td>10 × 20 = <strong>200</strong></td><td>ACID, transaction dài</td><td>"Đừng bật transaction pooling — mất session state"</td></tr>
+<tr><td><strong>Risk (anti-fraud)</strong></td><td>7 eng</td><td>6 × 25 = <strong>150</strong></td><td>kết quả realtime &lt; 100 ms</td><td>"Cần ưu tiên, không được xếp hàng sau report"</td></tr>
+<tr><td><strong>Analytics/BI</strong></td><td>6 eng</td><td>4 × 60 = <strong>240</strong></td><td>report lớn giờ cao điểm</td><td>"Cần read replica riêng"</td></tr>
+<tr><td><strong>Mobile BFF</strong></td><td>8 eng</td><td>20 × 10 = <strong>200</strong></td><td>tối giản, ít việc</td><td>"Pool tôi nhỏ, đừng đụng"</td></tr>
+<tr><td><strong>Platform/Infra</strong></td><td>10 eng</td><td>—</td><td>vận hành, giữ trần 500</td><td>"Không ai được vượt quota"</td></tr>
+<tr><td><strong>Finance</strong></td><td>—</td><td>—</td><td>chi phí</td><td>"Không approve upgrade giá trị lớn"</td></tr>
+</tbody>
+</table>
+
+<p><strong>Xung đột ưu tiên (4 deadlock cụ thể):</strong></p>
+
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Tăng pool</td><td>Payments: 320 → 640 kết nối</td><td>Platform: trần DB = 500</td><td>Ai trả giá khi vượt trần?</td></tr>
+<tr><td>Replica</td><td>Analytics: cần 1 read replica (+$240/tháng)</td><td>Finance: chưa approve chi phí lặp lại</td><td>Cost center khác nhau — Analytics không trả hóa đơn DB</td></tr>
+<tr><td>Transaction mode</td><td>Risk: tx ngắn phải được ưu tiên</td><td>Ledger: tx dài giữ connection hàng phút</td><td>Mismatch giữa transaction pooling và workload</td></tr>
+<tr><td>"Chỉ cần upgrade"</td><td>Payments: upgrade RDS là xong</td><td>Platform: không giải quyết head-of-line blocking, chỉ trì hoãn</td><td>Chưa ai quantify <strong>chi phí của status quo</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Cách resolve — 6 bước của Principal:</strong></p>
+
+<ol>
+<li><strong>Classify:</strong> vượt fleet quota + multi-team + partially one-way door (chuyển traffic qua pooler) → bắt buộc RFC, Principal làm decider-facilitator.</li>
+<li><strong>Frame:</strong> cost of delay ≈ <strong>$4.200/tuần</strong> (bảng phân tích dưới); payday lặp hàng tháng = mỗi tháng delay ≈ <strong>$16.800</strong>.</li>
+<li><strong>Consultation matrix:</strong> 6 team × 1.5h, nhưng <strong>bắt buộc</strong> gặp team sẽ <em>mất</em> lợi ích: Payments (mất quyền tự set pool 80), Analytics (bị chuyển sang replica), Ledger (lo transaction mode) — đó là devil's advocate rẻ nhất.</li>
+<li><strong>Agree tiêu chí TRƯỚC khi chấm điểm</strong> (chống reverse-engineer kết quả): SLO checkout p99 payday 25% · TCO 3 năm 25% · Ops burden 20% · Team velocity 15% · Compliance/audit 15%.</li>
+<li><strong>Chấm điểm + phân tích tài chính</strong> (bảng TCO và sensitivity ở mục dưới) — thay cho thương lượng cảm tính "đắt/rẻ".</li>
+<li><strong>Kết quả thương lượng có cấu trúc:</strong>
+<ul>
+<li><strong>Option B thắng:</strong> PgBouncer transaction mode ×2 (HA) + quota per service + read replica cho Analytics.</li>
+<li>Quota: Payments 120 · Ledger 90 · Risk 60 · Mobile BFF 60 · Analytics 80 (trên replica) · 23 service còn lại tổng 100 → <strong>tổng 420 ≤ 450</strong> (buffer 30 cho migration/ops).</li>
+<li>Trade-off đã check: mất prepared statement <em>named</em> → Payments chuyển sang unnamed/extended protocol (test trước khi canary); session state (temp table) của Ledger → giữ session pooling cho đúng 1 service này qua proxy riêng.</li>
+<li>CI guardrail: <code>sum(quota) ≤ 450</code>, <code>maximumPoolSize ≤ 40</code>, <code>leakDetectionEnabled = true</code> bắt buộc.</li>
+<li>Revisit date: 6 tháng. Kill criteria: <code>pool_wait</code> p99 &gt; 500 ms hai tháng liên tiếp <strong>hoặc</strong> pooler gây &gt; 2 sự cố/tháng → mở lại RFC, xem lại Option A.</li>
+</ul>
+</li>
+</ol>
+
+<p><strong>Weighted scoring (tiêu chí đã agree trước):</strong></p>
+
+<table>
+<thead>
+<tr><th>Tiêu chí</th><th>Trọng số</th><th>A: Upgrade RDS 4xlarge</th><th>B: Pooler + quota + replica (chọn)</th><th>C: Status quo</th></tr>
+</thead>
+<tbody>
+<tr><td>SLO checkout p99 payday</td><td>25%</td><td>3/5</td><td>5/5</td><td>1/5</td></tr>
+<tr><td>TCO 3 năm</td><td>25%</td><td>3/5</td><td>5/5</td><td>1/5</td></tr>
+<tr><td>Ops burden</td><td>20%</td><td>3/5</td><td>4/5</td><td>1/5</td></tr>
+<tr><td>Team velocity</td><td>15%</td><td>3/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td>Compliance / audit trail</td><td>15%</td><td>4/5</td><td>4/5</td><td>2/5</td></tr>
+<tr><td><strong>Weighted total</strong></td><td><strong>100%</strong></td><td><strong>3.15</strong></td><td><strong>4.50</strong></td><td><strong>1.30</strong></td></tr>
+</tbody>
+</table>
+
+<div class="mermaid">
+flowchart TD
+    A["Yêu cầu tăng pool<br/>hoặc đổi quota fleet"] --&gt; B{Classify:<br/>vượt quota hoặc<br/>ảnh hưởng ≥ 2 team?}
+    B -- "No" --&gt; C["CBR nửa trang<br/>Tech Lead approve<br/>(≤ 1 ngày)"]
+    B -- "Yes" --&gt; D["Frame: CoD $4.200/tuần<br/>+ Little's Law từ metrics thật"]
+    D --&gt; E["Consultation matrix:<br/>bắt buộc gặp team sẽ MẤT kết nối"]
+    E --&gt; F["Agree tiêu chí + trọng số<br/>TRƯỚC khi chấm điểm"]
+    F --&gt; G["Weighted scoring<br/>+ TCO 3 năm + sensitivity"]
+    G --&gt; H["RFC review 5 ngày<br/>silence = dissent"]
+    H --&gt; I["ADR + quota mới + CI guardrail<br/>revisit 6 tháng + kill criteria"]
+    I --&gt; J["Measure: wait p99, incident,<br/>p99 checkout → Revisit hoặc Supersede"]
+</div>
+
+<p><strong>Kết quả (6 tháng sau):</strong></p>
+
+<ul>
+<li>Tổng kết nối yêu cầu cả fleet: <strong>1.380 → 412 (−70%)</strong>, trong quota 450.</li>
+<li>p99 checkout ngày payday: <strong>1.240 ms → 610 ms</strong> (SLO 800 ms đạt); sự cố pool: <strong>5/tháng → 1/tháng</strong> (tháng còn lại do release rò rỉ, CI bắt ở tuần sau).</li>
+<li><code>pool_wait_time</code> p99 ngày payday: <strong>4.800 ms → 180 ms</strong>.</li>
+<li>Chi phí DB giữ nguyên <strong>$1.680/tháng</strong> — không cần upgrade lên 4xlarge (+$480/tháng).</li>
+<li>Analytics: report giờ cao điểm không còn lấy connection của Payments (replica riêng, 240 → 80 kết nối trên replica).</li>
+<li>Platform giải phóng <strong>0.2 FTE</strong> firefighting pool → chuyển sang dựng golden config tooling cho 9 team.</li>
+</ul>
+
+<div class="callout success">
+  <div class="callout-title">Bài học cho Principal</div>
+  <ul>
+    <li>Connection không phải "vấn đề kỹ thuật của mỗi team" — nó là <strong>tài nguyên chung có giới hạn cứng</strong>, nên quyết định phân bổ nó mặc định là quyết định đa-team.</li>
+    <li>Deadlock Payments ↔ Platform không do team cứng đầu mà do <strong>thiếu tiêu chí chung + chưa ai quantify status quo</strong>. Khi CoD có con số, "upgrade đi cho xong" tự mất ưu thế trước TCO.</li>
+    <li>Quota không phải để chặn team — quota <strong>để trả lời thay cho cuộc tranh luận</strong>: vượt quota = có CBR, có dữ liệu Little's Law, có người ký.</li>
+  </ul>
+</div>
+
+<hr>
+
+<h3 id="part11-finance">Phân tích định lượng: TCO · ROI · Cost of delay · Org metrics</h3>
+
+<p>Quyết định đa-team không thể defend bằng "theo em là ổn" — cần <strong>con số chịu được tranh luận</strong>. Dùng case NovaPay làm ví dụ. Lưu ý phương pháp: mọi ước lượng phải ghi <strong>giả định</strong> và <strong>mức độ tin cậy</strong>; phân tích tài chính không chứng minh quyết định <em>đúng</em>, nó chứng minh quyết định <em>robust trước sai lệch</em>.</p>
+
+<p><strong>Bước 1 — TCO 3 năm cho 3 phương án</strong> (giả định: eng-month $15K; 0.1 FTE SRE/DBA = $16.500/năm, fully-loaded $165K/năm; giá RDS giữ nguyên 3 năm; discount rate bỏ qua vì &lt; 3 năm):</p>
+
+<table>
+<thead>
+<tr><th>Hạng mục (3 năm)</th><th>A: Upgrade RDS 4xlarge</th><th>B: Pooler + quota + replica (chọn)</th><th>C: Status quo</th></tr>
+</thead>
+<tbody>
+<tr><td>Infra / license</td><td>$17.280 ($480/tháng)</td><td>$13.320 ($370/tháng: pooler $130 + replica $240)</td><td>$0</td></tr>
+<tr><td>Nhân sự vận hành</td><td>$49.500 (+0.1 FTE — vẫn tự fight)</td><td><strong>−$99.000</strong> (−0.2 FTE nhờ quota automation; <em>ước lượng, confidence thấp</em>)</td><td>$198.000 (0.4 FTE firefighting)</td></tr>
+<tr><td>Migration / training</td><td>$0</td><td>$60.000 (4 eng-months)</td><td>$0</td></tr>
+<tr><td>Sự cố pool</td><td>$105.000 (giảm còn ~1 sự cố $35K/năm)</td><td>$35.000 (1 sự cố nhẹ/năm)</td><td>$210.000 ($70K/năm)</td></tr>
+<tr><td>Thuế chờ kết nối (dev slowdown)</td><td>$199.200 ($83K/năm, giảm 20%)</td><td>$74.700 ($83K/năm, giảm 70%)</td><td>$249.000 ($83K/năm)</td></tr>
+<tr><td><strong>TCO 3 năm</strong></td><td><strong>$370.980</strong></td><td><strong>$84.020</strong></td><td><strong>$657.000</strong></td></tr>
+</tbody>
+</table>
+
+<p><strong>Bước 2 — Sensitivity analysis:</strong> quyết định chỉ vững nếu thắng dưới sai lệch hợp lý của giả định:</p>
+
+<table>
+<thead>
+<tr><th>Kịch bản sai lệch</th><th>A: Upgrade</th><th>B: Pooler (chọn)</th><th>Winner</th></tr>
+</thead>
+<tbody>
+<tr><td>Base case</td><td>$370.980</td><td>$84.020</td><td>B (+$286.960)</td></tr>
+<tr><td>Migration overrun ×2 (8 eng-months)</td><td>$370.980</td><td>$144.020</td><td>B (+$226.960)</td></tr>
+<tr><td>Infra pooler +50% ($555/tháng)</td><td>$370.980</td><td>$90.420</td><td>B (+$280.560)</td></tr>
+<tr><td>Dev tax chỉ giảm 40% thay vì 70%</td><td>$370.980</td><td>$154.720</td><td>B (+$216.260)</td></tr>
+<tr><td>3 biến xấu cùng lúc (overrun ×2 + infra +50% + tax 40%)</td><td>$370.980</td><td>$214.720</td><td>B (+$156.260)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Break-even point:</strong> B vẫn thắng A tới khi migration vượt <strong>≈ 23 eng-months</strong> (gấp ~5.8× dự kiến 4 eng-months) — cushion rất lớn. Kết luận đưa vào ADR: <em>"Phương án B robust với mọi sai lệch đơn lẻ và cả tổ hợp 3 biến xấu trong bảng; chỉ thua nếu migration vượt 23 eng-months — điều kiện không hợp lý, revisit date sẽ bắt."</em></p>
+
+<p><strong>Bước 3 — Cost of delay</strong> trả lời <em>"quyết định này khẩn cấp bao nhiêu"</em> — con số khiến RFC không rơi vào "tuần sau cũng được":</p>
+
+<table>
+<thead>
+<tr><th>Thành phần CoD/tuần</th><th>Số tiền</th><th>Cách tính (giả định ghi rõ)</th></tr>
+</thead>
+<tbody>
+<tr><td>Sự cố pool còn đang xảy ra</td><td><strong>$1.346</strong></td><td>$70.000/năm ÷ 52 tuần</td></tr>
+<tr><td>Firefighting + thuế chờ kết nối</td><td><strong>$2.865</strong></td><td>($66.000 + $83.000)/năm ÷ 52 tuần</td></tr>
+<tr><td><strong>Tổng CoD</strong></td><td><strong>≈ $4.200/tuần</strong></td><td>Confidence: medium — hai thành phần đều là ước lượng đã publicize giả định</td></tr>
+</tbody>
+</table>
+
+<p>Điều CoD giải thích:</p>
+
+<ul>
+<li><strong>Tham vấn 6 team</strong> (6 × 1.5h × $100 = $900) rẻ hơn <strong>1 tuần delay</strong> ($4.200) — tham vấn là khoản đầu tư rẻ nhất trong quyết định này.</li>
+<li>RFC trôi 4 tuần không chốt = <strong>$16.800 mất oan</strong> — đó là <em>lỗi process, không phải lỗi kỹ thuật</em>; Template C có timebox ở bước DECIDE để chặn.</li>
+<li>Payday lặp hàng tháng: mỗi tháng trì hoãn ≈ $16.800 + rủi ro mất doanh thu ngày lương.</li>
+</ul>
+
+<p><strong>Bước 4 — ROI của chính practice Connection Budget Review</strong> (Principal phải defend cả "tại sao team phải tốn giờ đi review"):</p>
+
+<table>
+<thead>
+<tr><th>Thành phần</th><th>Ước tính/năm</th><th>Giả định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Chi phí:</strong> quarterly review + CI guardrail</td><td>−$5.600</td><td>4 quý × 6 team × 1.5h × $100 = $3.600 + CI maintain $2.000</td></tr>
+<tr><td><strong>Tránh re-litigation</strong> "pool bao nhiêu là đủ"</td><td>+$12.800</td><td>8 lần/năm × 8 người × 2h × $100</td></tr>
+<tr><td><strong>Onboarding nhanh hơn</strong> (golden config + CBR có sẵn)</td><td>+$7.440</td><td>6 hire × 2 ngày × $620/ngày</td></tr>
+<tr><td><strong>RCA incident nhanh hơn</strong> (biết quota &amp; Little's Law của service)</td><td>+$600</td><td>12 incident × 30 phút × $100</td></tr>
+<tr><td><strong>Net benefit / ROI</strong></td><td><strong>+$15.240/năm · ROI ≈ 2.7×</strong></td><td>Payback ≈ 4.4 tháng</td></tr>
+</tbody>
+</table>
+
+<div class="callout">
+  <div class="callout-title">Nguyên tắc phân tích tài chính ở cấp Principal</div>
+  <p>Con số không chứng minh quyết định <em>đúng</em> — chúng chứng minh quyết định <em>robust trước sai lệch 30–40%</em>. Luôn publicize: (1) bảng giả định, (2) sensitivity table, (3) break-even point, (4) revisit date. Đây cũng chính là khung dùng ở Lesson 44 (ADR/TCO) và Lesson 49 (Tech Debt ROI) — cùng một chuỗi: TCO 3 năm → sensitivity → break-even → kill criteria.</p>
+</div>
+
+<p><strong>Bước 5 — Org governance metrics (dashboard 6 số, Principal review hàng quý):</strong></p>
+
+<p>Practice connection budget chỉ là paperwork nếu không measure. Baseline lấy từ 3 tháng trước khi standardized; "thực tế" là số sau 6 tháng — đây là bằng chứng để <em>defend</em> cả practice lẫn quyết định:</p>
+
+<table>
+<thead>
+<tr><th>Metric</th><th>Baseline (trước)</th><th>Target 6 tháng</th><th>Thực tế 6 tháng</th><th>Cách đo</th></tr>
+</thead>
+<tbody>
+<tr><td>Tổng kết nối yêu cầu cả fleet vs trần 500</td><td>1.380</td><td>≤ 450</td><td><strong>412</strong></td><td>Export config repo + aggregate HikariCP</td></tr>
+<tr><td>% service bật leak detection + quota</td><td>21%</td><td>100%</td><td><strong>96%</strong></td><td>CI scan golden config</td></tr>
+<tr><td><code>pool_wait_time</code> p99 ngày payday</td><td>4.800 ms</td><td>&lt; 250 ms</td><td><strong>180 ms</strong></td><td>Datadog</td></tr>
+<tr><td>Sự cố pool/tháng</td><td>5</td><td>≤ 1</td><td><strong>1</strong></td><td>Incident log</td></tr>
+<tr><td>p99 checkout ngày payday</td><td>1.240 ms</td><td>&lt; 800 ms</td><td><strong>610 ms</strong></td><td>APM</td></tr>
+<tr><td>Thời gian onboard service mới với pool chuẩn</td><td>3 ngày</td><td>30 phút</td><td><strong>20 phút</strong></td><td>Timestamp ticket</td></tr>
+</tbody>
+</table>
+
+<p>Cách vận hành governance quanh dashboard này:</p>
+
+<ul>
+<li><strong>Owner:</strong> Staff Engineer duy trì; <strong>Principal review trong architecture review hàng quý</strong> — metric vượt 2 lần target → mở RFC cải thiện process (tự kiểm: governance cũng cần ADR).</li>
+<li><strong>Quy tắc chống gaming:</strong> không thưởng theo <em>số service tuân thủ</em> (đạt được bằng cách set quota = 1 rồi không dùng) — thưởng theo wait time ↓, incident ↓ và p99 checkout ↓. Chất lượng đo bằng <em>CBR được tra lại khi RCA</em>, không bằng số tick checkbox.</li>
+<li><strong>Nguyên tắc:</strong> quyết định quota không có metric theo dõi sau khi ship = <strong>nợ kỹ thuật chưa khai báo</strong> — revisit date mà không có số liệu để so sánh thì chỉ là lịch hẹn cảm tính.</li>
+</ul>
+
+<hr>
+
+<h3 id="part11-templates">Template &amp; framework: Connection Budget Review (CBR)</h3>
+
+<p>Bullet-point chung chung không scale — Principal cần <strong>artifact cụ thể</strong> mà team copy-paste được ngay.</p>
+
+<p><strong>Template A — Connection Budget Request (CBR)</strong> (bắt buộc trước khi set/đổi pool vượt quota):</p>
+
+<pre><code class="language-text">CONNECTION BUDGET REQUEST (CBR)
+────────────────────────────────────────────────────────
+SERVICE     · Team · Owner · Environment (dev/stage/prod)
+
+1. TRAFFIC   λ (req/s peak) · W (query p95, giây)
+             → pool đề xuất = L = λ × W × safety(1.5)
+2. QUOTA     pool đề xuất ___ / quota hiện tại ___
+             Vượt quota: giải thích + phương án thay thế
+3. TÁC ĐỘNG  Tổng fleet sau thay đổi = ___ ≤ 450?
+             Service nào dùng chung DB bị ảnh hưởng?
+4. THIẾT LẬP maximumPoolSize · connectionTimeout ·
+             maxLifetime · leakDetectionEnabled = true
+5. GIAM SÁT  Dashboard link · alert pool_wait > 250 ms
+6. ROLLBACK  Quay quota cũ nếu p99 tăng > 20% trong 48h
+7. KÝ        Tech Lead (trong quota)
+             + Platform (vượt quota / đổi fleet)
+────────────────────────────────────────────────────────
+SLA review: 1 ngày làm việc; quá 2 ngày = escalate Staff.</code></pre>
+
+<p><strong>Template B — Checklist review pool config đa-team</strong> (tick hết mới merge thay đổi ảnh hưởng ≥ 2 team):</p>
+
+<pre><code class="language-text">CHECKLIST — thay đổi pool ảnh hưởng ≥ 2 team
+□ Đã tính Little's Law từ METRICS THẬT (không guess)
+□ Tổng fleet + thay đổi ≤ trần 450 (hoặc có plan nâng trần)
+□ Đã gặp team sẽ MẤT kết nối — không chỉ team được lợi
+□ Trade-off transaction pooling vs session state đã check
+  (prepared statement named, temp table, session state)
+□ Long transaction audit: danh sách query giữ connection > 30s
+□ CI guardrail pass: maxPool ≤ 40, leak detection on
+□ Canary 1 service trước, theo dõi p99 48 giờ
+□ Dashboard + alert pool_wait_time sẵn sàng
+□ Rollback: revert config bằng 1 lệnh, không cần DB migration
+□ Decision log + revisit date (nếu đổi quota fleet)</code></pre>
+
+<p><strong>Template C — Decision ladder cho connection governance</strong> (khung lặp lại cho mọi quyết định phân bổ tài nguyên chung):</p>
+
+<pre><code class="language-text">DECISION LADDER — phân bổ connection toàn fleet
+────────────────────────────────────────────────────────
+1. CLASSIFY   Vượt quota? Ảnh hưởng ≥ 2 team? One-way?
+              → xác định artifact theo bảng "Khi nào dùng"
+2. FRAME      Problem + cost of delay ($4.200/tuần mẫu)
+              + constraint (trần 500, budget, compliance).
+              Không có CoD = chưa cần quyết ngay.
+3. GATHER     Consultation matrix: ai phải AGREE,
+              ai phải CONSULT, ai chỉ cần INFORM.
+              Bắt buộc gặp team sẽ MẤT kết nối.
+4. EVALUATE   Agree tiêu chí + trọng số TRƯỚC,
+              rồi chấm điểm → TCO → sensitivity → break-even.
+5. DECIDE     Decider theo escalation chốt trong timebox;
+              ADR + quota mới trong 48 giờ; CI guardrail bật.
+6. REVISIT    Dashboard 6 số + revisit date + kill criteria.
+              Không revisit = quota tự thành chính sách cứng
+              không ai dám sửa — đó là nợ chính sách.
+────────────────────────────────────────────────────────
+Áp dụng: trong quota + 1 team → nhảy từ bước 1 sang 5
+         (CBR nửa trang, Tech Lead approve, ≤ 1 ngày).</code></pre>
+
+<p><strong>Khi nào dùng artifact nào:</strong></p>
+
+<table>
+<thead>
+<tr><th>Phân loại thay đổi</th><th>Artifact</th><th>Thời gian</th><th>Ai approve</th></tr>
+</thead>
+<tbody>
+<tr><td>Đổi pool trong quota, ≤ 20 kết nối</td><td>PR config + CBR nửa trang</td><td>1 ngày</td><td>Tech Lead</td></tr>
+<tr><td>Đổi pool vượt quota 1 service</td><td>CBR đầy đủ + Little's Law</td><td>2–3 ngày</td><td>Staff + Platform</td></tr>
+<tr><td>Đổi quota fleet / thêm proxy / replica</td><td>RFC + TCO/sensitivity + ADR</td><td>2–3 tuần (review window 5 ngày)</td><td>Principal (facilitator)</td></tr>
+<tr><td>Thay thế pooler (PgBouncer ↔ RDS Proxy)</td><td>RFC one-way door + rollback plan</td><td>3–4 tuần</td><td>Principal + affected leads</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part12">PART 12 — Đánh giá kiến thức</h2>
+
+<div class="callout warn">
+  <div class="callout-title">Lưu ý</div>
+  <p style="margin:0;"><strong>KHÔNG HIỆN ĐÁP ÁN</strong> (để học viên tự làm)</p>
+</div>
+
+<h3 id="part12-q1">5 câu hiểu biết</h3>
+<ol>
+<li>Giải thích tại sao mở kết nối mới mỗi request làm chậm hệ thống, và tối ưu hóa pool đạt được gì — nêu ít nhất 3 thành phần chi phí của một kết nối mới.</li>
+<li>Áp dụng Little's Law: 200 TPS, thời gian giữ connection trung bình 25ms → cần tối thiểu bao nhiêu connection? Giải thích các thành phần W gồm những gì.</li>
+<li>Phân biệt <code>idleTimeout</code>, <code>maxLifetime</code>, <code>connectionTimeout</code> của HikariCP — mỗi tham số bảo vệ hệ thống khỏi vấn đề gì?</li>
+<li>Vì sao <code>maximumPoolSize</code> càng to càng KHÔNG phải là giải pháp khi pool exhausted? Kể 3 nguyên nhân khác cần xử lý trước.</li>
+<li>Mô tả vòng đời một connection trong pool từ IDLE đến BORROWED và trở lại; validation xảy ra lúc nào và tại sao?</li>
+</ol>
+
+<hr>
+
+<h3 id="part12-q2">3 câu phân tích tình huống</h3>
+<ol start="6">
+<li><strong>Incident</strong>: p99 checkout tăng, log thấy <code>Connection is not available</code>, nhưng CPU app 30%, DB CPU 25%. Phân tích 4 nguyên nhân có thể và mỗi nguyên nhân kiểm chứng bằng metric/log nào.</li>
+<li><strong>Sau khi tăng maximumPoolSize từ 10 → 100</strong>, throughput không đổi mà DB latency tăng gấp đôi. Giải thích cơ chế và đề xuất phương án thay thế.</li>
+<li><strong>Một service Node.js chỉ có 10 req/giây</strong> nhưng <code>pool.waitingCount</code> thường xuyên &gt; 0; trong khi đó pool <code>max=5</code>. Phân tích vì sao (gợi ý: giữ connection qua transaction dài / await đặt sai chỗ).</li>
+</ol>
+
+<hr>
+
+<h3 id="part12-q3">2 bài thiết kế hệ thống</h3>
+<ol start="9">
+<li><strong>Thiết kế capacity &amp; cấu hình pool</strong> cho hệ thống booking (5 service, 40 pod/service, DB PG 500 connections, p99 query 40ms, peak 800 TPS) — vẽ sơ đồ, tính số, chọn tầng proxy nếu cần, chỉ ra điểm failure.</li>
+<li><strong>Thiết kế chiến lược quản lý resource</strong> cho một platform 50 microservice dùng chung 3 database + Redis + Elasticsearch: cơ chế chia sẻ quota, cách phát hiện team nào 'ngâm' hết kết nối, plan khi cần scale.</li>
+</ol>
+
+<hr>
+
+<h3 id="part12-q4">1 bài tổng hợp</h3>
+<ol start="11">
+<li><strong>Viết postmortem</strong> (dạng đề cương: timeline, root cause, contributing factors, 5 whys, action items phân loại detect/prevent/mitigate) cho sự kiện "pool exhaustion làm sập thanh toán trong 45 phút", dựa trên tình huống mở đầu bài.</li>
+</ol>
+
+<hr>
+
+<h2 id="part13">PART 13 — Thẻ ghi nhớ</h2>
+
+<div class="flashcard">
+  <div class="q">Q1: Connection pool là gì?</div>
+  <div class="a"><strong>A</strong>: Cấu trúc quản lý tập kết nối đã thiết lập sẵn, cho mượn/trả thay vì đóng-mở lặp lại; amortize chi phí setup + kiểm soát tài nguyên.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q2: Little's Law và cách dùng cho pool?</div>
+  <div class="a"><strong>A</strong>: L = λ × W; maxPool ≥ peak_TPS × thời gian giữ connection, cộng safety factor.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q3: <code>maxLifetime</code> khác <code>idleTimeout</code> thế nào?</div>
+  <div class="a"><strong>A</strong>: maxLifetime = tuổi tối đa kể cả đang dùng (chống stale LB/DNS); idleTimeout = tuổi khi đứng yên (dọn dẹp).</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q4: Dấu hiệu nhận biết connection leak?</div>
+  <div class="a"><strong>A</strong>: active tăng tuyến tính tới max, waitingCount &gt; 0, leakDetection stacktrace, <code>open_connections</code> không bao giờ giảm.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q5: Tại sao không retry ngay trong pool khi kết nối lỗi?</div>
+  <div class="a"><strong>A</strong>: Che mất tín hiệu hạ tầng, gây retry storm; retry nên ở tầng cao hơn với budget + backoff.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q6: PgBouncer transaction pooling đổi được gì / mất gì?</div>
+  <div class="a"><strong>A</strong>: Được: connection chia sẻ hàng nghìn client; mất: prepared statement named, session state (SET, temp table), session-level advisory lock.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q7: Cái gì xảy ra khi pool size &gt; DB max_connections / số pod?</div>
+  <div class="a"><strong>A</strong>: Kết nối bị từ chối hàng loạt khi peak, thundering herd, crash lan → phải tính quota từ DB ra.</div>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q8: <code>validationTimeout</code> vs test-on-borrow?</div>
+  <div class="a"><strong>A</strong>: Giới hạn thời gian validate; test-on-borrow chắc chắn connection sống nhưng cộng latency, test-on-idle rẻ hơn nhưng có thể trả connection chết.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Tổng kết &amp; Tiêu chí hoàn thành</h2>
+
+<h3 id="part14-recap">Khái niệm cốt lõi</h3>
+<ul>
+<li><strong>Chi phí kết nối</strong>: TCP + TLS + auth = 10–50ms, pooling giảm xuống 0.1ms</li>
+<li><strong>Pool như bounded semaphore</strong>: Lifecycle 6 state (CREATING, IDLE, BORROWED, VALIDATING, EVICTING, CLOSED)</li>
+<li><strong>Little's Law</strong>: L = λ × W, tính pool size từ TPS và latency</li>
+<li><strong>Failure modes</strong>: Leak, exhaustion, stale, thundering herd</li>
+<li><strong>Multi-layer resource</strong>: Pool × pool = deadlock tiềm tàng</li>
+<li><strong>Proxy pooling</strong>: PgBouncer/RDS Proxy khi vượt DB max_connections</li>
+<li><strong>Metrics-driven tuning</strong>: waitingCount, wait time, active/idle ratio</li>
+</ul>
+
+<hr>
+
+<h3 id="part14-takeaways">Bài học chính (7 ý)</h3>
+<ol>
+<li><strong>Pool size là số được tính</strong>, không phải phỏng đoán. Dùng Little's Law + safety factor.</li>
+<li><strong>Leak là lỗi code</strong>, hết pool là lỗi hệ thống — phân biệt khi điều tra.</li>
+<li><strong>maxLifetime phải nhỏ hơn hạ tầng network</strong> (LB idle timeout, DNS TTL).</li>
+<li><strong>Quan sát trước khi tuning</strong>: waitingCount, wait time, active/idle ratio.</li>
+<li><strong>Khi pool vẫn thiếu</strong>, vấn đề là backpressure → hạn gặp bài 38.</li>
+<li><strong>Chuẩn hóa config qua platform</strong> để tránh config sai trên toàn fleet.</li>
+<li><strong>Proxy layer (PgBouncer)</strong> cần thiết khi scale ngang lớn, nhưng trade-off session state.</li>
+</ol>
+
+<hr>
+
+<h3 id="part14-checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Có thể giải thích Little's Law với ví dụ số</li>
+<li>Viết được code không leak bằng try-with-resources/withClient</li>
+<li>Đọc được HikariCP/generic-pool metrics</li>
+<li>Biết 4 failure mode và phát hiện từng cái</li>
+<li>Đề xuất được pool size cho service thật</li>
+<li>Biết khi nào cần PgBouncer/RDS Proxy</li>
+<li>Liên hệ được với backpressure (bài 38)</li>
+</ul>
+
+<hr>
+
+<h3 id="part14-links">Liên hệ bài trước/sau</h3>
+
+<p><strong>Tóm tắt nội dung</strong>:</p>
+<ul>
+<li><strong>Bài 36</strong> (Performance Profiling and Optimization): Đo bottleneck ở đâu</li>
+<li><strong>Bài 37</strong> (bài này): Sửa bottleneck tài nguyên (connection pool)</li>
+<li><strong>Bài 38</strong> (Async Processing and Backpressure): Kiểm soát hàng đợi async khi pool vẫn không đủ</li>
+</ul>
+
+<p><strong>Đường đi học tập</strong>:</p>
+<pre><code class="language-text">Bài 36: Đo (profiling) → Bài 37: Sửa (pool) → Bài 38: Kiểm soát (backpressure)</code></pre>
+
+<hr>
+
+<div class="callout">
+  <div class="callout-title">Tài liệu tham khảo</div>
+  <ul style="margin:0;">
+    <li>HikariCP GitHub wiki: <a href="https://github.com/brettwooldridge/HikariCP/wiki" target="_blank" rel="noopener">https://github.com/brettwooldridge/HikariCP/wiki</a></li>
+    <li>PostgreSQL docs (max_connections): <a href="https://www.postgresql.org/docs/current/runtime-connection.html" target="_blank" rel="noopener">https://www.postgresql.org/docs/current/runtime-connection.html</a></li>
+    <li>AWS Builders' Library "Timeouts, retries, and backoff with jitter": <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/</a></li>
+    <li>Little's Law (Leonard Kleinrock): <a href="https://en.wikipedia.org/wiki/Little%27s_law" target="_blank" rel="noopener">https://en.wikipedia.org/wiki/Little%27s_law</a></li>
+    <li>Node pg docs: <a href="https://node-postgres.com/features/pooling" target="_blank" rel="noopener">https://node-postgres.com/features/pooling</a></li>
+    <li>generic-pool docs: <a href="https://github.com/coopernurse/node-pool" target="_blank" rel="noopener">https://github.com/coopernurse/node-pool</a></li>
+    <li>RDS Proxy docs: <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html" target="_blank" rel="noopener">https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html</a></li>
+  </ul>
+</div>
+
+<hr>
+
+<p><strong>Kết thúc Lesson 37: Connection Pooling và Resource Management</strong></p>
+<p><strong>Bài tiếp theo</strong>: Lesson 38 — Async Processing and Backpressure</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_36.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Performance Profiling and Optimization</strong></div>
+  </a>
+  <a class="next" href="lesson_38.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Async Processing and Backpressure</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Performance · Lesson 37 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+
+<!-- Mermaid -->
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-37-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

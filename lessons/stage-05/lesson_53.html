@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 53: CI/CD Pipelines and GitOps — Quality Gates, ArgoCD, Flux</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+/* Progress */
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+/* Layout */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text);
+}
+.content blockquote p { margin: 0.3rem 0; }
+
+/* Callouts */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+/* Tables */
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+/* Code blocks */
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content blockquote code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+/* Copy button */
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Mermaid */
+.mermaid {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center;
+  overflow-x: auto;
+}
+
+/* Checklist */
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+/* Flashcards */
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+/* Footer nav */
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Module: Infrastructure &amp; DevOps <span>|</span> Lesson 53</div>
+    <h1>CI/CD Pipelines and GitOps — Quality Gates, ArgoCD, Flux</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Bài 53: CI/CD Pipelines and GitOps — Quality Gates, ArgoCD, Flux</h1>
+
+<blockquote>
+<p><strong>Stage 5 – Infrastructure &amp; DevOps (Senior Backend → Staff) | Bài trước: <a href="lesson_52.html">Lesson 52 – Kubernetes Core</a> · Bài sau: <a href="lesson_54.html">Lesson 54 – Terraform Infrastructure as Code</a></strong></p>
+<p><strong>CI/CD &amp; GitOps từ Zero đến Production: Quality Gates, ArgoCD &amp; Flux — Pipeline tự tin, hạ tầng tự đồng bộ</strong></p>
+<p>Ngôn ngữ/tech: GitHub Actions · ArgoCD · Flux · cosign · Trivy · SOPS · kind · kustomize</p>
+<p>Estimated time: 90–120 phút · Từ vựng: ~4.500+ từ tiếng Việt</p>
+</blockquote>
+
+<h2 id="part1">PART 1 – Learning Objectives (Mục tiêu học tập)</h2>
+
+<p><strong>Tên bài:</strong> <em>CI/CD Pipelines and GitOps: Quality Gates, ArgoCD, Flux</em></p>
+<p><strong>Module:</strong> Infrastructure &amp; DevOps (Stage 5)</p>
+
+<p>Khi xong bài này, bạn sẽ:</p>
+<ol>
+<li><strong>Phân biệt</strong> push-based CI/CD (Jenkins/GitHub Actions deploy) vs pull-based GitOps (controller trong cluster đọc Git).</li>
+<li><strong>Giải thích</strong> "quality gate" là gì: unit test, coverage threshold, SAST, container scan, SBOM, image signing — gate nào chặn PR, gate nào chặn release.</li>
+<li><strong>Viết</strong> pipeline GitHub Actions đầy đủ: lint → test → build → scan → sign → push, chạy lại được locally (act) và cho kết quả mong đợi.</li>
+<li><strong>Triển khai</strong> ArgoCD Application và Flux Kustomization/GitRepository, giải thích vòng lặp reconciliation.</li>
+<li><strong>Nhận diện &amp; xử lý</strong> drift, sync failure, split-brain (kubectl apply cạnh tranh với GitOps).</li>
+<li><strong>Đánh giá</strong> trade-off ArgoCD vs Flux, GitHub Actions vs GitLab CI, monorepo vs polyrepo.</li>
+<li><strong>Tiêu chí hoàn thành:</strong> qua 3 lab + trả lời đúng ≥8/11 câu assessment + nhớ ≥8/10 flashcards.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong> bài 52 (Kubernetes Core — Pod/Deployment/Service/ConfigMap), kiến thức Git branch/PR, Docker build cơ bản.</p>
+
+<h3 id="part1-links">Liên hệ bài trước/sau</h3>
+<ul>
+<li><strong>Bài 52</strong> cho bạn đối tượng chạy trong cluster (Deployment, Service, ConfigMap) — nhưng <em>ai tạo</em> chúng, <em>bằng cách nào</em>, và <em>ai giữ cho chúng đúng</em> vẫn là câu hỏi bỏ ngỏ.</li>
+<li><strong>Bài 53 (bài này)</strong> trả lời: lớp <em>điều khiển</em> phía trên — CI kiểm chứng artifact, GitOps controller giữ trạng thái cluster khớp Git.</li>
+<li><strong>Bài 54</strong> mở rộng: Terraform điều khiển hạ tầng <em>ngoài</em> cluster (network, cluster itself) — "GitOps điều khiển app, Terraform điều khiển nền tảng".</li>
+</ul>
+
+<h3 id="part1-checklist">Checklist objectives</h3>
+<ul class="checklist">
+<li>Giải thích được push vs pull deploy model</li>
+<li>Liệt kê được 7 quality gate và gate nào chặn PR / chặn release</li>
+<li>Viết được 1 pipeline GitHub Actions có ≥5 gate</li>
+<li>Giải thích vòng reconcile observe → diff → act</li>
+<li>Phát hiện &amp; xử lý drift, split-brain, prune sai</li>
+<li>Chọn được ArgoCD vs Flux cho một scenario cụ thể</li>
+</ul>
+
+<h2 id="part2">PART 2 – Problem First (Mở đầu bằng vấn đề)</h2>
+
+<h3 id="part2-scenario">Kịch bản: "Thứ Sáu đen"</h3>
+
+<p>Đội platform 12 người vận hành 3 môi trường: dev, staging, prod. Mỗi lần deploy, một kỹ sư chạy tay:</p>
+
+<pre><code class="language-bash">kubectl apply -f k8s/prod/payment-api.yaml   # file local trên laptop, KHÔNG phải từ Git</code></pre>
+
+<p>Sự thật sau 11 tháng:</p>
+<ul>
+<li>File <code>payment-api.yaml</code> trên máy prod lead <strong>lệch 11 tháng</strong> so với Git — replica=1 (Git ghi 3), resource limit không có, image tag <code>:latest</code>.</li>
+<li>Một dev nửa đêm <code>kubectl edit</code> sửa <code>image</code> trực tiếp trên cluster để "chữa cháy" một lỗi — không ai biết, không có audit.</li>
+<li>Pipeline CI chỉ chạy unit test. Image base chứa CVE critical — không ai scan. Không có ký (signing), không có SBOM.</li>
+<li>Đêm sự cố: rollback = chạy lại lệnh tay lúc 2 giờ sáng. Không ai nhớ lệnh đó là gì. File apply lần cuối ở đâu?</li>
+</ul>
+
+<div class="callout warn">
+<div class="callout-title">Số liệu minh họa</div>
+<p>Case study mô phỏng từ mô hình vận hành phổ biến, <strong>không trích dẫn báo cáo</strong>: trước GitOps — 40 deploy/ngày, trung bình 45 phút mỗi lần rollback; sau 6 tháng áp dụng GitOps + quality gates — 0 incident config drift, rollback trung bình &lt;3 phút (revert commit + sync).</p>
+</div>
+
+<h3 id="part2-socratic">Câu hỏi mở (Socratic)</h3>
+<ol>
+<li><strong>Vì sao "pipeline xanh nhưng prod vẫn cháy"?</strong> Unit test pass ≠ image an toàn ≠ config đúng. Gate duy nhất là test → lỗ hổng lọt.</li>
+<li><strong>Nếu hạ tầng là file trên Git, vì sao lại vẫn drift?</strong> Vì không có <em>controller</em> buộc Git thành nguồn sự thật — Git chỉ là "kho lưu trữ tham khảo", cluster vẫn là thứ mọi người sửa tay.</li>
+<li><strong>Ai có quyền <code>kubectl apply</code> prod — con người hay robot?</strong> Câu trả lời quyết định khả năng rollback: robot (GitOps controller) có audit trail, idempotent, revert được bằng revert commit; con người thì… phụ thuộc trí nhớ lúc 2 giờ sáng.</li>
+</ol>
+
+<p><strong>Kết nối bài 52:</strong> bạn đã biết Pod/Deployment/Service. Bài này thêm lớp <em>điều khiển</em>: ai tạo đối tượng đó, bằng cách nào, và ai giữ cho chúng đúng.</p>
+
+<h2 id="part3">PART 3 – Runnable Code First (Code chạy được trước lý thuyết)</h2>
+
+<h3 id="part3-ex1">Ví dụ 1 — GitHub Actions pipeline với quality gates</h3>
+
+<p>File <code>.github/workflows/ci.yml</code>:</p>
+
+<pre><code class="language-yaml">name: ci-quality-gates
+on:
+  pull_request: { branches: [main] }
+  push: { branches: [main] }
+jobs:
+  quality-gates:
+    runs-on: ubuntu-22.04
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Unit tests + coverage gate
+        run: mvn -B verify -Dcoverage.line.minimum=80
+      - name: SAST (Semgrep)
+        uses: semgrep/semgrep-action@v1
+        with: { config: "p/security-audit" }
+      - name: Build image
+        run: docker build -t app:${{ github.sha }} .
+      - name: Trivy scan (chặn CVE critical/high)
+        run: trivy image --exit-code 1 --severity HIGH,CRITICAL app:${{ github.sha }}
+      - name: Sign image with cosign
+        run: cosign sign --yes app:${{ github.sha }}
+      - name: Push to registry
+        run: echo "push app:${{ github.sha }}"</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<ul>
+<li>Đẩy branch lên GitHub repo mẫu, mở PR → job chạy tự động.</li>
+<li>Hoặc chạy local: <code>act pull_request</code> (cần cài <a href="https://github.com/nektos/act" target="_blank" rel="noopener">act</a>).</li>
+</ul>
+
+<div class="callout success">
+<div class="callout-title">Expected output</div>
+<p>Job <code>quality-gates</code> <strong>PASSED</strong>, 7 bước xanh.</p>
+<ul>
+<li>Nếu hạ coverage xuống 62% → bước <code>Unit tests + coverage gate</code> <strong>FAILED</strong>; branch protection chặn merge PR (cần cấu hình Settings → Branches → require status checks).</li>
+<li>Nếu inject CVE vào base image (ví dụ <code>FROM ubuntu:16.04</code>) → Trivy step <strong>FAILED exit 1</strong> → job fail, PR bị chặn.</li>
+</ul>
+</div>
+
+<p><strong>Giải thích ngắn:</strong> pipeline này <em>fail closed</em> — bất kỳ gate nào fail thì job fail, merge bị chặn. Không có "bỏ qua để đỡ trễ task".</p>
+
+<h3 id="part3-ex2">Ví dụ 2 — ArgoCD Application</h3>
+
+<p>File <code>gitops/apps/payment-api.yaml</code>:</p>
+
+<pre><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payment-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/acme/gitops-infra.git
+    targetRevision: main
+    path: clusters/prod/payment-api
+  destination:
+    namespace: payment-api
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["CreateNamespace=true"]</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">kubectl apply -f gitops/apps/payment-api.yaml
+argocd app wait payment-api --health
+# Thử "chữa cháy" tay:
+kubectl edit deployment payment-api -n payment-api   # đổi replicas 2 → 5</code></pre>
+
+<div class="callout success">
+<div class="callout-title">Expected output</div>
+<ul>
+<li><code>argocd app get payment-api</code> → <strong>Synced + Healthy</strong>.</li>
+<li>Sau khi sửa tay: trạng thái <strong>OutOfSync</strong> → controller detect → <strong>selfHeal</strong> kéo về replicas=2 theo Git trong <strong>&lt;30s</strong>.</li>
+</ul>
+</div>
+
+<p><strong>Giải thích:</strong> <code>selfHeal: true</code> là "robot có thẩm quyền cuối cùng" — cluster phải khớp Git, không phải khớp lệnh tay gần nhất.</p>
+
+<h3 id="part3-ex3">Ví dụ 3 — Flux Kustomization</h3>
+
+<p><code>clusters/staging/flux-system/gotk-components.yaml</code> (bootstrap) + resource:</p>
+
+<pre><code class="language-yaml">apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: { name: infra, namespace: flux-system }
+spec:
+  interval: 1m
+  url: https://github.com/acme/gitops-infra.git
+  ref: { branch: main }
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: { name: payment-api, namespace: flux-system }
+spec:
+  interval: 2m
+  path: ./clusters/staging/payment-api
+  prune: true
+  sourceRef: { kind: GitRepository, name: infra }
+  timeout: 5m
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: payment-api
+      namespace: payment-api</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">kind create cluster --name staging
+flux bootstrap github --owner=acme --repository=gitops-infra --path=clusters/staging
+flux get kustomizations -w</code></pre>
+
+<div class="callout success">
+<div class="callout-title">Expected output</div>
+<p>Dòng <code>payment-api  Ready  True  Applied revision main@sha1:&lt;hash&gt;</code>; sửa file trên Git → trong ~2m dòng revision đổi theo.</p>
+</div>
+
+<h3 id="part3-drift-script">Script kiểm chứng drift (gate trước khi promote)</h3>
+
+<pre><code class="language-bash">#!/usr/bin/env bash
+set -euo pipefail
+kustomize build clusters/prod/payment-api > /tmp/desired.yaml
+kubectl diff -f /tmp/desired.yaml || true   # exit 1 = có drift
+# Nếu có diff → in ra từng dòng -/+ và script exit 1 để CI fail trước khi promote</code></pre>
+
+<p><strong>Expected:</strong> không có diff → in "no drift"; có diff → hiển thị từng dòng <code>-</code>/<code>+</code> và exit 1.</p>
+
+<h2 id="part4">PART 4 – First Principles (Nguyên lý gốc)</h2>
+
+<ol>
+<li><strong>Git là nguồn sự thật duy nhất (single source of truth):</strong> trạng thái mong muốn sống trong Git; cluster là <em>projection</em> của Git, không phải ngược lại.</li>
+<li><strong>Declarative &gt; Imperative:</strong> khai báo "tôi muốn gì", controller lo "làm thế nào" → idempotent, audit được, diff được. <code>kubectl apply -f</code> 10 lần = kết quả như 1 lần.</li>
+<li><strong>Reconciliation loop</strong> (mượn từ Kubernetes): observe → diff → act → repeat; ArgoCD/Flux chỉ là Kubernetes controller áp dụng mô hình này cho Git.</li>
+<li><strong>Shift-left quality:</strong> càng sớm phát hiện lỗi càng rẻ — chi phí sửa tăng theo giai đoạn (PR ~1x, staging ~10x, prod ~100x — trình bày như nguyên lý kinh nghiệm, không trích số nghiên cứu cụ thể).</li>
+<li><strong>Least privilege + machine identity:</strong> con người không có quyền prod; robot (CI OIDC, Flux service account) có quyền tối thiểu, gắn với audit trail.</li>
+<li><strong>Immutable artifacts:</strong> build 1 lần, promote cùng digest qua các môi trường — không rebuild ở mỗi env (rebuild = biến mọi thứ không tái lập).</li>
+<li><strong>Fail closed:</strong> gate không chạy được (CI chết, scanner lỗi) = chặn, không phải "bỏ qua để đỡ trễ task".</li>
+</ol>
+
+<h2 id="part5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="part5-1">5.1 Quality Gates — từng cổng một</h3>
+
+<ul>
+<li><strong>Gate 1 – Static:</strong> linter (Checkstyle/ESLint), format, typecheck; chạy &lt;1 phút, chặn sớm.</li>
+<li><strong>Gate 2 – Unit + coverage:</strong> ngưỡng coverage line/branch (ví dụ 80%) — coverage là <em>ceiling của confidence</em>, không phải mục tiêu; mutant testing (PIT) như gate nâng cao.</li>
+<li><strong>Gate 3 – SAST:</strong> Semgrep/CodeQL trên diff; tuning rule set để giảm false positive:</li>
+</ul>
+
+<table>
+<thead>
+<tr><th>Rule set</th><th>Mức rủi ro</th><th>FP rate ước lượng (minh họa)</th><th>Nên chặn?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>p/security-audit</code></td><td>Cao</td><td>~30–40%</td><td>Merge-block, cần review</td></tr>
+<tr><td><code>p/owasp-top-ten</code></td><td>Trung bình</td><td>~15–25%</td><td>Merge-block</td></tr>
+<tr><td><code>p/secrets</code></td><td>Cao</td><td>~5–10%</td><td>Merge-block, fail closed</td></tr>
+<tr><td>Custom (team)</td><td>Theo chủ đích</td><td>~5–15%</td><td>Merge-block sau tuning</td></tr>
+</tbody>
+</table>
+
+<ul>
+<li><strong>Gate 4 – Dependency &amp; container scan:</strong> Trivy/Grype; policy: block HIGH/CRITICAL có fix version, exception cần CVE waiver có hạn.</li>
+<li><strong>Gate 5 – SBOM &amp; provenance:</strong> CycloneDX SBOM mỗi build; SLSA L2/L3 — ký predicate để downstream verify.</li>
+<li><strong>Gate 6 – Image signing (cosign)</strong> + policy admission (Kyverno/OPA Gatekeeper: "chỉ nhận image đã ký từ registry của ta") — gate <em>trên đường vào cluster</em>, nối CI với PART 5.3.</li>
+<li><strong>Gate 7 – Integration/e2e:</strong> testcontainers cho integration; e2e trên ephemeral namespace.</li>
+</ul>
+
+<p><strong>Thứ tự &amp; parallelization:</strong> lint/test song song với build; scan sau build; sign sau push.</p>
+
+<div class="callout">
+<div class="callout-title">Quality gate ≠ test suite</div>
+<p>Gate là <strong>chính sách</strong> (policy) gắn với điều kiện merge/release; test là dữ liệu đầu vào. Gate nói "test phải pass"; test đưa ra pass/fail.</p>
+</div>
+
+<h3 id="part5-2">5.2 ArgoCD — kiến trúc chi tiết</h3>
+
+<p><strong>Components:</strong></p>
+<ul>
+<li><strong>repo-server:</strong> clone repo, render (kustomize/helm/directory) → manifest.</li>
+<li><strong>application-controller:</strong> reconcile — so sánh desired (từ Git) vs actual (từ cluster).</li>
+<li><strong>server/API + UI:</strong> web UI, CLI (<code>argocd</code>), REST API.</li>
+<li><strong>dex/SSO:</strong> đăng nhập OAuth/OIDC.</li>
+<li><strong>Redis:</strong> cache kết quả diff.</li>
+<li><strong>ApplicationSet:</strong> generator multi-tenancy (một template → nhiều Application).</li>
+<li><strong>AppProject:</strong> RBAC + source/destination whitelist (deny-by-default).</li>
+</ul>
+
+<p><strong>Sync mechanisms:</strong></p>
+<ul>
+<li>UI/CLI/<code>argocd app sync</code> (manual).</li>
+<li>Webhook (GitHub/GitLab → repo-server, push notification).</li>
+<li>Polling (mặc định 180s).</li>
+<li>Auto-sync + <code>selfHeal</code> + <code>prune</code>.</li>
+</ul>
+
+<p><strong>Diffing:</strong> standard vs directory vs kustomize vs helm; 3-way merge khi <code>CreateNamespace</code>/server-side apply.</p>
+
+<p><strong>Progressive delivery:</strong> Argo Rollouts cùng hệ (canary/blue-green, metric analysis Prometheus) — lớp kế tiếp của delivery.</p>
+
+<p><strong>Multi-cluster:</strong> cluster creds (in-cluster token, cert, AWS IAM Authenticator) — mỗi cluster 1 Application destination.</p>
+
+<h3 id="part5-3">5.3 Flux — kiến trúc chi tiết</h3>
+
+<p><strong>Controllers (modular toolkit):</strong></p>
+<ul>
+<li><strong>source:</strong> GitRepository / HelmRepository / OCIRepository.</li>
+<li><strong>kustomize:</strong> Kustomization (áp dụng manifest từ source).</li>
+<li><strong>helm:</strong> HelmRelease.</li>
+<li><strong>notification:</strong> alert (Slack/PagerDuty/GitHub).</li>
+<li><strong>image automation:</strong> ImageRepository → ImagePolicy → ImageUpdateAutomation — tag mới tự commit vào Git ("auto-merge có kiểm soát").</li>
+</ul>
+
+<p><strong>Secret:</strong> SOPS + age/MKS encryption cho Secret trong Git; External Secrets Operator như alternative.</p>
+
+<div class="callout">
+<div class="callout-title">Điểm khác cốt lõi</div>
+<p>Flux là <strong>modular toolkit</strong> bạn lắp từng mảnh; ArgoCD là <strong>một ứng dụng</strong> có UI, RBAC, ApplicationSet sẵn.</p>
+</div>
+
+<h3 id="part5-4">5.4 Drift, sync failure, split-brain</h3>
+
+<p><strong>Các loại drift:</strong></p>
+<ul>
+<li>Resource bị sửa tay → selfHeal xử lý.</li>
+<li>Resource bị <em>xóa</em> ngoài Git → prune handling.</li>
+<li>Object thuộc controller khác (CRD ownership) → conflict.</li>
+<li>Namespace sai / thiếu → Apply fail.</li>
+</ul>
+
+<p><strong>Sync failure modes:</strong></p>
+<ul>
+<li>Webhook bị bỏ lỡ + polling interval dài → cửa sổ sync trễ.</li>
+<li>repo-server OOM với monorepo lớn → shard / tăng <code>--repo-server-timeout</code>.</li>
+<li>Hook deploy fail (PreSync/Sync/PostSync của ArgoCD, <code>SkipHooks</code>).</li>
+<li>Health check timeout → App "Progressing" kẹt.</li>
+</ul>
+
+<div class="callout danger">
+<div class="callout-title">Split-brain</div>
+<p>CI deploy image mới bằng <code>kubectl set image</code> trong khi ArgoCD selfHeal kéo về digest cũ → "flapping". <strong>Nguyên tắc:</strong> 1 đường vào cluster duy nhất = GitOps controller; CI chỉ <em>đẩy artifact + commit Git</em>, không chạm cluster.</p>
+</div>
+
+<p>Drift detection scheduling &amp; <code>argocd app diff</code> trong CI làm "pre-merge visibility".</p>
+
+<h3 id="part5-5">5.5 Security &amp; supply chain</h3>
+<ul>
+<li>OIDC từ GitHub Actions → cloud/registry (không long-lived key).</li>
+<li>Cosign keyless signing.</li>
+<li>Kyverno ClusterPolicy <code>verifyImages</code>.</li>
+<li>Branch protection + CODEOWNERS cho <code>gitops/</code> path (2 người approve khi đổi prod).</li>
+<li>Audit: <code>git log</code> cho ai đổi gì + Flux/Argo events cho ai sync lúc nào.</li>
+<li>Secret không để trần trong Git: SOPS encrypted file, External Secrets → cloud KMS/Vault.</li>
+<li>History Git đã lỡ leak → <strong>rotate credential</strong> (không chỉ revert file).</li>
+</ul>
+
+<h2 id="part6">PART 6 – Visual Explanation (Mermaid — 3 sơ đồ)</h2>
+
+<h3 id="part6-1">6.1 Flowchart — Quality-gate pipeline</h3>
+
+<pre class="mermaid">flowchart TD
+    A[Developer push / PR] --> B[Lint + Unit test<br/>+ Coverage gate]
+    B -->|FAILED| X1[Block merge<br/>PR red]
+    B -->|PASSED| C[Build image]
+    C --> D[Trivy scan<br/>HIGH/CRITICAL]
+    D -->|FAILED| X2[Block merge<br/>CVE found]
+    D -->|PASSED| E[Sign image cosign<br/>+ SBOM CycloneDX]
+    E --> F[Push to registry<br/>by digest]
+    F --> G[Git commit GitOps<br/>bump digest]
+    G --> H[ArgoCD/Flux controller<br/>reconcile]
+    H --> I[Cluster: Deployment<br/>image by digest]
+    I --> J{Admission<br/>Kyverno verifyImages}
+    J -->|unsigned| X3[Reject Pod]
+    J -->|signed OK| K[Pod running]
+    style X1 fill:#ff6b6b,color:#fff
+    style X2 fill:#ff6b6b,color:#fff
+    style X3 fill:#ff6b6b,color:#fff</pre>
+
+<h3 id="part6-2">6.2 SequenceDiagram — Vòng lặp GitOps reconcile (ArgoCD selfHeal)</h3>
+
+<pre class="mermaid">sequenceDiagram
+    participant Dev as Developer
+    participant Git as Git Repo
+    participant RS as repo-server
+    participant AC as application-controller
+    participant API as kube-apiserver
+    participant UI as ArgoCD UI
+
+    Dev->>Git: commit image digest mới
+    Git-->>RS: poll/webhook (180s)
+    RS->>RS: clone + render manifest
+    RS-->>AC: desired state
+    AC->>API: GET actual state
+    AC->>AC: diff desired vs actual
+    alt diff rỗng
+        AC-->>UI: Synced + Healthy
+    else có diff
+        AC->>API: apply patch (selfHeal)
+        API-->>AC: applied
+        AC-->>UI: OutOfSync → Synced
+    end
+
+    Note over Dev,API: Nhánh drift — dev sửa tay
+    Dev->>API: kubectl edit replicas 2→5
+    API-->>AC: actual lệch Git
+    AC->>API: revert về replicas=2 theo Git
+    AC-->>UI: OutOfSync → Synced (selfHeal)</pre>
+
+<h3 id="part6-3">6.3 Flowchart — So sánh ArgoCD vs Flux trong cùng pipeline CI</h3>
+
+<pre class="mermaid">flowchart LR
+    CI[CI: build + test + scan + sign] --> A1
+    CI --> B1
+    subgraph ArgoCD [ArgoCD — ứng dụng tích hợp]
+        A1[Application] --> A2[UI / AppProject / ApplicationSet]
+        A2 --> A3[Argo Rollouts<br/>canary/blue-green]
+    end
+    subgraph Flux [Flux — modular toolkit]
+        B1[GitRepository] --> B2[Kustomization]
+        B2 --> B3[Image automation<br/>ImageRepository→Policy→Update]
+        B3 --> B4[Notification]
+    end
+    A3 --> CL[Cluster]
+    B4 --> CL</pre>
+
+<h4 id="part6-status-table">Bảng trạng thái sync</h4>
+
+<table>
+<thead>
+<tr><th>ArgoCD</th><th>Ý nghĩa</th><th>Flux</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td>Synced</td><td>Đã khớp Git</td><td>Ready</td><td>Đã apply + health OK</td></tr>
+<tr><td>OutOfSync</td><td>Lệch Git</td><td>Reconciling</td><td>Đang reconcile</td></tr>
+<tr><td>Degraded</td><td>Lỗi health</td><td>Stalled</td><td>Apply lỗi / timeout</td></tr>
+<tr><td>Progressing</td><td>Đang tiến hành</td><td>NotReady</td><td>Chưa sẵn sàng</td></tr>
+</tbody>
+</table>
+
+<h2 id="part7">PART 7 – Real-World Engineering</h2>
+
+<ul>
+<li><strong>Branch &amp; env strategy:</strong> trunk-based + env folders trong Git (<code>clusters/dev|staging|prod</code>) + promote bằng PR đổi image digest trong file; release branch (v1.x) khi cần backport.</li>
+<li><strong>Monorepo vs polyrepo cho gitops-infra:</strong> monorepo = diff một PR thấy tất cả env nhưng cần path filter + CODEOWNERS chặt; polyrepo = tách theo team, tách quyền &amp; rate limit.</li>
+<li><strong>Progressive delivery:</strong> Argo Rollouts canary 10% → 50% → 100% dựa trên Prometheus SLO (error rate, latency p99) — nối tiếp bài 52 (Deployment strategies).</li>
+<li><strong>Secrets &amp; config:</strong> SOPS+age cho GitOps repo; External Secrets Operator cho dynamic; configmap giữ giá trị "dumb", logic giữ trong code.</li>
+<li><strong>Multi-tenancy:</strong> Argo AppProject namespace isolation; Flux impersonation <code>spec.serviceAccountName</code> per tenant.</li>
+<li><strong>Observability của pipeline:</strong> DORA metrics (deploy frequency, lead time, CFR, MTTR) như <em>đo chất lượng</em> pipeline; GitHub Actions cache/remote runner để giảm CI time; job concurrency group tránh 2 deploy prod cùng lúc.</li>
+</ul>
+
+<h3 id="part7-migration">Migrating từ Jenkins — 4 phase</h3>
+
+<table>
+<thead>
+<tr><th>Phase</th><th>Hành động</th><th>Rủi ro</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Jenkins giữ build artifact, thêm GitOps sync cho staging</td><td>Staging lệch prod</td></tr>
+<tr><td>2</td><td>Thêm quality gates (scan/sign) vào CI</td><td>False positive gây blocked PR</td></tr>
+<tr><td>3</td><td>Prod chuyển GitOps, Jenkins chỉ build</td><td>Dual-write nếu chưa xóa đường cũ</td></tr>
+<tr><td>4</td><td>Decommission Jenkins deploy job</td><td>Pipeline cũ còn token/quota</td></tr>
+</tbody>
+</table>
+
+<h2 id="part8">PART 8 – Failure Scenarios (Kịch bản thất bại)</h2>
+
+<p>Mỗi tình huống: <strong>triệu chứng → nguyên nhân → phát hiện → khắc phục</strong>.</p>
+
+<ol>
+<li>
+<p><strong>Drift "vô hình":</strong> dev <code>kubectl edit</code> prod lúc nửa đêm, selfHeal bật nhưng ArgoCD controller đang crash → prod chạy config sai 6 giờ.</p>
+<ul>
+<li><em>Phát hiện:</em> App health + alert <code>argocd_appinfo.sync.status != Synced</code>.</li>
+<li><em>Khắc phục:</em> alert on controller crashloop, watchdog ngoài cluster.</li>
+</ul>
+</li>
+<li>
+<p><strong>Flapping/split-brain:</strong> job CI legacy còn <code>kubectl apply</code> → controller selfHeal kéo về → CI push lại → lặp vô hạn, CPU apiserver tăng.</p>
+<ul>
+<li><em>Khắc phục:</em> xóa đường deploy cũ, chỉ GitOps có quyền write (RBAC).</li>
+</ul>
+</li>
+<li>
+<p><strong><code>:latest</code> tag trong prod:</strong> image tag không digest → rollback "giữ nguyên tag" nhưng nội dung đã đổi.</p>
+<ul>
+<li><em>Khắc phục:</em> reference bằng digest, image automation chỉ bump digest đã ký.</li>
+</ul>
+</li>
+<li>
+<p><strong>Webhook chết lặng:</strong> GitHub webhook fail 500, polling 180s bình thường vẫn OK — đến khi repo-server cache lỗi → sync trễ 10 phút giữa sự cố.</p>
+<ul>
+<li><em>Khắc phục:</em> alert webhook delivery, giảm interval cho cluster quan trọng.</li>
+</ul>
+</li>
+<li>
+<p><strong>Sync hook fail giữa chừng:</strong> PreSync migration SQL fail → App Degraded, half-applied.</p>
+<ul>
+<li><em>Khắc phục:</em> hook <code>failurePolicy: abort</code>, migration backward-compatible (expand-contract) — nối bài database-migration.</li>
+</ul>
+</li>
+<li>
+<p><strong>Prune quét nhầm:</strong> đổi tên path trong Kustomization → resource cũ bị prune + resource mới chưa ready → downtime.</p>
+<ul>
+<li><em>Khắc phục:</em> <code>prune: false</code> khi rename, review diff trước, <code>argocd app diff</code> trong PR.</li>
+</ul>
+</li>
+<li>
+<p><strong>Monorepo repo-server OOM:</strong> 5.000 manifests → memory limit 1Gi, repo-server CrashLoop.</p>
+<ul>
+<li><em>Khắc phục:</em> tăng resources, split path, sparse checkout.</li>
+</ul>
+</li>
+<li>
+<p><strong>Secret leak trong lịch sử Git:</strong> commit plaintext → dù revert vẫn trong history.</p>
+<ul>
+<li><em>Khắc phục:</em> rotate ngay (credential mới), rewrite history + force push có kế hoạch, audit bằng gitleaks trong CI (gate mới).</li>
+</ul>
+</li>
+<li>
+<p><strong>AppProject RBAC sai:</strong> team B deploy được resource team A (destination namespace sai).</p>
+<ul>
+<li><em>Khắc phục:</em> deny-by-default, test policy bằng CI.</li>
+</ul>
+</li>
+<li>
+<p><strong>Clock/timing trong canary:</strong> metric server chậm → Rollouts promote sớm khi error đang tăng.</p>
+<ul>
+<li><em>Khắc phục:</em> <code>maxSurge</code>, interval/matches ngưỡng chặt, abort condition.</li>
+</ul>
+</li>
+</ol>
+
+<h2 id="part9">PART 9 – Engineering Trade-offs</h2>
+
+<table>
+<thead>
+<tr><th>Quyết định</th><th>Lựa chọn A</th><th>Lựa chọn B</th><th>Chọn A khi…</th><th>Chọn B khi…</th></tr>
+</thead>
+<tbody>
+<tr><td>GitOps controller</td><td>ArgoCD: UI mạnh, AppProject, ApplicationSet, Rollouts sẵn</td><td>Flux: modular, lõi Kubernetes-native, image automation tự nhiên</td><td>Team cần onboarding nhanh, multi-cluster UI, SSO</td><td>Đã quen kustomize, muốn lắp từng mảnh, tự động bump image</td></tr>
+<tr><td>CI platform</td><td>GitHub Actions: OIDC native, marketplace</td><td>GitLab CI: integrated, runner tự host</td><td>Repo trên GitHub</td><td>Đã dùng GitLab, cần runner on-prem</td></tr>
+<tr><td>Deploy model</td><td>Push: CI chạy kubectl</td><td>Pull: controller trong cluster</td><td>Cluster ít, firewall đơn giản</td><td>Prod nhiều cluster, cần audit + least privilege</td></tr>
+<tr><td>Env topology</td><td>Folder-per-env trong 1 repo</td><td>Repo per env/team</td><td>Team nhỏ, đổi 1 PR thấy all</td><td>Đa team, tách quyền &amp; rate limit</td></tr>
+<tr><td>Promote image</td><td>Digest promote (build 1 lần)</td><td>Rebuild per env</td><td>Đúng "immutable artifact"</td><td>Build flag/env khác nhau (cẩn thận: diverge)</td></tr>
+<tr><td>Secret store</td><td>SOPS trong Git (đơn giản)</td><td>Vault/External Secrets (dynamic, rotation)</td><td>Team nhỏ, ít secret</td><td>Secret nhiều, cần lease/rotation</td></tr>
+<tr><td>Delivery</td><td>Rolling (bài 52)</td><td>Canary qua Argo Rollouts</td><td>Risk thấp</td><td>Muốn guardrail theo SLO</td></tr>
+<tr><td>Gate coverage</td><td>Ngưỡng cố định 80%</td><td>Ratchet (không giảm so với baseline)</td><td>Dự án mới</td><td>Code legacy đang tăng coverage</td></tr>
+</tbody>
+</table>
+
+<h2 id="part10">PART 10 – Hands-on Labs (3 lab, mỗi lab có acceptance criteria)</h2>
+
+<h3 id="part10-lab1">Lab 1 — Pipeline quality gates với GitHub Actions</h3>
+
+<p><strong>Task:</strong> viết <code>ci.yml</code> gồm lint → unit test + coverage gate ≥80% → docker build → Trivy scan block HIGH/CRITICAL → cosign ký → output SBOM; thêm secret scanning (gitleaks); cấu hình branch protection bắt job xanh.</p>
+
+<p><strong>Deliverable:</strong> 1 file workflow + 1 ảnh/log run PASSED + 1 log run FAILED có chủ đích (inject test fail / giảm coverage / thêm CVE).</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>(a) PR với coverage 62% bị chặn merge;</li>
+<li>(b) image chứa CVE HIGH bị Trivy block exit 1;</li>
+<li>(c) <code>cosign verify</code> trên image vừa ký thành công;</li>
+<li>(d) thời gian pipeline &lt;8 phút trên runner 2 vCPU;</li>
+<li>(e) không có secret plaintext trong log.</li>
+</ul>
+
+<p><strong>Starter (Java 17 + Maven):</strong> <code>pom.xml</code> bật JaCoCo với <code>line.minimum=80</code>; test class mẫu <code>PaymentServiceTest</code> với assertion branch coverage đủ.</p>
+
+<h3 id="part10-lab2">Lab 2 — ArgoCD GitOps với drift detection &amp; rollback</h3>
+
+<p><strong>Task:</strong> kind cluster + ArgoCD install; tạo Application cho app <code>payment-api</code> (Deployment 2 replicas + Service + ConfigMap) theo path <code>clusters/staging/</code>; bật auto-sync + selfHeal + prune; tạo thay đổi trên Git (bump image digest) và thay đổi trực tiếp trên cluster.</p>
+
+<p><strong>Deliverable:</strong> script demo <code>demo.sh</code> + log <code>argocd app get/diff/wait</code> cho 3 tình huống.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>(a) sau khi <code>kubectl edit</code> replicas=5, trong ≤60s cluster quay về 2 theo Git;</li>
+<li>(b) commit đổi image → App Synced với revision mới, pod restart theo rolling update;</li>
+<li>(c) <code>argocd app history</code> cho thấy đúng 2 revisions, rollback về revision 1 chạy được trong &lt;2 phút;</li>
+<li>(d) xoá 1 resource khỏi Git → prune xoá trong cluster;</li>
+<li>(e) webhook/polling được ghi nhận (log sync reason).</li>
+</ul>
+
+<p><strong>Starter manifest (<code>clusters/staging/payment-api/deployment.yaml</code>):</strong> Deployment 2 replicas, image <code>ghcr.io/acme/payment-api@sha256:&lt;digest&gt;</code>, liveness/readiness probe theo bài 52.</p>
+
+<h3 id="part10-lab3">Lab 3 — Flux + image automation + SOPS (nâng cao)</h3>
+
+<p><strong>Task:</strong> Flux bootstrap repo; 1 Kustomization cho staging có healthChecks; bật image automation để tag <code>app:v1.x.y</code> mới tự tạo commit bump digest; mã hoá 1 Secret bằng SOPS+age trong Git.</p>
+
+<p><strong>Deliverable:</strong> <code>flux get all</code> + log image automation commit + secret encrypted nhưng <code>kubectl get secret</code> giải mã đúng.</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul class="checklist">
+<li>(a) push tag mới → ≤3 phút có commit tự động trong Git và pod chạy digest mới;</li>
+<li>(b) <code>flux reconcile</code> sau khi xoá tay resource → trạng thái Ready trở lại;</li>
+<li>(c) <code>sops -d</code> giải mã đúng, file trong Git không chứa plaintext;</li>
+<li>(d) tách biệt được lỗi source (GitRepository NotReady) vs lỗi apply (Kustomization Stalled) qua log.</li>
+</ul>
+
+<h2 id="part11">PART 11 – Staff Engineer Perspective</h2>
+
+<ul>
+<li><strong>Golden path vs ad-hoc:</strong> platform team cung cấp template pipeline + template ApplicationSet; team product chỉ điền app — guardrail bằng template, không bằng wiki nhắc nhao.</li>
+<li><strong>Khi nào KHÔNG cần GitOps:</strong> cluster ephemeral ngắn hạn, ML training job 1 lần, vendor SaaS — đừng biến mọi thứ thành CRD.</li>
+<li><strong>Debate thật trong tổ chức:</strong> gate quá nhiều → developer tìm cách "cải thiện" (skip label, flaky-test rerun 3 lần) → measurement gaming. Giải pháp: gate tối thiểu ổn định + metrics CI (flaky rate &lt;2%, CI time p95) được review như SLA.</li>
+<li><strong>Scale tổ chức:</strong> 50 team dùng cùng 1 ArgoCD instance cần AppProject + resource quota; hoặc hub-spoke (control cluster per business unit).</li>
+<li><strong>Incident review:</strong> mọi prod incident có nguyên nhân config → thêm gate/policy tương ứng (dòng chảy: incident → policy-as-code), giống lỗi đã xảy ra ở PART 2 nhưng có kỷ luật.</li>
+<li><strong>Cost lens:</strong> runner minutes, repo-server/Flux overhead (ước lượng minh họa: controller ~100m CPU/256Mi), thời gian developer chờ CI — tối ưu cache, test shard, nhưng không cắt gate an ninh.</li>
+<li><strong>Đánh giá ứng viên Staff:</strong> hỏi "team bạn deploy 40 lần/ngày mà không ai có quyền prod — bạn xây những gì?" → mong đợi trả lời qua policy, identity, reconciliation, không phải "dùng Jenkins".</li>
+</ul>
+
+<h3 id="part11-case">Case study đa-team: chuẩn hoá GitOps cho 8 team, 12 cluster (NovaPay)</h3>
+<p><strong>Scenario</strong> (mô phỏng, số liệu minh họa): NovaPay — fintech thanh toán, 48 kỹ sư chia 8 team (Payments, Merchant API, Mobile, Risk, Data, Growth, Platform, QA), 12 cluster prod/staging + 3 cluster ephemeral cho ML. Pipeline hiện tại: GitHub Actions + <code>kubectl apply</code> trực tiếp bằng service account CI; release manager bấm tay. Quý trước đo được: <strong>5 incident config-drift</strong> (3 do manifest prod lệch Git sau sửa tay), rollback trung bình <strong>45 phút</strong>, <strong>32–40 deploy/ngày</strong>, nhưng chỉ 2 người có quyền <code>cluster-admin</code> (break-glass) — dev tự xin quyền đó bằng Slack. Hỏi lên bàn Principal: <em>"Chuẩn hoá GitOps cho 8 team trong 2 quý?"</em> — vì nó ràng buộc ít nhất 4 team với deadline, budget và risk tolerance khác nhau, và chuyển sang pull-based nghĩa là tước đi quyền "sửa prod bằng tay" mà vài team đang lạm dụng.</p>
+<p><strong>4 team liên quan:</strong></p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Team</th><th>Quy mô</th><th>Ưu tiên tại thời điểm quyết định</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Payments</strong></td><td>9 eng</td><td>Cần deploy đúng <strong>tuần 6</strong> cho đối tác ngân hàng (SLA hợp đồng <strong>$10K/ngày phạt</strong> nếu trễ); muốn gate mạnh nhưng sợ CI chậm</td></tr>
+<tr><td><strong>Platform / Infra</strong></td><td>7 eng</td><td>Nhân sự on-call 2 người; muốn gom <code>kubectl apply</code> tay + pipeline 5 team về GitOps để tự chủ, nhưng không có capacity migrate 12 cluster cùng lúc</td></tr>
+<tr><td><strong>Mobile BFF</strong></td><td>6 eng</td><td>Đang thử nghiệm trong cửa hàng ứng dụng — muốn <strong>deploy hotfix trong 5 phút</strong>, ghét gate chờ; coi ArgoCD là "bảo thủ"</td></tr>
+<tr><td><strong>Risk (fraud)</strong></td><td>5 eng</td><td>Model score cần rollout theo tỷ lệ — muốn progressive delivery, không hài lòng với deploy binary</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Xung đột ưu tiên (4 deadlock):</strong></p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Xung đột</th><th>Đội A</th><th>Đội B</th><th>Nguyên nhân gốc</th></tr>
+</thead>
+<tbody>
+<tr><td>Timeline migrate</td><td>Payments: migrate cluster payments trước tuần 6 (SLA $10K/ngày)</td><td>Platform: migrate cluster theo thứ tự rủi ro, không thể vội</td><td>Chưa ai quantify <strong>giá của mỗi ngày chậm</strong> ở hai phía</td></tr>
+<tr><td>Gate vs tốc độ</td><td>Payments + Risk: gate mạnh (scan, sign, approval)</td><td>Mobile: hotfix 5 phút, gate dài = lỡ campaign</td><td>Gate chung cho mọi loại thay đổi — không phân biệt hotfix/feature</td></tr>
+<tr><td>Ai trả tiền migrate?</td><td>Platform: GitOps là investment chung</td><td>Finance: budget Q3 đã duyệt, không có dòng migrate</td><td>Chưa ai tính <strong>TCO của status quo</strong> (5 incident + 45 phút rollback)</td></tr>
+<tr><td>Quyền prod</td><td>Platform: chỉ GitOps controller có write, dev dùng PR</td><td>3 team: giữ break-glass <code>cluster-admin</code> cho khi cần</td><td>Break-glass chưa có quy trình: ai approve, ghi log gì, bao lâu phải PR backfill</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Cách resolve — 6 bước, Principal làm decider-facilitator:</strong></p>
+<ol>
+<li><strong>Classify:</strong> one-way door (đổi mô hình deploy, tước quyền tay) + multi-team → bắt buộc RFC, Principal làm decider-facilitator — không để team nào tự chốt vì mọi team đều có lý do chính đáng.</li>
+<li><strong>Tách quyết định theo reversibility</strong> (không gộp 3 quyết định có reversibility khác nhau thành 1):
+<ul>
+<li>(a) <strong>Gate mới cho 2 cluster prod đầu tiên</strong> — reversible (tắt feature flag), chốt trong 1 tuần → làm ngay;</li>
+<li>(b) <strong>Migrate 12 cluster theo cohort</strong> — one-way door, cần RFC + plan theo quý;</li>
+<li>(c) <strong>Chính sách break-glass</strong> — quyết định tổ chức, cần Principal + Security cùng ký.</li>
+</ul>
+Gộp 3 quyết định = deadlock. Tách ra thì mỗi team thắng ở phần việc của mình.</li>
+<li><strong>Consultation:</strong> 1 tiếng/team, nhưng <strong>bắt buộc</strong> hỏi team sẽ <em>mất</em> lợi ích (Mobile mất hotfix 5 phút) — đó là devil's advocate rẻ nhất; câu trả lời "gate 2 phút, không phải 20 phút" đổi được chính sách hotfix.</li>
+<li><strong>Chấm điểm TRƯỚC khi họp</strong> (scorecard + band ở mục dưới, điền trước): gate mới = S4 × F5 × B3 = <strong>60 → band PAY NOW</strong> — reversible, team tự chốt trong 1 tuần; migration 12 cluster = S4 × F5 × B5 = <strong>100 → band PAY NOW theo score, nhưng one-way door → quy trình = RFC quý này, execute theo cohort</strong>. Score cao ≠ big-bang — nó nghĩa là "đừng để thêm một quý trôi", không phải "làm tất cả ngay".</li>
+<li><strong>Quantify cost of delay CẢ HAI HƯỚNG</strong> (bảng TCO bên dưới): chậm migrate 1 quý ≈ 3–5 incident drift + 45 phút/incident + on-call stress; migrate vội = SLA $10K/ngày bị đe doạ khi Payments đổi công cụ đúng tuần 6.</li>
+<li><strong>Decision record 1 trang + kill criteria:</strong> 1 approver duy nhất (Principal Platform), RFC async 3 ngày cho 4 team — silence = consent; kill criteria: <code>reconcile &gt; 90s</code> hoặc CI time p95 &gt; 15 phút → tự động xem lại; revisit date = sau 6 tháng.</li>
+</ol>
+
+<p><strong>Kết quả (mô phỏng, 90 ngày):</strong></p>
+<ul>
+<li>Gate mới cho 2 cluster prod bật đúng <strong>tuần 2</strong>: 0 incident drift sau khi bật (trước đó 5/quý); 1 lần gate chặn CVE-2025-xxxx thật — chính sách trả giá bằng 30 giây CI, không phải bằng incident.</li>
+<li>Mobile giữ được hotfix &lt;5 phút: <strong>hotfix lane</strong> chỉ cần 1 reviewer + SAST nhanh, không qua full gate; <strong>deploy tay trên 2 cluster prod đã bật GitOps = 0</strong> sau tuần 4 (đo bằng <code>kubectl</code> audit log) — cluster chưa migrate vẫn deploy tay, nên dòng deploy tay trong bảng TCO giảm dần chứ không về 0.</li>
+<li>Migrate 6/12 cluster trong 90 ngày (Payments + 2 cluster prod trước, đúng thứ tự risk); <strong>rollback trung bình 45 → 12 phút</strong> (−73%) vì rollback = revert commit, không phải re-apply manifest tay.</li>
+<li>On-call pages liên quan config: <strong>4/tháng → 1/tháng (−75%)</strong> — khớp dòng on-call trong bảng TCO (4/tháng) và CoD (3–5/tháng); 2 <code>cluster-admin</code> còn lại chỉ dùng cho break-glass có ticket, mọi lần dùng đều có PR backfill trong 24h.</li>
+<li><strong>Anti-pattern đã tránh:</strong> "migrate big-bang 12 cluster trong 1 sprint" — phương án B trong bảng TCO dưới <em>đắt hơn cả status quo</em> vì cost of delay nuốt hết tiết kiệm.</li>
+</ul>
+
+<h3 id="part11-tco">Phân tích định lượng: cost of delay, TCO 6 tháng, sensitivity</h3>
+<p>Principal không bàn "GitOps tốt hay xấu" — bàn <em>giá của việc chậm, tổng chi phí 6 tháng, và quyết định có robust trước sai lệch không</em>. Số liệu NovaPay (mô phỏng; loaded cost <strong>$90/h</strong>; 1 quý = 13 tuần; TCO tính trong 6 tháng):</p>
+
+<p><strong>1. Cost of delay (CoD) — giá của việc KHÔNG quyết định:</strong></p>
+<pre><code class="language-none">CoD/quý = incident drift × (giờ điều tra + giờ rollback) + on-call pages + SLA bị đe doạ
+
+Trạng thái hiện tại (đo 1 quý):
+  incident drift    = 5/quý × (4h điều tra + 0.75h rollback) = 23.75h ≈ $2.1K
+  on-call pages     = 3–5/tháng × 1.5h × $90 ≈ $0.5K/tháng ≈ $1.5K/quý
+  cost of delay = ≈ $3.6K/quý — "status quo rẻ" là ảo giác: nó chỉ rẻ
+    nếu không tính giờ developer chờ CI và incident lặp lại
+
+Hướng migrate vội (phương án B):
+  CoD ≈ rủi ro SLA Payments $10K/ngày nếu đổi công cụ đúng tuần 6
+        + migrate 12 cluster 1 quý → on-call overload → incident khác
+Cả hai hướng đều tốn tiền — câu hỏi không phải "GitOps có nên không"
+mà là "migrate bao nhiêu cluster, theo thứ tự nào, gate nào giữ"</code></pre>
+
+<p><strong>2. TCO 6 tháng — 3 phương án:</strong></p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Thành phần (6 tháng)</th><th>A: Giữ status quo</th><th>B: Migrate big-bang 12 cluster trong 1 quý</th><th>C: Cohort 2 cluster + hotfix lane — <strong>đã chọn</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>Principal migrate (giờ)</td><td>—</td><td>320h = $28.8K</td><td>120h = $10.8K</td></tr>
+<tr><td>Incident drift (giờ)</td><td>5/quý × 4.75h × 2 = 47.5h = $4.3K</td><td>~10h = $0.9K</td><td>~25h = $2.3K</td></tr>
+<tr><td>On-call pages (giờ)</td><td>4/tháng × 1.5h × 6 = 36h = $3.2K</td><td>10h = $0.9K</td><td>18h = $1.6K</td></tr>
+<tr><td>Rollback (giờ)</td><td>3 incident × 45 phút × 2 = 4.5h = $0.4K</td><td>2h = $0.2K</td><td>2.5h = $0.2K</td></tr>
+<tr><td>Deploy/release tay + chờ approve (giờ)</td><td>200h = $18.0K</td><td>80h = $7.2K</td><td>36h = $3.2K</td></tr>
+<tr><td>Delay SLA (rủi ro)</td><td>$0</td><td><strong>$20K</strong> (2 ngày chậm × $10K)</td><td>$0</td></tr>
+<tr><td>TCO 6 tháng</td><td><strong>≈ $25.9K</strong></td><td><strong>≈ $58.0K</strong></td><td><strong>≈ $18.1K</strong> ✓</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Đọc bảng</strong>: dòng <strong>deploy/release tay</strong> là dòng hay bị quên khi trình bày — $18.0K của A (200 giờ bấm tay/release chờ trong 6 tháng) khiến "status quo rẻ" là ảo giác; tính đủ thì A = $25.9K. Phương án B (migrate vội) <em>đắt hơn cả hai</em>: $28.8K principal + $20K rủi ro SLA = <strong>$58.0K</strong>. Phương án C thắng vì lấy lãi cao nhất trước: 2 cluster prod đầu tiên = ~70% incident drift, với 120h thay vì 320h. <strong>Break-even C so với A</strong>: $10.8K principal ÷ tiết kiệm ~$3.1K/tháng (A chạy $4.3K/tháng, C không tính principal chạy $1.2K/tháng) ≈ <strong>3.5 tháng</strong> — dưới 1 quý; trong khi B <em>không bao giờ hòa vốn</em> — chỉ riêng $28.8K principal đã lớn hơn cả $7.8K chênh lệch A−C trong 6 tháng, chưa kể $20K SLA.</p>
+
+<p><strong>3. Sensitivity — nếu một giả định sai thì recommendation có đổi không?</strong></p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Trục xoay</th><th>Thay đổi</th><th>TCO sau khi xoay</th><th>Recommendation đổi không?</th></tr>
+</thead>
+<tbody>
+<tr><td>Incident drift ±40%</td><td>5 → 3 hoặc 7/quý</td><td>A: $24.2K–$27.6K; C: $17.2K–$19.0K</td><td><strong>C vẫn thắng A</strong> ở mọi mức — kể cả incident = 0 (A = $21.6K &gt; C = $15.8K), dòng deploy tay $18K vẫn khiến status quo đắt hơn</td></tr>
+<tr><td>SLA rủi ro = $0</td><td>Negotiate được hoãn SLA Payments</td><td>B rơi xuống ≈ $38.0K</td><td>B vẫn thua C ($18.1K) — migrate vội không thắng kể cả khi CoD = 0</td></tr>
+<tr><td>Hotfix lane không được duyệt</td><td>Mobile phải qua full gate</td><td>Đổi cấu trúc: cần RFC riêng cho hotfix, C mở rộng</td><td><strong>Đổi quy trình, không đổi recommendation</strong> — đây chính là lý do phải tách (c) break-glass ra RFC riêng</td></tr>
+<tr><td>Chỉ migrate được 3 cluster/quarter</td><td>Capacity Platform giảm một nửa</td><td>C kéo dài 8 tháng; TCO 6 tháng ≈ $17K (&lt; A $25.9K)</td><td>C vẫn thắng, nhưng <strong>revisit mỗi quý</strong> — kill criteria "reconcile &gt; 90s" quyết định dừng sớm hơn</td></tr>
+<tr><td>Loaded cost $90 ± 30%</td><td>$63–$117/h</td><td>Thứ tự A/B/C giữ nguyên</td><td>Không — chi phí lao động scale đồng đều mọi phương án</td></tr>
+</tbody>
+</table>
+</div>
+<div class="callout tip">
+<div class="callout-title">Quy tắc sensitivity cho Principal</div>
+<p>Nếu recommendation <strong>đổi</strong> khi xoay một giả định hợp lý → quyết định <em>mong manh</em>: thu thập thêm dữ liệu (đo incident drift thật, verify SLA contract, spike 1 cluster) rồi chốt, đừng tin điểm số. Nếu <strong>không đổi</strong> trên mọi trục → tiến hành ngay, ghi assumptions + revisit date + kill criteria vào decision record. Trường hợp C ở trên: thắng trên mọi trục hợp lý = chắc chắn; ngoại lệ "hotfix lane bị từ chối" chính là lý do phải tách break-glass policy ra RFC riêng thay vì gộp vào migration.</p>
+</div>
+
+<h3 id="part11-scorecard">Framework: Decision Scorecard — chấm điểm TRƯỚC khi họp</h3>
+<p>Áp dụng cho mọi quyết định đa-team trong PART 11 (gate mới, migrate cluster, đổi tool, break-glass policy): điền scorecard <em>trước</em> khi họp, gửi kèm RFC — chống reverse-engineering kết quả sau khi đã có phe thắng. Đây chính là scorecard được trỏ tới ở bước 4 case study.</p>
+<pre><code class="language-none">════════════════════════════════════════════════════════
+DECISION SCORECARD — điền cho mỗi quyết định đa-team
+════════════════════════════════════════════════════════
+ID: DEC-____  Date: __/__  Author: ________  Decider: ________
+Title: ______________________________
+Reversibility: two-way (tắt được) / one-way (đóng options)
+
+Severity (S) 1–5 — giá của việc KHÔNG làm gì?
+  1 = bất tiện nội bộ            2 = developer phàn nàn
+  3 = feature/SLA bị ảnh hưởng  4 = incident định kỳ prod
+  5 = mất tiền / data / compliance
+
+Frequency (F) 1–5 — tần suất tác động tích lũy nếu giữ nguyên?
+  1 = vài lần/năm   2 = mỗi quý   3 = mỗi tháng
+  4 = mỗi tuần      5 = mỗi ngày (cửa sổ xảy ra liên tục)
+
+Blast radius (B) 1–5 — ai bị ảnh hưởng?
+  1 = 1 dev / 1 service    2 = 1 team    3 = 2 cluster prod / 2 team
+  4 = nhiều team           5 = org-wide / multi-cluster
+
+SCORE = S × F × B  (thang 1–125)
+
+Priority band:
+  ≥ 60    → PAY NOW    (khẩn — bắt đầu hành động trong sprint này)
+  25–59   → SCHEDULED  (RFC, lịch trong quý)
+  10–24   → MONITOR    (đo 1 quý rồi xem lại)
+  &lt; 10    → ACCEPT     (ghi nhận, không làm — ghi lý do)
+
+Quy tắc kèm (bắt buộc):
+  - one-way door → BẤT KỲ band nào cũng cần RFC + decider.
+    Band quyết định MỨC KHẨN; reversibility quyết định QUY TRÌNH.
+  - two-way + PAY NOW → team tự chốt trong 1 tuần, không cần RFC.
+  - score cao ≠ big-bang — nghĩa là "đừng để thêm một quý trôi",
+    không phải "làm tất cả ngay".
+════════════════════════════════════════════════════════</code></pre>
+<p><strong>Áp dụng ngay cho 2 quyết định của NovaPay</strong> (điền trước khi họp — số ở bước 4):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Quyết định</th><th>S</th><th>F</th><th>B</th><th>Score</th><th>Band</th><th>Quy trình</th></tr>
+</thead>
+<tbody>
+<tr><td>Gate mới cho 2 cluster prod</td><td>4 — incident drift định kỳ prod</td><td>5 — cửa sổ mỗi ngày (ai cũng <code>kubectl</code> được)</td><td>3 — 2 cluster prod</td><td><strong>60</strong></td><td><strong>PAY NOW</strong></td><td>two-way → team chốt trong 1 tuần</td></tr>
+<tr><td>Migrate 12 cluster theo cohort</td><td>4 — incident drift định kỳ prod</td><td>5 — pain status quo tích lũy mỗi ngày</td><td>5 — org-wide, 8 team</td><td><strong>100</strong></td><td><strong>PAY NOW theo score</strong></td><td><strong>one-way door → RFC quý này, execute theo cohort</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="part11-rfc">Template: RFC 1 trang cho quyết định pipeline/GitOps</h3>
+<p>Decision record 1 trang — điền được cho mọi quyết định đa-team (dán vào issue tracker; mỗi team chủ động viết RFC của mình, Principal tổng hợp):</p>
+<pre><code class="language-none">════════════════════════════════════════════════════════
+RFC 1 TRANG — QUYẾT ĐỊNH CI/CD / GITOPS
+════════════════════════════════════════════════════════
+ID: RFC-____  Date: __/__  Author: ________  Decider: ________
+Title: ______________________________
+
+1. MÔ TẢ (2 câu): vấn đề gì, ai bị ảnh hưởng?
+2. MỤC TIÊU ĐO ĐƯỢC (2–4 chỉ số, có baseline):
+   - deploy frequency hiện tại: ____/ngày
+   - lead time commit→prod: ____ phút
+   - incident config-drift: ____/quý
+   - rollback time: ____ phút
+3. PHƯƠNG ÁN (tối thiểu 2, kèm "không làm gì"):
+   A: ____________  cost: ____h  reversibility: one-way / two-way
+   B: ____________  cost: ____h  reversibility: one-way / two-way
+   C (status quo): ____________  cost ẩn: ____________
+4. COST OF DELAY (giá của việc KHÔNG quyết định): $____/quý
+   (incident + giờ chờ CI + SLA/rủi ro — điền số, không điền cảm nhận)
+5. RỦI RO CHÍNH + CÁCH GIẢM (mỗi rủi ro 1 dòng):
+   - ____________ → ____________
+6. TEAM BỊ ẢNH HƯỢNG (ai mất lợi ích? bắt buộc hỏi họ):
+   ____________  (chữ ký / comment trong 3 ngày = consent)
+7. KILL CRITERIA + REVISIT DATE:
+   - Dừng nếu: ____________ (vd: reconcile > 90s, CI p95 > 15')
+   - Xem lại ngày: ____
+════════════════════════════════════════════════════════</code></pre>
+
+<h3 id="part11-decision-framework">Framework: quyết định gate/policy — 6 câu hỏi</h3>
+<p>Áp dụng cho mọi đề xuất gate mới, policy-as-code, hay đổi tool pipeline — thay cho tranh luận cảm tính "gate này có nên có không":</p>
+<ol>
+<li><strong>Incident nào gate này ngăn?</strong> (phải trích được incident thật ở PART 8 hoặc incident log — nếu không có, gate là optional)</li>
+<li><strong>Đặt sớm nhất có thể?</strong> (merge gate rẻ hơn prod gate — mỗi phút chờ CI ở prod đắt hơn ở merge)</li>
+<li><strong>Fail-closed hay fail-open?</strong> (gate an ninh = fail-closed; gate tiện ích = fail-open — ghi rõ trong policy)</li>
+<li><strong>False positive bao nhiêu %?</strong> (quy tắc tổ chức: FP &gt; 5% → sửa gate, không sửa developer)</li>
+<li><strong>Ai được override, override ghi log ở đâu?</strong> (break-glass phải có ticket + PR backfill ≤ 24h)</li>
+<li><strong>Chỉ số nào chứng minh gate đang hoạt động?</strong> (block rate, MTTR sau block, flaky rate — không measure thì không improve)</li>
+</ol>
+
+<h3 id="part11-metrics">Framework: metrics CI/CD cho tổ chức (DORA + chi phí)</h3>
+<p>4 metric DORA + 3 chỉ số vận hành — đây là ngôn ngữ chung để Platform trình bày với VP Eng và để Principal defend budget:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Metric</th><th>Đo thế nào</th><th>Target NovaPay (mô hình)</th><th>Cảnh báo (leo thang lên Principal)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Deploy frequency</strong></td><td>số deploy prod/ngày (mọi team)</td><td>≥ 30/ngày, ổn định</td><td>Giảm &gt; 30% trong 2 tuần → gate mới đang chặn luồng</td></tr>
+<tr><td><strong>Lead time</strong></td><td>commit → prod (p50/p95)</td><td>p50 ≤ 4h, p95 ≤ 24h</td><td>p95 &gt; 48h → tối ưu cache/test shard, <em>không</em> cắt gate</td></tr>
+<tr><td><strong>Change failure rate</strong></td><td>% deploy gây incident rollback/hotfix</td><td>≤ 15%</td><td>&gt; 25% → gate yếu hoặc flaky test, không phải "team cẩu thả"</td></tr>
+<tr><td><strong>MTTR</strong></td><td>thời gian phục hồi (p50)</td><td>≤ 30 phút</td><td>&gt; 60 phút → thiếu runbook/rollback tự động</td></tr>
+<tr><td><strong>Flaky rate</strong></td><td>% test fail rồi pass lại không sửa code</td><td>&lt; 2%</td><td>&gt; 5% → developer bắt đầu rerun 3 lần = measurement gaming</td></tr>
+<tr><td><strong>CI time p95</strong></td><td>thời gian pipeline đầy đủ</td><td>≤ 12 phút</td><td>&gt; 20 phút → developer chuyển sang skip gate</td></tr>
+<tr><td><strong>Runner minutes/tháng</strong></td><td>chi phí CI (đơn giá × phút)</td><td>budget $X/tháng</td><td>vượt 120% → tối ưu cache + shard trước khi cắt test</td></tr>
+</tbody>
+</table>
+</div>
+<div class="callout tip">
+<div class="callout-title">Bài học: 3 lớp gate = 3 chủ sở hữu</div>
+<p>Đừng để 1 team chịu mọi gate: <strong>merge gate</strong> (owner: team sản phẩm — lint/unit/coverage), <strong>release gate</strong> (owner: Platform — scan/sign/approval), <strong>cluster gate</strong> (owner: Security/Platform — admission policy, image đã ký). Mỗi lớp 1 SLA riêng (vd: merge gate ≤ 8 phút, release gate ≤ 3 phút chờ approval). Khi sự cố xảy ra, blame không đổ vào "team deploy" mà vào <em>lớp gate thiếu</em> — và incident → policy-as-code có kỷ luật thay vì đổ lỗi.</p>
+</div>
+
+<h2 id="part12">PART 12 – Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="part12-mc">5 câu trắc nghiệm (4 lựa chọn)</h3>
+<ol>
+<li>Trong GitOps, nguồn sự thật về trạng thái cluster là gì?<br>(A) kube-apiserver cache (B) Git repository (C) output của <code>kubectl get</code> (D) dashboard Grafana.</li>
+<li>Dev sửa trực tiếp Deployment prod, ArgoCD selfHeal bật. Điều gì xảy ra trong vòng reconcile tiếp theo?<br>(A) ArgoCD ghi nhận OutOfSync và tự apply lại manifest từ Git, đưa trạng thái về đúng Git<br>(B) ArgoCD chấp nhận thay đổi vì được thực hiện bằng <code>kubectl</code><br>(C) ArgoCD pause sync cho đến khi dev commit thay đổi tương ứng<br>(D) ArgoCD xóa Deployment vì lệch Git.</li>
+<li>Gate nào nên chặn merge PR và gate nào chặn promotion sang prod? (chọn cặp đúng nhất trong 4 cặp).<br>(A) Merge: lint + unit test + coverage; Prod: image scan + ký (cosign) + approval<br>(B) Merge: image scan + ký; Prod: lint + unit test<br>(C) Merge: e2e trên prod; Prod: coverage 80%<br>(D) Merge: không gate; Prod: SAST.</li>
+<li>Vì sao promote bằng image digest an toàn hơn tag <code>v1.2.3</code>/<code>:latest</code>?<br>(A) Digest là băm SHA của nội dung — bất biến, tag có thể bị ghi đè<br>(B) Digest ngắn hơn tag nên pull nhanh hơn<br>(C) Digest cho phép chạy offline không cần registry<br>(D) Tag chỉ dùng được một lần, digest dùng được nhiều lần.</li>
+<li>Phân biệt chính xác nhất về Flux vs ArgoCD:<br>(A) Flux push, Argo pull<br>(B) cả hai pull-based, Flux modular toolkit vs ArgoCD ứng dụng tích hợp<br>(C) Argo chỉ cho Helm<br>(D) Flux không hỗ trợ multi-cluster.</li>
+</ol>
+
+<h3 id="part12-short">3 câu ngắn</h3>
+<ol start="6">
+<li>Giải thích tại sao "CI xanh" vẫn có thể dẫn đến sự cố prod; nêu 2 gate ngoài unit test.</li>
+<li>Viết 3 bước của vòng reconciliation và chỉ ra mỗi bước quan sát/diff/act trong code ArgoCD/Flux mà em đã chạy ở lab.</li>
+<li>Khi <code>argocd app get</code> báo Degraded do hook PreSync fail, quy trình xử lý của em là gì (không đụng prod bằng tay)?</li>
+</ol>
+
+<h3 id="part12-scenario">2 tình huống</h3>
+<ol start="9">
+<li>Team em có 2 đường deploy cùng lúc: job Jenkins cũ còn <code>kubectl apply</code> và ArgoCD selfHeal — prod flapping. Lập kế hoạch migration 3 giai đoạn kèm rủi ro mỗi giai đoạn.</li>
+<li>Sau 1 sự cố, phát hiện Secret trong lịch sử Git 4 tháng. Danh sách hành động ưu tiên theo thứ tự, giải thích vì sao revert file là không đủ.</li>
+</ol>
+
+<h3 id="part12-essay">1 câu luận</h3>
+<ol start="11">
+<li>Trình bày lập luận chọn ArgoCD hay Flux cho công ty 8 team, 12 cluster, đã dùng GitHub Actions; tiêu chí: onboarding, multi-tenancy, image automation, progressive delivery, chi phí vận hành — kết luận phải kèm điều kiện dừng (when NOT to).</li>
+</ol>
+
+<h2 id="part13">PART 13 – Flashcards (10)</h2>
+
+<div class="flashcard">
+<div class="q">Q1. GitOps là gì?</div>
+<div class="a"><strong>A:</strong> Mô hình vận hành nơi Git là nguồn sự thật duy nhất, controller trong cluster liên tục reconcile trạng thái mong muốn.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2. Quality gate?</div>
+<div class="a"><strong>A:</strong> Chính sách bắt buộc phải pass trước khi merge/release (test, coverage, SAST, scan, sign) — fail closed.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3. selfHeal trong ArgoCD?</div>
+<div class="a"><strong>A:</strong> Tự động sync lại khi trạng thái cluster bị sửa ngoài Git.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4. prune?</div>
+<div class="a"><strong>A:</strong> Xoá resource không còn trong Git khi sync.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5. Phân biệt Synced/OutOfSync/Degraded/Progressing (ArgoCD)?</div>
+<div class="a"><strong>A:</strong> Đã khớp / lệch / có lỗi health / đang tiến hành.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6. Vì sao promote bằng digest?</div>
+<div class="a"><strong>A:</strong> Digest bất biến, tránh tag bị ghi đè, rollback đúng binary đã test.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7. SLSA + cosign trong pipeline?</div>
+<div class="a"><strong>A:</strong> Chứng minh nguồn gốc build + ký image để admission controller chỉ nhận image đã ký.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8. Split-brain trong deploy?</div>
+<div class="a"><strong>A:</strong> 2 tác nhân cùng viết cluster → flapping; giải pháp: chỉ GitOps controller có quyền write.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q9. Flux image automation làm gì?</div>
+<div class="a"><strong>A:</strong> Quan sát registry, khi có tag mới tự commit bump digest vào Git (Git là nơi thay đổi duy nhất).</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q10. SOPS dùng để gì?</div>
+<div class="a"><strong>A:</strong> Mã hoá Secret trong Git (AES-GCM, khoá age/KMS), decrypt khi apply.</div>
+</div>
+
+<h2 id="part14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="part14-summary">Tóm tắt 5 ý cốt lõi</h3>
+<ol>
+<li><strong>CI kiểm chứng <em>artifact</em>; GitOps kiểm soát <em>trạng thái cluster</em></strong> — hai nửa, cùng một đường đi từ commit đến production.</li>
+<li><strong>Quality gate là policy fail-closed</strong>, đặt càng sớm càng rẻ; gate trên đường vào cluster (admission + signature) là lớp cuối.</li>
+<li><strong>ArgoCD và Flux cùng là reconciliation controller</strong>; khác nhau ở packaging (ứng dụng tích hợp vs modular toolkit) và tính năng phụ (ApplicationSet/Rollouts vs image automation/OCI).</li>
+<li><strong>Drift, split-brain, prune sai, tag mutable là 4 thất bại kinh điển</strong> — mọi thiết kế phải trả lời trước.</li>
+<li><strong>Đo pipeline bằng DORA + flaky rate + CI time</strong>; tối ưu nhưng không cắt gate an ninh.</li>
+</ol>
+
+<h3 id="part14-criteria">Completion criteria (checklist localStorage)</h3>
+<ul class="checklist">
+<li>Viết được 1 pipeline GitHub Actions có ≥5 gate và demo 1 lần fail có chủ đích.</li>
+<li>Chạy được ArgoCD Application với auto-sync/selfHeal, chứng minh drift bị revert ≤60s.</li>
+<li>Chạy được Flux Kustomization + 1 cơ chế image automation hoặc SOPS.</li>
+<li>Chỉ ra được 3 thất bại (PART 8) và cách phát hiện/khắc phục tương ứng.</li>
+<li>Trả lời assessment 11 câu (tự chấm theo đáp án instructor) và nhớ ≥8/10 flashcards.</li>
+<li>Hoàn thành Lab 1 + Lab 2 theo acceptance criteria; Lab 3 optional nâng cao.</li>
+</ul>
+
+<h3 id="part14-next">Tiếp nối</h3>
+<p><a href="lesson_54.html"><strong>Lesson 54 – Terraform Infrastructure as Code</strong></a> — IaC cho hạ tầng <em>ngoài</em> cluster: network, cluster itself — "GitOps điều khiển app, Terraform điều khiển nền tảng".</p>
+
+<hr>
+
+<p><em>Ghi chú nội dung: các số liệu (40 deploy/ngày, 45 phút rollback, FP rate, CPU/RAM ước lượng) là minh họa từ mô hình case study phổ biến, không trích dẫn báo cáo nghiên cứu cụ thể. Lệnh và manifest bám theo tài liệu chính thức của GitHub Actions, ArgoCD, Flux, cosign, Trivy, SOPS tại thời điểm viết.</em></p>
+
+<nav class="lesson-nav">
+  <a class="prev" href="lesson_52.html">
+    <div class="dir">← Bài trước</div>
+    <div><strong>Kubernetes Core</strong></div>
+  </a>
+  <a class="next" href="lesson_54.html">
+    <div class="dir">Bài sau →</div>
+    <div><strong>Terraform Infrastructure as Code</strong></div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Module Infrastructure &amp; DevOps · Lesson 53 — <a href="../../index.html">Về trang chủ</a></p>
+</footer>
+
+<!-- Prism.js -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js" integrity="sha384-0mV13Neu0xhJFylI+HV43C+XiR13bGSeL7D0/7e6hK7sJgvyvK6HVjeQwmvXTstY" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js" integrity="sha384-Uq05+JLko69eOiPr39ta9bh7kld5PKZoU+fF7g0EXTAriEollhZ+DrN8Q/Oi8J2Q" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js" integrity="sha384-6QJu8apxMmB9TiPVWzYKF5pRgKcz7snO0/QU+MrWmgBLECQjoa6erxX2VQ5t41Jd" crossorigin="anonymous"></script>
+
+<!-- Mermaid -->
+<script type="module" integrity="sha384-ngTqQFGZO/UNk+6W7oe9xpqFSOUHQUL8VAb6oHZdH492UegObDwoIkWN/nySekUR" crossorigin="anonymous">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+
+<script>
+(function () {
+  // --- Copy buttons on each pre ---
+  document.querySelectorAll('pre').forEach(function (pre) {
+    if (pre.classList.contains('mermaid')) return;
+    if (pre.querySelector('.copy-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = (code || pre).innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // --- Build sticky TOC from h2/h3 ---
+  var tocList = document.getElementById('toc-list');
+  var headings = document.querySelectorAll('.content h2[id], .content h3[id]');
+  headings.forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section highlight on scroll
+  var tocLinks = tocList.querySelectorAll('a');
+  function setActive() {
+    var current = null;
+    headings.forEach(function (h) {
+      if (h.getBoundingClientRect().top <= 100) current = h.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', setActive, { passive: true });
+  setActive();
+
+  // --- Progress checkbox localStorage ---
+  var KEY = 'lesson-53-done';
+  var cb = document.getElementById('lesson-done');
+  try { cb.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  cb.addEventListener('change', function () {
+    try {
+      if (cb.checked) localStorage.setItem(KEY, '1');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>

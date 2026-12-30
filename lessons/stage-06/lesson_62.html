@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 62: Data Engineering Fundamentals — ETL/ELT, Star Schema, Data Lake, CDC, Medallion</title>
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8f9fa;
+      --bg-tertiary: #e9ecef;
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --accent-color: #0d6efd;
+      --accent-hover: #0a58ca;
+      --success-color: #198754;
+      --warning-color: #ffc107;
+      --danger-color: #dc3545;
+      --code-bg: #2d2d2d;
+      --callout-info-bg: #cfe2ff;
+      --callout-info-border: #9ec5fe;
+      --callout-warning-bg: #fff3cd;
+      --callout-warning-border: #ffecb5;
+      --callout-danger-bg: #f8d7da;
+      --callout-danger-border: #f5c2c7;
+      --callout-success-bg: #d1e7dd;
+      --callout-success-border: #badbcc;
+      --toc-bg: #f8f9fa;
+      --toc-border: #dee2e6;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-primary: #1a1a1a;
+        --bg-secondary: #2d2d2d;
+        --bg-tertiary: #3d3d3d;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --text-muted: #6c757d;
+        --border-color: #495057;
+        --accent-color: #3d8bfd;
+        --accent-hover: #6ea8fe;
+        --code-bg: #1e1e1e;
+        --callout-info-bg: #084298;
+        --callout-info-border: #0d6efd;
+        --callout-warning-bg: #664d03;
+        --callout-warning-border: #ffc107;
+        --callout-danger-bg: #842029;
+        --callout-danger-border: #dc3545;
+        --callout-success-bg: #0f5132;
+        --callout-success-border: #198754;
+        --toc-bg: #2d2d2d;
+        --toc-border: #495057;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-primary: #1a1a1a;
+      --bg-secondary: #2d2d2d;
+      --bg-tertiary: #3d3d3d;
+      --text-primary: #e9ecef;
+      --text-secondary: #adb5bd;
+      --text-muted: #6c757d;
+      --border-color: #495057;
+      --accent-color: #3d8bfd;
+      --accent-hover: #6ea8fe;
+      --code-bg: #1e1e1e;
+      --callout-info-bg: #084298;
+      --callout-info-border: #0d6efd;
+      --callout-warning-bg: #664d03;
+      --callout-warning-border: #ffc107;
+      --callout-danger-bg: #842029;
+      --callout-danger-border: #dc3545;
+      --callout-success-bg: #0f5132;
+      --callout-success-border: #198754;
+      --toc-bg: #2d2d2d;
+      --toc-border: #495057;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Header */
+    .lesson-header {
+      background: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 2rem 0;
+      margin-bottom: 2rem;
+    }
+
+    .lesson-header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .lesson-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Navigation */
+    .lesson-nav {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 2rem 0;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .lesson-nav a {
+      color: var(--accent-color);
+      text-decoration: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .lesson-nav a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-hover);
+    }
+
+    /* TOC */
+    .toc {
+      position: sticky;
+      top: 1rem;
+      background: var(--toc-bg);
+      border: 1px solid var(--toc-border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    .toc h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .toc ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .toc li {
+      margin: 0.25rem 0;
+    }
+
+    .toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toc a:hover {
+      background: var(--bg-tertiary);
+      color: var(--accent-color);
+    }
+
+    .toc .toc-h3 {
+      padding-left: 1.25rem;
+      font-size: 0.85rem;
+    }
+
+    /* Content */
+    .lesson-content {
+      background: var(--bg-primary);
+    }
+
+    .lesson-content h2 {
+      font-size: 1.6rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .lesson-content h3 {
+      font-size: 1.25rem;
+      margin: 1.75rem 0 0.75rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content p {
+      margin-bottom: 1rem;
+      color: var(--text-primary);
+    }
+
+    .lesson-content ul, .lesson-content ol {
+      margin: 0.75rem 0 1rem 1.5rem;
+    }
+
+    .lesson-content li {
+      margin-bottom: 0.4rem;
+    }
+
+    .lesson-content code {
+      background: var(--bg-tertiary);
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      font-size: 0.9em;
+      font-family: 'Courier New', Consolas, monospace;
+    }
+
+    .lesson-content pre {
+      background: var(--code-bg);
+      color: #f8f8f2;
+      padding: 1rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1rem 0;
+      position: relative;
+    }
+
+    .lesson-content pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: 0.875rem;
+    }
+
+    .lesson-content blockquote {
+      border-left: 4px solid var(--accent-color);
+      padding: 0.75rem 1rem;
+      margin: 1rem 0;
+      background: var(--bg-secondary);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .lesson-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.95rem;
+    }
+
+    .lesson-content th, .lesson-content td {
+      border: 1px solid var(--border-color);
+      padding: 0.6rem 0.8rem;
+      text-align: left;
+    }
+
+    .lesson-content th {
+      background: var(--bg-secondary);
+      font-weight: 600;
+    }
+
+    .lesson-content hr {
+      border: none;
+      border-top: 1px solid var(--border-color);
+      margin: 2rem 0;
+    }
+
+    .callout {
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      border-left: 4px solid;
+    }
+
+    .callout-info {
+      background: var(--callout-info-bg);
+      border-color: var(--callout-info-border);
+    }
+
+    .callout-warning {
+      background: var(--callout-warning-bg);
+      border-color: var(--callout-warning-border);
+    }
+
+    .callout-danger {
+      background: var(--callout-danger-bg);
+      border-color: var(--callout-danger-border);
+    }
+
+    .callout-success {
+      background: var(--callout-success-bg);
+      border-color: var(--callout-success-border);
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    pre:hover .copy-btn {
+      opacity: 1;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    .copy-btn.copied {
+      background: var(--success-color);
+      color: white;
+    }
+
+    .progress-section {
+      background: var(--bg-secondary);
+      padding: 1rem;
+      border-radius: 8px;
+      margin: 2rem 0;
+      border: 1px solid var(--border-color);
+    }
+
+    .progress-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .progress-checkbox input[type="checkbox"] {
+      width: 1.2rem;
+      height: 1.2rem;
+      cursor: pointer;
+    }
+
+    .progress-checkbox label {
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .mermaid {
+      background: var(--bg-secondary);
+      padding: 1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    /* Layout with TOC */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+      .toc {
+        position: static;
+        max-height: none;
+      }
+      .lesson-nav {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="lesson-header">
+    <div class="container">
+      <h1>Lesson 62: Data Engineering Fundamentals — ETL/ELT, Star Schema, Data Lake, CDC, Medallion Architecture</h1>
+      <div class="lesson-meta">
+        <span>📚 Stage 6</span>
+        <span>🗄️ Module: Data Engineering</span>
+        <span>📖 Lesson 62</span>
+        <span>⏱️ 5–6 giờ</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="lesson-nav">
+      <a href="lesson_61.html">← Testing Strategies</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="../stage-05/lesson_63.html">Bài 63: PostgreSQL Storage Internals →</a>
+    </nav>
+
+    <div class="main-layout">
+      <main class="lesson-content">
+        <blockquote>
+<p><strong>Stage 6 · Module: Data Engineering · Bài 62 · Thời gian ước tính: 5–6 giờ</strong></p>
+<p><strong>Bài trước:</strong> lesson_61.html (Testing Strategies) · <strong>Bài sau:</strong> <a href="../stage-05/lesson_63.html">lesson_63 (PostgreSQL Storage Internals)</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Python + SQL + PySpark (code chạy được)</p>
+</blockquote>
+
+<h2 id="part-1-learning-objectives">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Phân biệt chính xác <strong>ETL vs ELT</strong>: khi nào transform trước khi load (warehouse cũ, dữ liệu nhạy cảm PII cần mask sớm), khi nào load trước rồi transform trong warehouse (Snowflake/BigQuery/Redshift, raw data cần giữ nguyên).</li>
+<li>Thiết kế <strong>Star Schema</strong>: xác định grain của fact table, chọn foreign keys, phân biệt fact (measure) vs dimension (context), và tại sao dimension phải <em>denormalized</em>.</li>
+<li>Hiểu <strong>Medallion Architecture</strong> (Bronze → Silver → Gold): mỗi layer có trách nhiệm gì, tại sao Bronze phải immutable, tại sao Silver là nơi enforce data quality, tại sao Gold là business-ready aggregates.</li>
+<li>Implement <strong>CDC (Change Data Capture)</strong>: watermark (timestamp/LSN), incremental load, so sánh với full table scan, và khi nào dùng log-based CDC (Debezium) vs timestamp-based CDC.</li>
+<li>Thiết kế <strong>data validation pipeline</strong>: schema validation (type, nullable), range validation (min/max), relationship validation (foreign key), custom business rule — dùng Great Expectations/Deequ.</li>
+<li>Hiểu <strong>data governance</strong>: data lineage (column-level), data catalog (metadata), access control (RBAC/ABAC), privacy (PII masking, GDPR right-to-be-forgotten).</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 61 (Testing Strategies) — đã hiểu integration test cho pipeline.</li>
+<li>Basic SQL (JOIN, GROUP BY, window functions).</li>
+<li>Basic Python (pandas) và khái niệm distributed computing.</li>
+<li>Đã từng làm việc với ít nhất 1 relational database (PostgreSQL/MySQL).</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 61 dạy "mỗi tầng có tín hiệu thất bại riêng" — bài này áp dụng đúng triết lý đó: data pipeline cũng cần test ở từng layer (Bronze validate raw, Silver validate clean, Gold validate business logic).</p>
+
+<p><strong>Liên hệ bài sau:</strong> Đây là bài cuối của Stage 6. Các khái niệm Data Engineering sẽ xuất hiện lại ở Capstone (Bài 50) khi bạn phải xây pipeline cho hệ thống thật.</p>
+
+<hr>
+
+<h2 id="part-2-problem-first">PART 2 — Problem First</h2>
+
+<h3 id="tình-huống-mở-đầu">Tình huống mở đầu</h3>
+
+<p>Một e-commerce company có <strong>47 TB data</strong> trải khắp: PostgreSQL (orders, users), MongoDB (product catalog), S3 (clickstream logs), Salesforce (CRM). Mỗi sáng, team BI chạy một stored procedure 6 tiếng trên PostgreSQL để "refresh dashboard". Dashboard hay sai: user A thấy doanh thu ngày hôm qua lệch 12% so với finance, vì stored procedure <em>append</em> dữ liệu thay vì <em>overwrite</em>, và không ai để ý có duplicate.</p>
+
+<p>Câu hỏi mở bài (blockquote socratic):</p>
+
+<blockquote>
+<p><strong>"Data pipeline chạy xanh nghĩa là data đúng, hay nghĩa là pipeline đã chạy hết mà không crash?"</strong></p>
+</blockquote>
+
+<p>Điểm mấu chốt: pipeline "chạy xong" ≠ "data đúng". Pipeline tốt phải có: (1) <strong>idempotency</strong> (chạy 2 lần = kết quả giống nhau), (2) <strong>data quality check</strong> ở mỗi layer, (3) <strong>lineage</strong> để debug khi có sai lệch, (4) <strong>incremental load</strong> để không scan 47 TB mỗi ngày.</p>
+
+<h3 id="bài-này-trang-bị-gì">Bài này trang bị gì</h3>
+
+<p>Bảng "5 trụ cột Data Engineering" — mỗi trụ cột giải quyết 1 vấn đề cụ thể:</p>
+
+<table>
+<thead>
+<tr>
+<th>Trụ cột</th>
+<th>Vấn đề giải quyết</th>
+<th>Công cụ điển hình</th>
+<th>Nếu thiếu thì sao</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ETL/ELT</td>
+<td>Di chuyển + biến đổi data từ source → destination</td>
+<td>Airflow, dbt, Spark</td>
+<td>Data không đến đích, hoặc đến nhưng sai format</td>
+</tr>
+<tr>
+<td>Star Schema</td>
+<td>Tổ chức data cho query nhanh, dễ hiểu</td>
+<td>Snowflake, BigQuery, Redshift</td>
+<td>Query chậm, business user không tự khám phá được</td>
+</tr>
+<tr>
+<td>Medallion (Data Lake)</td>
+<td>Quản lý chất lượng data qua từng stage</td>
+<td>Delta Lake, Iceberg, S3</td>
+<td>Raw data lẫn với clean data, không biết đâu là trusted</td>
+</tr>
+<tr>
+<td>CDC</td>
+<td>Cập nhật incremental, không full scan</td>
+<td>Debezium, AWS DMS, Kafka</td>
+<td>Mỗi lần sync scan toàn bộ source → source quá tải</td>
+</tr>
+<tr>
+<td>Data Governance</td>
+<td>Audit, compliance, trust</td>
+<td>Apache Atlas, Amundsen, OpenMetadata</td>
+<td>Không biết data từ đâu đến, ai sở hữu, có PII không</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part-3-runnable-code-first">PART 3 — Runnable Code First</h2>
+
+<h3 id="code-1-etl-vs-elt-pipeline">Code 1 — ETL vs ELT Pipeline (Python + pandas)</h3>
+
+<p>Đoạn code dưới mô phỏng 2 cách tiếp cận. Chạy được ngay với <code>pip install pandas</code>.</p>
+
+<pre><code class="language-python"># etl_vs_elt_demo.py
+import pandas as pd
+from datetime import datetime
+
+# ===== SOURCE: giả lập 3 nguồn =====
+orders = pd.DataFrame({
+    'order_id': [1, 2, 3, 4],
+    'customer_id': [101, 102, 101, 103],
+    'amount': [250000, 180000, 95000, 420000],
+    'created_at': pd.to_datetime(['2024-01-15', '2024-01-15', '2024-01-16', '2024-01-16'])
+})
+
+customers = pd.DataFrame({
+    'customer_id': [101, 102, 103],
+    'segment': ['VIP', 'Regular', 'VIP'],
+    'country': ['VN', 'US', 'VN']
+})
+
+# ===== CÁCH 1: ETL — transform TRƯỚC khi load =====
+def etl_pipeline(orders, customers):
+    """Transform ở memory, chỉ load kết quả cuối vào warehouse."""
+    # Transform: join + aggregate
+    merged = orders.merge(customers, on='customer_id')
+    result = merged.groupby(['country', 'segment']).agg(
+        total_revenue=('amount', 'sum'),
+        order_count=('order_id', 'count')
+    ).reset_index()
+    # Load: chỉ ghi kết quả đã transform
+    return result  # trong thực tế: result.to_sql('gold_revenue', engine)
+
+# ===== CÁCH 2: ELT — load TRƯỚC, transform SAU trong warehouse =====
+def elt_pipeline(orders, customers, warehouse_engine):
+    """Load raw vào warehouse trước, dùng SQL để transform."""
+    # Load: ghi raw data vào staging tables
+    orders.to_sql('staging_orders', warehouse_engine, if_exists='append', index=False)
+    customers.to_sql('staging_customers', warehouse_engine, if_exists='append', index=False)
+    # Transform: SQL chạy trong warehouse (tận dụng sức mạnh của Snowflake/BigQuery)
+    sql = """
+    CREATE OR REPLACE TABLE gold_revenue AS
+    SELECT c.country, c.segment,
+           SUM(o.amount) AS total_revenue,
+           COUNT(o.order_id) AS order_count
+    FROM staging_orders o
+    JOIN staging_customers c ON o.customer_id = c.customer_id
+    GROUP BY c.country, c.segment
+    """
+    # warehouse_engine.execute(sql)
+    return sql  # trong thực tế: trả về SQL để warehouse chạy
+
+print("=== ETL result ===")
+print(etl_pipeline(orders, customers))
+print("\n=== ELT SQL ===")
+print(elt_pipeline(orders, customers, None))
+</code></pre>
+
+<div class="callout callout-info">
+<strong>Khi nào chọn ETL vs ELT?</strong><br>
+• <strong>ETL:</strong> warehouse yếu (on-prem cũ), cần mask PII trước khi load (compliance), data volume nhỏ (&lt;1TB).<br>
+• <strong>ELT:</strong> cloud warehouse mạnh (Snowflake/BigQuery), cần giữ raw data để re-process, data volume lớn, team data muốn tự transform bằng SQL.
+</div>
+
+<h3 id="code-2-cdc-with-watermark">Code 2 — CDC với Watermark (Python)</h3>
+
+<p>Thay vì scan toàn bộ bảng mỗi lần sync, CDC chỉ lấy những row <em>thay đổi sau watermark</em>.</p>
+
+<pre><code class="language-python"># cdc_watermark.py
+import pandas as pd
+from datetime import datetime, timedelta
+
+class CDCSource:
+    """Mô phỏng source table với CDC tracking bằng updated_at."""
+    def __init__(self):
+        self.data = pd.DataFrame({
+            'id': [1, 2, 3],
+            'name': ['Alice', 'Bob', 'Charlie'],
+            'email': ['a@x.com', 'b@x.com', 'c@x.com'],
+            'updated_at': [datetime(2024, 1, 1, 10, 0)] * 3,
+            'cdc_operation': ['INSERT', 'INSERT', 'INSERT']
+        })
+        self.high_watermark = datetime.min
+
+    def get_changes_since(self, watermark: datetime) -> pd.DataFrame:
+        """Chỉ trả về rows thay đổi sau watermark — đây là trái tim của CDC."""
+        return self.data[self.data['updated_at'] > watermark].copy()
+
+    def update_row(self, id: int, **kwargs):
+        """Simulate update: cập nhật field + đánh dấu updated_at = now."""
+        idx = self.data[self.data['id'] == id].index
+        for col, val in kwargs.items():
+            self.data.loc[idx, col] = val
+        self.data.loc[idx, 'updated_at'] = datetime.now()
+        self.data.loc[idx, 'cdc_operation'] = 'UPDATE'
+
+    def insert_row(self, **kwargs):
+        """Simulate insert."""
+        new_id = self.data['id'].max() + 1
+        new_row = {'id': new_id, 'updated_at': datetime.now(), 'cdc_operation': 'INSERT', **kwargs}
+        self.data = pd.concat([self.data, pd.DataFrame([new_row])], ignore_index=True)
+
+# ===== Chạy thử 2 lần sync =====
+source = CDCSource()
+print("=== Sync 1: lấy toàn bộ (watermark = min) ===")
+last_sync = source.high_watermark
+changes = source.get_changes_since(last_sync)
+print(f"Captured {len(changes)} rows")
+print(changes[['id', 'name', 'cdc_operation']])
+
+# Cập nhật watermark = max(updated_at) của lần sync này
+source.high_watermark = changes['updated_at'].max()
+
+print("\n=== Sau khi update Alice và insert Dave ===")
+source.update_row(1, name='Alice Smith', email='alice.smith@x.com')
+source.insert_row(name='Dave', email='d@x.com')
+
+print("\n=== Sync 2: chỉ lấy changes ===")
+changes = source.get_changes_since(source.high_watermark)
+print(f"Captured {len(changes)} rows (không phải 4 — chỉ 2 thay đổi)")
+print(changes[['id', 'name', 'cdc_operation']])
+</code></pre>
+
+<div class="callout callout-warning">
+<strong>Nhược điểm của timestamp-based CDC:</strong><br>
+• Nếu 2 update xảy ra trong cùng 1 giây (granularity của <code>updated_at</code>), có thể miss change.<br>
+• Nếu source không có <code>updated_at</code> column, phải dùng <strong>log-based CDC</strong> (Debezium đọc transaction log của PostgreSQL/MySQL).<br>
+• DELETE khó track: nếu row bị xóa, không còn row để so sánh timestamp → cần "soft delete" (thêm column <code>deleted_at</code>).
+</div>
+
+<h3 id="code-3-medallion-pipeline">Code 3 — Medallion Pipeline (PySpark)</h3>
+
+<p>3 layer: Bronze (raw, immutable) → Silver (clean, validated) → Gold (business aggregates).</p>
+
+<pre><code class="language-python"># medallion_pipeline.py
+# Chạy với: spark-submit medallion_pipeline.py
+# Hoặc dùng pandas thay thế nếu không có Spark cluster
+
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, when, trim, lower, count, sum as _sum
+
+spark = SparkSession.builder \
+    .appName("MedallionPipeline") \
+    .config("spark.sql.shuffle.partitions", "4") \
+    .getOrCreate()
+
+# ===== BRONZE LAYER: Raw ingestion — giữ nguyên 100% =====
+# Trong thực tế: read from S3/Kafka/API, không transform gì cả
+bronze_df = spark.read.json("s3://bucket/raw/events/")
+# Ghi xuống bronze zone — mode overwrite để idempotent
+bronze_df.write.mode("overwrite").partitionBy("date").parquet("s3://bucket/bronze/events/")
+
+# ===== SILVER LAYER: Cleanse + validate =====
+# Đọc từ bronze, áp dụng các rule làm sạch
+# Silver rules: (1) user_id bắt buộc, (2) event_type bắt buộc,
+# (3) chuẩn hóa email, (4) chuẩn hóa category, (5) dedup theo event_id
+silver_df = bronze_df \
+    .filter(col("user_id").isNotNull()) \
+    .filter(col("event_type").isNotNull()) \
+    .withColumn("email", lower(trim(col("email")))) \
+    .withColumn("event_type",
+        when(col("event_type").isin(['click', 'view', 'purchase']), col("event_type"))
+        .otherwise('unknown')
+    ) \
+    .dropDuplicates(["event_id"])
+
+# Data quality check: nếu >5% row bị drop, alert
+bronze_count = bronze_df.count()
+silver_count = silver_df.count()
+drop_rate = 1 - (silver_count / bronze_count)
+if drop_rate > 0.05:
+    print(f"ALERT: {drop_rate:.1%} rows dropped in Silver layer!")
+
+silver_df.write.mode("overwrite").partitionBy("date").parquet("s3://bucket/silver/events/")
+
+# ===== GOLD LAYER: Business aggregates =====
+# Đọc từ silver, aggregate cho dashboard/ML
+gold_df = silver_df \
+    .groupBy("event_type", "date") \
+    .agg(
+        count("user_id").alias("event_count"),
+        _sum("revenue").alias("total_revenue")
+    )
+
+gold_df.write.mode("overwrite").parquet("s3://bucket/gold/daily_metrics/")
+
+spark.stop()
+</code></pre>
+
+<div class="callout callout-success">
+<strong>Tại sao partitionBy("date")?</strong><br>
+Khi query "7 ngày gần nhất", Spark chỉ đọc 7 partition thay vì toàn bộ data. Đây là <strong>partition pruning</strong> — giảm I/O từ vài TB xuống vài GB.
+</div>
+
+<h3 id="code-4-idempotent-load">Code 4 — Idempotent Load (tránh duplicate)</h3>
+
+<pre><code class="language-python"># idempotent_load.py
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.getOrCreate()
+
+# ❌ BAD: append mode — chạy 2 lần = duplicate
+def load_bad(df, target_table):
+    df.write.mode("append").saveAsTable(target_table)
+    # Lần 1: 1000 rows. Lần 2 (retry): +1000 rows nữa = 2000 (SAI!)
+
+# ✅ GOOD: overwrite partition — chạy bao nhiêu lần cũng ra cùng kết quả
+def load_good_partition(df, target_table, partition_col="date"):
+    """Overwrite chỉ partition cần cập nhật — các partition khác không bị ảnh hưởng."""
+    # Spark 3+: option partitionOverwriteMode=dynamic chỉ overwrite partition có trong df
+    df.write \
+        .mode("overwrite") \
+        .partitionBy(partition_col) \
+        .option("partitionOverwriteMode", "dynamic") \
+        .saveAsTable(target_table)
+
+# ✅ GOOD: MERGE (upsert) — update nếu tồn tại, insert nếu chưa
+def load_good_merge(df, target_table):
+    """Dùng Delta Lake hoặc Spark SQL MERGE."""
+    df.createOrReplaceTempView("updates")
+    spark.sql(f"""
+        MERGE INTO {target_table} t
+        USING updates u
+        ON t.order_id = u.order_id
+        WHEN MATCHED THEN
+            UPDATE SET t.amount = u.amount, t.updated_at = u.updated_at
+        WHEN NOT MATCHED THEN
+            INSERT *
+    """)
+    # Idempotent: chạy 2 lần, lần 2 tất cả đều MATCHED → chỉ UPDATE, không INSERT
+</code></pre>
+
+<hr>
+
+<h2 id="part-4-first-principles">PART 4 — First Principles</h2>
+
+<p>Mọi khái niệm trong bài này đều rút gọn về <strong>3 nguyên lý nền</strong>:</p>
+
+<ol>
+<li><strong>Data có entropy:</strong> raw data luôn noisy, có duplicate, missing, inconsistent. Mỗi layer trong pipeline phải <em>giảm entropy</em> — Bronze giữ nguyên (entropy cao nhất), Silver giảm nhiễu, Gold chỉ còn tín hiệu business.</li>
+<li><strong>Compute nên gần data:</strong> thay vì kéo 47 TB data về application server để transform (ETL cổ điển), hãy đẩy transformation vào nơi data đang nằm (ELT trong warehouse, Spark trên S3). Giảm network I/O, tận dụng distributed compute.</li>
+<li><strong>State phải deterministic:</strong> pipeline chạy với cùng input phải ra cùng output. Đây là lý do cần idempotency, watermark, và transaction log. Non-deterministic pipeline = không thể retry, không thể backfill, không thể tin được.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-5-deep-technical-exploration">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="star-schema-granular">Star Schema — Grain là gì?</h3>
+
+<p><strong>Grain</strong> = "một row trong fact table đại diện cho cái gì?". Phải xác định grain <em>trước</em> khi thiết kế schema.</p>
+
+<p>Ví dụ: e-commerce order system.</p>
+<ul>
+<li>Grain = <strong>one order</strong>: fact_orders có 1 row per order, measure = total_amount.</li>
+<li>Grain = <strong>one order line item</strong>: fact_orders có 1 row per (order, product), measure = quantity, unit_price. ← Đây thường là grain đúng, vì 1 order có nhiều sản phẩm.</li>
+</ul>
+
+<div class="callout callout-danger">
+<strong>Anti-pattern:</strong> grain không rõ ràng → fact table có row là order, có row là line item → aggregate sai. Luôn document grain trong metadata.
+</div>
+
+<h3 id="scd-types">Slowly Changing Dimensions (SCD)</h3>
+
+<p>Dimension table thay đổi theo thời gian (customer đổi address, product đổi category). Có 3 chiến lược:</p>
+
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Hành vi</th>
+<th>Khi nào dùng</th>
+<th>Nhược</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Type 1</strong></td>
+<td>Overwrite — mất lịch sử</td>
+<td>Fix bug, data sai cần sửa</td>
+<td>Không audit được</td>
+</tr>
+<tr>
+<td><strong>Type 2</strong></td>
+<td>Thêm row mới với <code>effective_date</code>, <code>end_date</code>, <code>is_current</code></td>
+<td>Cần point-in-time analysis ("customer ở đâu vào ngày X?")</td>
+<td>Table phình to, query phức tạp</td>
+</tr>
+<tr>
+<td><strong>Type 3</strong></td>
+<td>Thêm column mới (ví dụ <code>previous_city</code>)</td>
+<td>Chỉ cần track 1 lần thay đổi gần nhất</td>
+<td>Không scale cho nhiều thay đổi</td>
+</tr>
+</tbody>
+</table>
+
+<pre><code class="language-sql">-- SCD Type 2: dim_customer với lịch sử đầy đủ
+CREATE TABLE dim_customer (
+    customer_key BIGINT PRIMARY KEY,       -- surrogate key
+    customer_id INT NOT NULL,              -- business key
+    customer_name VARCHAR(100),
+    email VARCHAR(255),
+    city VARCHAR(100),
+    effective_date DATE NOT NULL,
+    end_date DATE,                         -- NULL = current
+    is_current BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Query: customer tại thời điểm 2024-06-15
+SELECT * FROM dim_customer
+WHERE customer_id = 101
+  AND '2024-06-15' BETWEEN effective_date AND COALESCE(end_date, '9999-12-31');
+</code></pre>
+
+<h3 id="data-quality-dimensions">6 Dimensions của Data Quality</h3>
+
+<ol>
+<li><strong>Accuracy:</strong> giá trị đúng với thực tế (order amount khớp với bank statement).</li>
+<li><strong>Completeness:</strong> không missing (customer.email NOT NULL).</li>
+<li><strong>Consistency:</strong> giống nhau giữa các hệ thống (CRM và warehouse cùng báo doanh thu).</li>
+<li><strong>Timeliness:</strong> data cập nhật đúng lúc (dashboard hôm nay có data hôm qua).</li>
+<li><strong>Validity:</strong> tuân thủ rule (age &gt; 0, email có @).</li>
+<li><strong>Uniqueness:</strong> không duplicate (1 customer_id = 1 row trong dim_customer current).</li>
+</ol>
+
+<h3 id="data-lake-zones">Data Lake Architecture — Zones (Raw / Clean / Curated)</h3>
+
+<p><strong>Data Lake</strong> = kho dữ liệu thô (structured + semi-structured + unstructured) trên object storage (S3/ADLS/GCS), <em>schema-on-read</em>: schema được áp dụng <strong>khi đọc</strong>, không khi ghi. Phân zone (tênzonemap 1-1 với Medallion Bronze/Silver/Gold):</p>
+
+<table>
+<thead>
+<tr>
+<th>Zone</th>
+<th>Đường dẫn ví dụ</th>
+<th>Nội dung</th>
+<th>Quy tắc</th>
+<th>Reader</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Raw (Bronze)</strong></td>
+<td><code>s3://lake/raw/orders/2024-06-01/</code></td>
+<td>Byte-for-byte copy từ source (JSON/CDC/CSV), giữ nguyên format</td>
+<td><strong>Immutable</strong> — không sửa, không xoá; append-only; giữ cả file lỗi để debug</td>
+<td>Pipeline, data engineer</td>
+</tr>
+<tr>
+<td><strong>Cleaned (Silver)</strong></td>
+<td><code>s3://lake/cleaned/orders/</code></td>
+<td>Đã dedupe, fix type, standardize schema, join reference data</td>
+<td>Enforce data quality (6 dimensions ở trên); idempotent overwrite</td>
+<td>Analyst, feature engineering</td>
+</tr>
+<tr>
+<td><strong>Curated (Gold)</strong></td>
+<td><code>s3://lake/curated/fact_orders_daily/</code></td>
+<td>Aggregate/star schema, business-ready, đã mask PII</td>
+<td>Schema ổn định, có SLA, chỉ đổi qua migration có version</td>
+<td>BI dashboard, API, ML training</td>
+</tr>
+<tr>
+<td><strong>Sandbox</strong></td>
+<td><code>s3://lake/sandbox/&lt;user&gt;/</code></td>
+<td>Vùng thử nghiệm, hết TTL (30 ngày) bị auto-delete</td>
+<td>Không được dùng làm source cho production job</td>
+<td>Cá nhân người dùng</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout callout-danger">
+<strong>Anti-pattern — "Data Swamp":</strong> tất cả mọi thứ đổ thẳng vào 1 bucket không zone, không metadata → không ai biết file nào là nguồn thật, duplicate tràn lan, không trace lineage được. Lake chỉ có giá trị khi có <strong>zone + catalog + naming convention</strong>.
+</div>
+
+<h3 id="schema-on-read-vs-write">Schema-on-Read vs Schema-on-Write</h3>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Schema-on-Write</th>
+<th>Schema-on-Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Schema được áp dụng</strong></td>
+<td>Lucy ghi vào (ETL trước, load sau)</td>
+<td>Lucy đọc ra (ELT / query engine)</td>
+</tr>
+<tr>
+<td><strong>Ví dụ</strong></td>
+<td>PostgreSQL, traditional warehouse; file phải đúng format trước khi insert</td>
+<td>Data lake trên S3 + Spark/Athena/Databricks; raw JSON giữ nguyên, Spark infer/apply schema khi đọc</td>
+</tr>
+<tr>
+<td><strong>Ưu</strong></td>
+<td>Data luôn sạch, query nhanh, không surprise khi đọc</td>
+<td>Ghi nhanh (append file là xong), giữ raw fidelity, đổi schema không cần rewrite data</td>
+</tr>
+<tr>
+<td><strong>Nhược</strong></td>
+<td>Ghi chậm, schema evolution đau (ALTER TABLE, migration), mất data thô nếu transform sai</td>
+<td>Query chậm hơn (parse khi đọc), "garbage in → garbage out" nếu không enforce quality ở Silver</td>
+</tr>
+<tr>
+<td><strong>Dùng khi</strong></td>
+<td>Workload đọc nhiều, SQL-heavy, SLA BI chặt</td>
+<td>Nguồn đa dạng, cần re-process, data volume lớn, ML cần raw features</td>
+</tr>
+</tbody>
+</table>
+
+<p>Thực tế production thường <strong>lai</strong>: raw zone schema-on-read, curated zone schema-on-write (constraint + quality gate trước khi ra Gold).</p>
+
+<h3 id="lakehouse-delta-iceberg-hudi">Lakehouse — Delta Lake / Apache Iceberg / Apache Hudi</h3>
+
+<p><strong>Lakehouse</strong> = Data Lake + khả năng của warehouse (ACID, schema evolution, time travel, query engine thống nhất) — ghi dữ liệu vẫn là file (Parquet) trên object storage, nhưng có <strong>catalog transactional</strong> ở tầng trên:</p>
+
+<table>
+<thead>
+<tr>
+<th>Khả năng</th>
+<th>Cơ chế (chia sẻ ý tưởng)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>ACID trên file</strong></td>
+<td>Mỗi table có <em>transaction log / manifest</em> (Delta: <code>_delta_log/</code>, Iceberg: manifest list + manifest file). Write = commit 1 version mới vào log (atomic rename); reader thấy <strong>tất cả file của 1 version hoặc không thấy gì</strong> — không bao giờ đọc file half-written. Concurrent writer dùng optimistic concurrency (cùng snapshot → conflict, commit lại).</td>
+</tr>
+<tr>
+<td><strong>Time travel</strong></td>
+<td>Log giữ version → query theo version/timestamp cũ: debug, repro ML, rollback sau lỗi transform.</td>
+</tr>
+<tr>
+<td><strong>Schema evolution</strong></td>
+<td>Thêm column / widen type được ghi thành metadata change trong log — không rewrite data files (Parquet lưu field theo tên, reader map theo schema version).</td>
+</tr>
+</tbody>
+</table>
+
+<pre><code class="language-sql">-- Time travel (Delta Lake)
+SELECT * FROM silver.orders VERSION AS OF 42;
+SELECT * FROM silver.orders TIMESTAMP AS OF '2024-06-01 00:00:00';
+
+-- Schema evolution: thêm column, không rewrite data
+ALTER TABLE silver.orders ADD COLUMN channel STRING;   -- metadata-only
+
+-- Merge (upsert CDC) — idempotent, thay cho append lỗi duplicate
+MERGE INTO silver.orders AS t
+USING staging.orders_stg AS s
+ON t.order_id = s.order_id
+WHEN MATCHED THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *;
+</code></pre>
+
+<pre><code class="language-python"># PySpark + Delta: ghi 1 commit ACID, đọc time travel
+from delta.tables import DeltaTable
+
+# Ghi với schema evolution (thêm column mới tự động được accept)
+(df.write.format("delta")
+   .mode("append")
+   .option("mergeSchema", "true")
+   .save("s3://lake/cleaned/orders"))
+
+# Đọc version cũ — repro feature cho ML
+old = (spark.read.format("delta")
+       .option("versionAsOf", 42)
+       .load("s3://lake/cleaned/orders"))
+
+# Idempotent upsert thay cho append-again (tránh duplicate sau retry)
+DeltaTable.forPath(spark, "s3://lake/cleaned/orders") \
+    .alias("t").merge(df.alias("s"), "t.order_id = s.order_id") \
+    .whenMatchedUpdateAll().whenNotMatchedInsertAll().execute()
+</code></pre>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Delta Lake</th>
+<th>Apache Iceberg</th>
+<th>Apache Hudi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Log</strong></td>
+<td><code>_delta_log/</code> (JSON/parquet) — 1 log duy nhất/table</td>
+<td>Manifest list → manifest → data file (3 tầng, partition-aware)</td>
+<td><code>.hoodie/</code>, timeline của commits</td>
+</tr>
+<tr>
+<td><strong>Điểm mạnh</strong></td>
+<td>Spark/Databricks tối ưu nhất; MERGE mature; dễ debug (log đọc được)</td>
+<td>Engines thống nhất (Trino, Flink, Spark, Snowflake); partition evolution không cần rewrite</td>
+<td>CDC/upsert throughput cao; incremental query; Flink ecosystem</td>
+</tr>
+<tr>
+<td><strong>Phù hợp</strong></td>
+<td>Databricks / Spark-centric</td>
+<td>Multi-engine, open format, Netflix/AWS/Apple scale</td>
+<td>Streaming CDC nhiều upsert</td>
+</tr>
+<tr>
+<td><strong>Lưu ý</strong></td>
+<td>Tight coupling với Spark API</td>
+<td>Cần engine hỗ trợ Iceberg spec</td>
+<td>Config phức tạp hơn (precombine, indexing)</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="partition-pruning-z-ordering">Partition Pruning + Z-Ordering + Data Layout</h3>
+
+<p><strong>Partition pruning</strong>: file data tổ chức theo thư mục partition (<code>date=2024-06-01/part-000.parquet</code>), query có filter trên cột partition → engine <strong>chỉ đọc file của partition match</strong>, bỏ qua 99% data. Đây là lý do lớn nhất khiến lake query nhanh hay chậm.</p>
+
+<pre><code class="language-sql">-- Partition pruning: chỉ đọc 1 partition thay vì scan toàn lake
+-- Layout: s3://lake/cleaned/orders/date=2024-06-01/part-*.parquet
+SELECT customer_id, SUM(total_amount)
+FROM silver.orders
+WHERE date BETWEEN '2024-06-01' AND '2024-06-07'   -- prune 7/365 partitions
+  AND region = 'APAC'                                -- filter trong partition
+GROUP BY customer_id;
+
+-- Z-Ordering (Databricks) / CLUSTER BY (Iceberg): sort đa cột
+-- để các giá trị của nhiều cột hay query cùng nằm chung file
+OPTIMIZE silver.orders
+ZORDER BY (customer_id, region);
+-- Giờ filter region='APAC' + customer_id IN (...) cũng prune được file-level
+</code></pre>
+
+<pre><code class="language-python"># PySpark: ghi partitioned + xem partition pruning qua explain
+orders = spark.read.json("s3://lake/raw/orders/")
+
+(orders.write.mode("overwrite")
+   .partitionBy("date")                    # layout partition cho pruning
+   .option("maxRecordsPerFile", 2000000)   # nhắm file ~128MB–1GB
+   .parquet("s3://lake/cleaned/orders/"))
+
+# Verify pruning: "Partition Filters" phải xuất hiện trong explain
+q = spark.sql("""
+    SELECT customer_id, SUM(total_amount)
+    FROM parquet.`s3://lake/cleaned/orders/`
+    WHERE date = '2024-06-01'
+    GROUP BY customer_id
+""")
+q.explain(mode="formatted")   # xem "Partition Filters" và số FileScan
+</code></pre>
+
+<p><strong>Chọn cột partition:</strong> cardinality vừa phải (ngày, region) — không partition theo <code>customer_id</code> (hàng triệu thư mục con, metadata explosion), không partition theo cột gần như constant (mỗi partition 1 file 1KB). <strong>Giới hạn vàng:</strong> 1 partition ≈ 1 GB trở xuống, số partition &lt; ~100k/table.</p>
+
+<h3 id="data-layout-best-practices">Data Layout Best Practices (tránh Small-file problem)</h3>
+
+<table>
+<thead>
+<tr>
+<th>Thực hành</th>
+<th>Chi tiết</th>
+<th>Tại sao</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>File size mục tiêu</strong></td>
+<td>Parquet/ORC <strong>128 MB – 1 GB</strong> (Databricks khuyến nghị ~256MB–1GB); dùng <code>maxRecordsPerFile</code> / <code>maxFileSize</code> khi ghi</td>
+<td>Quá nhỏ → overhead open+plan dominates (10k file × 10ms = 100s chỉ để listing); quá lớn → không parallelize được, OOM khi shuffle</td>
+</tr>
+<tr>
+<td><strong>Compaction / OPTIMIZE</strong></td>
+<td>Job định kỳ gộp small files: <code>OPTIMIZE silver.orders ZORDER BY (...)</code> hoặc Spark <code>repartition()</code> + rewrite</td>
+<td>Streaming ghi ra nhiều file nhỏ mỗi micro-batch → bắt buộc compaction định kỳ (ví dụ mỗi 1–2 ngày)</td>
+</tr>
+<tr>
+<td><strong>Sort/cluster trong partition</strong></td>
+<td><code>ZORDER BY (cột hay filter)</code> (Databricks) / <code>CLUSTER BY</code> (Iceberg) / <code>SORT BY</code> khi ghi</td>
+<td>Data locality: giá trị cùng range nằm cùng file → file-level pruning, không chỉ partition-level</td>
+</tr>
+<tr>
+<td><strong>Compression</strong></td>
+<td>Parquet + ZSTD (thường ~10× nhỏ hơn CSV); tránh gzip nếu cần random append (splittable)</td>
+<td>Giảm storage + network + IO scan; ZSTD cân bằng ratio/CPU</td>
+</tr>
+<tr>
+<td><strong>Tránh partition thừa</strong></td>
+<td>Không partition cả <code>date</code> + <code>hour</code> + <code>region</code> + <code>status</code> cùng lúc (grid explosion)</td>
+<td>Mỗi cấp partition = cấp thư mục; 4 cấp → hàng triệu path, NameNode/objects listing chậm</td>
+</tr>
+<tr>
+<td><strong>Stats &amp; Z-Order metadata</strong></td>
+<td>Giữ min/max stats của file (Delta/Iceberg tự có) → engine skip file không match</td>
+<td>File-level pruning nhân với partition pruning: giảm thêm 10–100× scanned bytes</td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th>Kỹ thuật tối ưu</th>
+<th>Giảm đọc ở mức</th>
+<th>Chi phí ghi</th>
+<th>Khi nào dùng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Partition pruning</td>
+<td>Partition (thư mục)</td>
+<td>Thấp — partitionBy khi ghi</td>
+<td>Cột filter phổ biến, cardinality vừa (date, region) — <strong>nên có mặc định</strong></td>
+</tr>
+<tr>
+<td>Z-Ordering / CLUSTER BY</td>
+<td>File (trong partition)</td>
+<td>Trung bình — rewrite định kỳ (OPTIMIZE)</td>
+<td>1–3 cột hay query kèm partition, filter kiểu IN/range</td>
+</tr>
+<tr>
+<td>File stats skip (min/max)</td>
+<td>Row group / file</td>
+<td>Gần như 0 — engine tự ghi</td>
+<td>Luôn bật (mặc định của Delta/Iceberg/Parquet)</td>
+</tr>
+<tr>
+<td>Sorting toàn bộ theo 1 cột</td>
+<td>File, nhưng chỉ 1 cột</td>
+<td>Cao — shuffle lớn</td>
+<td>Time-series query theo 1 trục duy nhất; không nên làm đa cột</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout callout-warning">
+<strong>Quy tắc thực hành:</strong> partition theo cột filter <em>phổ biến nhất</em> (thường là date) → Z-Order cột filter <em>phụ</em> → để file stats lo phần còn lại. Nếu query vẫn chậm, đo <em>scanned bytes / total bytes</em> trước khi tối ưu tiếp — đó là chỉ số thật của data layout.
+</div>
+
+<hr>
+
+<h2 id="part-6-visual-explanation-mermaid">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="medallion-flow">Medallion Architecture Flow</h3>
+
+<div class="mermaid">
+flowchart LR
+    subgraph Sources
+        A[PostgreSQL] --> B[MongoDB]
+        C[S3 Logs] --> D[Salesforce API]
+    end
+
+    subgraph Bronze["Bronze Layer (Raw)"]
+        E[Immutable raw copy]
+        F[Schema-on-read]
+    end
+
+    subgraph Silver["Silver Layer (Cleansed)"]
+        G[Deduplicated]
+        H[Validated]
+        I[Conformed]
+    end
+
+    subgraph Gold["Gold Layer (Business)"]
+        J[Star Schema]
+        K[Aggregates]
+        L[ML Features]
+    end
+
+    Sources --> Bronze
+    Bronze --> Silver
+    Silver --> Gold
+    Gold --> M[Dashboards]
+    Gold --> N[ML Models]
+    Gold --> O[APIs]
+</div>
+
+<h3 id="cdc-flow">CDC Incremental Load Flow</h3>
+
+<div class="mermaid">
+sequenceDiagram
+    participant Source as Source DB
+    participant CDC as CDC Tool (Debezium)
+    participant Kafka as Kafka Topic
+    participant Spark as Spark Consumer
+    participant Lake as Data Lake (Silver)
+
+    Source->>CDC: Transaction log (WAL/binlog)
+    CDC->>Kafka: Emit change events (insert/update/delete)
+    Kafka->>Spark: Consume batch (micro-batch)
+    Spark->>Spark: Apply transformations
+    Spark->>Lake: Write to Silver (idempotent overwrite)
+    Note over Spark,Lake: Watermark = max(offset) committed
+</div>
+
+<h3 id="star-schema-diagram">Star Schema — E-commerce</h3>
+
+<div class="mermaid">
+erDiagram
+    FACT_ORDERS {
+        bigint order_key PK
+        bigint customer_key FK
+        bigint product_key FK
+        bigint date_key FK
+        int quantity
+        decimal unit_price
+        decimal discount_amount
+        decimal total_amount
+    }
+
+    DIM_CUSTOMER {
+        bigint customer_key PK
+        int customer_id
+        string customer_name
+        string email
+        string segment
+        date signup_date
+    }
+
+    DIM_PRODUCT {
+        bigint product_key PK
+        int product_id
+        string product_name
+        string category
+        string brand
+        decimal unit_cost
+    }
+
+    DIM_DATE {
+        bigint date_key PK
+        date full_date
+        int year
+        int quarter
+        int month
+        int day_of_week
+        boolean is_weekend
+    }
+
+    FACT_ORDERS ||--o{ DIM_CUSTOMER : "customer_key"
+    FACT_ORDERS ||--o{ DIM_PRODUCT : "product_key"
+    FACT_ORDERS ||--o{ DIM_DATE : "date_key"
+</div>
+
+<hr>
+
+<h2 id="part-7-real-world-engineering">PART 7 — Real-World Engineering</h2>
+
+<h3 id="tool-landscape">Tool Landscape 2024</h3>
+
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Open Source</th>
+<th>Cloud Managed</th>
+<th>Ghi chú</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Orchestration</td>
+<td>Apache Airflow, Dagster, Prefect</td>
+<td>AWS Step Functions, GCP Composer</td>
+<td>Airflow vẫn là standard; Dagster đang lên nhờ software-defined assets</td>
+</tr>
+<tr>
+<td>Transformation</td>
+<td>dbt, Spark, DuckDB</td>
+<td>BigQuery SQL, Snowflake SQL</td>
+<td>dbt biến SQL thành "code" — version control, test, document</td>
+</tr>
+<tr>
+<td>Data Lake</td>
+<td>Delta Lake, Apache Iceberg, Apache Hudi</td>
+<td>AWS S3 + Athena, GCP BigLake</td>
+<td>Iceberg đang thắng nhờ Netflix/Apple backing; Delta mạnh ở Databricks</td>
+</tr>
+<tr>
+<td>CDC</td>
+<td>Debezium, Airbyte</td>
+<td>AWS DMS, Fivetran, Census</td>
+<td>Debezium + Kafka = standard cho real-time; Fivetran cho batch</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Great Expectations, Deequ, Soda</td>
+<td>Databricks Lakehouse Monitoring</td>
+<td>Great Expectations có suite test phong phú nhất</td>
+</tr>
+<tr>
+<td>Catalog/Lineage</td>
+<td>Apache Atlas, Amundsen, OpenMetadata, DataHub</td>
+<td>Alation, Collibra</td>
+<td>OpenMetadata đang lên nhờ UI đẹp + active community</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part-8-failure-scenarios">PART 8 — Failure Scenarios</h2>
+
+<h3 id="scenario-1">Scenario 1: Pipeline chạy xanh nhưng data sai</h3>
+
+<p><strong>Triệu chứng:</strong> Dashboard báo doanh thu Q4 tăng 40%, finance báo chỉ 12%. Cả 2 đều "đúng" theo pipeline của mình.</p>
+
+<p><strong>Root cause:</strong> Source system đổi schema (thêm column <code>refund_amount</code>) nhưng pipeline không biết. <code>total_amount</code> trong warehouse vẫn là gross, không phải net.</p>
+
+<p><strong>Fix:</strong>
+<ol>
+<li>Schema registry (Avro/Protobuf) — producer publish schema, consumer validate.</li>
+<li>Data quality check: so sánh aggregate với nguồn khác (finance system).</li>
+<li>Lineage: khi có alert, trace ngược từ Gold → Silver → Bronze → source để tìm column nào đổi.</li>
+</ol>
+</p>
+
+<h3 id="scenario-2">Scenario 2: Duplicate data sau retry</h3>
+
+<p><strong>Triệu chứng:</strong> Pipeline fail ở step 3/5. Engineer retry, pipeline chạy xanh. Sáng hôm sau, user báo "tôi thấy 2 đơn hàng giống hệt nhau".</p>
+
+<p><strong>Root cause:</strong> Step 3 dùng <code>mode("append")</code>. Lần 1 ghi 1000 rows. Fail ở step 4. Retry: step 3 chạy lại, append thêm 1000 rows nữa → 2000.</p>
+
+<p><strong>Fix:</strong>
+<ul>
+<li>Dùng <code>mode("overwrite")</code> với partition.</li>
+<li>Hoặc MERGE/upsert.</li>
+<li>Hoặc dùng Delta Lake với <code>writeStream.option("checkpointLocation", ...)</code> — Spark tự track progress, retry không duplicate.</li>
+</ul>
+</p>
+
+<h3 id="scenario-3">Scenario 3: Source quá tải vì full scan</h3>
+
+<p><strong>Triệu chứng:</strong> Mỗi đêm pipeline scan toàn bộ PostgreSQL (500M rows) để sync. PostgreSQL CPU 100%, application chậm, user complain.</p>
+
+<p><strong>Root cause:</strong> Không dùng CDC, full scan mỗi lần.</p>
+
+<p><strong>Fix:</strong>
+<ul>
+<li>Implement CDC với watermark (timestamp-based) — chỉ lấy rows có <code>updated_at &gt; last_sync</code>.</li>
+<li>Nếu source hỗ trợ, dùng log-based CDC (Debezium đọc WAL) — zero impact trên source.</li>
+<li>Giảm tần suất: từ daily → hourly, hoặc real-time với Kafka.</li>
+</ul>
+</p>
+
+<hr>
+
+<h2 id="part-9-engineering-tradeoffs">PART 9 — Engineering Trade-offs (bảng)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Option A</th>
+<th>Option B</th>
+<th>Khi nào chọn A</th>
+<th>Khi nào chọn B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ETL vs ELT</td>
+<td>ETL (transform trước)</td>
+<td>ELT (load trước)</td>
+<td>Warehouse yếu, cần mask PII sớm, data &lt;1TB</td>
+<td>Cloud warehouse mạnh, cần giữ raw, data lớn</td>
+</tr>
+<tr>
+<td>Batch vs Streaming</td>
+<td>Batch (Airflow, scheduled)</td>
+<td>Streaming (Kafka, real-time)</td>
+<td>Latency chấp nhận được (giờ/ngày), chi phí thấp</td>
+<td>Cần real-time (giây/phút), budget cao</td>
+</tr>
+<tr>
+<td>Data Lake vs Warehouse</td>
+<td>Data Lake (S3 + Spark)</td>
+<td>Data Warehouse (Snowflake)</td>
+<td>Raw/semi-structured, schema-on-read, ML workload</td>
+<td>Structured, SQL-heavy, BI dashboard</td>
+</tr>
+<tr>
+<td>SCD Type 1 vs 2</td>
+<td>Type 1 (overwrite)</td>
+<td>Type 2 (add row)</td>
+<td>Fix bug, không cần audit</td>
+<td>Cần point-in-time analysis, compliance</td>
+</tr>
+<tr>
+<td>Partition strategy</td>
+<td>Theo date</td>
+<td>Theo region/customer_id</td>
+<td>Query filter theo time range (phổ biến nhất)</td>
+<td>Query filter theo geography, multi-tenant</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part-10-hands-on-labs">PART 10 — Hands-on Labs</h2>
+
+<h3 id="lab-1">Lab 1: ETL Pipeline với Airflow (60–90 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Viết Airflow DAG: extract data from API → transform (clean, aggregate) → load to PostgreSQL; schedule daily, monitor execution, handle failure (retry, alert).</p>
+
+<p><strong>Yêu cầu:</strong>
+<ol>
+<li>DAG chạy daily lúc 2:00 AM.</li>
+<li>Task 1: <code>extract</code> — gọi API, lưu raw JSON vào S3 (Bronze).</li>
+<li>Task 2: <code>transform</code> — đọc từ S3, clean (remove NULL, dedup), aggregate, ghi vào PostgreSQL (Gold).</li>
+<li>Task 3: <code>quality_check</code> — chạy Great Expectations suite, fail nếu &gt;5% row invalid.</li>
+<li>Retry 3 lần với exponential backoff (delay 5 phút).</li>
+<li>Alert qua Slack khi fail.</li>
+</ol>
+</p>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>DAG chạy thành công 3 lần liên tiếp với <code>airflow dags test</code> (0 flaky).</li>
+<li>Task <code>quality_check</code> block pipeline khi inject 10% invalid data (chứng minh gate hoạt động).</li>
+<li>Retry logic: kill task ở step 3, retry → không duplicate data trong PostgreSQL.</li>
+<li>Alert Slack nhận được khi cố tình làm fail task (dùng <code>on_failure_callback</code>).</li>
+<li>Connection lưu trong Airflow UI, không hardcode trong DAG file.</li>
+</ul>
+
+<p><strong>Rubric:</strong></p>
+<ul>
+<li><strong>Functional (40%):</strong> DAG chạy đúng, retry hoạt động, alert gửi khi fail.</li>
+<li><strong>Performance (30%):</strong> Task chạy parallel khi không có dependency, không scan unnecessary data.</li>
+<li><strong>Code Quality (30%):</strong> Task có docstring, XCom dùng đúng cách, connection lưu trong Airflow UI (không hardcode).</li>
+</ul>
+
+<h3 id="lab-2">Lab 2: Data Quality với Great Expectations (45–60 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Viết data quality check: schema validation (column type), range validation (age &gt; 0), relationship validation (order_id exists in orders table), run check before load, block pipeline if fail.</p>
+
+<p><strong>Yêu cầu:</strong></p>
+<ol>
+<li>Tạo Expectation Suite cho table <code>users</code>:
+<ul>
+<li><code>expect_column_to_exist</code>: user_id, email, age, created_at</li>
+<li><code>expect_column_values_to_be_between</code>: age trong [0, 120]</li>
+<li><code>expect_column_values_to_match_regex</code>: email format</li>
+<li><code>expect_column_values_to_not_be_null</code>: user_id, email</li>
+</ul>
+</li>
+<li>Chạy validation trước khi load vào Gold.</li>
+<li>Nếu fail, block pipeline và gửi alert.</li>
+<li>Generate Data Document (HTML report) sau mỗi lần chạy.</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>Suite pass trên dataset sạch; fail đúng trên dataset đã inject 1 row age=150 và 1 row email sai format.</li>
+<li>Pipeline bị block (không ghi vào Gold) khi validation fail — chứng minh bằng log.</li>
+<li>Data Document HTML mở được, liệt kê đủ expectation đã chạy kèm tỷ lệ pass.</li>
+<li>Chạy lại 2 lần trên cùng dataset → kết quả validation giống hệt nhau (idempotent).</li>
+</ul>
+
+<h3 id="lab-3">Lab 3: Data Lineage & Catalog (30–45 phút)</h3>
+
+<p><strong>Mục tiêu:</strong> Setup data catalog (OpenMetadata/Amundsen local), ingest metadata from PostgreSQL, visualize column-level lineage (table A → table B → table C), tag PII columns.</p>
+
+<p><strong>Yêu cầu:</strong></p>
+<ol>
+<li>Docker compose: OpenMetadata + MySQL + Elasticsearch.</li>
+<li>Ingest metadata từ PostgreSQL (users, orders, products).</li>
+<li>Visualize lineage: orders → gold_revenue → dashboard.</li>
+<li>Tag PII: email, phone_number → "PII" tag.</li>
+<li>Search: tìm table có column "email".</li>
+</ol>
+
+<p><strong>Acceptance criteria:</strong></p>
+<ul>
+<li>3 table (users, orders, products) xuất hiện trong catalog với schema đúng (tên cột, kiểu dữ liệu khớp source).</li>
+<li>Lineage graph vẽ được chuỗi orders → gold_revenue → dashboard, click từng node thấy detail.</li>
+<li>Cột email và phone_number hiển thị tag "PII" ở cả table view lẫn column view.</li>
+<li>Search "email" trả về đúng các table chứa cột đó trong &lt;3 giây.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-11-staff-engineer-perspective">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-chuyen-doi-pipeline-47tb">Case: "Chuyển e-commerce 47 TB từ stored procedure 6 tiếng sang ELT + Medallion"</h3>
+
+<p>Đây là tình huống mở bài được giải quyết chi tiết — đội Data Platform của một e-commerce (~47 TB, PostgreSQL + MongoDB + S3 clickstream + Salesforce):</p>
+
+<p><strong>Ban đầu (tháng 0):</strong> dashboard refresh bằng stored procedure 6 tiếng/đêm trên PostgreSQL; doanh thu BI lệch 12% so với finance do append thay vì overwrite + duplicate; mỗi lần đổi schema source là 2–3 ngày sửa tay pipeline.</p>
+
+<p><strong>Staff engineer bắt đầu bằng đo, không bằng "mua Spark":</strong> audit 1 tháng logs → phát hiện 80% thời gian spend vào full scan 500M rows chỉ để lấy ~2M rows thay đổi, và 100% incident do thiếu quality check. Plan 6 tuần, mỗi tuần 1 quyết định kèm metric:</p>
+
+<ul>
+<li><strong>Tuần 1 — CDC trước, platform sau:</strong> bật timestamp-based CDC (<code>updated_at</code> watermark) trên PostgreSQL; daily load giảm từ 6 tiếng xuống 40 phút. Metric: source DB CPU peak 100% → 35%.</li>
+<li><strong>Tuần 2 — ELT + partition overwrite:</strong> chuyển transform sang BigQuery (raw load trước, transform sau), đổi append → <code>partitionOverwriteMode=dynamic</code>. Metric: retry không còn duplicate; dashboard khớp finance ±0.3%.</li>
+<li><strong>Tuần 3–4 — Medallion 3 layer:</strong> Bronze immutable trên S3, Silver có 5 rule dedup/validate + alert khi drop rate &gt;5%, Gold star schema cho BI. Metric: 0 incident "data sai" trong 14 ngày liên tiếp.</li>
+<li><strong>Tuần 5 — Quality gates:</strong> Great Expectations block pipeline khi schema đổi không đăng ký; alert Slack. Metric: thời gian phát hiện schema drift từ 2–3 ngày xuống &lt;1 giờ.</li>
+<li><strong>Tuần 6 — Lineage + catalog:</strong> OpenMetadata ingest, tag PII (email, phone) trước khi GDPR request tới. Metric: trace 1 sai lệch doanh thu từ Gold → Bronze trong 15 phút (trước đây ~1 ngày).</li>
+</ul>
+
+<p><strong>Quyết định Staff đưa ra mà Junior hay sai:</strong> không bắt đầu bằng Kafka + Spark Streaming. Với 47 TB batch-acceptable, CDC + ELT + partition overwrite giải quyết 90% pain với chi phí gần bằng 0; streaming chỉ đáng đầu tư khi metric kinh doanh yêu cầu latency &lt;5 phút — và lúc đó team đã có quality layer để tin data real-time.</p>
+
+<p><strong>Bài học:</strong> data platform investment nên theo dõi 3 metric — <em>trust</em> (sai lệch BI vs finance), <em>latency</em> (thời gian source → dashboard), <em>cycle time</em> (thời gian sửa khi schema đổi). Đầu tư platform khi chi phí của "không có platform" (debug time, duplicate, trust issue) vượt chi phí xây — đó chính là decision tree bên dưới.</p>
+
+<h3 id="khi-nao-dau-tu-data-platform">Khi nào nên đầu tư vào Data Platform?</h3>
+
+<p>Không phải company nào cũng cần Medallion Architecture + data catalog + CDC. Đây là decision tree:</p>
+
+<ul>
+<li><strong>&lt;10 GB data, &lt;10 users:</strong> dùng PostgreSQL + cron job. Không cần Airflow, không cần Spark.</li>
+<li><strong>10–100 GB, 10–50 users:</strong> thêm dbt + Airflow. ELT vào BigQuery/Snowflake. Không cần data lake.</li>
+<li><strong>100 GB – 10 TB, 50+ users:</strong> Medallion architecture, data catalog, CDC. Lúc này chi phí của "không có platform" (debug time, duplicate data, trust issue) &gt; chi phí xây platform.</li>
+<li><strong>&gt;10 TB, real-time requirement:</strong> Kafka + Spark Streaming + Delta Lake. Đầu tư vào platform team.</li>
+</ul>
+
+<h3 id="build-vs-buy">Build vs Buy</h3>
+
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Build</th>
+<th>Buy (SaaS)</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Orchestration</td>
+<td>Airflow self-hosted</td>
+<td>Astronomer, GCP Composer</td>
+<td>Buy nếu team &lt;5 data engineer; Build nếu có platform team</td>
+</tr>
+<tr>
+<td>CDC</td>
+<td>Debezium + Kafka</td>
+<td>Fivetran, Airbyte Cloud</td>
+<td>Buy cho most cases; Build chỉ khi cần custom logic phức tạp</td>
+</tr>
+<tr>
+<td>Data Quality</td>
+<td>Great Expectations</td>
+<td>Monte Carlo, Datadog</td>
+<td>Build (GE đủ tốt, không cần buy)</td>
+</tr>
+<tr>
+<td>Catalog</td>
+<td>OpenMetadata</td>
+<td>Alation, Collibra</td>
+<td>Build nếu budget thấp; Buy nếu cần enterprise feature (workflow, stewardship)</td>
+</tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2 id="part-12-knowledge-assessment">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<p><strong>Trắc nghiệm &amp; Trả lời ngắn (11 câu)</strong></p>
+
+<ol>
+<li>Khác biệt chính giữa ETL và ELT là gì? Khi nào bạn chọn cách này, khi nào chọn cách kia?</li>
+<li>Trong Star Schema, vai trò của fact table là gì? Cho ví dụ phân biệt measure (đo được) vs foreign key (bối cảnh).</li>
+<li>Đặc điểm nào sau đây của dimension table trong Star Schema là đúng? (a) normalized, (b) denormalized kèm surrogate key, (c) luôn lớn hơn fact table, (d) chỉ chứa measure dạng số.</li>
+<li>Medallion Architecture có mấy layer? Mỗi layer làm gì?</li>
+<li>CDC là gì và tại sao cần trong data pipeline? So sánh timestamp-based vs log-based CDC.</li>
+<li>Khi nào chọn Data Lake thay vì Data Warehouse? Nêu 3 tiêu chí.</li>
+<li>Khác biệt giữa SCD Type 1 và Type 2? Khi nào dùng loại nào?</li>
+<li>Nêu 3 vấn đề chất lượng data thường gặp trong ETL pipeline. Với mỗi vấn đề, đề xuất phương pháp phát hiện.</li>
+<li>Tại sao partitioning quan trọng trong data lake? Điều gì xảy ra nếu partition theo cột có cardinality cao?</li>
+<li>"Idempotent" với một ETL job có nghĩa là gì? Nêu 2 kỹ thuật đạt idempotency.</li>
+<li>Tại sao data lineage quan trọng trong data engineering? Nêu 3 use case.</li>
+</ol>
+
+<p><strong>Tự kiểm (5 câu nhanh)</strong></p>
+
+<ol>
+<li>Cách nào giữ nguyên raw data tốt hơn: ETL hay ELT?</li>
+<li>Grain của fact table là gì? Tại sao phải define trước khi thiết kế schema?</li>
+<li>High watermark trong CDC là gì? Dùng như thế nào?</li>
+<li>Nên enforce data quality rule ở layer Medallion nào? Vì sao?</li>
+<li>Khi nào partition theo date, khi nào partition theo region?</li>
+</ol>
+
+<hr>
+
+<h2 id="part-13-flashcards">PART 13 — Flashcards (≥5)</h2>
+
+<ol>
+<li><strong>Q:</strong> ETL vs ELT — khác nhau chỗ nào?<br>
+<strong>A:</strong> ETL transform trước khi load (warehouse cũ, PII masking). ELT load trước rồi transform trong warehouse (cloud warehouse mạnh, giữ raw data).</li>
+
+<li><strong>Q:</strong> Grain của fact table là gì?<br>
+<strong>A:</strong> Grain = "một row đại diện cho cái gì". Ví dụ: one order, one order line item, one daily snapshot. Phải define trước khi thiết kế schema.</li>
+
+<li><strong>Q:</strong> Medallion Architecture có mấy layer?<br>
+<strong>A:</strong> 3 layer: Bronze (raw, immutable), Silver (cleansed, validated), Gold (business aggregates).</li>
+
+<li><strong>Q:</strong> CDC là gì? Tại sao cần?<br>
+<strong>A:</strong> Change Data Capture — chỉ lấy changes (insert/update/delete) thay vì full scan. Giảm load trên source, giảm network I/O, enable real-time sync.</li>
+
+<li><strong>Q:</strong> Idempotent ETL là gì?<br>
+<strong>A:</strong> Chạy nhiều lần với cùng input → ra cùng output. Đạt bằng: overwrite partition, MERGE/upsert, deterministic transformation. Critical cho retry logic.</li>
+
+<li><strong>Q:</strong> SCD Type 2 khác Type 1 chỗ nào?<br>
+<strong>A:</strong> Type 1 overwrite (mất lịch sử). Type 2 thêm row mới với effective_date/end_date (giữ full history). Dùng Type 2 khi cần point-in-time analysis.</li>
+
+<li><strong>Q:</strong> Partition pruning là gì?<br>
+<strong>A:</strong> Query engine chỉ đọc partition liên quan (ví dụ: query "7 ngày gần nhất" chỉ đọc 7 partition). Giảm I/O từ TB xuống GB.</li>
+</ol>
+
+<hr>
+
+<h2 id="part-14-summary">PART 14 — Summary & Completion Criteria</h2>
+
+<h3 id="tóm-tắt-30-giây">Tóm tắt 30 giây</h3>
+
+<p><strong>ETL/ELT</strong> quyết định khi nào transform data. <strong>Star Schema</strong> tổ chức data cho query nhanh (fact + dimension). <strong>Medallion</strong> (Bronze → Silver → Gold) quản lý chất lượng qua từng stage. <strong>CDC</strong> chỉ lấy changes để giảm load. <strong>Data governance</strong> (lineage, catalog, access control) đảm bảo trust và compliance. Pipeline tốt = idempotent, có quality check ở mỗi layer, có lineage để debug.</p>
+
+<h3 id="completion-checklist-localstorage">Completion checklist (localStorage)</h3>
+
+<ul>
+<li>[ ] Phân biệt được ETL vs ELT, nêu được 3 criteria để chọn (trả lời không nhìn tài liệu)</li>
+<li>[ ] Xây dựng được ETL pipeline với Airflow (Lab 1): DAG daily, extract → transform → load, quality gate, retry, alert</li>
+<li>[ ] Viết được expectation suite với Great Expectations (Lab 2): schema/range/relationship validation, block pipeline khi fail</li>
+<li>[ ] Setup được data catalog với OpenMetadata (Lab 3): ingest metadata, column-level lineage, tag PII</li>
+<li>[ ] Thiết kế được Star Schema, viết được CDC pipeline với watermark, giải thích được Medallion 3 layer (tự chấm qua code PART 3 + assessment)</li>
+<li>[ ] Giải thích được tại sao idempotency quan trọng, nêu được 2 kỹ thuật đạt idempotency</li>
+<li>[ ] Trả lời được 11+5 câu assessment (tự chấm bằng cách đối chiếu kiến thức đã học trong bài)</li>
+<li>[ ] Nêu được khi nào company nên đầu tư vào data platform — theo mẫu Staff Engineer Perspective</li>
+</ul>
+
+<hr>
+<p><em>Bài viết thuộc chương trình ULTIMATE SOFTWARE ENGINEERING MASTERY — Stage 6 | Data Engineering | Lesson 62.</em></p>
+      </main>
+
+      <aside>
+        <nav class="toc" id="toc">
+          <h3>Mục lục</h3>
+          <ul id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-checkbox">
+        <input type="checkbox" id="lesson-complete">
+        <label for="lesson-complete">Đã hoàn thành bài này</label>
+      </div>
+    </div>
+
+    <nav class="lesson-nav">
+      <a href="lesson_61.html">← Testing Strategies</a>
+      <a href="../../index.html">📋 Mục lục</a>
+      <a href="../stage-05/lesson_63.html">Bài 63: PostgreSQL Storage Internals →</a>
+    </nav>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha384-06z5D//U/xpvxZHuUz92xBvq3DqBBFi7Up53HRrbV7Jlv7Yvh/MZ7oenfUe9iCEt" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js" integrity="sha384-/MWKdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" integrity="sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP" crossorigin="anonymous"></script>
+
+  <script>
+    // Initialize Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose'
+    });
+
+    // Generate TOC
+    function generateTOC() {
+      const tocList = document.getElementById('toc-list');
+      const headings = document.querySelectorAll('.lesson-content h2, .lesson-content h3');
+
+      headings.forEach(heading => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+
+        const id = heading.id || heading.textContent.toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .substring(0, 50);
+
+        heading.id = id;
+        a.href = '#' + id;
+        a.textContent = heading.textContent;
+        a.className = heading.tagName === 'H3' ? 'toc-h3' : '';
+
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    }
+
+    // Add copy buttons to code blocks
+    function addCopyButtons() {
+      const codeBlocks = document.querySelectorAll('pre');
+
+      codeBlocks.forEach(pre => {
+        const button = document.createElement('button');
+        button.className = 'copy-btn';
+        button.textContent = 'Copy';
+        button.onclick = function() {
+          const code = pre.querySelector('code') || pre;
+          const text = code.textContent;
+
+          navigator.clipboard.writeText(text).then(() => {
+            button.textContent = 'Copied!';
+            button.classList.add('copied');
+            setTimeout(() => {
+              button.textContent = 'Copy';
+              button.classList.remove('copied');
+            }, 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        };
+
+        pre.style.position = 'relative';
+        pre.appendChild(button);
+      });
+    }
+
+    // Progress checkbox
+    function initProgress() {
+      const checkbox = document.getElementById('lesson-complete');
+      const key = 'lesson-62-done';
+
+      // Load state
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'true') {
+          checkbox.checked = true;
+        }
+      } catch (e) {
+        console.error('localStorage not available');
+      }
+
+      // Save state
+      checkbox.addEventListener('change', function() {
+        try {
+          localStorage.setItem(key, this.checked);
+        } catch (e) {
+          console.error('localStorage not available');
+        }
+      });
+    }
+
+    // Initialize everything
+    document.addEventListener('DOMContentLoaded', function() {
+      generateTOC();
+      addCopyButtons();
+      initProgress();
+    });
+  </script>
+</body>
+</html>

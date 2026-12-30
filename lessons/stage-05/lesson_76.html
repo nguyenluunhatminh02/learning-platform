@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài 76: FinOps &amp; Capacity Planning — Right-sizing, Cost Anomaly, Reserved Instances, Forecasting</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+  --toc-w: 280px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff;
+    --bg-soft: #f6f8fa;
+    --bg-code: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --accent: #0969da;
+    --accent-2: #1a7f37;
+    --danger: #cf222e;
+    --warn: #9a6700;
+    --violet: #8250df;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --bg-soft: #1a2129;
+  --bg-code: #111820;
+  --border: #2a3441;
+  --text: #e6edf3;
+  --text-muted: #9aa7b5;
+  --accent: #4dabf7;
+  --accent-2: #69db7c;
+  --danger: #ff6b6b;
+  --warn: #ffa94d;
+  --violet: #b197fc;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+}
+.site-header .brand { display: flex; flex-direction: column; gap: 0.1rem; }
+.site-header .crumbs { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.site-header .crumbs span { margin: 0 0.35rem; }
+.site-header h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.header-home { font-size: 0.85rem; }
+
+.progress-box {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.85rem;
+}
+.progress-box input { accent-color: var(--accent-2); width: 16px; height: 16px; cursor: pointer; }
+.progress-box label { cursor: pointer; user-select: none; }
+
+.layout { display: flex; max-width: 1400px; margin: 0 auto; gap: 2rem; padding: 1.5rem 1.25rem; }
+.toc {
+  width: var(--toc-w); flex-shrink: 0;
+  position: sticky; top: 4.5rem; align-self: flex-start;
+  max-height: calc(100vh - 6rem); overflow-y: auto;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; font-size: 0.85rem;
+}
+.toc h2 { margin: 0 0 0.6rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0.15rem 0; }
+.toc a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc a:hover { background: var(--bg); color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+.toc li.lv3 a { padding-left: 1.25rem; font-size: 0.8rem; }
+
+.content { flex: 1; min-width: 0; }
+.content > h1 {
+  font-size: 1.9rem; line-height: 1.3; margin: 0.5rem 0 1.25rem;
+  border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;
+}
+.content h2 {
+  font-size: 1.35rem; margin: 2.2rem 0 0.9rem; padding-top: 0.5rem;
+  border-top: 1px solid var(--border); color: var(--accent);
+}
+.content h3 { font-size: 1.1rem; margin: 1.6rem 0 0.7rem; color: var(--violet); }
+.content h4 { font-size: 1rem; margin: 1.3rem 0 0.5rem; color: var(--accent-2); }
+.content p { margin: 0.6rem 0; }
+.content ul, .content ol { padding-left: 1.4rem; }
+.content li { margin: 0.3rem 0; }
+.content strong { color: var(--accent); font-weight: 600; }
+.content hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+.content blockquote {
+  margin: 1rem 0; padding: 0.6rem 1rem;
+  border-left: 4px solid var(--violet); background: var(--bg-soft);
+  border-radius: 0 8px 8px 0; color: var(--text-muted);
+}
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 8px 8px 0;
+  padding: 0.85rem 1rem; margin: 1rem 0;
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout.danger { border-left-color: var(--danger); }
+.callout.success { border-left-color: var(--accent-2); }
+.callout .callout-title { font-weight: 700; margin-bottom: 0.3rem; font-size: 0.9rem; }
+
+.content table {
+  width: 100%; border-collapse: collapse; margin: 1rem 0;
+  font-size: 0.88rem; display: block; overflow-x: auto;
+}
+.content th, .content td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+.content th { background: var(--bg-soft); color: var(--accent); font-weight: 600; }
+.content tr:nth-child(even) td { background: rgba(127,127,127,0.04); }
+
+.content pre {
+  position: relative;
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55;
+  margin: 1rem 0;
+}
+.content code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.content p code, .content li code, .content td code, .content h3 code, .content h4 code {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; color: var(--warn);
+}
+.content pre code { background: none; border: none; padding: 0; color: var(--text); }
+
+.copy-btn {
+  position: absolute; top: 0.5rem; right: 0.5rem;
+  background: var(--bg-soft); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.72rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+.mermaid { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: center; }
+
+.checklist { list-style: none; padding-left: 0.2rem; }
+.checklist li { padding: 0.3rem 0; }
+.checklist li::before { content: "☐ "; color: var(--accent); }
+
+.flashcard {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.1rem; margin: 1rem 0;
+}
+.flashcard .q { font-weight: 700; color: var(--accent); }
+.flashcard .a { margin-top: 0.5rem; color: var(--text); }
+
+.lab-box {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.2rem; margin: 1.2rem 0;
+}
+.lab-box h3 { margin-top: 0.2rem; }
+
+.lesson-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lesson-nav a {
+  display: block; flex: 1; min-width: 220px;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.9rem 1.1rem; color: var(--text);
+}
+.lesson-nav a:hover { border-color: var(--accent); text-decoration: none; }
+.lesson-nav .dir { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.lesson-nav .next { text-align: right; }
+
+footer.site-footer {
+  text-align: center; padding: 2rem 1rem; color: var(--text-muted);
+  font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 2rem;
+}
+
+@media (max-width: 960px) {
+  .layout { flex-direction: column; }
+  .toc { width: 100%; position: static; max-height: none; }
+  .content > h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <div class="crumbs">Stage 5 <span>|</span> Cloud &amp; Platform Engineering <span>|</span> Lesson 76</div>
+    <h1>FinOps &amp; Capacity Planning — Right-sizing, Cost Anomaly, Reserved Instances, Forecasting</h1>
+  </div>
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <div class="progress-box">
+      <input type="checkbox" id="lesson-done">
+      <label for="lesson-done">Đã hoàn thành bài này</label>
+    </div>
+    <a class="header-home" href="../../index.html">📚 Trang chủ</a>
+    <button id="theme-toggle" aria-label="Đổi chế độ sáng/tối" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.3rem 0.6rem;color:var(--text);cursor:pointer;font-size:0.85rem;">🌙</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc" id="toc" aria-label="Mục lục">
+  <h2>Mục lục</h2>
+  <ul id="toc-list"></ul>
+</nav>
+
+<main class="content">
+
+<h1>Lesson 76 — FinOps &amp; Capacity Planning: Right-sizing, Cost Anomaly, Reserved Instances, Forecasting</h1>
+
+<p><strong>Stage 5 · Module: Cloud &amp; Platform Engineering · Bài 76 · 90–120 phút</strong></p>
+<p><strong>Bài trước:</strong> <a href="lesson_75.html">Multi-tenancy &amp; SaaS</a> · <strong>Bài sau:</strong> <a href="lesson_77.html">Search Systems Internals</a></p>
+<p><strong>Ngôn ngữ:</strong> Tiếng Việt · Python 3 + TypeScript + Java 17 (code chạy thật)</p>
+
+<hr>
+
+<h2 id="part1">PART 1 — Learning Objectives</h2>
+
+<p><strong>Objectives — sau bài này bạn có thể:</strong></p>
+
+<ol>
+<li>Hiểu FinOps framework 3 pha (<strong>Inform → Optimize → Operate</strong>) và 6 nguyên tắc (team accountability, business value, centralized team, accessible reports, business-driven decisions, variable cost model).</li>
+<li>Nắm <strong>Right-sizing methodology</strong>: metrics (CPU/MEM/network/disk IOPS), phân tích p50/p95/p99, target CPU ~70% average, phát hiện over/under-provisioned.</li>
+<li>Phân biệt <strong>RI</strong> (1/3yr, All/Partial/No Upfront), <strong>Savings Plans</strong> (Compute vs EC2-instance), <strong>Spot</strong> (70–90% discount) — break-even analysis, coverage vs utilization.</li>
+<li>Xây <strong>Cost Anomaly Detection</strong>: baseline bằng moving average + MAD, alerting PagerDuty/Slack, RCA workflow.</li>
+<li>Forecasting capacity 3 phương pháp: <strong>Holt-Winters</strong>, <strong>driver-based</strong>, <strong>ML (Prophet/LSTM)</strong> — chọn theo data availability, MAPE target &lt; 15%.</li>
+<li>Thiết kế <strong>FinOps platform</strong>: tagging strategy (mandatory tags), showback/chargeback, budget alerts, approval workflow.</li>
+</ol>
+
+<p><strong>Prerequisites:</strong></p>
+<ul>
+<li>Bài 75 (Multi-tenancy &amp; SaaS), cloud cơ bản (EC2/S3/RDS/VPC), Python/pandas, SQL, auto-scaling.</li>
+</ul>
+
+<p><strong>Liên hệ bài trước:</strong> Bài 75 — "multi-tenancy quyết định cách share resource"; bài này — "FinOps quyết định cách đo lường, tối ưu chi phí của resource đó ở cấp business".</p>
+<p><strong>Liên hệ bài sau:</strong> Bài 77 (Search Internals) là workload cụ thể FinOps sẽ optimize (index size, query latency, compute trade-off).</p>
+
+<p><strong>Checklist objectives:</strong></p>
+<ul class="checklist">
+<li>Giải thích được FinOps 3 phases + 6 principles</li>
+<li>Chạy được 4 scripts Python/TypeScript trong PART 3</li>
+<li>Tính được break-even cho RI 1yr và 3yr</li>
+<li>Phân biệt được MAD vs Z-score cho anomaly detection</li>
+<li>Chọn đúng commitment model cho 3 workload khác nhau</li>
+<li>Thiết kế được tagging strategy cho org 15 teams</li>
+</ul>
+
+<hr>
+
+<h2 id="part2">PART 2 — Problem First</h2>
+
+<h3 id="tinh-huong-mo-dau">Tình huống mở đầu</h3>
+
+<p>SaaS company, monthly AWS bill <strong>$450,000</strong>. CFO yêu cầu giảm 30% trong 6 tháng, giữ SLA 99.9%, p99 &lt; 200ms. Điều tra phát hiện:</p>
+<ul>
+<li>60% EC2 average CPU &lt; 15%; 40% RDS over-provisioned (IOPS provisioned 5x actual)</li>
+<li>Toàn bộ On-Demand, không RI/Savings Plans</li>
+<li>Không tagging → không biết team nào spend bao nhiêu</li>
+<li>Không budget alerts → phát hiện spike $80k sau 3 ngày</li>
+<li>Data transfer chiếm 22% bill, không ai monitor</li>
+</ul>
+
+<p><strong>Câu hỏi mở bài (Socratic):</strong></p>
+<blockquote>
+<p><strong>"Nếu bạn không thể đo chi phí theo team/product, bạn không thể optimize nó. FinOps bắt đầu từ đâu?"</strong></p>
+</blockquote>
+
+<p>Các câu hỏi cụ thể:</p>
+<ul>
+<li>Tại sao 60% instances over-provisioned — mindset "safety margin" hay lack of visibility?</li>
+<li>Tại sao không dùng RI/Savings Plans — fear of commitment hay không có forecasting?</li>
+<li>Làm sao phát hiện spike $80k trong &lt; 1 giờ thay vì 3 ngày?</li>
+<li>Allocate cost cho 15 teams khi shared resources (RDS, S3, NAT) không có tagging?</li>
+<li>Forecast 6 tháng tới cần bao nhiêu capacity nếu user growth 20% MoM?</li>
+</ul>
+
+<div class="callout">
+<div class="callout-title">Motivation</div>
+<p>Cloud bill là #1/#2 expense của tech companies. FinOps không phải "tiết kiệm" mà là <strong>spending well</strong>. Principal engineer phải hiểu FinOps vì: (1) architecture bạn design quyết định 80% chi phí, (2) bạn approve PRs có cost implications, (3) bạn chịu P&amp;L của product.</p>
+</div>
+
+<hr>
+
+<h2 id="part3">PART 3 — Runnable Code First</h2>
+
+<div class="callout success">
+<div class="callout-title">Overview</div>
+<p>FinOps toolkit ~400 dòng Python + TypeScript:</p>
+<ol>
+<li><strong>Cost Anomaly Detector</strong> (Python) — MAD-based</li>
+<li><strong>Right-sizing Recommender</strong> (Python) — p95 metrics</li>
+<li><strong>RI Break-even Calculator</strong> (TypeScript) — commitment analysis</li>
+<li><strong>Capacity Forecaster</strong> (Python) — Holt-Winters</li>
+</ol>
+</div>
+
+<h3 id="code-1">Code 1 — Cost Anomaly Detector (Python) — <code>cost_anomaly.py</code></h3>
+
+<pre><code class="language-python">"""Cost Anomaly Detection using Median Absolute Deviation (MAD)."""
+import numpy as np
+from dataclasses import dataclass
+from typing import List, Tuple
+
+@dataclass
+class CostPoint:
+    timestamp: int
+    amount: float
+    service: str
+    account: str
+
+class CostAnomalyDetector:
+    def __init__(self, window_days: int = 30, threshold_sigma: float = 3.5):
+        self.window_days = window_days
+        self.threshold_sigma = threshold_sigma
+        self.history: List[CostPoint] = []
+
+    def add_point(self, point: CostPoint) -> None:
+        self.history.append(point)
+
+    def _mad(self, values: np.ndarray) -> Tuple[float, float]:
+        """Median Absolute Deviation — robust to outliers."""
+        median = np.median(values)
+        mad = np.median(np.abs(values - median))
+        return median, mad
+
+    def detect_anomalies(self, service: str, days: int = 7) -> List[Tuple[CostPoint, float]]:
+        pts = [p for p in self.history if p.service == service]
+        if len(pts) &lt; self.window_days:
+            return []
+        cutoff = pts[-1].timestamp - days * 86400
+        baseline = np.array([p.amount for p in pts if p.timestamp &lt; cutoff])
+        recent = [p for p in pts if p.timestamp &gt;= cutoff]
+        if len(baseline) &lt; 7:
+            return []
+        median, mad = self._mad(baseline)
+        # 1.4826 scales MAD to be comparable to standard deviation for normal distribution
+        sigma = 1.4826 * mad if mad &gt; 0 else 1e-6
+        anomalies = []
+        for p in recent:
+            z = abs(p.amount - median) / sigma
+            if z &gt;= self.threshold_sigma:
+                anomalies.append((p, z))
+        return sorted(anomalies, key=lambda x: -x[1])
+
+if __name__ == "__main__":
+    import random
+    random.seed(42)
+    d = CostAnomalyDetector(window_days=30, threshold_sigma=3.5)
+    base = 1700000000  # ~2023-12-01 epoch
+    for day in range(60):
+        amount = 100 + random.gauss(0, 10)
+        d.add_point(CostPoint(base + day * 86400, amount, "EC2", "prod"))
+    # Inject a spike at day 55
+    d.history[55] = CostPoint(base + 55 * 86400, 500.0, "EC2", "prod")
+    print("=== Anomalies detected (service=EC2, last 7 days) ===")
+    for p, z in d.detect_anomalies("EC2", days=7):
+        print(f"Day {(p.timestamp - base) // 86400}: ${p.amount:.2f} (z-score={z:.2f})")</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">pip install numpy
+python cost_anomaly.py</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">=== Anomalies detected (service=EC2, last 7 days) ===
+Day 55: $500.00 (z-score=51.87)</code></pre>
+
+<h3 id="code-2">Code 2 — Right-sizing Recommender (Python) — <code>right_sizing.py</code></h3>
+
+<pre><code class="language-python">"""Right-sizing recommender based on utilization p95 metrics."""
+from dataclasses import dataclass
+
+@dataclass
+class InstanceMetrics:
+    instance_id: str
+    instance_type: str
+    vcpus: int
+    memory_gb: float
+    cpu_avg: float
+    cpu_p95: float
+    cpu_p99: float
+    mem_avg: float
+    mem_p95: float
+    network_mbps_avg: float
+    monthly_cost: float
+
+# AWS us-east-1 on-demand pricing (approximate, Nov 2026)
+INSTANCE_TYPES = {
+    "t3.micro":   {"vcpus": 2, "mem_gb": 1,  "cost_hr": 0.0104},
+    "t3.small":   {"vcpus": 2, "mem_gb": 2,  "cost_hr": 0.0208},
+    "t3.medium":  {"vcpus": 2, "mem_gb": 4,  "cost_hr": 0.0416},
+    "m5.large":   {"vcpus": 2, "mem_gb": 8,  "cost_hr": 0.096},
+    "m5.xlarge":  {"vcpus": 4, "mem_gb": 16, "cost_hr": 0.192},
+    "m5.2xlarge": {"vcpus": 8, "mem_gb": 32, "cost_hr": 0.384},
+    "r5.xlarge":  {"vcpus": 4, "mem_gb": 32, "cost_hr": 0.252},
+}
+
+class RightSizingRecommender:
+    def __init__(self, cpu_target: float = 70.0, mem_target: float = 75.0):
+        self.cpu_target = cpu_target  # target CPU p95 utilization %
+        self.mem_target = mem_target  # target MEM p95 utilization %
+
+    def recommend(self, m: InstanceMetrics) -> dict:
+        # Required vCPUs to keep p95 CPU at target utilization
+        req_vcpu = max(1, int((m.cpu_p95 / 100) * m.vcpus / (self.cpu_target / 100)))
+        # Required memory to keep p95 MEM at target utilization
+        req_mem = (m.mem_p95 / 100) * m.memory_gb / (self.mem_target / 100)
+        # Find cheapest instance that meets both requirements
+        candidates = []
+        for t, s in INSTANCE_TYPES.items():
+            if s["vcpus"] &gt;= req_vcpu and s["mem_gb"] &gt;= req_mem:
+                candidates.append((t, s, s["cost_hr"] * 730))  # 730 hrs/month
+        if not candidates:
+            return {"action": "NO_FIT", "current": m.instance_type}
+        candidates.sort(key=lambda x: x[2])
+        t, _, cost = candidates[0]
+        return {
+            "current": m.instance_type,
+            "recommended": t,
+            "current_cost": m.monthly_cost,
+            "recommended_cost": cost,
+            "monthly_savings": m.monthly_cost - cost,
+            "savings_pct": (m.monthly_cost - cost) / m.monthly_cost * 100 if m.monthly_cost else 0,
+        }
+
+if __name__ == "__main__":
+    r = RightSizingRecommender(cpu_target=70, mem_target=75)
+    # m5.2xlarge running at 15% CPU p95, 30% MEM p95 — massively over-provisioned
+    m = InstanceMetrics(
+        instance_id="i-abc123", instance_type="m5.2xlarge",
+        vcpus=8, memory_gb=32,
+        cpu_avg=8, cpu_p95=15, cpu_p99=25,
+        mem_avg=20, mem_p95=30,
+        network_mbps_avg=5, monthly_cost=280.0,
+    )
+    rec = r.recommend(m)
+    print(f"Current: {rec['current']} -&gt; Recommended: {rec['recommended']}")
+    print(f"Savings: ${rec['monthly_savings']:.2f}/mo ({rec['savings_pct']:.1f}%)")</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">python right_sizing.py</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">Current: m5.2xlarge -&gt; Recommended: m5.xlarge
+Savings: $139.84/mo (49.9%)</code></pre>
+
+<h3 id="code-3">Code 3 — RI Break-even Calculator (TypeScript) — <code>ri_break_even.ts</code></h3>
+
+<pre><code class="language-typescript">interface InstancePricing {
+    onDemandHourly: number;
+    ri1yrUpfront: number;
+    ri3yrUpfront: number;
+}
+
+const PRICING: Record&lt;string, InstancePricing&gt; = {
+    "m5.xlarge":  { onDemandHourly: 0.192, ri1yrUpfront: 1012, ri3yrUpfront: 1839 },
+    "m5.2xlarge": { onDemandHourly: 0.384, ri1yrUpfront: 2024, ri3yrUpfront: 3678 },
+    "r5.xlarge":  { onDemandHourly: 0.252, ri1yrUpfront: 1331, ri3yrUpfront: 2416 },
+};
+
+function calculateBreakEven(type: string, hoursPerMonth: number = 730) {
+    const p = PRICING[type];
+    if (!p) throw new Error("Unknown instance type: " + type);
+    const odMonthly = p.onDemandHourly * hoursPerMonth;
+    return [
+        {
+            term: "1yr",
+            breakEvenMonths: p.ri1yrUpfront / odMonthly,
+            savings1yr: odMonthly * 12 - p.ri1yrUpfront,
+            savings3yr: odMonthly * 36 - p.ri1yrUpfront * 3,
+        },
+        {
+            term: "3yr",
+            breakEvenMonths: p.ri3yrUpfront / odMonthly,
+            savings1yr: odMonthly * 12 - p.ri3yrUpfront / 3,
+            savings3yr: odMonthly * 36 - p.ri3yrUpfront,
+        },
+    ];
+}
+
+console.log("=== m5.xlarge RI Break-even ===");
+for (const r of calculateBreakEven("m5.xlarge")) {
+    console.log(
+        `${r.term}: break-even ${r.breakEvenMonths.toFixed(1)} months, ` +
+        `3yr save $${r.savings3yr.toFixed(0)}`
+    );
+}</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">npx tsx ri_break_even.ts
+# hoặc
+npx ts-node ri_break_even.ts</code></pre>
+
+<p><strong>Expected output:</strong></p>
+<pre><code class="language-plaintext">=== m5.xlarge RI Break-even ===
+1yr: break-even 7.2 months, 3yr save $2010
+3yr: break-even 13.1 months, 3yr save $3207</code></pre>
+
+<h3 id="code-4">Code 4 — Capacity Forecaster Holt-Winters (Python) — <code>capacity_forecast.py</code></h3>
+
+<pre><code class="language-python">"""Additive Holt-Winters for daily cost forecasting with weekly seasonality."""
+import numpy as np
+
+class HoltWintersForecaster:
+    def __init__(self, alpha: float = 0.3, beta: float = 0.1,
+                 gamma: float = 0.2, season_length: int = 7):
+        self.alpha = alpha    # level smoothing
+        self.beta = beta      # trend smoothing
+        self.gamma = gamma    # seasonal smoothing
+        self.S = season_length
+
+    def fit(self, data):
+        # Initialize level as mean of first season
+        level = np.mean(data[:self.S])
+        # Initialize trend as avg change per period in first 2 seasons
+        trend = (np.mean(data[self.S:2 * self.S]) - level) / self.S
+        # Initialize seasonal components
+        seasonal = [data[i] - level for i in range(self.S)]
+        for t in range(self.S, len(data)):
+            i = t % self.S
+            new_level = self.alpha * (data[t] - seasonal[i]) + (1 - self.alpha) * (level + trend)
+            new_trend = self.beta * (new_level - level) + (1 - self.beta) * trend
+            seasonal[i] = self.gamma * (data[t] - new_level) + (1 - self.gamma) * seasonal[i]
+            level, trend = new_level, new_trend
+        return level, trend, seasonal
+
+    def forecast(self, data, horizon: int):
+        level, trend, seasonal = self.fit(data)
+        n = len(data)
+        preds = [level + h * trend + seasonal[(n + h - 1) % self.S]
+                 for h in range(1, horizon + 1)]
+        # Residual std for confidence interval
+        resid = [data[t] - level - trend - seasonal[(t - 1) % self.S]
+                 for t in range(self.S, n)]
+        sigma = np.std(resid)
+        lower = [v - 2 * sigma for v in preds]
+        upper = [v + 2 * sigma for v in preds]
+        return preds, lower, upper
+
+if __name__ == "__main__":
+    np.random.seed(42)
+    # 60 days of daily cost: baseline 1000 + 5/day trend + weekly pattern + noise
+    weekly_pattern = [0, 0, 0, 0, 50, 100, -50]  # Fri/Sat peak, Sun dip
+    data = [1000 + 5 * d + weekly_pattern[d % 7] + np.random.normal(0, 30)
+            for d in range(60)]
+    f, lo, hi = HoltWintersForecaster().forecast(data, 14)
+    print("=== 14-day cost forecast (95% CI) ===")
+    for i, (v, l, h) in enumerate(zip(f, lo, hi)):
+        print(f"Day {61 + i}: ${v:.0f} (95% CI ${l:.0f} - ${h:.0f})")</code></pre>
+
+<p><strong>Cách chạy:</strong></p>
+<pre><code class="language-bash">pip install numpy
+python capacity_forecast.py</code></pre>
+
+<p><strong>Expected output (approximate):</strong></p>
+<pre><code class="language-plaintext">=== 14-day cost forecast (95% CI) ===
+Day 61: $1368 (95% CI $1167 - $1569)
+Day 62: $1425 (95% CI $1224 - $1626)
+Day 63: $1303 (95% CI $1103 - $1504)
+...
+Day 74: $1411 (95% CI $1211 - $1612)</code></pre>
+
+<hr>
+
+<h2 id="part4">PART 4 — First Principles</h2>
+
+<ol>
+<li><strong>Variable cost model là advantage, không phải risk.</strong> On-Demand (flexible, đắt) vs RI (commit 1–3yr, discount 30–70%) vs Spot (interruptible, 70–90% discount). Mỗi workload có "commitment tolerance": batch → Spot, steady-state DB → RI, dev → On-Demand/auto-stop.</li>
+<li><strong>Unit economics &gt; total cost.</strong> $450k/tháng vô nghĩa nếu không biết cost per order / per MAU / per GB. Optimize unit economics — user growth 10x với cost 10x là OK nếu unit economics giữ nguyên.</li>
+<li><strong>Tagging là foundation của accountability.</strong> Không tagging → không accountability → không optimization. Mandatory tags: <code>team</code>, <code>product</code>, <code>environment</code>, <code>cost-center</code>, <code>owner</code>; untagged dev → auto-terminate sau 7 ngày.</li>
+<li><strong>Forecasting accuracy &gt; precision.</strong> Target ±15% ở 3 tháng. Combine time-series (baseline) + driver-based (business growth) + ML (anomaly/complex pattern).</li>
+<li><strong>Cost là architectural decision.</strong> 80% chi phí cloud được quyết định ở design phase: chọn serverless vs containers, chọn region, chọn data store, chọn replication factor. Principal engineer phải review cost impact trong ADR (Architecture Decision Record).</li>
+<li><strong>Showback before chargeback.</strong> Bắt đầu bằng visibility (showback dashboard cho mỗi team) trước khi trừ budget (chargeback). Chargeback mà không có trust → political friction, team gaming metrics.</li>
+</ol>
+
+<hr>
+
+<h2 id="part5">PART 5 — Deep Technical Exploration</h2>
+
+<h3 id="sec51">5.1 Right-sizing methodology (5 bước)</h3>
+
+<p><strong>Step 1: Thu thập ≥30 ngày metrics</strong></p>
+<ul>
+<li>CPU: avg, p50, p95, p99 (CloudWatch <code>CPUUtilization</code>)</li>
+<li>Memory: cần CloudWatch Agent (EC2 không expose memory mặc định)</li>
+<li>Network: <code>NetworkIn</code>/<code>NetworkOut</code> Mbps</li>
+<li>Disk: <code>EBSReadOps</code>/<code>EBSWriteOps</code>, <code>EBSByteBalance%</code></li>
+<li>App-level: p99 latency, error rate, queue depth</li>
+</ul>
+
+<p><strong>Step 2: Phân tích thresholds</strong></p>
+<table>
+<thead><tr><th>Metric</th><th>Threshold</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>CPU p99 &lt; 30%</td><td>Over-provisioned</td><td>DOWNSIZE</td></tr>
+<tr><td>CPU p99 &gt; 85%</td><td>Under-provisioned</td><td>UPSIZE hoặc scale-out</td></tr>
+<tr><td>MEM p95 &gt; 90%</td><td>OOM risk</td><td>UPSIZE memory hoặc optimize heap</td></tr>
+<tr><td>Network p99 &gt; 80% baseline</td><td>Bottleneck</td><td>Switch to N-series hoặc optimize payload</td></tr>
+<tr><td>Disk IOPS p99 &gt; 80% provisioned</td><td>IO bound</td><td>Switch to io2 hoặc increase IOPS</td></tr>
+</tbody>
+</table>
+
+<p><strong>Step 3: Decision tree theo workload type</strong></p>
+<ul>
+<li>CPU-bound (compute-heavy, ML inference) → <strong>C-series</strong> (c6i, c7g)</li>
+<li>Memory-bound (Java heap, in-memory cache) → <strong>R-series</strong> (r6i, r7g)</li>
+<li>Network-bound (high throughput, video streaming) → <strong>N-series</strong> (n1, nt1)</li>
+<li>GPU (ML training, rendering) → <strong>P/G/Inf-series</strong> (p4d, g5, inf2)</li>
+<li>General purpose (balanced) → <strong>M-series</strong> (m6i, m7g)</li>
+</ul>
+
+<p><strong>Step 4: Safety margins theo environment</strong></p>
+<ul>
+<li>Production: CPU p95 target = 70%, MEM p95 = 75%</li>
+<li>Staging: CPU p95 = 80%, MEM p95 = 85%</li>
+<li>Dev: CPU avg = 50%, có thể auto-stop off-hours</li>
+</ul>
+
+<p><strong>Step 5: Validate staging 7 ngày trước khi apply</strong></p>
+<ul>
+<li>Deploy recommendation lên staging mirror</li>
+<li>Run production-like load test</li>
+<li>Verify: p99 latency không tăng &gt; 10%, error rate không tăng</li>
+<li>Có rollback plan (giữ old instance type 48h sau change)</li>
+</ul>
+
+<h3 id="sec52">5.2 RI &amp; Savings Plans deep dive</h3>
+
+<table>
+<thead><tr><th>Type</th><th>Discount</th><th>Flexibility</th><th>Use case</th></tr></thead>
+<tbody>
+<tr><td><strong>Standard RI All Upfront</strong></td><td>40–60%</td><td>Thấp (lock instance type/region/OS)</td><td>Steady-state DB, core API</td></tr>
+<tr><td><strong>Convertible RI</strong></td><td>20–30%</td><td>Medium (đổi family)</td><td>Workload evolving, roadmap chưa rõ</td></tr>
+<tr><td><strong>Compute Savings Plan</strong></td><td>30–50%</td><td>Cao (any EC2/Fargate/Lambda)</td><td>Mixed workloads, multi-region</td></tr>
+<tr><td><strong>EC2-instance Savings Plan</strong></td><td>40–60%</td><td>Medium (lock family/region)</td><td>Single-family, predictable</td></tr>
+<tr><td><strong>Spot</strong></td><td>70–90%</td><td>Interruptible (2-min warning)</td><td>Batch, CI, ML training, stateless</td></tr>
+</tbody>
+</table>
+
+<p><strong>Break-even formula:</strong></p>
+<pre><code class="language-plaintext">Break-even (months) = Upfront / (On-Demand monthly - RI monthly)</code></pre>
+
+<p>Ví dụ m5.xlarge: OD $140/mo, 1yr all upfront $1012 (no hourly) → break-even = 1012/140 = <strong>7.2 tháng</strong>. Nếu workload chạy &gt; 7.2 tháng → có lời.</p>
+
+<p><strong>Coverage vs Utilization — hai metric khác nhau:</strong></p>
+<ul>
+<li><strong>Coverage</strong> = % On-Demand hours được cover bởi RI/SP. Target: 70–80%.</li>
+<li><strong>Utilization</strong> = % RI/SP hours thực sự dùng. Target: &gt; 95%.</li>
+<li>Low utilization (&lt; 80%) → bán RI trên Marketplace hoặc downgrade commitment.</li>
+</ul>
+
+<p><strong>Rule of thumb:</strong></p>
+<ul>
+<li>&gt; 12 tháng steady → RI 1yr hoặc EC2-instance SP</li>
+<li>&gt; 24 tháng steady → RI 3yr hoặc Compute SP</li>
+<li>Uncertain → Savings Plan (flexible hơn RI)</li>
+<li>&lt; 6 tháng → On-Demand hoặc Spot</li>
+</ul>
+
+<h3 id="sec53">5.3 Spot strategy</h3>
+
+<p><strong>Phù hợp cho:</strong></p>
+<ul>
+<li>Batch processing (EMR, Glue, self-hosted CI runners)</li>
+<li>ML training (checkpointing mỗi 10–15 phút)</li>
+<li>Rendering, video encoding</li>
+<li>Stateless microservices (có thể restart nhanh)</li>
+</ul>
+
+<p><strong>Handling interruption:</strong></p>
+<pre><code class="language-bash"># Poll IMDS every 5s for spot interruption notice
+curl -s http://169.254.169.254/latest/meta-data/spot/instance-action
+# Returns: {"action": "terminate", "time": "2026-12-23T10:15:00Z"}
+# → graceful shutdown: drain connections, save state, exit 0</code></pre>
+
+<p><strong>Fleet strategy:</strong></p>
+<ul>
+<li>Diversify 5–10 instance types + AZs (giảm correlation risk)</li>
+<li><code>capacity-optimized</code> allocation (chọn pool có capacity cao nhất)</li>
+<li>On-Demand baseline 20–30% cho critical path</li>
+<li>Mixed Instances Policy trong ASG: Spot + OD fallback</li>
+</ul>
+
+<h3 id="sec54">5.4 Cost Anomaly pipeline</h3>
+
+<p><strong>Architecture:</strong></p>
+<pre><code class="language-plaintext">Cost Explorer API (hourly) → Lambda → DynamoDB (time series)
+    → MAD detector → SNS → PagerDuty/Slack</code></pre>
+
+<p><strong>Algorithms so sánh:</strong></p>
+<table>
+<thead><tr><th>Algorithm</th><th>Pros</th><th>Cons</th></tr></thead>
+<tbody>
+<tr><td>Z-score</td><td>Đơn giản, nhanh</td><td>Sensitive với outliers trong baseline</td></tr>
+<tr><td><strong>MAD</strong></td><td>Robust, không bị skew</td><td>Cần đủ data (≥30 days)</td></tr>
+<tr><td>STL seasonal decomposition</td><td>Handle seasonality tốt</td><td>Phức tạp hơn</td></tr>
+<tr><td>Isolation Forest / Autoencoder</td><td>Detect complex patterns</td><td>Cần training data, drift risk</td></tr>
+</tbody>
+</table>
+
+<p><strong>Thresholds &amp; severity:</strong></p>
+<ul>
+<li>z &gt; 2σ → log (info)</li>
+<li>z &gt; 3.5σ → Slack warning (team owner)</li>
+<li>z &gt; 5σ → PagerDuty + auto-RCA</li>
+</ul>
+
+<p><strong>Auto-RCA workflow:</strong></p>
+<ol>
+<li>Group anomaly by service/region/tag → tìm top contributor</li>
+<li>Query CloudTrail: có resource mới tạo trong window?</li>
+<li>Query CloudWatch: traffic spike? error rate tăng?</li>
+<li>Post RCA summary to Slack với link tới dashboard</li>
+</ol>
+
+<h3 id="sec55">5.5 Forecasting methods</h3>
+
+<p><strong>1. Holt-Winters (triple exponential smoothing)</strong></p>
+<ul>
+<li>3 components: level, trend, seasonal</li>
+<li>Phù hợp: stable workload có seasonality (daily/weekly)</li>
+<li>Tham số: α (level), β (trend), γ (seasonal) — tune bằng grid search</li>
+</ul>
+
+<p><strong>2. Driver-based forecasting</strong></p>
+<ul>
+<li>Regression: <code>cost = a * DAU + b * orders + c</code></li>
+<li>Phù hợp: khi cost tied to business metrics</li>
+<li>Cần business metrics pipeline (DAU, orders, active tenants)</li>
+</ul>
+
+<p><strong>3. ML-based (Prophet / LSTM)</strong></p>
+<ul>
+<li>Prophet: multiple seasonality + holidays, tự động detect changepoints</li>
+<li>LSTM: complex non-linear patterns, cần nhiều data (≥1 năm)</li>
+<li>Phù hợp: large org với complex workload mix</li>
+</ul>
+
+<p><strong>Evaluation metrics:</strong></p>
+<ul>
+<li><strong>MAPE</strong> (Mean Absolute Percentage Error) &lt; 15% = good</li>
+<li><strong>RMSE</strong> (Root Mean Square Error) — absolute $ error</li>
+<li><strong>Bias</strong> — systematic over/under-forecast (dangerous cho capacity planning)</li>
+</ul>
+
+<p><strong>Ensemble approach:</strong></p>
+<ul>
+<li>Combine 3 methods với weighted average</li>
+<li>Weight by recent accuracy (inverse MAPE)</li>
+<li>Update weights monthly</li>
+</ul>
+
+<hr>
+
+<h2 id="part6">PART 6 — Visual Explanation (Mermaid)</h2>
+
+<h3 id="diagram1">Diagram 1 — FinOps 3 phases (lifecycle)</h3>
+
+<pre class="mermaid"><code>graph TB
+    subgraph INFORM["INFORM — Visibility"]
+        I1[Cost Allocation<br/>tagging, showback]
+        I2[Benchmarking<br/>unit economics]
+        I3[Budgeting<br/>forecast, alerts]
+    end
+    subgraph OPTIMIZE["OPTIMIZE — Efficiency"]
+        O1[Resource<br/>right-sizing]
+        O2[Rate<br/>RI, SP, Spot]
+        O3[Architecture<br/>serverless, cache]
+    end
+    subgraph OPERATE["OPERATE — Culture"]
+        OP1[Continuous<br/>Improvement]
+        OP2[Automation<br/>auto-stop, auto-scale]
+        OP3[Governance<br/>policies, SCP]
+    end
+    INFORM --> OPTIMIZE --> OPERATE --> INFORM
+    style INFORM fill:#e1f5fe
+    style OPTIMIZE fill:#fff3e0
+    style OPERATE fill:#e8f5e9</code></pre>
+
+<h3 id="diagram2">Diagram 2 — Right-sizing decision tree</h3>
+
+<pre class="mermaid"><code>graph TD
+    A[Collect 30-day metrics] --> B{CPU p99 &lt; 30%?}
+    B -->|Yes| C[Over-provisioned]
+    C --> D{MEM p95 &lt; 60%?}
+    D -->|Yes| E[Downsize 1-2 families]
+    D -->|No| F[Memory bottleneck<br/>keep or upsize MEM]
+    B -->|No| G{CPU p99 &gt; 85%?}
+    G -->|Yes| H[Under-provisioned]
+    H --> I{Horizontal scale<br/>possible?}
+    I -->|Yes| J[Add instances<br/>keep type]
+    I -->|No| K[Upsize to next family]
+    G -->|No| L[Right-sized]
+    L --> M{Network/Disk bound?}
+    M -->|Yes| N[Switch optimized family<br/>N-series / io2]
+    M -->|No| O[Maintain current]
+    style C fill:#ffcdd2
+    style H fill:#ffcdd2
+    style L fill:#c8e6c9</code></pre>
+
+<h3 id="diagram3">Diagram 3 — RI/SP decision flow</h3>
+
+<pre class="mermaid"><code>graph TD
+    A[Workload analysis] --> B{Steady-state<br/>24/7?}
+    B -->|No| C[On-Demand<br/>+ auto-stop off-hours]
+    B -->|Yes| D{Predictable<br/>&gt; 12 months?}
+    D -->|No| E[On-Demand<br/>or short-term RI]
+    D -->|Yes| F{Instance family<br/>stable?}
+    F -->|Yes| G[EC2-instance SP<br/>40-60% discount]
+    F -->|No| H[Compute SP<br/>30-50% discount]
+    B -->|Yes| I{Interruptible<br/>OK?}
+    I -->|Yes| J{Can handle<br/>2-min warning?}
+    J -->|Yes| K[Spot<br/>70-90% discount]
+    J -->|No| L[On-Demand<br/>+ auto-scaling]
+    I -->|No| G
+    style K fill:#c8e6c9
+    style G fill:#fff9c4
+    style H fill:#fff9c4
+    style C fill:#ffcdd2</code></pre>
+
+<h3 id="diagram4">Diagram 4 — Anomaly detection pipeline</h3>
+
+<pre class="mermaid"><code>sequenceDiagram
+    participant CE as Cost Explorer
+    participant L as Lambda (hourly)
+    participant DB as DynamoDB
+    participant MAD as MAD Detector
+    participant SNS as SNS Topic
+    participant PD as PagerDuty/Slack
+    CE-&gt;&gt;L: GetCostAndUsage (hourly)
+    L-&gt;&gt;DB: PutItem (timestamp, amount, tags)
+    L-&gt;&gt;MAD: Trigger analysis
+    MAD-&gt;&gt;DB: Query last 30 days
+    MAD-&gt;&gt;MAD: Compute baseline (median, MAD)
+    MAD-&gt;&gt;MAD: Compare recent vs baseline
+    alt z-score &gt; 5σ
+        MAD-&gt;&gt;SNS: Publish CRITICAL
+        SNS-&gt;&gt;PD: Page on-call
+        PD-&gt;&gt;PD: Auto-RCA (CloudTrail + CloudWatch)
+    else z-score &gt; 3.5σ
+        MAD-&gt;&gt;SNS: Publish WARNING
+        SNS-&gt;&gt;PD: Slack #finops-alerts
+    else z-score &lt; 3.5σ
+        MAD-&gt;&gt;DB: Log only
+    end</code></pre>
+
+<h3 id="diagram5">Diagram 5 — Forecasting ensemble</h3>
+
+<pre class="mermaid"><code>graph LR
+    A[Raw cost data<br/>90+ days] --> B[Split]
+    B --> C[Time-series<br/>Holt-Winters]
+    B --> D[Driver-based<br/>cost = f DAU, orders]
+    B --> E[ML<br/>Prophet/LSTM]
+    C --> F[Ensemble<br/>weighted avg]
+    D --> F
+    E --> F
+    F --> G[Forecast ±15%<br/>30-90 days]
+    G --> H[Capacity plan]
+    G --> I[RI purchase<br/>decision]
+    G --> J[Budget<br/>allocation]
+    style F fill:#fff9c4
+    style G fill:#c8e6c9</code></pre>
+
+<hr>
+
+<h2 id="part7">PART 7 — Real-World Engineering</h2>
+
+<h3 id="case-spotify">Case study: Spotify FinOps maturity</h3>
+
+<p>Spotify engineering blog chia sẻ hành trình từ "every team manages own AWS" sang centralized FinOps team với 4 pillars:</p>
+<ol>
+<li><strong>Mandatory tagging qua Terraform policy</strong> — mọi module phải pass <code>default_tags</code> (team, squad, product, environment); SCP deny tạo resource thiếu tag.</li>
+<li><strong>Showback dashboard per squad</strong> — Grafana + AWS CUR (Cost and Usage Report), mỗi squad thấy cost của mình vs industry benchmark.</li>
+<li><strong>Auto-right-sizing pipeline</strong> — chạy weekly trên ECS services: đọc CloudWatch p95 → đề xuất → Slack approval → apply. Acceptance rate 78%.</li>
+<li><strong>Savings Plans coverage 85%</strong> cho steady-state, Spot cho batch data pipelines.</li>
+</ol>
+
+<p><strong>Kết quả:</strong> 30% cost reduction trong 9 tháng, unit cost per stream giảm 40%.</p>
+
+<h3 id="prod-patterns">Production patterns</h3>
+
+<p><strong>Pattern 1: Tag enforcement</strong></p>
+<pre><code class="language-bash"># Terraform — default_tags ở provider level
+provider "aws" {
+  region = "us-east-1"
+  default_tags {
+    tags = {
+      team        = var.team
+      product     = var.product
+      environment = var.environment
+      cost-center = var.cost_center
+      owner       = var.owner
+      managed-by  = "terraform"
+    }
+  }
+}
+
+# AWS SCP — deny create resource without mandatory tags
+{
+  "Sid": "DenyUntaggedResources",
+  "Effect": "Deny",
+  "Action": "ec2:RunInstances",
+  "Resource": "*",
+  "Condition": {
+    "Null": {"aws:RequestTag/team": "true"}
+  }
+}</code></pre>
+
+<p><strong>Pattern 2: Budget alerts with forecasting</strong></p>
+<pre><code class="language-bash"># AWS Budgets — 3 thresholds + forecasting alert
+Budget:
+  BudgetName: prod-monthly
+  BudgetLimit: $150,000
+  TimeUnit: MONTHLY
+  BudgetType: COST
+Notifications:
+  - Notification:
+      ComparisonOperator: GREATER_THAN
+      Threshold: 50
+      ThresholdType: PERCENTAGE
+      NotificationType: ACTUAL
+    Subscribers:
+      - SubscriptionType: SNS
+        Address: arn:aws:sns:us-east-1:123:finops-alerts
+  - Notification:
+      ComparisonOperator: GREATER_THAN
+      Threshold: 80
+      ThresholdType: PERCENTAGE
+      NotificationType: ACTUAL
+    Subscribers:
+      - SubscriptionType: SNS
+        Address: arn:aws:sns:us-east-1:123:finops-critical
+  - Notification:
+      ComparisonOperator: GREATER_THAN
+      Threshold: 100
+      ThresholdType: PERCENTAGE
+      NotificationType: FORECASTED  # projected spend &gt; budget
+    Subscribers:
+      - SubscriptionType: SNS
+        Address: arn:aws:sns:us-east-1:123:finops-forecast</code></pre>
+
+<p><strong>Pattern 3: Auto-stop dev instances</strong></p>
+<pre><code class="language-python"># Lambda + EventBridge — stop dev instances 19:00-07:00 + weekends
+import boto3
+
+def lambda_handler(event, context):
+    ec2 = boto3.client('ec2')
+    # Find running dev instances
+    resp = ec2.describe_instances(
+        Filters=[
+            {'Name': 'instance-state-name', 'Values': ['running']},
+            {'Name': 'tag:environment', 'Values': ['dev', 'sandbox']},
+        ]
+    )
+    instance_ids = []
+    for r in resp['Reservations']:
+        for i in r['Instances']:
+            # Skip if tagged 'auto-stop=false'
+            tags = {t['Key']: t['Value'] for t in i.get('Tags', [])}
+            if tags.get('auto-stop', 'true').lower() == 'false':
+                continue
+            instance_ids.append(i['InstanceId'])
+    if instance_ids:
+        ec2.stop_instances(InstanceIds=instance_ids)
+        print(f"Stopped {len(instance_ids)} dev instances: {instance_ids}")
+    return {'stopped': len(instance_ids)}
+# Savings: ~60% dev spend (40 hrs/week off vs 168 hrs)</code></pre>
+
+<p><strong>Pattern 4: Cost-aware CI</strong></p>
+<ul>
+<li>GitHub Actions self-hosted runners trên Spot instances</li>
+<li>Queue dài (&gt; 5 jobs waiting) → fallback On-Demand để không block developers</li>
+<li>Cache dependencies (npm, Maven) trên EBS snapshot → giảm data transfer</li>
+</ul>
+
+<p><strong>Pattern 5: Data transfer optimization</strong></p>
+<ul>
+<li>VPC endpoints cho S3/DynamoDB (giảm NAT Gateway costs — $0.01/GB → $0.00)</li>
+<li>CloudFront cho egress (cache at edge, giảm origin egress 50–70%)</li>
+<li>Compress payloads (gzip, brotli) — giảm network 60–80%</li>
+<li>Cross-region replication chỉ khi cần (RTO/RPO requirement)</li>
+</ul>
+
+<hr>
+
+<h2 id="part8">PART 8 — Failure Scenarios</h2>
+
+<h3 id="fail1">Failure 1: Untagged spike incident</h3>
+<p><strong>Scenario:</strong> Batch job launch 500 GPU instances không tag → $120k trong 8 giờ → không trace được owner → CFO escalate.</p>
+<p><strong>Root cause:</strong> Không có SCP deny untagged resources, không có budget alert per team.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Mandatory tags enforced by SCP</li>
+<li>Budget alert per team (not just org-level)</li>
+<li>Auto-quota per team (max $10k/month without approval)</li>
+<li>Lambda auto-terminate untagged resources sau 1 giờ</li>
+</ul>
+
+<h3 id="fail2">Failure 2: RI stranded due to migration</h3>
+<p><strong>Scenario:</strong> Mua 3yr RI cho m5.xlarge us-east-1 → 6 tháng sau migrate sang Graviton (m6g) → RI stranded, mất $40k.</p>
+<p><strong>Root cause:</strong> Standard RI lock vào instance type + family + region + OS.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Dùng <strong>Convertible RI</strong> (đổi family) hoặc <strong>Compute Savings Plan</strong> (flexible hơn)</li>
+<li>Khi roadmap chưa ổn định → ưu tiên flexibility over discount</li>
+<li>Rule: nếu có migration plan trong 12 tháng → không mua 3yr Standard RI</li>
+</ul>
+
+<h3 id="fail3">Failure 3: Over-aggressive right-sizing → OOM</h3>
+<p><strong>Scenario:</strong> Downsize Java service theo CPU (15% avg) → nhưng heap spike buổi tối → OOM kill → downtime 40 phút.</p>
+<p><strong>Root cause:</strong> Chỉ look at CPU, ignore memory pattern. Java heap có daily pattern (GC cycle).</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Luôn check <strong>MEM p95/p99</strong>, không chỉ CPU</li>
+<li>Staging validation 7 ngày với production-like load</li>
+<li>JVM heap monitoring (G1GC metrics: heap used, GC pause time)</li>
+<li>Safety margin: MEM target 75% (không phải 90%)</li>
+</ul>
+
+<h3 id="fail4">Failure 4: Spot interruption kills critical job</h3>
+<p><strong>Scenario:</strong> ML training chạy 6 giờ trên Spot → bị reclaim ở phút 55 → mất toàn bộ progress.</p>
+<p><strong>Root cause:</strong> Không checkpoint, không handle interruption signal.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Checkpoint mỗi 10–15 phút (save model weights to S3)</li>
+<li>Listen to IMDS spot interruption notice (2-min warning)</li>
+<li>Graceful shutdown: save state, exit 0, retry on new instance</li>
+<li>Mixed fleet: Spot + On-Demand baseline 20–30% cho critical path</li>
+<li>Capacity-optimized allocation (chọn pool có lowest interruption rate)</li>
+</ul>
+
+<h3 id="fail5">Failure 5: Forecast drift → capacity shortage</h3>
+<p><strong>Scenario:</strong> Forecast dựa trên 60 ngày ổn định → Black Friday traffic 4x → capacity thiếu → checkout timeout → revenue loss $500k.</p>
+<p><strong>Root cause:</strong> Time-series only, không incorporate business events.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Driver-based forecast với business events (marketing campaigns, holidays)</li>
+<li>Pre-provision capacity 2 tuần trước peak (RI hoặc reserved capacity)</li>
+<li>Load test với forecast scenario (4x traffic)</li>
+<li>Auto-scaling với high buffer (target CPU 40% thay vì 70% during peak)</li>
+</ul>
+
+<h3 id="fail6">Failure 6: Alert fatigue</h3>
+<p><strong>Scenario:</strong> Anomaly detector threshold quá thấp (2σ) → 50 alerts/ngày → team ignore → $80k spike bị miss.</p>
+<p><strong>Root cause:</strong> One-size-fits-all threshold, không adaptive theo seasonality.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Adaptive threshold theo seasonality (weekday vs weekend, month-end)</li>
+<li>Severity routing: info → log, warning → Slack, critical → PagerDuty</li>
+<li>Weekly review của top anomalies (dedupe, tune thresholds)</li>
+<li>Suppress alerts cho known patterns (planned maintenance, marketing campaigns)</li>
+</ul>
+
+<hr>
+
+<h2 id="part9">PART 9 — Engineering Trade-offs</h2>
+
+<table>
+<thead><tr><th>Quyết định</th><th>Option A</th><th>Option B</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Commitment model</strong></td><td>RI 3yr (discount 40–60%)</td><td>On-Demand (0% discount)</td><td>A: savings lớn, risk workload thay đổi; B: flexibility, đắt hơn 3–5x</td></tr>
+<tr><td><strong>Right-sizing aggressiveness</strong></td><td>Target CPU p95 = 85% (max savings)</td><td>Target CPU p95 = 50% (max headroom)</td><td>A: OOM/latency risk; B: lãng phí 30–40%</td></tr>
+<tr><td><strong>Anomaly detection</strong></td><td>MAD (robust, đơn giản)</td><td>ML autoencoder (accurate, phức tạp)</td><td>A: false positive cao với pattern mới; B: cần training data, drift risk</td></tr>
+<tr><td><strong>Forecasting method</strong></td><td>Time-series Holt-Winters (cheap)</td><td>Driver-based + ML (accurate)</td><td>A: miss business-driven changes; B: cần business metrics pipeline</td></tr>
+<tr><td><strong>Spot usage</strong></td><td>100% Spot (max savings)</td><td>70% Spot + 30% OD baseline</td><td>A: interruption risk cho critical; B: 20–30% cost cao hơn</td></tr>
+<tr><td><strong>Chargeback model</strong></td><td>Showback (report only)</td><td>Chargeback (trừ budget team)</td><td>A: dễ adopt, ít conflict; B: accountability cao, political friction</td></tr>
+<tr><td><strong>Tagging enforcement</strong></td><td>SCP deny untagged (strict)</td><td>Report + nag (lenient)</td><td>A: 100% compliance, friction với devs; B: dễ rollout, 60–70% compliance</td></tr>
+<tr><td><strong>RI purchase timing</strong></td><td>Buy now (lock in current price)</td><td>Wait 3 months (more data)</td><td>A: savings ngay, risk nếu workload change; B: better decision, miss 3 tháng savings</td></tr>
+</tbody>
+</table>
+
+<p><strong>Decision framework:</strong></p>
+<ol>
+<li><strong>Uncertainty cao</strong> → ưu tiên flexibility (Savings Plan, On-Demand)</li>
+<li><strong>Steady-state rõ ràng</strong> → ưu tiên savings (RI 3yr, Spot)</li>
+<li><strong>Political sensitivity cao</strong> → start với showback, move to chargeback sau 6 tháng</li>
+<li><strong>SLA critical</strong> → safety margin cao (CPU target 50–60%), avoid aggressive right-sizing</li>
+</ol>
+
+<hr>
+
+<h2 id="part10">PART 10 — Hands-on Labs</h2>
+
+<div class="lab-box">
+<h3 id="lab1">Lab 1 — Cost Anomaly Detection Pipeline</h3>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ol>
+<li>Sinh 90 ngày dữ liệu chi phí giả lập có 2 anomalies:
+<ul>
+<li>Spike: 1 ngày $500 (baseline ~$100)</li>
+<li>Gradual drift: 7 ngày tăng 30% (từ $100 → $130)</li>
+</ul></li>
+<li>Implement <code>CostAnomalyDetector</code> với MAD (threshold 3.5σ), phát hiện cả 2 anomalies.</li>
+<li>So sánh MAD vs Z-score: chứng minh MAD ít false positive hơn khi có outlier trong baseline.</li>
+<li>Export kết quả ra CSV: <code>timestamp, amount, z_score, is_anomaly, severity</code> (info/warning/critical).</li>
+<li>Viết alert payload JSON (Slack format) cho critical anomaly:</li>
+</ol>
+
+<pre><code class="language-bash">{
+  "text": ":rotating_light: Cost Anomaly Detected",
+  "blocks": [
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*Service:* EC2\n*Amount:* $500.00\n*Z-score:* 51.87\n*Severity:* CRITICAL"
+      }
+    }
+  ]
+}</code></pre>
+
+<p><strong>Gợi ý implementation:</strong></p>
+<pre><code class="language-python"># Sinh data với 2 anomalies
+import numpy as np
+import pandas as pd
+
+np.random.seed(42)
+n_days = 90
+base_cost = 100
+data = []
+for day in range(n_days):
+    amount = base_cost + np.random.normal(0, 10)
+    # Inject spike at day 60
+    if day == 60:
+        amount = 500
+    # Inject gradual drift days 70-76
+    if 70 &lt;= day &lt;= 76:
+        amount = base_cost * (1 + 0.3 * (day - 70) / 6)
+    data.append({
+        'timestamp': 1700000000 + day * 86400,
+        'amount': amount,
+        'service': 'EC2',
+        'account': 'prod'
+    })
+
+df = pd.DataFrame(data)
+# Run MAD detector, export CSV, compare with Z-score</code></pre>
+</div>
+
+<div class="lab-box">
+<h3 id="lab2">Lab 2 — Right-sizing + RI Break-even cho fleet 50 instances</h3>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ol>
+<li>Sinh metrics cho 50 instances (mixed over/right/under-provisioned, 3 instance families: t3, m5, r5).</li>
+<li>Chạy <code>RightSizingRecommender</code>: phân loại 3 nhóm (downsize/keep/upsize), tính tổng savings tiềm năng/tháng.</li>
+<li>Với top-10 instances được recommend downsize, tính RI break-even (TypeScript) → xác định nên mua RI 1yr, 3yr hay không.</li>
+<li>Tạo bảng quyết định: <code>instance_id | current_type | recommendation | monthly_savings | risk_level</code>.</li>
+<li>Verify: tổng savings phải &gt; 25% monthly cost; không có instance nào bị recommend xuống dưới CPU p95 70%.</li>
+</ol>
+
+<p><strong>Gợi ý implementation:</strong></p>
+<pre><code class="language-python">import random
+
+# Sinh 50 instances với mixed utilization
+instances = []
+for i in range(50):
+    family = random.choice(['t3', 'm5', 'r5'])
+    size = random.choice(['micro', 'small', 'medium', 'large', 'xlarge', '2xlarge'])
+    instance_type = f"{family}.{size}"
+    # Random utilization
+    cpu_p95 = random.uniform(5, 95)
+    mem_p95 = random.uniform(10, 90)
+    # ... create InstanceMetrics, run recommender</code></pre>
+</div>
+
+<div class="lab-box">
+<h3 id="lab3">Lab 3 — Capacity Forecasting + Budget Planning</h3>
+
+<p><strong>Acceptance Criteria:</strong></p>
+<ol>
+<li>Sinh 90 ngày daily cost với trend (+5/day) + weekly seasonality (Fri/Sat peak) + 1 anomaly (day 60 spike).</li>
+<li>Implement Holt-Winters forecast 30 ngày tới, tính MAPE trên 7 ngày holdout (target &lt; 15%).</li>
+<li>So sánh với naive forecast (mean of last 30 days) → chứng minh Holt-Winters tốt hơn (MAPE thấp hơn ≥ 30%).</li>
+<li>Dựng budget plan: monthly budget = forecast + 15% buffer; xác định tháng nào vượt budget.</li>
+<li>Đề xuất purchasing plan: với forecast steady-state 6 tháng, mua RI 1yr cho bao nhiêu instances (giả sử coverage target 75%)?</li>
+</ol>
+
+<p><strong>Gợi ý implementation:</strong></p>
+<pre><code class="language-python"># Lab 3 — standalone: sinh data + Holt-Winters + MAPE so sánh
+import numpy as np
+
+class HoltWintersForecaster:
+    def __init__(self, alpha=0.3, beta=0.1, gamma=0.2, season_length=7):
+        self.alpha, self.beta, self.gamma = alpha, beta, gamma
+        self.S = season_length
+
+    def fit(self, data):
+        level = np.mean(data[:self.S])
+        trend = (np.mean(data[self.S:2 * self.S]) - level) / self.S
+        seasonal = [data[i] - level for i in range(self.S)]
+        for t in range(self.S, len(data)):
+            i = t % self.S
+            new_level = self.alpha * (data[t] - seasonal[i]) + (1 - self.alpha) * (level + trend)
+            new_trend = self.beta * (new_level - level) + (1 - self.beta) * trend
+            seasonal[i] = self.gamma * (data[t] - new_level) + (1 - self.gamma) * seasonal[i]
+            level, trend = new_level, new_trend
+        return level, trend, seasonal
+
+    def forecast(self, data, horizon):
+        level, trend, seasonal = self.fit(data)
+        n = len(data)
+        return [level + h * trend + seasonal[(n + h - 1) % self.S] for h in range(1, horizon + 1)]
+
+# Sinh 90 ngày: trend +5/ngày + weekly seasonality + anomaly day 60
+np.random.seed(42)
+weekly_pattern = [0, 0, 0, 0, 50, 100, -50]
+data = [1000 + 5 * d + weekly_pattern[d % 7] + np.random.normal(0, 30) for d in range(90)]
+data[60] = 1500  # spike anomaly
+
+train, holdout = data[:83], data[83:90]
+preds = HoltWintersForecaster().forecast(train, horizon=7)
+
+mape = np.mean(np.abs((np.array(holdout) - np.array(preds)) / np.array(holdout))) * 100
+print(f"Holt-Winters MAPE: {mape:.2f}%")
+
+naive_pred = np.mean(train[-30:])
+naive_mape = np.mean(np.abs((np.array(holdout) - naive_pred) / np.array(holdout))) * 100
+print(f"Naive MAPE: {naive_mape:.2f}%")
+print(f"Holt-Winters tốt hơn naive: {(naive_mape - mape) / naive_mape * 100:.1f}%")</code></pre>
+</div>
+
+<hr>
+
+<h2 id="part11">PART 11 — Staff Engineer Perspective</h2>
+
+<h3 id="case-atlassian">Case study: Atlassian FinOps transformation 2023–2024</h3>
+
+<p>Trước khi transform, Atlassian có 200+ AWS accounts, mỗi engineering team tự manage bill. <strong>Cost per active user tăng 25% YoY</strong> trong khi revenue tăng 18% — unit economics xấu đi. CFO mandate: đảo ngược trend trong 2 quý.</p>
+
+<p>Staff engineer lead FinOps team áp dụng <strong>4 quyết định lớn</strong>:</p>
+
+<p><strong>Thứ nhất, tagging như code.</strong> Mỗi Terraform module bắt buộc qua <code>default_tags</code> với team/product/environment; SCP deny tạo resource thiếu mandatory tags. 3 tháng để migrate 40k resources cũ → cost allocation accuracy từ 60% lên 98%. Key insight: "tagging không phải operational task, nó là code — phải version-controlled, tested, enforced by CI/CD".</p>
+
+<p><strong>Thứ hai, showback trước chargeback.</strong> 6 tháng đầu chỉ publish dashboard per team (Grafana + AWS CUR), không trừ budget — để team tự compare với industry benchmarks. Sau đó mới chuyển sang chargeback với 10% budget buffer (để tránh penalty cho unexpected spike). Result: team adoption 95%, không có political backlash.</p>
+
+<p><strong>Thứ ba, automated right-sizing pipeline.</strong> Lambda chạy weekly đọc CloudWatch p95/p99 → nếu CPU p95 &lt; 30% trong 30 ngày → tự tạo Jira ticket cho team owner kèm recommendation. Team có 5 ngày để reject với lý do (nếu không, auto-apply). Acceptance rate 78%. Key learning: "automation với opt-out tốt hơn manual approval cho mọi change".</p>
+
+<p><strong>Thứ tư, Savings Plans thay vì Standard RI.</strong> Với roadmap cloud migration còn đang động (chuyển sang Graviton), họ chọn Compute Savings Plan 3yr với 60% On-Demand coverage, giữ 40% flexibility cho thay đổi instance family. Trade-off: discount thấp hơn (30–50% vs 40–60%) nhưng tránh được $40k stranded RI risk.</p>
+
+<p><strong>Kết quả sau 9 tháng:</strong></p>
+<ul>
+<li>Bill absolute tăng 12% (vì user growth 30%)</li>
+<li><strong>Unit cost per active user giảm 28%</strong></li>
+<li>Savings Plans coverage 72%</li>
+<li>Anomaly mean-time-to-detect từ 3 ngày xuống 45 phút</li>
+<li>Right-sizing savings $1.2M/year</li>
+</ul>
+
+<p><strong>Bài học staff-level:</strong></p>
+<p>FinOps không phải project có endpoint — nó là <strong>capability phải embed vào Terraform modules, CI/CD policies, và sprint rituals</strong> (cost review trong mỗi architecture review). Principal engineer đóng vai trò:</p>
+<ol>
+<li><strong>Quyết định target unit economics</strong> — không phải total cost reduction (vì total cost có thể tăng nếu user growth)</li>
+<li><strong>Approve Savings Plans commitments</strong> — vì lock-in 3yr, cần business alignment</li>
+<li><strong>Thiết kế guardrails để team tự-serve optimization</strong> — thay vì FinOps team trở thành bottleneck</li>
+</ol>
+
+<p><strong>Anti-patterns cần tránh:</strong></p>
+<ul>
+<li>"FinOps team làm hết" → team không learn, không own cost</li>
+<li>"Chargeback ngay từ đầu" → political friction, team gaming metrics</li>
+<li>"Optimize cost, ignore SLA" → downtime cost &gt; savings</li>
+<li>"Manual approval cho mọi change" → bottleneck, team frustration</li>
+</ul>
+
+<hr>
+
+<h2 id="part12">PART 12 — Knowledge Assessment (KHÔNG đáp án)</h2>
+
+<h3 id="mcq">5 câu trắc nghiệm (1 đáp án đúng)</h3>
+
+<p><strong>Câu 1:</strong> FinOps framework có 3 pha theo thứ tự nào?</p>
+<ul>
+<li>A. Optimize → Inform → Operate</li>
+<li>B. Inform → Optimize → Operate</li>
+<li>C. Operate → Inform → Optimize</li>
+<li>D. Optimize → Operate → Inform</li>
+</ul>
+
+<p><strong>Câu 2:</strong> Right-sizing với CPU p99 = 15% trong 30 ngày nên recommendation là gì?</p>
+<ul>
+<li>A. Upsize để handle traffic spike</li>
+<li>B. Giữ nguyên vì có thể tăng</li>
+<li>C. Downsize vì over-provisioned</li>
+<li>D. Chuyển sang Spot instances</li>
+</ul>
+
+<p><strong>Câu 3:</strong> Tại sao MAD (Median Absolute Deviation) được ưu tiên hơn Z-score cho cost anomaly detection?</p>
+<ul>
+<li>A. MAD tính nhanh hơn Z-score</li>
+<li>B. MAD robust với outliers trong baseline, Z-score bị skew bởi outlier</li>
+<li>C. MAD chỉ cần 1 data point</li>
+<li>D. MAD không cần baseline</li>
+</ul>
+
+<p><strong>Câu 4:</strong> Savings Plan nào linh hoạt nhất (áp dụng cho EC2, Fargate, Lambda)?</p>
+<ul>
+<li>A. EC2-instance Savings Plan</li>
+<li>B. Standard RI All Upfront</li>
+<li>C. Compute Savings Plan</li>
+<li>D. Convertible RI</li>
+</ul>
+
+<p><strong>Câu 5:</strong> Break-even của RI: upfront $1012, On-Demand monthly $140, RI monthly $0. Break-even bao nhiêu tháng?</p>
+<ul>
+<li>A. 5.2 tháng</li>
+<li>B. 7.2 tháng</li>
+<li>C. 12 tháng</li>
+<li>D. 24 tháng</li>
+</ul>
+
+<h3 id="short-answers">3 câu ngắn (trả lời 3–5 câu)</h3>
+
+<p><strong>Câu 6:</strong> Giải thích tại sao "total cloud cost giảm 30%" không phải metric tốt nhất để đánh giá FinOps thành công. Kể 3 unit economics metrics phù hợp hơn cho từng business model (e-commerce, SaaS, streaming).</p>
+
+<p><strong>Câu 7:</strong> Một workload chạy 24/7 ổn định 18 tháng tới, instance family có thể đổi sang Graviton sau 6 tháng. Bạn chọn Standard RI 3yr hay Compute Savings Plan? Giải thích trade-off.</p>
+
+<p><strong>Câu 8:</strong> Anomaly detector báo spike $50k nhưng team nói "đúng plan, campaign marketing chạy". Bạn xử lý alert này thế nào để giảm false positive trong tương lai?</p>
+
+<h3 id="essay-questions">2 câu mở (phân tích)</h3>
+
+<p><strong>Câu 9:</strong> Thiết kế tagging strategy cho startup 15 teams, 3 products, 2 environments. Bao gồm: mandatory tags, auto-tagging mechanism, policy enforcement, và cách handle legacy resources không có tag. Giải thích tại sao thiếu tag nào sẽ kill chargeback accuracy.</p>
+
+<p><strong>Câu 10:</strong> Bạn là Principal engineer, CFO yêu cầu giảm 40% cloud cost trong 3 tháng mà không giảm headcount và không ảnh hưởng SLA. Phân tích 3 phương án (right-sizing, RI/SP, architecture optimization) theo: savings potential, implementation risk, time-to-impact. Đề xuất kế hoạch 12 tuần với milestone cụ thể.</p>
+
+<hr>
+
+<h2 id="part13">PART 13 — Flashcards (≥8)</h2>
+
+<div class="flashcard">
+<div class="q">Q1: FinOps 3 phases là gì?</div>
+<div class="a">A1: Inform (cost visibility, allocation, benchmarking) → Optimize (right-sizing, rate optimization, architecture) → Operate (culture, automation, governance). Loop liên tục, không phải project có endpoint.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q2: MAD là gì, tại sao tốt hơn Z-score cho anomaly detection?</div>
+<div class="a">A2: Median Absolute Deviation = median(|x − median(x)|). Robust với outliers vì median không bị skew bởi extreme values; Z-score dùng mean/std bị outlier kéo. Scale factor 1.4826 để so sánh với sigma chuẩn.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q3: Break-even RI tính thế nào?</div>
+<div class="a">A3: Break-even (months) = Upfront / (On-Demand monthly − RI monthly). Ví dụ m5.xlarge: $1012 / ($140 − $0) = 7.2 tháng. Nếu workload dừng trước break-even → lỗ.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q4: RI Coverage vs Utilization — khác gì?</div>
+<div class="a">A4: Coverage = % On-Demand hours được cover bởi RI (target 70–80%). Utilization = % RI hours thực sự dùng (target &gt; 95%). Low utilization = đang pay for unused commitment → bán trên Marketplace.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q5: Right-sizing safety margin cho production?</div>
+<div class="a">A5: Target CPU p95 = 70%, memory p95 = 75%. Luôn validate staging 7 ngày trước khi apply; check p99 latency không tăng &gt; 10%; có rollback plan.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q6: 3 phương pháp forecasting và khi nào dùng?</div>
+<div class="a">A6: (1) Holt-Winters — stable workload + seasonality; (2) Driver-based — tied to business metrics (DAU, orders); (3) Prophet/LSTM — complex pattern, nhiều data. Combine cả 3, MAPE target &lt; 15%.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q7: Spot instances phù hợp workload nào, risk gì?</div>
+<div class="a">A7: Phù hợp: batch, CI runners, ML training, rendering, stateless. Risk: reclaim với 2-min warning. Xử lý: graceful shutdown, checkpointing, mixed fleet (Spot + On-Demand baseline 20–30%), capacity-optimized allocation.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q8: Tại sao tagging là prerequisite của FinOps?</div>
+<div class="a">A8: Không tagging → không phân bổ được cost theo team/product → không thể benchmark, không thể accountability, không thể optimize. Mandatory tags: team, product, environment, cost-center, owner. Enforce qua Terraform default_tags + SCP.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q9: Compute Savings Plan vs EC2-instance Savings Plan — khác gì?</div>
+<div class="a">A9: Compute SP: áp dụng cho any EC2, Fargate, Lambda, any region, any family (flexibility cao, discount 30–50%). EC2-instance SP: lock vào 1 family + region (flexibility thấp hơn, discount 40–60%). Chọn Compute SP khi có migration plan, EC2-instance SP khi stable.</div>
+</div>
+
+<div class="flashcard">
+<div class="q">Q10: Unit economics metrics cho SaaS?</div>
+<div class="a">A10: Cost per MAU (Monthly Active User), cost per tenant, infrastructure cost per $1000 ARR (Annual Recurring Revenue). Target: unit cost giảm hoặc giữ nguyên khi user growth.</div>
+</div>
+
+<hr>
+
+<h2 id="part14">PART 14 — Summary &amp; Completion Criteria</h2>
+
+<h3 id="tom-tat">Tóm tắt 30 giây</h3>
+
+<p>FinOps = <strong>spending well</strong> qua 3 pha Inform → Optimize → Operate. Right-sizing theo p95 metrics với safety margin (CPU 70%, MEM 75%), validate staging trước khi apply. Commitment: steady-state → RI/Savings Plans (break-even analysis), interruptible → Spot (70–90% discount), uncertain → On-Demand. Anomaly detection bằng MAD (robust) với adaptive thresholds, mean-time-to-detect &lt; 1 giờ. Forecasting combine Holt-Winters + driver-based + ML, MAPE &lt; 15%. Foundation: mandatory tagging → showback → chargeback. Principal engineer quyết định target unit economics, approve commitments, thiết kế guardrails cho team tự-serve optimization.</p>
+
+<h3 id="checklist">Completion checklist (localStorage)</h3>
+
+<ul class="checklist">
+<li>Giải thích được FinOps 3 phases + 6 nguyên tắc (không nhìn tài liệu)</li>
+<li>Chạy được <code>cost_anomaly.py</code>, <code>right_sizing.py</code>, <code>ri_break_even.ts</code>, <code>capacity_forecast.py</code></li>
+<li>Thực hiện được Lab 1–3 với AC đạt</li>
+<li>Phân biệt được RI vs Savings Plan vs Spot theo bảng trade-off (PART 9)</li>
+<li>Thiết kế được tagging strategy + anomaly pipeline cho 15-team org (PART 12 câu 9–10)</li>
+<li>Trả lời được 5+3+2 câu assessment (tự chấm, không đáp án)</li>
+<li>Kể lại được case study Atlassian + 4 quyết định + kết quả unit cost −28% (PART 11)</li>
+</ul>
+
+<h3 id="key-takeaways">Key takeaways</h3>
+<ol>
+<li><strong>FinOps là capability, không phải project</strong> — embed vào CI/CD, Terraform, sprint rituals</li>
+<li><strong>Unit economics &gt; total cost</strong> — optimize cost per MAU/tenant/order, không phải total bill</li>
+<li><strong>Tagging là foundation</strong> — không tagging → không accountability → không optimization</li>
+<li><strong>MAD &gt; Z-score</strong> cho anomaly detection — robust với outliers</li>
+<li><strong>Savings Plans &gt; Standard RI</strong> khi roadmap chưa ổn định — flexibility over discount</li>
+<li><strong>Showback before chargeback</strong> — build trust trước khi trừ budget</li>
+<li><strong>Forecasting ensemble</strong> — combine time-series + driver-based + ML, MAPE &lt; 15%</li>
+</ol>
+
+<p><strong>Bài tiếp theo:</strong> Lesson 77 — Search Systems Internals: Inverted Index, Elasticsearch Sharding, Relevance Ranking, BM25.</p>
+
+<nav class="lesson-nav">
+  <a href="lesson_75.html" class="prev">
+    <div class="dir">← Bài trước</div>
+    <div>Multi-tenancy &amp; SaaS</div>
+  </a>
+  <a href="lesson_77.html" class="next">
+    <div class="dir">Bài sau →</div>
+    <div>Search Systems Internals</div>
+  </a>
+</nav>
+
+</main>
+</div>
+
+<footer class="site-footer">
+  <p>Stage 5 · Cloud &amp; Platform Engineering · Lesson 76 · FinOps &amp; Capacity Planning</p>
+</footer>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js" integrity="sha384-MXybTpajaBV0AkcBaCPT4KIvo0FzoCiWXgcihYsw4FUkEz0Pv3JGV6tk2G8vJtDc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js" integrity="sha384-7LHwxHIDSHTBleLmgDWZbC/IMJsfYfFVOihKhvsrxYW4j47YQcRwZja4ToFE3bA8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js" integrity="sha384-HkMr0bZB9kBW4iVtXn6nd35kO/L/dQtkkUBkL9swzTEDMdIe5ExJChVDSnC79aNA" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js" integrity="sha384-D44bgYYKvaiDh4cOGlj1dbSDpSctn2FSUj118HZGmZEShZcO2v//Q5vvhNy206pp" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
+
+<script>
+// Mermaid init
+try {
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('pre.mermaid').forEach((el, i) => {
+      const id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 7);
+      const code = el.querySelector('code') ? el.querySelector('code').textContent : el.textContent;
+      const div = document.createElement('div');
+      div.className = 'mermaid-output';
+      el.replaceWith(div);
+      mermaid.render(id, code).then(({ svg }) => { div.innerHTML = svg; }).catch(() => {
+        div.innerHTML = '<pre style="white-space:pre-wrap"></pre>';
+        div.querySelector('pre').textContent = code;
+      });
+    });
+  });
+} catch (e) { console.warn('mermaid init failed', e); }
+
+// Copy button on every pre
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('pre').forEach(pre => {
+    if (pre.classList.contains('mermaid')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      } catch (e) {
+        btn.textContent = 'Failed';
+        setTimeout(() => btn.textContent = 'Copy', 1200);
+      }
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(btn);
+  });
+});
+
+// TOC builder from h2/h3
+document.addEventListener('DOMContentLoaded', () => {
+  const tocList = document.getElementById('toc-list');
+  const headings = document.querySelectorAll('.content h2, .content h3');
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = 'h-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'lv3';
+    const a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    tocList.appendChild(li);
+  });
+
+  // Active section tracking
+  const links = Array.from(tocList.querySelectorAll('a'));
+  const sections = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const onScroll = () => {
+    const y = window.scrollY + 120;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.offsetTop <= y) current = s;
+    }
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + (current && current.id)));
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+});
+
+// Progress checkbox localStorage
+(function() {
+  const KEY = 'lesson-76-done';
+  const cb = document.getElementById('lesson-done');
+  if (!cb) return;
+  try {
+    const saved = localStorage.getItem(KEY) === '1';
+    cb.checked = saved;
+  } catch (e) {}
+  cb.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
+
+// Dark mode toggle (persist to localStorage)
+(function() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let saved = null;
+  try { saved = localStorage.getItem('lesson-76-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀️' : '🌙';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lesson-76-theme', next); } catch (e) {}
+    sync();
+  });
+})();
+</script>
+
+</body>
+</html>

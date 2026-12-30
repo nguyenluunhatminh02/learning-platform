@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson 18: Caching Patterns — Redis, Memcached và CDN — AIBook</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+<style>
+/* ===== Fallback CSS (dark mode, responsive, TOC, callouts, tables, code) ===== */
+:root{
+  --bg:#0f1115; --bg-2:#161a21; --bg-3:#1d232e; --border:#2a3140;
+  --text:#e6e9ef; --muted:#9aa4b5; --accent:#4da3ff; --accent-2:#7c5cff;
+  --ok:#2ecc71; --bad:#e74c3c; --warn:#f39c12; --info:#3498db;
+  --code-bg:#12151b; --radius:12px; --maxw:1100px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f8fa; --bg-2:#ffffff; --bg-3:#eef1f6; --border:#d9dee7;
+    --text:#1b2029; --muted:#5b6577; --accent:#1668c7; --accent-2:#6a4df0;
+    --code-bg:#f1f3f7;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.65; font-size:16px;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+:not(pre) > code{
+  background:var(--bg-3); border:1px solid var(--border);
+  padding:.1em .4em; border-radius:6px; font-size:.9em;
+}
+/* ===== Header ===== */
+.site-header{
+  position:sticky; top:0; z-index:60;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.site-header .inner{
+  max-width:1400px; margin:0 auto; padding:10px 20px;
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+}
+.brand{display:flex; flex-direction:row; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{
+  display:inline-block; padding:3px 10px; border-radius:999px;
+  background:var(--bg-3); border:1px solid var(--border);
+  font-size:.78rem; color:var(--muted); letter-spacing:.02em;
+}
+.badge.stage{border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); color:var(--accent)}
+.badge.module{border-color:color-mix(in srgb, var(--accent-2) 45%, var(--border)); color:var(--accent-2)}
+.header-actions{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.progress-box{
+  display:flex; gap:8px; align-items:center; font-size:.9rem; color:var(--muted);
+  background:var(--bg-2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;
+}
+.progress-box input{accent-color:var(--ok); width:16px; height:16px; cursor:pointer}
+.home-link{font-size:.9rem}
+/* ===== Layout ===== */
+.layout{
+  max-width:1400px; margin:0 auto; padding:24px 20px 80px;
+  display:grid; grid-template-columns:260px minmax(0,1fr); gap:32px;
+}
+/* ===== TOC ===== */
+.toc-wrap{position:relative}
+.toc{
+  position:sticky; top:76px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 14px; font-size:.88rem;
+}
+.toc h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li{margin:2px 0}
+.toc a{display:block; padding:5px 8px; border-radius:6px; color:var(--muted); border-left:2px solid transparent}
+.toc a:hover{background:var(--bg-3); color:var(--text); text-decoration:none}
+.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--bg-3)}
+.toc li.lv3 a{padding-left:22px; font-size:.84rem}
+.toc-mobile{display:none}
+/* ===== Main content ===== */
+main{min-width:0; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:32px 36px 48px; max-width:var(--maxw)}
+h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; color:var(--text)}
+h2{
+  font-size:1.35rem; margin:2.2em 0 .8em; padding-bottom:.4em;
+  border-bottom:2px solid var(--border); color:var(--text); scroll-margin-top:80px;
+}
+h3{font-size:1.08rem; margin:1.7em 0 .6em; color:var(--text); scroll-margin-top:80px}
+h4{font-size:.98rem; margin:1.3em 0 .5em; color:var(--text); scroll-margin-top:80px}
+p{margin:.7em 0}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+hr{border:none; border-top:1px solid var(--border); margin:2em 0}
+strong{color:var(--text)}
+/* ===== Callouts ===== */
+blockquote{
+  margin:1em 0; padding:12px 16px; border-left:4px solid var(--info);
+  background:color-mix(in srgb, var(--info) 10%, var(--bg-3));
+  border-radius:0 8px 8px 0; color:var(--text);
+}
+blockquote p{margin:.3em 0}
+blockquote.socratic{border-left-color:var(--accent-2);
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--bg-3))}
+.callout{margin:1em 0; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-3)}
+.callout.tip{border-left:4px solid var(--ok)}
+.callout.warn{border-left:4px solid var(--warn)}
+.callout.danger{border-left:4px solid var(--bad)}
+/* ===== Tables ===== */
+.table-scroll{overflow-x:auto; margin:1em 0}
+table{border-collapse:collapse; width:100%; font-size:.92rem; margin:1em 0}
+th,td{border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top}
+th{background:var(--bg-3); color:var(--text); font-weight:600; white-space:nowrap}
+tr:nth-child(even) td{background:color-mix(in srgb, var(--bg-3) 45%, transparent)}
+/* ===== Code blocks ===== */
+pre{
+  position:relative; background:var(--code-bg) !important;
+  border:1px solid var(--border); border-radius:10px;
+  padding:16px 16px 16px; overflow:auto; margin:1em 0;
+  font-size:.86rem; line-height:1.55;
+}
+pre code{background:none !important; border:none !important; padding:0 !important;
+  font-size:inherit; color:#e6edf3; text-shadow:none; white-space:pre}
+.copy-btn{
+  position:absolute; top:8px; right:8px; z-index:5;
+  background:var(--bg-3); color:var(--muted); border:1px solid var(--border);
+  border-radius:6px; font-size:.75rem; padding:3px 10px; cursor:pointer;
+  opacity:0; transition:opacity .15s;
+}
+pre:hover .copy-btn{opacity:1}
+.copy-btn:hover{color:var(--text); border-color:var(--accent)}
+.copy-btn.copied{color:var(--ok); border-color:var(--ok)}
+pre.mermaid{
+  background:var(--bg-2) !important; text-align:center;
+  font-family:inherit; white-space:normal;
+}
+pre.mermaid code{white-space:normal}
+/* ===== Checklist ===== */
+ul.checklist{list-style:none; padding-left:.2em}
+ul.checklist li{position:relative; padding-left:1.7em; margin:.5em 0}
+ul.checklist li::before{
+  content:"☐"; position:absolute; left:0; top:-1px;
+  color:var(--accent); font-size:1.05em;
+}
+ul.checklist li.done::before{content:"☑"; color:var(--ok)}
+/* ===== Flashcards ===== */
+.flashcard{
+  background:var(--bg-3); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; margin:.9em 0;
+}
+.flashcard .q{font-weight:600; color:var(--accent)}
+.flashcard .a{margin-top:.5em; color:var(--text); display:none}
+.flashcard.open .a{display:block}
+.flashcard .toggle{margin-top:.6em; font-size:.82rem; color:var(--muted); cursor:pointer;
+  background:none; border:1px solid var(--border); border-radius:6px; padding:3px 10px}
+.flashcard .toggle:hover{color:var(--text); border-color:var(--accent)}
+/* ===== Footer nav ===== */
+.lesson-nav{
+  max-width:1400px; margin:0 auto; padding:0 20px 60px;
+  display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap;
+}
+.lesson-nav a{
+  flex:1 1 260px; background:var(--bg-2); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px; color:var(--text);
+  transition:border-color .15s;
+}
+.lesson-nav a:hover{border-color:var(--accent); text-decoration:none}
+.lesson-nav .dir{display:block; font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+.lesson-nav .next{text-align:right}
+/* ===== Responsive ===== */
+@media (max-width: 980px){
+  .layout{grid-template-columns:1fr; gap:16px}
+  .toc-wrap{display:none}
+  .toc-mobile{display:block}
+  .toc-mobile details{
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:10px 14px;
+  }
+  .toc-mobile summary{cursor:pointer; font-weight:600; color:var(--muted); font-size:.9rem}
+  .toc-mobile .toc{position:static; max-height:none; border:none; background:none; padding:10px 0 0}
+  main{padding:22px 18px 36px}
+  h1{font-size:1.45rem}
+  h2{font-size:1.2rem}
+}
+@media (max-width: 560px){
+  body{font-size:15px}
+  .site-header .inner{padding:8px 12px}
+  main{padding:18px 14px 30px; border-radius:8px}
+  pre{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <a href="../../index.html" class="home-link">AIBook</a>
+      <span class="badge stage">Stage 3</span>
+      <span class="badge module">Module: Caching</span>
+      <span class="badge">Lesson 18</span>
+    </div>
+    <div class="header-actions">
+      <label class="progress-box" for="lesson18done">
+        <input type="checkbox" id="lesson18done">
+        <span>Đã hoàn thành bài này</span>
+      </label>
+      <a href="../../index.html" class="home-link">Về trang chủ</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<aside class="toc-wrap">
+  <nav class="toc" id="toc" aria-label="Mục lục bài học">
+    <h2>Mục lục</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+</aside>
+
+<div class="toc-mobile">
+  <details>
+    <summary>Mục lục bài học</summary>
+    <nav class="toc" aria-label="Mục lục bài học">
+      <ol id="toc-list-mobile"></ol>
+    </nav>
+  </details>
+</div>
+
+<main>
+<h1>Lesson 18: Caching Patterns — Redis, Memcached và CDN: Ba Lớp Phủ Nền Cho Hệ Thống Tốc Độ Cao</h1>
+
+<blockquote>
+<p><strong>Stage 3 | Caching | Lesson 18</strong></p>
+<p><em>"Có hai vấn đề khó trong khoa học máy tính: cache invalidation, naming things, và off-by-one errors."</em> — trích dẫn lan truyền (Jerry Weinberg / Phil Karlton). Bài này giải quyết vế đầu tiên ở mức độ <em>nền tảng</em>: làm sao dựng cache cho đúng, để Bài 19 đi sâu vào việc xóa cache cho đúng.</p>
+</blockquote>
+
+<hr>
+
+<h2 id="part-1">PART 1 – Learning Objectives</h2>
+
+<h3 id="ten-bai">Tên bài</h3>
+<p>Caching Patterns: Redis, Memcached và CDN — Ba lớp phủ nền cho hệ thống tốc độ cao.</p>
+
+<h3 id="module">Module</h3>
+<p>Caching (Stage 03) — Lesson 18.</p>
+
+<h3 id="objectives">Objectives</h3>
+<p>Sau bài học, bạn có thể:</p>
+<ol>
+<li>Mô tả được <strong>kiến trúc 3 lớp cache</strong> (CDN → in-process/application → distributed cache Redis/Memcached → DB) và data flow của một request xuyên qua các lớp đó.</li>
+<li>Viết được code <strong>cache-aside (lazy loading)</strong> bằng Java 17 (Spring Boot 3 + Lettuce/<code>StringRedisTemplate</code>) và TypeScript (ioredis) — chạy được, có fallback khi Redis chết.</li>
+<li>Phân biệt <strong>Redis vs Memcached</strong> theo data model, persistence, pub/sub, cluster, latency, use-case — chọn bằng data chứ không bằng trend.</li>
+<li>Giải thích <strong>CDN caching</strong>: edge cache, TTL, <code>Cache-Control</code> headers (RFC 9111), purge/invalidation, signed URLs.</li>
+<li>Nhận diện và xử lý <strong>cache stampede, thundering herd, cache penetration, avalanche, hot key, cold start</strong>.</li>
+<li>Đọc được <strong>hit ratio, p99 latency</strong>, và quyết định TTL/eviction policy theo SLA của bài toán.</li>
+</ol>
+
+<h3 id="prerequisites">Prerequisites</h3>
+<ul>
+<li><strong>Bài 17 (Database Transactions and ACID Properties):</strong> đã hiểu consistency vs performance, transaction isolation.</li>
+<li>HTTP caching cơ bản, REST API, basic Docker (<code>docker run redis</code>).</li>
+<li>Nên đã học lesson về database indexing (Bài 15) — cache là "index của tầng ứng dụng".</li>
+</ul>
+
+<h3 id="estimated-time">Estimated time</h3>
+<p>75–90 phút (đọc lý thuyết 35' + code lab 40' + assessment 15').</p>
+
+<h3 id="lien-he-bai-truoc-sau">Liên hệ bài trước / bài sau</h3>
+<ul>
+<li><strong>Bài trước (lesson_17):</strong> DB transaction ACID là <em>"đúng nhưng chậm"</em> — mỗi <code>SELECT</code> trả về dữ liệu đã được isolation level cam kết. Cache là <em>"nhanh nhưng có thể sai (stale)"</em>. Mâu thuẫn <strong>đúng-vs-nhanh</strong> này chính là trục của cả Stage 03.</li>
+<li><strong>Bài sau (lesson_19 — Cache Invalidation Strategies and Pitfalls):</strong> đi sâu <em>"khi nào xóa cache"</em> — write-through vs write-behind, event-driven invalidation, dual-write problem, "who deletes the cache".</li>
+</ul>
+
+<hr>
+
+<h2 id="part-2">PART 2 – Problem First</h2>
+
+<h3 id="tinh-huong">Tình huống: Flash-sale Black Friday</h3>
+
+<p>Bạn là backend engineer cho một sàn e-commerce. Endpoint:</p>
+
+<pre><code class="language-http">GET /api/products/{id}</code></pre>
+
+<p>Hiện tại <strong>mỗi request</strong> đều chạy <code>SELECT ... FROM products WHERE id = $1</code> trên PostgreSQL. Trong ngày flash-sale:</p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Metric</th><th>Giá trị hiện tại</th><th>Yêu cầu</th></tr></thead>
+<tbody>
+<tr><td>Traffic</td><td>12.000 req/s</td><td>giữ nguyên</td></tr>
+<tr><td>p99 latency</td><td>180 ms</td><td><strong>&lt; 20 ms</strong></td></tr>
+<tr><td>DB CPU</td><td>85%, connection pool sắp exhausted</td><td>DB nhận <strong>&lt; 5%</strong> traffic đọc</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Phân tích nhanh: 95% request đọc <strong>cùng một tập khoảng 200 sản phẩm hot</strong> trong 10 giây đầu của flash-sale. Mỗi lần tính lại <code>SELECT</code> là tốn 40–150ms CPU + I/O trên DB — trong khi kết quả <strong>không đổi</strong> trong hàng chục giây.</p>
+
+<h3 id="cau-hoi-mo-dau">Câu hỏi mở đầu (Socratic)</h3>
+
+<blockquote class="socratic">
+<p><em>"Nếu 95% request đọc cùng 1 sản phẩm trong 10 giây, bạn nên tính lại kết quả 12.000 lần/giây, hay lưu kết quả 1 lần rồi đọc 11.999 lần còn lại? Cái giá của việc lưu đó là gì — và làm sao để biết khi nào giá trị lưu đã cũ?"</em></p>
+</blockquote>
+
+<p>Ba câu hỏi con bắt buộc phải trả lời trước khi viết code:</p>
+<ol>
+<li><strong>Cái gì được chia sẻ?</strong> — Khi 1000 request cùng đọc <code>product:42</code>, họ cần <em>cùng một giá trị</em>. Đó là tiền đề để gộp 1000 phép tính thành 1.</li>
+<li><strong>Cái gì bị đánh đổi?</strong> — Bộ nhớ (RAM cho bản sao) + <strong>sai số</strong> (stale window TTL giây). Bạn mua thời gian bằng <em>độ chính xác theo thời gian</em>.</li>
+<li><strong>Khi nào bản sao hết giá trị?</strong> — TTL, invalidation event, hay version — và điều gì xảy ra khi bạn <em>quên</em> việc đó (đó là Lesson 19).</li>
+</ol>
+
+<h3 id="lien-he-bai-17">Liên hệ bài 17</h3>
+
+<p>ACID đảm bảo dữ liệu <strong>đúng tại thời điểm commit</strong>. Cache đặt ra một câu hỏi mà transaction không trả lời được: <em>"Làm sao 10.000 client đọc được cùng một snapshot đúng, mà không phải 10.000 lần query?"</em> Câu trả lời là <strong>copy có kiểm soát</strong> — và toàn bộ phần sau của bài học là về <em>kiểm soát</em> đó: TTL, eviction, invalidation, fallback.</p>
+
+<hr>
+
+<h2 id="part-3">PART 3 – Runnable Code First</h2>
+
+<h3 id="code-mau-a">Code mẫu A — TypeScript/Node.js + ioredis (cache-aside product API)</h3>
+
+<p><strong>Cách chạy:</strong></p>
+
+<pre><code class="language-bash"># 1. Redis trên máy local
+docker run -d --name redis-l18 -p 6379:6379 redis:7-alpine
+
+# 2. Cài dependencies (thư mục lab)
+npm init -y &amp;&amp; npm i ioredis tsx typescript @types/node
+
+# 3. Chạy benchmark
+npx tsx product-cache.ts</code></pre>
+
+<p><strong>Source — <code>product-cache.ts</code>:</strong></p>
+
+<pre><code class="language-typescript">import Redis from "ioredis";
+
+// ---------- Redis client (graceful degradation: không crash khi Redis chết) ----------
+const redis = new Redis({
+  host: "127.0.0.1",
+  port: 6379,
+  lazyConnect: true,
+  maxRetriesPerRequest: 1,     // sau 1 lần retry thất bại -&gt; ném lỗi, caller fallback DB
+  enableOfflineQueue: false,   // không xếp hàng lệnh khi Redis mất kết nối
+});
+redis.on("error", (e) =&gt; console.warn("[redis]", e.message));
+
+// ---------- Mock DB: mỗi query tốn ~40ms (mô phỏng SELECT thật) ----------
+interface Product { id: number; name: string; price: number; stock: number; }
+const DB: Record&lt;string, Product&gt; = {
+  "1": { id: 1, name: "Áo thun Cotton 320gsm", price: 199_000, stock: 500 },
+  "2": { id: 2, name: "Giày chạy bộ UltraBoost", price: 2_490_000, stock: 42 },
+  "3": { id: 3, name: "Tai nghe ANC Pro", price: 1_890_000, stock: 0 },
+};
+const sleep = (ms: number) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+
+async function dbGetProduct(id: string): Promise&lt;Product | null&gt; {
+  await sleep(40); // giả lập I/O DB
+  return DB[id] ?? null;
+}
+
+// ---------- Cache-aside: app điều khiển toàn bộ luồng ----------
+async function getProduct(id: string): Promise&lt;Product | null&gt; {
+  const key = `product:${id}`;
+  const t0 = performance.now();
+
+  // Bước 1: thử đọc cache
+  try {
+    const cached = await redis.get(key);
+    if (cached !== null) {
+      const ms = (performance.now() - t0).toFixed(1);
+      if (cached === "NULL") {
+        console.log(`  [NEG ] HIT  -&gt; ${ms}ms (id không tồn tại, đã negative-cache)`);
+        return null;
+      }
+      console.log(`  [HIT ]      -&gt; ${ms}ms`);
+      return JSON.parse(cached) as Product;
+    }
+  } catch (err) {
+    // Bước 2a: Redis down -&gt; graceful degradation, vẫn trả data từ DB
+    console.warn(`  [WARN] Redis lỗi: ${(err as Error).message} -&gt; fallback DB`);
+  }
+
+  // Bước 2b: MISS -&gt; load source of truth
+  const tDb = performance.now();
+  const product = await dbGetProduct(id);
+  const dbMs = (performance.now() - tDb).toFixed(1);
+
+  // Bước 3: ghi lại cache (không chặn response quá lâu — trong code thật có thể fire-and-forget)
+  try {
+    if (product) {
+      await redis.set(key, JSON.stringify(product), "EX", 60); // TTL 60s
+    } else {
+      await redis.set(key, "NULL", "EX", 30); // negative caching 30s chống penetration
+    }
+  } catch { /* cache ghi lỗi không được phép làm request fail */ }
+
+  console.log(`  [MISS] DB ${dbMs}ms, set TTL ${product ? 60 : 30}s`);
+  return product;
+}
+
+// ---------- Benchmark 1000 request: 95% lặp lại id hot, 5% random ----------
+async function benchmark() {
+  const latencies: number[] = [];
+  let hits = 0, misses = 0;
+
+  for (let i = 0; i &lt; 1000; i++) {
+    // 95% đọc id=1,2 (hot); 5% id random có thể không tồn tại (penetration)
+    const id = i % 20 === 19 ? String(9999) : (i % 2 === 0 ? "1" : "2");
+    const t = performance.now();
+    await getProduct(id);
+    latencies.push(performance.now() - t);
+    // phân loại HIT/MISS theo latency: &lt;10ms gần như chắc chắn HIT/NEG
+    if (latencies[i] &lt; 10) hits++; else misses++;
+  }
+
+  const sorted = [...latencies].sort((a, b) =&gt; a - b);
+  const p = (q: number) =&gt; sorted[Math.floor((q / 100) * sorted.length)].toFixed(1);
+  console.log(`\n=== Kết quả sau 1000 req ===`);
+  console.log(`hit ratio: ${((hits / 1000) * 100).toFixed(1)}%  (HIT=${hits}, MISS=${misses})`);
+  console.log(`p50: ${p(50)}ms   p99: ${p(99)}ms`);
+}
+
+async function main() {
+  try {
+    await redis.connect();   // lazyConnect: chờ socket sẵn sàng trước khi benchmark
+  } catch (e) {
+    console.warn("[redis] không kết nối được, fallback DB:", (e as Error).message);
+  }
+  await benchmark();
+  await redis.quit();
+}
+main();</code></pre>
+
+<p><strong>Expected output (minh họa — bạn phải tự chạy để verify số liệu trên máy mình):</strong></p>
+
+<pre><code class="language-bash">  [MISS] DB 41.2ms, set TTL 60s
+  [HIT ]      -&gt; 0.6ms
+  [HIT ]      -&gt; 0.5ms
+  [NEG ] HIT  -&gt; 0.7ms (id không tồn tại, đã negative-cache)
+  ...
+=== Kết quả sau 1000 req ===
+hit ratio: 99.7%  (HIT=997, MISS=3)
+p50: 0.7ms   p99: 0.9ms (chỉ 3 cold misses: id=1, id=2, id=9999)</code></pre>
+
+<p><strong>Giải thích từng bước:</strong></p>
+<ol>
+<li><strong>Key naming <code>product:{id}</code></strong> — namespace theo loại object, đủ thông tin để invalidate theo pattern (<code>SCAN product:*</code>), tránh va key với dữ liệu khác. Đây là "tên biến" của cache; Bài 19 sẽ nói tại sao tên sai = bug âm thầm.</li>
+<li><strong>TTL 60s</strong> — cửa sổ stale tối đa 60 giây. Chọn theo SLA business: giá thay đổi 60s có chấp nhận được không?</li>
+<li><strong><code>JSON.stringify/parse</code></strong> — cache lưu <em>serialized value</em>, không lưu object. Trade-off: schema phải ổn định; field thứ tự đổi có thể làm key hash đổi (xem Failure #7).</li>
+<li><strong>Fallback khi Redis down</strong> (<code>try/catch</code> quanh <code>redis.get</code>) — cache là <em>tăng tốc</em>, không phải <em>điều kiện tiên quyết</em>. App phải chạy được khi cache chết: graceful degradation.</li>
+<li><strong>Negative caching (<code>"NULL"</code>)</strong> — id không tồn tại cũng được cache 30s, chặn cache penetration (xem PART 8).</li>
+</ol>
+
+<h3 id="code-mau-b">Code mẫu B — Java 17 / Spring Boot 3 + Lettuce</h3>
+
+<p><strong>Cách chạy:</strong> Spring Boot 3.x, JDK 17, Redis chạy local (docker như trên).</p>
+
+<pre><code class="language-java">// src/main/java/com/example/cache/ProductService.java
+package com.example.cache;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+
+@Service
+public class ProductService {
+    private static final Logger log = LoggerFactory.getLogger(ProductService.class);
+    private static final String KEY_PREFIX = "product:";
+    private static final Duration TTL = Duration.ofSeconds(60);
+
+    private final StringRedisTemplate redis;   // Lettuce connection pool mặc định
+    private final ProductRepository repo;       // JPA/ JDBC repository
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public ProductService(StringRedisTemplate redis, ProductRepository repo) {
+        this.redis = redis;
+        this.repo = repo;
+    }
+
+    /** Cache-aside viết tay để lộ internals (so với @Cacheable — xem phần so sánh dưới). */
+    public Product getProduct(long id) {
+        String key = KEY_PREFIX + id;
+        long t0 = System.nanoTime();
+
+        // 1) Thử đọc cache
+        String cached = null;
+        try {
+            cached = redis.opsForValue().get(key);
+        } catch (Exception e) {
+            log.warn("Redis lỗi, fallback DB: {}", e.getMessage()); // graceful degradation
+        }
+        if (cached != null) {
+            log.info("HIT {} in {}ms", key, String.format("%.1f", (System.nanoTime() - t0) / 1e6));
+            try {
+                return mapper.readValue(cached, Product.class);
+            } catch (JsonProcessingException e) {
+                log.error("Serialization bug, coi như MISS: {}", e.getMessage());
+            }
+        }
+
+        // 2) MISS -&gt; load từ DB (source of truth)
+        Product product = repo.findById(id).orElse(null);
+        long dbMs = (System.nanoTime() - t0) / 1_000_000;
+
+        // 3) Ghi cache — TTL có jitter ±10% chống stampede
+        try {
+            if (product != null) {
+                long ttlWithJitter = 60_000 + (long) (Math.random() * 12_000 - 6_000);
+                redis.opsForValue().set(key, mapper.writeValueAsString(product),
+                        Duration.ofMillis(ttlWithJitter));
+            } else {
+                redis.opsForValue().set(key, "NULL", Duration.ofSeconds(30)); // negative
+            }
+        } catch (Exception e) {
+            log.warn("Không ghi được cache (không block response): {}", e.getMessage());
+        }
+
+        log.info("MISS {} -&gt; DB {}ms", key, dbMs);
+        return product;
+    }
+}</code></pre>
+
+<p><strong>Cách kiểm chứng:</strong></p>
+
+<pre><code class="language-bash"># 1) Xem lệnh Redis thực tế khi app chạy
+redis-cli MONITOR
+# -&gt; thấy "get" "product:1", "set" "product:1" ... "ex" "66"
+
+# 2) Xem TTL đếm ngược
+redis-cli TTL product:1
+# -&gt; 58 (giây còn lại)
+
+# 3) Đo hit ratio qua INFO stats
+redis-cli INFO stats | grep keyspace
+# -&gt; keyspace_hits:964 / keyspace_misses:36  =&gt; hit ratio = hits/(hits+misses)
+
+# 4) Fault injection: dừng Redis giữa chừng -&gt; app vẫn trả data (fallback DB), log WARN
+docker stop redis-l18</code></pre>
+
+<p><strong>Tại sao viết tay thay vì <code>@Cacheable</code>?</strong> <code>@Cacheable(cacheNames="products", key="#id")</code> ngắn hơn nhiều, nhưng: (1) bạn không thấy được RETRY/fallback semantics khi Redis chết (Spring Cache mặc định ném exception ra ngoài), (2) khó thêm negative caching, (3) khó đo HIT/MISS per-call. <strong>Senior rule:</strong> dùng <code>@Cacheable</code> cho đường đơn giản, viết tay khi cần kiểm soát degradation — và luôn biết <em>cái gì</em> framework đang giấu.</p>
+
+<hr>
+
+<h2 id="part-4">PART 4 – First Principles Explanation</h2>
+
+<h3 id="ban-chat">Bản chất: đổi bộ nhớ lấy thời gian</h3>
+
+<p>Cache dựa trên bất biến <strong>memoization</strong>: <em>"tính toán lại tốn kém hơn đọc một bản sao"</em>. Không có gì thần thánh — cache chỉ là <strong>bản sao của dữ liệu, đặt gần client hơn, với hạn sử dụng (TTL)</strong>. Toàn bộ sự phức tạp đến từ chữ <em>"bản sao"</em>: bản sao có thể <strong>sai</strong> (stale), có thể <strong>thiếu</strong> (miss), có thể <strong>phân mảnh</strong> (key sai), và có thể <strong>chết</strong> (Redis down).</p>
+
+<h3 id="lifecycle">Lifecycle của một entry cache</h3>
+
+<pre><code class="language-none">miss -&gt; load (source of truth = DB) -&gt; set (kèm TTL) -&gt; hit -&gt; hết hạn / bị evict / bị invalidate</code></pre>
+
+<p>Mỗi trạng thái có failure mode riêng: <em>miss</em> quá nhiều = penetration; <em>set</em> đồng loạt = stampede; <em>hết hạn</em> đồng loạt = avalanche; <em>không bao giờ invalidate</em> = stale data.</p>
+
+<h3 id="data-flow">Data flow nhiều lớp (TTL giảm dần)</h3>
+
+<pre><code class="language-none">Browser/CDN (Cache-Control: public, max-age=86400)
+   -&gt; API Gateway / edge
+      -&gt; App in-process cache — Caffeine (TTL 5s)
+         -&gt; Redis / Memcached phân tán (TTL 60s)
+            -&gt; DB primary / replica (source of truth)</code></pre>
+
+<p><strong>Nguyên tắc TTL giảm dần khi xuống dưới:</strong> lớp càng gần client càng sống lâu (CDN 24h vì content public ít đổi), lớp càng gần DB càng sống ngắn (vì cần freshest). Nếu TTL đảo ngược (Redis 24h, CDN 5s) thì bạn đang <em>tự bắn vào chân</em>: dữ liệu cũ ở tầng dưới sẽ bị tầng trên cache vĩnh viễn.</p>
+
+<h3 id="internals-redis">Internals Redis (tại sao "single-threaded mà vẫn nhanh")</h3>
+
+<ul>
+<li><strong>Single-threaded event loop</strong> cho <em>command processing</em>: mọi <code>GET/SET/DEL</code> atomic trên 1 core — không cần lock nội bộ. Network I/O dùng <strong>multiplexing</strong> (ép kiểu event-driven), nên 1 thread xử lý hàng trăm nghìn kết nối. CPU-bound command duy nhất (<code>SORT</code>, <code>KEYS</code>, <code>FLUSHALL</code>) là lý do ta tránh chúng trên hot path.</li>
+<li><strong>Protocol RESP</strong> — text-based, parse rất rẻ.</li>
+<li><strong>Memory structures:</strong> primary dict (hash table) + <strong>expires</strong> (skiplist theo timestamp → <code>TTL</code> O(log n), active expire cycle quét dần). Mỗi entry ~50–100B overhead (key + dict entry + object header). Eviction dùng <strong>approximated LRU</strong>: mặc định sample 5 key (<code>maxmemory-samples 5</code>) để chọn key evict — tiết kiệm CPU, chấp nhận sai số nhỏ.</li>
+<li><strong>Persistence:</strong> RDB (snapshot nhị phân, fork copy-on-write) và AOF (gappend command log; <code>appendfsync everysec</code>). Đây là "avalanche protection" khi restart — xem PART 8.</li>
+</ul>
+
+<h3 id="internals-memcached">Internals Memcached</h3>
+
+<ul>
+<li><strong>Multi-threaded</strong> (pthread per core) — scale vertical bằng RAM/CPU, không cần sharding phía server.</li>
+<li><strong>Slab allocator:</strong> chia memory thành slab class cố định (chunk size bắt đầu 48B, nhân với factor 1.25 → 60B, 75B, ... 1MB). Ưu: không fragmentation external. Nhược: <strong>wasted memory</strong> (slab 60B chứa value 55B → 5B chết), slab growth factor gây "dead classes".</li>
+<li><strong>Chỉ string/bytes</strong>, get/set/delete/incr/decr/CAS. Không persistence, không data structure phức tạp, không pub/sub.</li>
+</ul>
+
+<h3 id="cdn">CDN: shared cache ở edge</h3>
+
+<ul>
+<li><strong>PoP (Point of Presence)</strong> cache object theo <strong>cache key = URL</strong> (host + path + query, có thể <code>Vary</code> theo header).</li>
+<li><strong>Pull vs push origin:</strong> pull (lazy — edge fetch từ origin khi miss) vs push (origin push asset lên edge trước event).</li>
+<li><strong>Signed URL</strong> cho file private: query param <code>?expires=...&amp;sig=HMAC(...)</code> — CDN verify rồi serve, không cần app.</li>
+</ul>
+
+<h3 id="gia-dinh-gioi-han">Giả định &amp; giới hạn (phải nhớ mỗi khi design)</h3>
+
+<ol>
+<li>Cache <strong>không phải source of truth</strong> — DB vẫn là.</li>
+<li>Dữ liệu phải <strong>serialize được</strong> và <strong>định danh được</strong> (key chứa mọi biến thể ảnh hưởng kết quả: user, locale, version, currency).</li>
+<li>Stale là <strong>bằng chứng của việc trade-off</strong>, không phải bug — <em>nếu</em> nó nằm trong SLA.</li>
+<li>Cache value lớn (&gt;10KB) = network bound → xem lại design (compress, fragment, hoặc trả reference).</li>
+</ol>
+
+<h3 id="memory-budget">Memory/Performance budget</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Thành phần</th><th>Latency typical</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>In-process (Caffeine)</td><td>~0.01 ms</td><td>0 network RTT, nhưng mỗi instance 1 bản</td></tr>
+<tr><td>Redis intra-AZ</td><td>0.5–1 ms</td><td>RTT network + serialize</td></tr>
+<tr><td>Memcached</td><td>~0.5 ms</td><td>Tương đương Redis cho string</td></tr>
+<tr><td>CDN edge</td><td>5–50 ms</td><td>Vẫn nhanh hơn DB origin</td></tr>
+<tr><td>DB (query đơn giản)</td><td>5–50 ms</td><td>Phụ thuộc index/lock/IO</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="part-5">PART 5 – Deep Technical Exploration</h2>
+
+<h3 id="cache-patterns">Kiến trúc cache patterns</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Pattern</th><th>Ai điều khiển luồng</th><th>Mô tả</th></tr></thead>
+<tbody>
+<tr><td><strong>Cache-aside (lazy)</strong></td><td>App</td><td>App check cache → miss → load DB → ghi cache. DB không biết cache tồn tại.</td></tr>
+<tr><td><strong>Read-through</strong></td><td>Cache library</td><td>App gọi cache.get() → cache tự load từ DB nếu miss. Code app gọn hơn.</td></tr>
+<tr><td><strong>Write-through</strong></td><td>App/cache</td><td>Write ghi <strong>cả</strong> DB lẫn cache đồng bộ → luôn freshest sau write.</td></tr>
+<tr><td><strong>Write-behind (write-back)</strong></td><td>App/cache</td><td>Write ghi cache ngay (buffer), flush về DB sau (batch/async). Nhanh nhưng <em>có thể mất data khi crash</em>.</td></tr>
+<tr><td><strong>Refresh-ahead</strong></td><td>Background</td><td>Tự reload key <em>trước</em> khi TTL hết, dựa trên access pattern → gần như không thấy miss.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="eviction">Algorithm &amp; data structures eviction</h3>
+
+<ul>
+<li><strong>Redis:</strong> <code>maxmemory-policy</code> → <code>allkeys-lru</code> (xóa LRU giữa mọi key), <code>volatile-lru</code>, <code>allkeys-lfu</code> (Freq approx — dùng cho hot/cold), <code>volatile-ttl</code>. Redis dùng <strong>approximated LRU</strong> (sample 5 key mặc định, có thể tăng lên 10 để chính xác hơn nhưng tốn CPU) — tiết kiệm CPU, chấp nhận sai số nhỏ.</li>
+<li><strong>Memcached:</strong> <strong>LRU per-slab</strong> — từng slab class có LRU riêng; slab hết sạch thì evict, không cross-slab.</li>
+<li><strong>In-process (Caffeine):</strong> <strong>TinyLFU + segmented LRU (W-TinyLFU)</strong> — gần optimal cho workload có locality, dùng frequency sketch để phân biệt hot/cold. Mention: đây là lý do Caffeine thắng Guava Cache trong benchmark.</li>
+</ul>
+
+<h3 id="concurrency">Concurrency: race giữa các thread cùng MISS</h3>
+
+<p>200 request cùng thấy MISS cùng một lúc → <strong>cùng load DB 200 lần</strong> (thundering herd / stampede). Giải pháp:</p>
+
+<ol>
+<li><strong>Mutex khi rebuild:</strong> <code>SET lock:product:1 token NX PX 5000</code> — chỉ 1 request được rebuild, các request khác poll/sleep ngắn rồi retry cache.</li>
+<li><strong>Singleflight / local debounce:</strong> trong 1 process, gộp các call trùng key thành 1 Promise (Go <code>singleflight</code>, JS <code>Map&lt;key, Promise&gt;</code>).</li>
+<li><strong>TTL jitter:</strong> <code>TTL = 60s ± random(0,10%)</code> → phân tán thời điểm hết hạn, giảm xác suất đồng loạt.</li>
+<li><strong>Probabilistic early expiration (XFetch):</strong> refresh sớm với xác suất <code>1 - sqrt(Δt/TTL)</code> — mỗi request tự quyết định.</li>
+<li><strong>Redlock</strong> (multi-node lock) — có controversy (Martin Kleppmann vs Antirez, 2016); dùng khi <em>thiệt hại của double-build</em> thấp hơn cost của distributed lock.</li>
+</ol>
+
+<h3 id="failure-scalability">Failure handling &amp; scalability</h3>
+
+<ul>
+<li><strong>Redis down →</strong> circuit breaker (Resilience4j) + fallback DB có rate-limit + optional stale local copy.</li>
+<li><strong>Replication lag</strong> (read replica) → stale đọc từ replica: chấp nhận theo SLA hoặc read-your-write routing.</li>
+<li><strong>Redis Cluster:</strong> 16384 <strong>hash slots</strong>, key → <code>CRC16(key) % 16384</code> → slot → node; client-side routing (Jedis/Lettuce Cluster). Resharding = migrate slot.</li>
+<li><strong>Redis Sentinel:</strong> automatic failover + service discovery cho primary-replica.</li>
+<li><strong>Memcached consistent hashing:</strong> node join/leave chỉ remap ~1/n key (không phải toàn bộ, như modulo hashing).</li>
+<li><strong>CDN origin shielding:</strong> 1 edge region "shield" origin, các PoP khác pull từ shield → giảm load origin 10–100x.</li>
+</ul>
+
+<h3 id="benh-kinh-dien">Các bệnh kinh điển của cache (mở rộng cho PART 8)</h3>
+
+<ul>
+<li><strong>Penetration:</strong> request cho id <em>không tồn tại</em> luôn MISS → negative caching + bloom filter (đặt trước cache: "key có <em>có thể</em> tồn tại không?").</li>
+<li><strong>Hot key:</strong> 1 key chiếm 50% traffic → 1 node trong cluster quá tải. Xử lý: local cache 1s + nhân bản key (<code>product:42:{1..N}</code> random) + monitor <code>--hot-keys</code>.</li>
+<li><strong>Big key:</strong> value 50MB → block network (single command chiếm bandwidth), làm timeout cluster failover. Xử lý: split key, hash field, gzip, hoặc lưu reference (id) thay vì object.</li>
+</ul>
+
+<hr>
+
+<h2 id="part-6">PART 6 – Visual Explanation</h2>
+
+<h3 id="so-do-1">Sơ đồ 1 — Kiến trúc 3 lớp cache (flowchart LR)</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart LR
+    C[Client / Browser] --&gt;|HTTP GET /api/products/1| CDN[CDN Edge Cache&lt;br/&gt;TTL 24h · Cache-Control: public]
+    CDN --&gt;|MISS| LB[Load Balancer]
+    LB --&gt; APP[App Server&lt;br/&gt;in-process Caffeine TTL 5s]
+    APP --&gt;|HIT trả về ngay&lt;br/&gt;~0.01ms| C[Client]
+    APP --&gt;|MISS| REDIS[(Redis / Memcached&lt;br/&gt;TTL 60s · ~0.5-1ms)]
+    REDIS --&gt;|HIT| APP
+    REDIS --&gt;|MISS| DB[(DB Primary / Replica&lt;br/&gt;source of truth · 5-50ms)]
+    DB --&gt;|SELECT| REDIS
+    REDIS --&gt;|SET EX 60| REDIS
+    style CDN fill:#1f6feb,stroke:#fff,color:#fff
+    style APP fill:#238636,stroke:#fff,color:#fff
+    style REDIS fill:#9e6a03,stroke:#fff,color:#fff
+    style DB fill:#da3633,stroke:#fff,color:#fff</code></pre>
+
+<p><strong>Giải thích:</strong> mỗi mũi tên HIT là một "lối thoát" càng sớm càng tốt — request dừng ở lớp gần nhất có dữ liệu. Đường đỏ (MISS xuyên tới DB) là đường <em>tốn tiền</em>: mục tiêu kiến trúc là biến 95% request thành HIT ở lớp CDN/Redis. <strong>Atomicity:</strong> <code>SET EX 60</code> là single command → atomic (không thể có phiên bản "đã set nhưng chưa có TTL" — TTL gắn trong chính command).</p>
+
+<h3 id="so-do-2">Sơ đồ 2 — Cache-aside sequence (kèm nhánh Redis down)</h3>
+
+<pre class="mermaid"><code class="language-mermaid">sequenceDiagram
+    participant App as App Server
+    participant Cache as Redis
+    participant DB as PostgreSQL
+    App-&gt;&gt;Cache: GET product:1
+    alt HIT
+        Cache--&gt;&gt;App: JSON (0.6ms)
+        App--&gt;&gt;Client: 200 OK
+    else MISS
+        Cache--&gt;&gt;App: nil
+        App-&gt;&gt;DB: SELECT * FROM products WHERE id=1
+        DB--&gt;&gt;App: row (40ms)
+        App-&gt;&gt;Cache: SET product:1 json EX 60
+        Cache--&gt;&gt;App: OK
+        App--&gt;&gt;Client: 200 OK
+    else Redis down (timeout)
+        Cache--xApp: ConnectionError
+        Note over App: circuit breaker mở, log WARN
+        App-&gt;&gt;DB: SELECT ... (fallback, rate-limited)
+        DB--&gt;&gt;App: row
+        App--&gt;&gt;Client: 200 OK (slow nhưng không fail)
+    end</code></pre>
+
+<p><strong>Giải thích:</strong> nhánh <code>else Redis down</code> là phần tạo nên <em>tính production</em> của pattern — cache chết không được phép kéo sập API. Lưu ý: ghi cache (<code>SET</code>) xảy ra <em>sau</em> DB read → có race window nhỏ 2 thread cùng load (giải pháp ở PART 5).</p>
+
+<h3 id="so-do-3">Sơ đồ 3 — Quyết định chọn công nghệ (flowchart TD)</h3>
+
+<pre class="mermaid"><code class="language-mermaid">flowchart TD
+    Q1{Cần data structure phức tạp&lt;br/&gt;sorted set / pub-sub / persistence?} --&gt;|Có| REDIS[Redis]
+    Q1 --&gt;|Không, chỉ string value&lt;br/&gt;đơn giản, đa luồng, rẻ?| Q2{Infra đã có Memcached&lt;br/&gt;hoặc team rành?}
+    Q2 --&gt;|Có| MEM[Memcached]
+    Q2 --&gt;|Không| REDIS
+    Q3{Nội dung static / public&lt;br/&gt;cùng cho mọi user?} --&gt;|Có| CDN[CDN shared cache]
+    Q3 --&gt;|Không — user-specific&lt;br/&gt;/ private| Q4{Cần sub-ms latency&lt;br/&gt;và dữ liệu nhỏ?}
+    Q4 --&gt;|Có| LOCAL[In-process: Caffeine]
+    Q4 --&gt;|Không| REDIS
+    style REDIS fill:#9e6a03,color:#fff
+    style MEM fill:#238636,color:#fff
+    style CDN fill:#1f6feb,color:#fff
+    style LOCAL fill:#6e40c9,color:#fff</code></pre>
+
+<p><strong>Giải thích:</strong> câu hỏi <em>đầu tiên</em> luôn là data model (Redis vs Memcached), <em>thứ hai</em> là privacy/sharing (CDN chỉ cho public). Chọn sai nhánh = vận hành phức tạp vô ích (ví dụ: dùng Redis cluster cho cache HTML fragment thuần string = overkill).</p>
+
+<h3 id="so-do-4">Sơ đồ 4 — Stack nhiều lớp với TTL giảm dần</h3>
+
+<div class="cache-stack" style="font-family:sans-serif;max-width:520px">
+  <div style="background:#1f6feb;color:#fff;padding:12px;border-radius:8px 8px 0 0"
+       title="Edge cache: cùng URL = cùng nội dung cho mọi user">
+    CDN Edge — <b>TTL 24h</b> · offload ~90% traffic static
+  </div>
+  <div style="background:#238636;color:#fff;padding:12px;margin-top:4px"
+       title="Mỗi JVM/node 1 bản riêng, không network">
+    In-process (Caffeine) — <b>TTL 5s</b> · ~0 network RTT
+  </div>
+  <div style="background:#9e6a03;color:#fff;padding:12px;margin-top:4px"
+       title="Một nguồn chung cho mọi instance — nhất quán giữa các node">
+    Redis / Memcached — <b>TTL 60s</b> · 0.5–1ms · shared
+  </div>
+  <div style="background:#da3633;color:#fff;padding:12px;margin-top:4px;border-radius:0 0 8px 8px"
+       title="Source of truth — luôn đúng, luôn chậm nhất">
+    DB — source of truth · 5–50ms
+  </div>
+  <p style="font-size:13px;color:var(--muted);margin-top:8px">
+    Nguyên tắc: TTL giảm dần khi xuống dưới. Càng gần client càng sống lâu;
+    càng gần DB càng phải freshest. Hover từng lớp để xem lý do tồn tại.
+  </p>
+</div>
+
+<p><strong>Giải thích:</strong> tại sao vẽ <em>dọc giảm dần</em> — dữ liệu cũ ở tầng dưới mà tầng trên còn sống lâu = "poison cache" (CDN giữ giá cũ 24h dù Redis đã refresh). Sơ đồ trực quan hóa invariant: <strong>TTL[CDN] ≥ TTL[Redis] ≥ TTL[local]</strong> <em>chỉ đúng khi</em> invalidation event có thể xuyên thấu mọi lớp — đó chính là chủ đề Lesson 19.</p>
+
+<h3 id="so-do-5">Sơ đồ 5 — So sánh latency (xychart)</h3>
+
+<pre class="mermaid"><code class="language-mermaid">xychart-beta
+    title "Latency typical theo lớp cache (ms, log-scale approx)"
+    x-axis [In-process, Redis, Memcached, CDN edge, DB]
+    y-axis "ms" 0 --&gt; 50
+    bar [0.01, 1, 0.5, 25, 20]</code></pre>
+
+<p><strong>Giải thích:</strong> chú ý Redis và Memcached <em>gần bằng nhau</em> (~0.5–1ms) — khác biệt giữa chúng không nằm ở latency mà ở <strong>data model &amp; operational model</strong> (PART 9). CDN chậm hơn Redis nhưng vẫn offload được phần lớn traffic vì <em>nó nằm ngoài datacenter</em> — mỗi HIT ở CDN tiết kiệm cả RTT lẫn load toàn bộ stack bên dưới.</p>
+
+<hr>
+
+<h2 id="part-7">PART 7 – Real-World Engineering</h2>
+
+<h3 id="case-1">Case 1 — E-commerce flash-sale (production-grade)</h3>
+
+<p><strong>Kiến trúc đọc product detail:</strong></p>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Lớp</th><th>Nội dung</th><th>TTL</th><th>Invalidation</th></tr></thead>
+<tbody>
+<tr><td>CDN</td><td>HTML shell + JSON catalog tĩnh</td><td>5 phút (<code>s-maxage=300</code>)</td><td>Purge URL khi deploy</td></tr>
+<tr><td>Redis</td><td><code>product:{id}</code> (cache-aside)</td><td>60s + jitter</td><td>Pub/Sub event <code>product.updated</code> khi admin sửa</td></tr>
+<tr><td>App local</td><td>Chỉ reference data (danh mục ngành hàng)</td><td>30s</td><td>Đọc lại khi pub/sub báo đổi</td></tr>
+<tr><td>DB</td><td>Source of truth</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Kết quả đo được (minh họa — tự verify bằng script PART 3 + k6):</strong></p>
+
+<ul>
+<li>DB load: <strong>giảm 94%</strong> (từ 12k query/s xuống ~720/s)</li>
+<li>p99: <strong>180ms → 6ms</strong> (HIT path)</li>
+<li>Hit ratio: <strong>96%</strong> ổn định; miss spike chỉ trong 60s đầu (cold start)</li>
+<li>Metrics phải lên dashboard: <code>hit_ratio</code>, <code>miss_latency_p99</code>, <code>evicted_keys</code>, <code>expired_keys</code>, DB QPS</li>
+</ul>
+
+<h3 id="case-2">Case 2 — High-traffic API: Leaderboard bằng Redis Sorted Set</h3>
+
+<pre><code class="language-bash">ZADD leaderboard 9850 "user:42"        # O(log N)
+ZREVRANGE leaderboard 0 9 WITHSCORES   # top 10, O(log N + M)</code></pre>
+
+<p>So sánh nếu làm bằng SQL mỗi request: <code>SELECT ... ORDER BY score DESC LIMIT 10</code> — cần index, sort 10k rows, network roundtrip, connection pool. Với Redis: <strong>in-memory, không lock, O(log N)</strong>, và pub/sub để push cập nhật real-time cho client. Đây là lý do "leaderboard" là canonical example của Redis — <strong>chọn công nghệ theo data structure cần dùng</strong> (sorted set), không theo trend.</p>
+
+<h3 id="case-3">Case 3 — CDN cho static assets (CloudFront/Fastly style)</h3>
+
+<pre><code class="language-http"># Asset có hash trong filename -&gt; immutable, cache 1 năm
+Cache-Control: public, max-age=31536000, immutable
+
+# HTML shell -&gt; luôn revalidate để lấy version mới
+Cache-Control: no-cache
+
+# Catalog API -&gt; stale-while-revalidate: trả ngay bản cũ, refresh nền
+Cache-Control: public, max-age=60, stale-while-revalidate=300</code></pre>
+
+<p>Sau mỗi deploy: <strong>purge API</strong> (<code>/*</code> hoặc theo path) — nhưng <em>không purge</em> asset hash (chúng đã khác URL). Bài học: <strong>cache key = URL</strong>; đổi filename hash = tự invalidate, pattern "cache busting" rẻ nhất mà không cần purge.</p>
+
+<h3 id="quyetch-dinh-production">Quyết định production thật</h3>
+
+<p>Chọn <strong>Redis</strong> khi: cần TTL + data structure (sorted set/hash) + pub/sub invalidate + persistence (chống avalanche khi restart). Chọn <strong>Memcached</strong> khi: workload chỉ string-value thuần (HTML fragment cache kiểu cũ), infra đã có Memcached cluster, team muốn operational đơn giản. Cấu hình Redis production cơ bản:</p>
+
+<pre><code class="language-bash">maxmemory 8gb
+maxmemory-policy allkeys-lru
+latency-monitor-threshold 100  # theo dõi command &gt;= 100ms
+appendonly everysec        # AOF chống mất data khi crash
+requirepass &lt;secret&gt;       # bắt buộc — xem Failure #8</code></pre>
+
+<hr>
+
+<h2 id="part-8">PART 8 – Failure Scenarios</h2>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>#</th><th>Lỗi</th><th>Triệu chứng</th><th>Nguyên nhân</th><th>Phát hiện</th><th>Xử lý</th></tr></thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>Cache stampede / thundering herd</strong></td>
+  <td>DB QPS spike ngay sau TTL hết của hot key; 10k request cùng MISS</td>
+  <td>Nhiều client rebuild đồng loạt khi key hot hết hạn</td>
+  <td>Metric <code>expired</code> + DB QPS correlation; log MISS burst</td>
+  <td>Mutex <code>SET NX PX</code> khi rebuild; TTL jitter ±10%; probabilistic refresh; refresh-ahead</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>Cache penetration</strong></td>
+  <td>Request cho id không tồn tại luôn MISS, luôn chạm DB</td>
+  <td>Key không tồn tại không bao giờ được cache</td>
+  <td>Log dãy MISS cùng key lạ; DB query cho id 404</td>
+  <td>Negative caching TTL 30s; Bloom filter; validate input</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>Cache avalanche</strong></td>
+  <td>Toàn bộ cache trống sau restart; p99 spike kéo dài</td>
+  <td>(a) Redis restart không persistence; (b) 10k key cùng TTL</td>
+  <td><code>keys</code> đột ngột ≈ 0 sau deploy; hit ratio ~0</td>
+  <td>AOF/RDB; warm-up script khi deploy; TTL phân tán ngay từ đầu</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>Stale data</strong></td>
+  <td>User sửa giá nhưng 60s vẫn thấy giá cũ → complaint</td>
+  <td>Không invalidate khi write; hoặc TTL quá dài</td>
+  <td>Log so sánh cache vs DB (sample); user report</td>
+  <td>Event-driven invalidate; version key → Lesson 19</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><strong>Hot key / big key</strong></td>
+  <td>1 node cluster quá tải; network timeout với key 50MB</td>
+  <td>1 key 50% traffic; value quá lớn</td>
+  <td><code>redis-cli --hot-keys</code>; <code>MEMORY USAGE</code>; node CPU lệch</td>
+  <td>Split key; local cache 1s; nhân bản key; compress; lưu reference</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><strong>Redis down / pool exhausted</strong></td>
+  <td>App timeout hàng loạt, 5xx spike</td>
+  <td>Redis crash; connection pool hết; network partition</td>
+  <td>Health check fail; <code>INFO clients</code>; circuit breaker metric</td>
+  <td>Circuit breaker + fallback DB rate-limited; graceful degradation; stale local copy</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><strong>Serialization bug</strong></td>
+  <td>Miss liên tục dù data không đổi; hoặc parse lỗi runtime</td>
+  <td>JSON field order/schema đổi; non-deterministic serializer</td>
+  <td>Log <code>SerializationException</code>; hit ratio drop sau deploy</td>
+  <td>Schema version prefix; stable serializer; coi deserialize lỗi = MISS</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><strong>Security: Redis expose ra public internet</strong></td>
+  <td>Redis bị SCAN/FLUSHALL từ internet</td>
+  <td>Không auth, bind 0.0.0.0</td>
+  <td>Log command lạ; <code>INFO clients</code> unknown IP</td>
+  <td><code>requirepass</code>/ACL, bind nội bộ, TLS, IAM/auth proxy</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Cách verify tổng thể (fault injection):</strong></p>
+
+<pre><code class="language-bash">docker stop redis-l18            # -&gt; app phải fallback, không 5xx
+k6 run --vus 100 --duration 10s load.js   # load test hit ratio/p99
+redis-cli --latency              # RTT tới Redis
+redis-cli INFO stats | grep keyspace      # hit/miss ratio
+redis-cli MEMORY USAGE product:1          # phát hiện big key</code></pre>
+
+<hr>
+
+<h2 id="part-9">PART 9 – Engineering Trade-offs</h2>
+
+<h3 id="bang-so-sanh">Bảng so sánh chính</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Solution</th><th>Advantages</th><th>Disadvantages</th><th>Complexity</th><th>Performance</th><th>Operational cost</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td><strong>Cache-aside (lazy)</strong></td><td>Đơn giản, app kiểm soát, chỉ load khi cần</td><td>Stale window, cold start, penetration</td><td>Thấp</td><td>HIT rất nhanh</td><td>Thấp</td><td>Đọc nhiều, chấp nhận stale vài giây (product catalog)</td></tr>
+<tr><td><strong>Read-through</strong></td><td>Code app gọn, tập trung logic load</td><td>Khó thấy DB load, khó debug</td><td>Trung bình</td><td>Tương đương cache-aside</td><td>Thấp</td><td>Service cache riêng</td></tr>
+<tr><td><strong>Write-through</strong></td><td>Data luôn đúng sau write, ít stale</td><td>Write chậm, ghi cả DB lẫn cache</td><td>Trung bình</td><td>Write tăng latency</td><td>Trung bình</td><td>Tài chính, inventory</td></tr>
+<tr><td><strong>Write-behind</strong></td><td>Write cực nhanh (buffer)</td><td>Có thể mất data khi crash, phức tạp</td><td>Cao</td><td>Write nhanh nhất</td><td>Trung bình</td><td>Analytics, logging</td></tr>
+<tr><td><strong>CDN (shared/public)</strong></td><td>Offload lớn nhất, latency edge thấp</td><td>Khó invalidate, không dùng cho private data</td><td>Thấp–TB</td><td>Giảm tải origin 90%+</td><td>Trung bình (bandwidth)</td><td>Static/semi-static public content</td></tr>
+<tr><td><strong>In-process (Caffeine)</strong></td><td>0 network RTT</td><td>Mỗi instance 1 bản, stampede đa node</td><td>Thấp</td><td>Nhanh nhất</td><td>Rất thấp</td><td>Reference data nhỏ, đổi ít</td></tr>
+<tr><td><strong>Redis</strong></td><td>Data structure + TTL + pub/sub + cluster</td><td>Phức tạp hơn, cần HA</td><td>Trung bình</td><td>~0.5–1ms</td><td>Trung bình (RAM)</td><td>Đa mục đích</td></tr>
+<tr><td><strong>Memcached</strong></td><td>Đa luồng, đơn giản, ổn định</td><td>Không persistence, chỉ string</td><td>Thấp</td><td>~0.5ms, linear scale</td><td>Thấp</td><td>Object cache thuần, infra sẵn Memcached</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="redis-vs-memcached">Bảng bổ sung — Redis vs Memcached chi tiết</h3>
+
+<div class="table-scroll">
+<table>
+<thead><tr><th>Tiêu chí</th><th>Redis</th><th>Memcached</th></tr></thead>
+<tbody>
+<tr><td>Data model</td><td>String, List, Set, Hash, Sorted Set, Stream...</td><td>Chỉ string/bytes (slab)</td></tr>
+<tr><td>Persistence</td><td>RDB + AOF</td><td>Không có</td></tr>
+<tr><td>Pub/Sub + Lua script</td><td>Có (dùng cho invalidate, atomic counter)</td><td>Không</td></tr>
+<tr><td>Cluster / HA</td><td>Cluster (16384 slots) + Sentinel</td><td>Consistent hashing (client-side)</td></tr>
+<tr><td>Mô hình thread</td><td>Single-threaded command (atomic free)</td><td>Multi-threaded per core</td></tr>
+<tr><td>Memory efficiency</td><td>Higher overhead/entry, nhiều tính năng</td><td>Slab allocator — ít overhead cho value cố định</td></tr>
+<tr><td>Best use-case</td><td>Leaderboard, session, rate-limit, cache đa dạng</td><td>HTML fragment cache, object cache thuần</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Nguyên tắc chọn:</strong> <em>data structure quyết định trước, operational preference quyết định sau.</em> Không chọn Memcached chỉ vì "nó nhanh hơn" — benchmark cho thấy ~ngang bằng cho workload string.</p>
+
+<hr>
+
+<h2 id="part-10">PART 10 – Hands-on Labs</h2>
+
+<h3 id="lab-1">LAB 1 (core) — Xây Cache-Aside Product API bằng Node.js + Redis</h3>
+
+<p><strong>Problem:</strong> API sản phẩm chậm (40ms/query), cần cache-aside TTL 60s + đo hit ratio.</p>
+
+<p><strong>Requirements:</strong> key <code>product:{id}</code>; TTL; fallback khi Redis down (try/catch); log HIT/MISS + latency; negative caching.</p>
+
+<p><strong>Starter code (TODO phần cache):</strong></p>
+
+<pre><code class="language-typescript">import Redis from "ioredis";
+const redis = new Redis({ host: "127.0.0.1", port: 6379, maxRetriesPerRequest: 1 });
+
+async function dbGetProduct(id: string) {
+  await new Promise((r) =&gt; setTimeout(r, 40)); // mock DB 40ms
+  return id === "1" ? { id: 1, name: "Áo thun", price: 199000 } : null;
+}
+
+export async function getProduct(id: string) {
+  const key = `product:${id}`;
+  // TODO 1: GET key; nếu HIT -&gt; parse + return (phân biệt "NULL" negative)
+  // TODO 2: MISS -&gt; dbGetProduct -&gt; SET key JSON EX 60 (hoặc SET "NULL" EX 30)
+  // TODO 3: try/catch quanh Redis để fallback DB khi Redis chết
+  throw new Error("TODO");
+}</code></pre>
+
+<p><strong>Tasks:</strong> (1) hoàn thành cache-aside; (2) script benchmark 1000 req in hit ratio/p50/p99; (3) thêm negative caching.</p>
+
+<p><strong>Expected behavior:</strong> lần đầu MISS (~41ms), các lần sau HIT &lt;2ms; sau <code>redis-cli DEL product:1</code> → MISS lại.</p>
+
+<p><strong>Test cases:</strong></p>
+<ul>
+<li>Hit ratio ≥90% với 95% request lặp cùng id.</li>
+<li><code>docker stop redis</code> → vẫn trả data từ DB (fallback) trong &lt;100ms, không throw ra client.</li>
+<li>TTL hết (đặt <code>EX 2</code> để test nhanh) → tự reload từ DB.</li>
+</ul>
+
+<p><strong>Hints:</strong> <code>SET key value EX 60</code>; <code>JSON.stringify/parse</code>; đo bằng <code>performance.now()</code>.</p>
+
+<p><strong>Acceptance:</strong> benchmark output đúng format (hit ratio, p50, p99), 3/3 test pass.</p>
+
+<p><strong>Extension:</strong> thêm jitter random cho TTL: <code>EX 60 + Math.floor(Math.random()*12 - 6)</code>.</p>
+
+<h3 id="lab-2">LAB 2 (gần production) — Flash-sale API: Redis hot-path + chống stampede</h3>
+
+<p><strong>Problem:</strong> 50k req/s vào <code>GET /flash-sale/stock/{sku}</code>, chỉ 1 SKU hot, DB không chịu nổi.</p>
+
+<p><strong>Requirements:</strong> (a) local Caffeine cache 1s trước Redis (2 lớp); (b) singleflight: chỉ 1 request rebuild, các request khác chờ; (c) TTL jitter ±20%; (d) metric hit ratio per layer.</p>
+
+<p><strong>Starter code (Node.js/Express — Java dùng Caffeine <code>LoadingCache</code> tương tự):</strong></p>
+
+<pre><code class="language-typescript">import Redis from "ioredis";
+const redis = new Redis({ port: 6379 });
+const inflight = new Map&lt;string, Promise&lt;number&gt;&gt;(); // singleflight
+
+let dbQueryCount = 0;
+async function dbGetStock(sku: string): Promise&lt;number&gt; {
+  dbQueryCount++;
+  await new Promise((r) =&gt; setTimeout(r, 30));
+  return 100;
+}
+
+export async function getStockWithSingleflight(sku: string): Promise&lt;number&gt; {
+  const key = `stock:${sku}`;
+  // TODO 1: local cache (Map với expiresAt = Date.now() + 1000)
+  // TODO 2: nếu inflight.has(key) -&gt; await promise đó (chỉ 1 DB call)
+  // TODO 3: nếu không -&gt; tạo promise dbGetStock + SET redis (jitter), put vào inflight
+  // TODO 4: finally: inflight.delete(key)
+  throw new Error("TODO");
+}</code></pre>
+
+<p><strong>Tasks:</strong> viết <code>getStockWithSingleflight</code>; chạy load test (autocannon/k6 10s); chứng minh DB được query &lt;10 lần thay vì 1000.</p>
+
+<p><strong>Test:</strong></p>
+<ul>
+<li>100 request đồng thời cùng key → <strong>chỉ 1 DB call</strong> (assert <code>dbQueryCount</code>).</li>
+<li>Kill Redis giữa chừng → local cache vẫn phục vụ trong 1s.</li>
+<li>2-layer hit ratio &gt;95%, không request nào fail.</li>
+</ul>
+
+<p><strong>Acceptance:</strong> log chứng minh "chỉ 1 query DB xảy ra"; load test 0 error.</p>
+
+<p><strong>Extension:</strong> đổi sang Redis Lua script cho counter tồn kho:</p>
+
+<pre><code class="language-lua">-- atomic: nếu stock &gt; 0 thì trừ 1, trả về stock mới
+local s = tonumber(redis.call('GET', KEYS[1]) or '0')
+if s &gt; 0 then redis.call('DECR', KEYS[1]) return s - 1 end
+return -1</code></pre>
+
+<h3 id="lab-3">LAB 3 (CDN config) — Cấu hình HTTP caching cho static + API</h3>
+
+<p><strong>Problem:</strong> asset 2MB tải lại mỗi trang; API JSON bị cache nhầm khi user login.</p>
+
+<p><strong>Tasks (Node.js middleware):</strong></p>
+
+<pre><code class="language-typescript">import { Router } from "express";
+const router = Router();
+
+// Asset có hash filename -&gt; immutable 1 năm
+router.use("/static", (req, res, next) =&gt; {
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  next();
+});
+
+// User-specific -&gt; KHÔNG bao giờ shared cache lưu
+router.get("/api/me", (req, res) =&gt; {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(req.user);
+});
+
+// Catalog public -&gt; stale-while-revalidate
+router.get("/api/catalog", (req, res) =&gt; {
+  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+  res.json(catalog);
+});
+
+// Purge endpoint (giả lập CDN API)
+router.post("/admin/purge", async (req, res) =&gt; {
+  await cdn.purge(req.body.paths); // ví dụ: ["https://cdn.example.com/api/catalog*"]
+  res.json({ purged: req.body.paths });
+});</code></pre>
+
+<p><strong>Test:</strong> request <code>/static/app.abc123.js</code> 2 lần → lần 2 mock cache layer trả <code>X-Cache: HIT</code>; response <code>/api/me</code> <strong>không</strong> được cache (unit test assert header <code>private, no-store</code> — nếu sai → fail).</p>
+
+<p><strong>Extension (signed URL cho file private):</strong></p>
+
+<pre><code class="language-http">GET /media/report.pdf?expires=1735689600&amp;sig=&lt;HMAC-SHA256(secret, path+expires)&gt;</code></pre>
+
+<p>CDN verify <code>sig</code> + <code>expires</code> trước khi serve → không cần app roundtrip, file vẫn private.</p>
+
+<p><strong>Acceptance:</strong> 3 header đúng cho 3 loại nội dung; test <code>X-Cache</code> pass; signed URL verify đúng/sai chữ ký.</p>
+
+<hr>
+
+<h2 id="part-11">PART 11 – Staff Engineer Perspective</h2>
+
+<p><strong>Senior cần gì:</strong> implement được cache-aside đúng (key naming, TTL, fallback), set TTL hợp lý theo SLA business, đọc được metric hit ratio/latency, tránh được các failure mode cơ bản (penetration, stampede). Senior làm <em>tốt cái đã biết</em>.</p>
+
+<p><strong>Staff cần sâu hơn:</strong></p>
+<ul>
+<li>Thiết kế <strong>multi-layer cache nhất quán</strong> — TTL giảm dần, invalidation phải xuyên thấu mọi lớp (CDN purge + Redis DEL + local expire cùng event).</li>
+<li>Chọn Redis vs Memcached <strong>bằng data</strong> (volume, data structure, team ops), không bằng trend hay bài blog.</li>
+<li><strong>Capacity planning:</strong> RAM cho cache + replication overhead + eviction headroom (~20–30% trống để eviction hoạt động không thrash); cost RAM cloud vs instance DB lớn hơn — tính bằng tiền, không bằng cảm tính.</li>
+<li><strong>Hot key mitigation</strong> và <strong>zero-downtime cache migration</strong> (double-write/phase shift khi đổi key namespace hoặc đổi engine).</li>
+<li>Quan hệ giữa <strong>invalidation và consistency</strong> — mở bài cho Lesson 19.</li>
+<li>Đánh giá <strong>rủi ro business khi stale</strong>: giá sai 60 giây = mất tiền thật; tin tức cũ 60 giây = ổn. TTL không phải con số kỹ thuật thuần — nó là câu hỏi <em>P&amp;L</em>.</li>
+</ul>
+
+<p><strong>Principal quan tâm chiến lược:</strong></p>
+<ul>
+<li>Cache là <strong>infra dùng chung nhiều team</strong> → standardized key namespace, TTL policy, ownership rõ ràng (ai sở hữu <code>product:*</code>? ai được purge?).</li>
+<li><strong>Cost &amp; make-vs-buy:</strong> ElastiCache/Managed Redis vs self-host — operational burden vs control.</li>
+<li><strong>Privacy:</strong> cache nào được phép chứa dữ liệu user nhạy cảm (GDPR: TTL, encryption, region).</li>
+<li><strong>SLA staleness theo domain:</strong> real-time trading cần ms, catalog có thể 60s — định nghĩa <em>rõ ràng</em> trước khi build.</li>
+<li><strong>Tránh distributed system phức tạp không cần</strong> — giữ đơn giản khi team nhỏ; complexity phải được trả bằng tiền, không bằng hype.</li>
+</ul>
+
+<p><strong>Câu hỏi quyết định (không phải checklist):</strong></p>
+<ul>
+<li><em>"Ai sở hữu key namespace này, và ai được quyền purge nó?"</em></li>
+<li><em>"Điều gì xảy ra khi Redis mất 5 phút — user thấy gì, DB chịu gì?"</em></li>
+<li><em>"Stale 60 giây ảnh hưởng P&amp;L bao nhiêu? 600 giây thì sao?"</em></li>
+</ul>
+
+<hr>
+
+<h2 id="part-12">PART 12 – Knowledge Assessment</h2>
+
+<p><em>(Không có đáp án trong bài — tự suy luận, đối chiếu với code và sơ đồ bạn đã đọc.)</em></p>
+
+<h3 id="cau-hieu-biet">5 câu hiểu biết</h3>
+<ol>
+<li>Giải thích nguyên lý cache-aside và vì sao nó được gọi là <em>"lazy loading"</em>; so sánh với read-through.</li>
+<li>Liệt kê 5 khác biệt cốt lõi giữa Redis và Memcached, và chọn cái nào cho leaderboard cần sorted set — vì sao?</li>
+<li>TTL 60s nghĩa là gì về phương diện stale data? Hậu quả nếu toàn bộ key cùng TTL?</li>
+<li>CDN hoạt động ở layer nào của HTTP, và tại sao <code>Cache-Control: private</code> không được shared cache lưu?</li>
+<li>Vì sao Redis được mô tả là single-threaded nhưng vẫn xử lý hàng trăm nghìn ops/giây?</li>
+</ol>
+
+<h3 id="cau-phan-tich">3 câu phân tích tình huống</h3>
+<ol start="6">
+<li>Flash-sale: 10k request trùng key vừa hết TTL — phân tích điều gì xảy ra nếu không có mitigation, và đề xuất tối thiểu 2 kỹ thuật.</li>
+<li>Hệ thống có hit ratio 40% dù dữ liệu đọc 95% là lặp — liệt kê 5 nguyên nhân có thể (key sai, TTL quá ngắn, serialization, phân mảnh key, write invalidate liên tục) và cách chẩn đoán từng cái bằng metric/log.</li>
+<li>Sau khi thêm CDN, user báo <em>"thấy giá cũ 30 phút"</em> — truy nguyên từ header nào, cache key nào, và cách purge đúng mà không ảnh hưởng user khác.</li>
+</ol>
+
+<h3 id="cau-thiet-ke">2 câu thiết kế hệ thống</h3>
+<ol start="9">
+<li>Thiết kế cache nhiều lớp cho API tin tức 50k req/s (bài viết, feed): chọn công nghệ từng lớp, TTL, invalidation khi editor publish, cách đo hit ratio; vẽ sơ đồ và nêu trade-off.</li>
+<li>Thiết kế hệ thống cache cho session/auth token phân tán đa-region: yêu cầu invalidate tức khi logout, chống hot key, tolerable stale — chọn Redis architecture (cluster/sentinel/global replication) và giải thích failure mode.</li>
+</ol>
+
+<h3 id="cau-tong-hop">1 bài tổng hợp</h3>
+<ol start="11">
+<li><strong>From-scratch:</strong> từ service product đơn giản (DB + API), nâng cấp dần qua 3 phase — (a) thêm Redis cache-aside, (b) thêm CDN, (c) chống stampede + multi-layer — với mỗi phase: thay đổi code, metric trước/sau, rủi ro mới phát sinh, và câu hỏi <em>"khi nào nên ngừng thêm cache?"</em></li>
+</ol>
+
+<hr>
+
+<h2 id="part-13">PART 13 – Flashcards</h2>
+
+<div class="flashcard">
+  <div class="q">Q: Cache-aside là gì?</div>
+  <div class="a">A: App tự kiểm soát: check cache → miss thì load DB → ghi cache; source of truth vẫn là DB.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Khác biệt TTL và eviction policy?</div>
+  <div class="a">A: TTL = hạn sống theo thời gian; eviction = cách chọn key xóa khi hết RAM (LRU/LFU/volatile-*).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Redis vs Memcached — 3 điểm khác chính?</div>
+  <div class="a">A: Redis có data structure + persistence + pub/sub; Memcached đa luồng, chỉ string, không persistence; Redis single-threaded command processing.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Cache stampede khác thundering herd thế nào?</div>
+  <div class="a">A: Cùng bản chất (nhiều client rebuild đồng loạt khi key hot hết hạn); stampede nhấn mạnh việc rebuild làm overload DB/origin.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Vì sao cần negative caching?</div>
+  <div class="a">A: Chặn cache penetration — request cho resource không tồn tại không được tính lại mỗi lần.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: CDN cache key gồm những gì?</div>
+  <div class="a">A: Thường là URL (host + path + query), có thể vary theo header (Accept-Encoding, cookie); thay đổi cache key → cache riêng biệt.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Khi Redis down, behavior đúng của app?</div>
+  <div class="a">A: Graceful degradation — fallback DB có rate-limit/circuit breaker, không crash, log cảnh báo, có thể dùng stale local copy.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Phân biệt HIT ratio và invalidation?</div>
+  <div class="a">A: HIT ratio đo hiệu quả đọc; invalidation đảm bảo tính đúng đắn khi dữ liệu nguồn đổi — cao hit ratio không có nghĩa dữ liệu đúng.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Vì sao TTL nên có jitter?</div>
+  <div class="a">A: Phân tán thời điểm hết hạn của các key hot, tránh cùng lúc một loạt miss (chống avalanche/stampede).</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<div class="flashcard">
+  <div class="q">Q: Khi nào chọn Memcached thay Redis?</div>
+  <div class="a">A: Khi workload chỉ cần cache string value đơn giản, infra đã có Memcached, không cần persistence/pub-sub/data structure — tối giản vận hành.</div>
+  <button class="toggle" type="button">Hiện đáp án</button>
+</div>
+
+<hr>
+
+<h2 id="part-14">PART 14 – Summary &amp; Completion Criteria</h2>
+
+<h3 id="core-concepts">Core concepts</h3>
+<ul>
+<li>Cache patterns: <strong>cache-aside / read-through / write-through / write-behind / refresh-ahead</strong>.</li>
+<li>Multi-layer: <strong>CDN → in-process → distributed (Redis/Memcached) → DB</strong> với TTL giảm dần.</li>
+<li><strong>Redis vs Memcached vs CDN</strong> — chọn theo data model và privacy, không theo hype.</li>
+<li><strong>TTL + eviction</strong> (LRU/LFU/volatile-*), <strong>approximated LRU</strong>.</li>
+<li>Failure modes: <strong>stampede, penetration, avalanche, hot key, big key, stale, serialization, security</strong>.</li>
+<li><strong>Graceful degradation</strong> và metrics: <strong>hit ratio, p99, keyspace_hits/misses, expired keys</strong>.</li>
+</ul>
+
+<h3 id="takeaways">Takeaways</h3>
+<ol>
+<li><strong>Cache là bản sao có thể sai</strong> — "the hard part is invalidation" (dẫn đến Lesson 19).</li>
+<li><strong>Luôn có fallback khi cache chết</strong> — cache tăng tốc, không phải điều kiện tiên quyết.</li>
+<li><strong>TTL phân tán</strong> (jitter), không để đồng loạt — chống avalanche/stampede.</li>
+<li><strong>Đo trước khi tối ưu</strong> — hit ratio là metric quan trọng nhất; p99 quyết định SLA.</li>
+<li><strong>Chọn công nghệ theo data structure cần dùng</strong> — sorted set → Redis; fragment HTML thuần → Memcached; content public → CDN.</li>
+</ol>
+
+<h3 id="checklist">Checklist tự đánh giá</h3>
+<ul class="checklist">
+<li>Mô tả được data flow 3 lớp (CDN → local → distributed → DB) và TTL giảm dần.</li>
+<li>Chạy được Lab 1 (benchmark hit ratio/p50/p99) và Lab 2 (singleflight chứng minh chỉ 1 DB call).</li>
+<li>Giải thích được khi nào dùng Redis vs Memcached vs CDN (chọn bằng câu hỏi data model).</li>
+<li>Chỉ ra 4 failure mode + mitigation (stampede, penetration, avalanche, hot key).</li>
+<li>Viết được <code>Cache-Control</code> đúng cho 3 loại nội dung (static immutable / private no-store / public SWR).</li>
+<li>Trả lời được câu assessment 6–11 (tự chấm theo suy luận, đáp án không có trong bài).</li>
+</ul>
+
+<h3 id="lien-he-bai-sau">Liên hệ bài sau</h3>
+<p><strong>Lesson 19 — Cache Invalidation Strategies and Pitfalls:</strong> write-through vs cache-aside invalidation, event-driven purge, dual-write problem, <em>"who deletes the cache"</em> ownership. Bài 18 dựng được cache <em>đúng cấu trúc</em>; Bài 19 giữ cho cache <em>đúng sự thật</em>.</p>
+
+<hr>
+
+<h2 id="tai-lieu-tham-khao">Tài liệu tham khảo</h2>
+
+<ul>
+<li>Redis documentation — Data types, Persistence (RDB/AOF), Eviction policies, Redis Cluster (16384 hash slots): <a href="https://redis.io/docs/latest/" target="_blank" rel="noopener">https://redis.io/docs/latest/</a></li>
+<li>Memcached — Protocol specification &amp; wiki (multi-threaded, slab allocator, CAS): <a href="https://github.com/memcached/memcached/wiki" target="_blank" rel="noopener">https://github.com/memcached/memcached/wiki</a></li>
+<li>RFC 9111 — HTTP Caching (<code>Cache-Control</code>, <code>Vary</code>, shared vs private cache): <a href="https://datatracker.ietf.org/doc/html/rfc9111" target="_blank" rel="noopener">https://datatracker.ietf.org/doc/html/rfc9111</a></li>
+<li>Martin Kleppmann — <em>Designing Data-Intensive Applications</em>, chương Caching &amp; cache invalidation: <a href="https://dataintensive.net/" target="_blank" rel="noopener">https://dataintensive.net/</a></li>
+<li>Google SRE Book — Chapter 5: Avoiding Overload (latency percentiles, caching): <a href="https://sre.google/sre-book/avoiding-overload/" target="_blank" rel="noopener">https://sre.google/sre-book/avoiding-overload/</a></li>
+<li>Redis Labs / AWS engineering blogs — scaling Redis (hot keys, cluster): <a href="https://aws.amazon.com/blogs/database/" target="_blank" rel="noopener">https://aws.amazon.com/blogs/database/</a></li>
+<li>Cloudflare Blog — CDN caching internals &amp; cache purge: <a href="https://blog.cloudflare.com/" target="_blank" rel="noopener">https://blog.cloudflare.com/</a></li>
+</ul>
+
+</main>
+</div>
+
+<nav class="lesson-nav" aria-label="Điều hướng bài học">
+  <a href="lesson_17.html" class="prev">
+    <span class="dir">Bài trước</span>
+    Database Transactions and ACID Properties
+  </a>
+  <a href="lesson_19.html" class="next">
+    <span class="dir">Bài sau</span>
+    Cache Invalidation Strategies and Pitfalls
+  </a>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-http.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/keep-markup/prism-keep-markup.min.js"></script>
+
+<script>
+// ===== Progress checkbox (localStorage) =====
+(function(){
+  const KEY = "lesson-18-done";
+  const cb = document.getElementById("lesson18done");
+  if(!cb) return;
+  try { cb.checked = localStorage.getItem(KEY) === "1"; } catch(e) {}
+  cb.addEventListener("change", function(){
+    try {
+      if(cb.checked) localStorage.setItem(KEY, "1");
+      else localStorage.removeItem(KEY);
+    } catch(e) {}
+  });
+})();
+
+// ===== Build TOC from h2/h3 =====
+(function(){
+  const main = document.querySelector("main");
+  if(!main) return;
+  const headings = main.querySelectorAll("h2[id], h3[id]");
+  const lists = [document.getElementById("toc-list"), document.getElementById("toc-list-mobile")];
+  lists.forEach(function(list){
+    if(!list) return;
+    list.innerHTML = "";
+    headings.forEach(function(h){
+      const li = document.createElement("li");
+      if(h.tagName === "H3") li.className = "lv3";
+      const a = document.createElement("a");
+      a.href = "#" + h.id;
+      a.textContent = h.textContent;
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+  });
+
+  // Active section highlight
+  const tocLinks = document.querySelectorAll(".toc a");
+  function setActive(id){
+    tocLinks.forEach(function(a){
+      a.classList.toggle("active", a.getAttribute("href") === "#" + id);
+    });
+  }
+  if("IntersectionObserver" in window){
+    const obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting) setActive(e.target.id);
+      });
+    }, { rootMargin: "-80px 0px -70% 0px" });
+    headings.forEach(function(h){ obs.observe(h); });
+  }
+})();
+
+// ===== Copy button for each pre =====
+(function(){
+  document.querySelectorAll("pre").forEach(function(pre){
+    if(pre.classList.contains("mermaid")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function(){
+      const code = pre.querySelector("code");
+      const text = (code || pre).innerText;
+      function done(){
+        btn.textContent = "Đã copy!";
+        btn.classList.add("copied");
+        setTimeout(function(){ btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1500);
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(); });
+      } else { fallback(); }
+      function fallback(){
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch(e) {}
+        document.body.removeChild(ta);
+      }
+    });
+    pre.appendChild(btn);
+  });
+})();
+
+// ===== Flashcards toggle =====
+(function(){
+  document.querySelectorAll(".flashcard").forEach(function(card){
+    const btn = card.querySelector(".toggle");
+    const ans = card.querySelector(".a");
+    if(!btn || !ans) return;
+    btn.addEventListener("click", function(){
+      const open = card.classList.toggle("open");
+      btn.textContent = open ? "Ẩn đáp án" : "Hiện đáp án";
+    });
+  });
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  if(typeof mermaid !== "undefined") mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+
+</body>
+</html>
